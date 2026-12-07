@@ -88,4 +88,42 @@ void main() {
     expect(message.citations, hasLength(1));
     expect(message.decodedCitations.single.filename, 'ok.md');
   });
+
+  test('ungrounded RAG state survives backup export and import distinctly',
+      () async {
+    await storage.saveChatSession(
+      ChatSession(
+        id: 'rag-states',
+        title: 'States',
+        model: 'm',
+        createdAt: DateTime(2026),
+        messages: [
+          ChatMessage(
+            role: 'assistant',
+            content: 'Plain reply without RAG',
+            timestamp: DateTime(2026),
+          ),
+          ChatMessage(
+            role: 'assistant',
+            content: 'No matching passages found',
+            timestamp: DateTime(2026),
+            citations: const [],
+          ),
+        ],
+      ),
+      log: false,
+    );
+
+    final exported = storage.exportData(chatIds: ['rag-states']);
+    await storage.deleteChatSession('rag-states');
+    await storage.importData(exported);
+
+    final restored = storage
+        .getChatSessions()
+        .firstWhere((s) => s.id == 'rag-states')
+        .messages;
+    expect(restored[0].ragWasAttempted, isFalse);
+    expect(restored[1].ragWasAttempted, isTrue);
+    expect(restored[1].hasNoRetrievedSources, isTrue);
+  });
 }

@@ -143,6 +143,16 @@ class ChatMessage {
 }
 
 extension ChatMessageCitations on ChatMessage {
+  /// Whether document retrieval ran for this reply (`citations` is non-null).
+  ///
+  /// A non-null empty list means retrieval ran and found no supporting sources;
+  /// `null` means RAG did not run (or the chat predates citation persistence).
+  bool get ragWasAttempted => citations != null;
+
+  /// True when RAG retrieval ran for this reply but returned no valid passages.
+  bool get hasNoRetrievedSources =>
+      citations != null && decodedCitations.isEmpty;
+
   /// The readable citations, skipping any stored value that cannot be decoded.
   List<MessageCitation> get decodedCitations => [
         for (final raw in citations ?? const <String>[])

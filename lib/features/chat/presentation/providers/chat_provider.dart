@@ -789,6 +789,7 @@ class ChatNotifier extends Notifier<ChatState> {
       );
 
       String? documentContext;
+      var ragAttempted = false;
       var replyCitations = const <MessageCitation>[];
       if (state.useRag && intent.wantsDocuments) {
         final query = lastUserText;
@@ -796,6 +797,7 @@ class ChatNotifier extends Notifier<ChatState> {
           final retrieved = await ref
               .read(ragServiceProvider)
               .retrieveContext(query, topK: 4);
+          ragAttempted = true;
           documentContext = retrieved.promptContext;
           replyCitations = retrieved.citations;
         }
@@ -1186,9 +1188,8 @@ class ChatNotifier extends Notifier<ChatState> {
         content: finalMainContent,
         timestamp: DateTime.now(),
         thinkingContent: finalThinking.isNotEmpty ? finalThinking : null,
-        citations: replyCitations.isEmpty
-            ? null
-            : [for (final c in replyCitations) c.encode()],
+        citations:
+            !ragAttempted ? null : [for (final c in replyCitations) c.encode()],
         avatarSeed: activeAvatarSeed,
         toolCalls: state.activeToolCalls.isEmpty
             ? null

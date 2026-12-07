@@ -72,12 +72,79 @@ void main() {
     expect(find.textContaining('may not have used it'), findsOneWidget);
   });
 
-  testWidgets('no citations draws nothing', (tester) async {
+  testWidgets('no citations draws nothing when RAG did not run',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: CitationChips(citations: [], textColor: Colors.black),
       ),
     );
     expect(find.byType(ActionChip), findsNothing);
+    expect(find.text('No supporting sources retrieved'), findsNothing);
+  });
+
+  testWidgets('ungrounded RAG reply shows honest notice without source chips',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: CitationChips(
+            citations: [],
+            textColor: Colors.black,
+            ragAttempted: true,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('No supporting sources retrieved'), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);
+  });
+
+  test('linkInlineCitations links numbered and exact source labels safely', () {
+    const second = MessageCitation(
+      filename: 'notes.txt',
+      excerpt: 'Second excerpt.',
+      section: 2,
+    );
+    const input =
+        'Revenue grew [Source 1] per [notes.txt, section 2]. Ignore [Source 9] '
+        'and `[Source 1]` inside code:\n```\n[Source 1]\n```\n'
+        'Keep existing [Source 1](https://example.com).';
+
+    final linked = linkInlineCitations(input, const [citation, second]);
+
+    expect(linked, contains('[Source 1](citation://0)'));
+    expect(linked, contains('[notes.txt, section 2](citation://1)'));
+    expect(linked, contains('Ignore [Source 9]'));
+    expect(linked, contains('`[Source 1]`'));
+    expect(linked, contains('```\n[Source 1]\n```'));
+    expect(linked, contains('[Source 1](https://example.com)'));
+  });
+
+  test('ChatMessage distinguishes RAG off vs ungrounded vs cited replies', () {
+    final plain = ChatMessage(
+      role: 'assistant',
+      content: 'hi',
+      timestamp: DateTime(2026),
+    );
+    final ungrounded = ChatMessage(
+      role: 'assistant',
+      content: 'Not found in your documents.',
+      timestamp: DateTime(2026),
+      citations: const [],
+    );
+    final cited = ChatMessage(
+      role: 'assistant',
+      content: 'Supported [Source 1].',
+      timestamp: DateTime(2026),
+      citations: [citation.encode()],
+    );
+
+    expect(plain.ragWasAttempted, isFalse);
+    expect(plain.hasNoRetrievedSources, isFalse);
+    expect(ungrounded.ragWasAttempted, isTrue);
+    expect(ungrounded.hasNoRetrievedSources, isTrue);
+    expect(cited.ragWasAttempted, isTrue);
+    expect(cited.hasNoRetrievedSources, isFalse);
   });
 }

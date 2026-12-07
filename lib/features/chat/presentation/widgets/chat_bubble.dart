@@ -747,13 +747,30 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                       builder: (context) {
                         final skillIds =
                             storage.getSkills().map((s) => s.id).toList();
-                        final processed = _preprocessContent(rawBody, skillIds);
+                        final processed = linkInlineCitations(
+                          _preprocessContent(rawBody, skillIds),
+                          citations,
+                        );
                         return MarkdownBody(
                           data: processed,
                           // ignore: deprecated_member_use
                           imageBuilder: MarkdownHandlers.imageBuilder,
                           onTapLink: (text, href, title) async {
                             if (href != null) {
+                              if (href.startsWith('citation://')) {
+                                final index = int.tryParse(
+                                  href.replaceFirst('citation://', ''),
+                                );
+                                if (index != null &&
+                                    index >= 0 &&
+                                    index < citations.length) {
+                                  await showCitationSheet(
+                                    context,
+                                    citations[index],
+                                  );
+                                }
+                                return;
+                              }
                               if (href.startsWith('skill://')) {
                                 final skillId =
                                     href.replaceFirst('skill://', '');
@@ -789,13 +806,14 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         );
                       },
                     ),
-                  if (citations.isNotEmpty)
+                  if (citations.isNotEmpty || message.hasNoRetrievedSources)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: CitationChips(
                         citations: citations,
                         textColor: textColor,
                         fontSize: fontSize,
+                        ragAttempted: message.ragWasAttempted,
                       ),
                     ),
                   if (!widget.isStreaming && message.content.isNotEmpty)

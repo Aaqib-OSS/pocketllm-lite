@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'local_memory_service.dart';
+import 'reciprocal_rank_fusion.dart';
 
 class MemorySearchResult {
   final UserMemoryEntry memory;
@@ -36,6 +37,7 @@ class HybridRetrievalService {
     if (lambdaMmr < 0 || lambdaMmr > 1) {
       throw ArgumentError.value(lambdaMmr, 'lambdaMmr', 'must be 0 to 1');
     }
+    if (topK <= 0) return const [];
     final enabled =
         candidateMemories.where((memory) => memory.enabled).toList();
     if (enabled.isEmpty || userQuery.trim().isEmpty) return const [];
@@ -45,7 +47,11 @@ class HybridRetrievalService {
         documents.fold<int>(0, (sum, terms) => sum + terms.length) /
             max(1, documents.length);
     final now = DateTime.now();
-    final scored = <MemorySearchResult>[];
+
+    final denseById = <String, double?>{};
+    final bm25ById = <String, double>{};
+    final lexicalRanked = <UserMemoryEntry>[];
+    final semanticRanked = <UserMemoryEntry>[];
 
     for (var i = 0; i < enabled.length; i++) {
       final memory = enabled[i];
@@ -58,9 +64,37 @@ class HybridRetrievalService {
         corpus: documents,
         averageDocumentLength: averageLength,
       );
+      denseById[memory.id] = dense;
+      bm25ById[memory.id] = bm25;
+      if (bm25 > 0) lexicalRanked.add(memory);
+      if (dense != null && dense > 0) semanticRanked.add(memory);
+    }
+
+    lexicalRanked.sort((left, right) {
+      final byScore = bm25ById[right.id]!.compareTo(bm25ById[left.id]!);
+      return byScore != 0 ? byScore : left.id.compareTo(right.id);
+    });
+    semanticRanked.sort((left, right) {
+      final byScore = denseById[right.id]!.compareTo(denseById[left.id]!);
+      return byScore != 0 ? byScore : left.id.compareTo(right.id);
+    });
+
+    final activeLists = <List<String>>[
+      if (lexicalRanked.isNotEmpty) lexicalRanked.map((m) => m.id).toList(),
+      if (semanticRanked.isNotEmpty) semanticRanked.map((m) => m.id).toList(),
+    ];
+    final rrfScores = reciprocalRankFusion(activeLists, k: defaultRrfK);
+    final maxPossibleRrf =
+        activeLists.isEmpty ? 1.0 : activeLists.length / (defaultRrfK + 1);
+
+    final scored = <MemorySearchResult>[];
+    for (final memory in enabled) {
+      final dense = denseById[memory.id];
+      final bm25 = bm25ById[memory.id]!;
       final daysOld = now.difference(memory.updatedAt).inDays;
       final recency = max(0.0, 1 - (daysOld / 90));
-      final retrieval = dense == null ? bm25 : (0.6 * dense) + (0.4 * bm25);
+      final rrfRaw = rrfScores[memory.id] ?? 0.0;
+      final retrieval = rrfRaw / maxPossibleRrf;
       final score = (0.75 * retrieval) +
           (0.1 * recency) +
           (0.1 * memory.confidence) +
@@ -73,8 +107,8 @@ class HybridRetrievalService {
           bm25Score: bm25,
           recencyScore: recency,
           debugReason: dense == null
-              ? 'Lexical-only BM25 ${bm25.toStringAsFixed(3)}; no stored embedding'
-              : 'Dense ${dense.toStringAsFixed(3)}, BM25 ${bm25.toStringAsFixed(3)}',
+              ? 'RRF ${rrfRaw.toStringAsFixed(4)} (lexical-only BM25 ${bm25.toStringAsFixed(3)}; no stored embedding)'
+              : 'RRF ${rrfRaw.toStringAsFixed(4)} (Dense ${dense.toStringAsFixed(3)}, BM25 ${bm25.toStringAsFixed(3)})',
         ),
       );
     }
@@ -85,7 +119,10 @@ class HybridRetrievalService {
       remaining.sort((left, right) {
         final leftMmr = _mmr(left, selected, lambdaMmr);
         final rightMmr = _mmr(right, selected, lambdaMmr);
-        return rightMmr.compareTo(leftMmr);
+        final byScore = rightMmr.compareTo(leftMmr);
+        return byScore != 0
+            ? byScore
+            : left.memory.id.compareTo(right.memory.id);
       });
       selected.add(remaining.removeAt(0));
     }

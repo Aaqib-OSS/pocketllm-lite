@@ -405,7 +405,7 @@ html { scroll-behavior: smooth; }
 .site .timeline > li { position: relative; padding: 0 0 44px 32px; }
 .site .timeline > li::before { content: ''; position: absolute; left: -5px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
 .site .timeline-meta { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-.site .timeline-meta strong { font-size: 20px; letter-spacing: -0.02em; }
+.site .timeline-meta h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .site .timeline-meta span { font-size: 13px; color: var(--muted); }
 .site .timeline .release-notes { margin-top: 10px; }
 

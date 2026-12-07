@@ -448,7 +448,7 @@ html { scroll-behavior: smooth; }
 .site .footer-featured a { display: inline-flex; align-items: center; min-height: 44px; }
 .site .footer-featured img { height: 40px; width: auto; }
 .site .footer-featured-text { text-decoration: underline; text-underline-offset: 3px; }
-.site .footer-name-note { margin-top: 28px; max-width: 560px; font-size: 12px; line-height: 1.55; color: var(--muted); font-style: italic; }
+.site .footer-name-note { margin-top: 28px; max-width: 560px; font-size: 12px; line-height: 1.55; color: var(--ink-2); font-style: italic; }
 .site .footer-bottom {
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 56px; padding-top: 16px; border-top: 1px solid rgba(17, 17, 19, .14);
@@ -770,7 +770,7 @@ html { scroll-behavior: smooth; }
   margin-top: 38px; padding: 24px 26px; border-radius: 18px;
   background: var(--surface); border: 1px solid var(--line);
 }
-.site .verdict strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 8px; }
+.site .verdict > strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 8px; }
 .site .verdict p { font-size: 16px; line-height: 1.6; color: var(--ink-2); }
 .site .verdict p + p { margin-top: 10px; }
 

@@ -148,6 +148,12 @@ function ComparisonFaq({
 
 const HUB_LINKS = [
   {
+    label: 'Alternative',
+    title: 'Local ChatGPT alternative for Android',
+    body: 'Blorple vs cloud ChatGPT: offline GGUF and LiteRT-LM models, zero account, $0 forever, and optional Ollama hybrid mode.',
+    href: '/compare/local-chatgpt-alternative-android',
+  },
+  {
     label: 'Roundup',
     title: 'Best offline AI apps for Android in 2026',
     body: 'Side-by-side comparison of Blorple, PocketPal AI, Pocket LLM, MLC Chat and Ollama by features, privacy and price.',
@@ -210,7 +216,7 @@ export function CompareHubPage() {
         data={webPageSchema({
           name: 'Compare Blorple with other local AI apps',
           description:
-            'Honest comparisons with PocketPal AI, Pocket LLM, MLC LLM and Ollama, including where each alternative is the better choice.',
+            'Honest comparisons with ChatGPT, PocketPal AI, Layla, Google AI Edge Gallery, Pocket LLM, MLC LLM, Ollama and Termux coding agents.',
           path: '/compare',
         })}
       />
@@ -960,7 +966,7 @@ export function MlcComparison() {
     <>
       <JsonLd
         data={webPageSchema({
-          name: 'Blorple (formerly PocketLLM) vs MLC LLM',
+          name: 'Blorple (formerly PocketLLM Lite) vs MLC LLM',
           description:
             'MLC LLM is a compiler and runtime for pre-converted models. Blorple is an Android GGUF chat app. A comparison of purpose, install effort and trade-offs.',
           path: '/compare/blorple-vs-mlc-llm',
@@ -1246,7 +1252,7 @@ export function OllamaComparison() {
     <>
       <JsonLd
         data={webPageSchema({
-          name: 'Blorple (formerly PocketLLM) vs Ollama',
+          name: 'Blorple (formerly PocketLLM Lite) vs Ollama',
           description:
             'Ollama is a desktop and server runtime. Blorple is an Android client that can use Ollama over the network or run GGUF models on the phone itself.',
           path: '/compare/blorple-vs-ollama',

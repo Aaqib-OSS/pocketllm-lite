@@ -7,6 +7,7 @@ import {
   RelatedGrid,
   SectionHead,
 } from '../page-parts';
+import { JsonLd, webPageSchema } from '../structured-data';
 
 const SETUP_CMD =
   'curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh';
@@ -33,11 +34,20 @@ const RUN_STEPS = [
 export function CodePage() {
   return (
     <>
+      <JsonLd
+        data={webPageSchema({
+          name: 'Blorple Code: Local Termux & Android Linux terminal agents',
+          description:
+            'Connect Termux or Android Linux Terminal (AVF) over a 127.0.0.1 loopback bridge with five permission modes, multi-terminal workflows, and live background tasks.',
+          path: '/code',
+        })}
+      />
       <PageHero
         kicker="Blorple Code"
         muted="A coding agent"
         title=" on your phone."
         lede="Blorple writes files and runs commands in Termux, and asks you first."
+        trail={[{ name: 'Code', path: '/code' }]}
       />
 
       <section className="section-tight">

@@ -22,7 +22,7 @@ export const SUPPORT_EMAIL = 'prashantc592114@gmail.com';
 /** Facts about the shipped Android app. Keep these in sync with pubspec.yaml. */
 export const APP_VERSION = '1.0.66';
 export const APP_RELEASED_AT = '2026-12-02';
-export const CONTENT_UPDATED = '2026-12-02';
+export const CONTENT_UPDATED = '2026-12-06';
 export const ANDROID_MIN = 'Android 7.0 (API 24)';
 export const PACKAGE_ID = 'app.blorple.android';
 
@@ -61,14 +61,14 @@ export const FOOTER_LEGAL = [
 ] as const;
 
 export const FOOTER_USE_CASES = [
+  { label: 'Offline AI chat for Android', href: '/use-cases/offline-ai-chat-android' },
+  { label: 'Run local LLMs on Android', href: '/use-cases/run-local-llm-on-android' },
+  { label: 'Private AI chat (no account)', href: '/use-cases/private-ai-chat-no-account' },
+  { label: 'Ollama Android client', href: '/use-cases/ollama-android-client' },
   { label: 'Offline AI for travel', href: '/use-cases/offline-ai-for-travel' },
   {
     label: 'Private AI for journalists',
     href: '/use-cases/private-ai-for-journalists',
-  },
-  {
-    label: 'Ollama Android client',
-    href: '/use-cases/ollama-android-client',
   },
 ] as const;
 

@@ -1,0 +1,4 @@
+• Code Mode: connect Termux or Android Linux Terminal over 127.0.0.1 with 5 approval modes, multi-terminal switcher, and background task monitor.
+• Tool calls inside reasoning now surface approval cards properly (e.g. Gemma 4).
+• Dark-theme terminal readability, Back navigation, Translator outline, and tool card title fixes.
+• Official builds enforce signature verification, restrict plain HTTP to local networks, and ask consent before first ML Kit use.

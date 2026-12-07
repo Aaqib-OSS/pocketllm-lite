@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 const CORE_ROUTES: [string, RegExp][] = [
-  ['/', /Blorple: Private, offline AI workspace for Android/],
+  ['/', /Blorple: Offline AI Chat for Android \(formerly PocketLLM Lite\)/],
   ['/features', /^Features/],
+  ['/code', /^Blorple Code/],
   ['/docs', /^Documentation/],
   ['/docs/quickstart', /^Quickstart/],
   ['/download', /^Download for Android/],
@@ -11,14 +12,19 @@ const CORE_ROUTES: [string, RegExp][] = [
   ['/faq', /^Frequently asked questions/],
   ['/security', /^Security and privacy model/],
   ['/compare', /^Compare local AI apps/],
+  ['/compare/local-chatgpt-alternative-android', /^Local ChatGPT alternative for Android/],
   ['/compare/blorple-vs-pocketpal-ai', /^Blorple vs PocketPal AI/],
   [
     '/compare/best-offline-ai-apps-android-2026',
     /^Best offline AI apps for Android in 2026/,
   ],
   ['/use-cases', /^Use cases/],
-  ['/use-cases/ollama-android-client', /^Ollama on Android/],
+  ['/use-cases/offline-ai-chat-android', /^Offline AI chat app for Android/],
+  ['/use-cases/run-local-llm-on-android', /^How to run a local LLM on Android/],
+  ['/use-cases/private-ai-chat-no-account', /^Private AI chat with no account/],
+  ['/use-cases/ollama-android-client', /^Ollama Android client/],
   ['/blog', /^Blorple blog/],
+  ['/blog/run-gguf-models-on-android', /^GGUF model Android app/],
   ['/blog/ollama-on-android-termux', /^How to run Ollama on Android/],
   ['/blog/local-openai-api-android', /^Run a local OpenAI-compatible API server on Android/],
   ['/blog/building-flutter-on-device-llm-app', /^How we built an on-device LLM app in Flutter/],
@@ -55,7 +61,15 @@ test('every core route renders with unique title, single H1, and canonical URL',
 test('no literal HTML apostrophe entities appear in rendered copy', async ({
   page,
 }) => {
-  for (const path of ['/faq', '/security', '/compare']) {
+  for (const path of [
+    '/faq',
+    '/security',
+    '/compare',
+    '/use-cases/offline-ai-chat-android',
+    '/use-cases/run-local-llm-on-android',
+    '/use-cases/private-ai-chat-no-account',
+    '/compare/local-chatgpt-alternative-android',
+  ]) {
     await page.goto(path);
     const bodyText = await page.locator('main').innerText();
     expect(bodyText, path).not.toContain('&apos;');
@@ -77,7 +91,13 @@ test('faq includes GGUF vs Cactus and supported languages answers', async ({
 test('structured data JSON-LD is emitted on key pages', async ({ page }) => {
   for (const path of [
     '/',
+    '/code',
     '/faq',
+    '/use-cases/offline-ai-chat-android',
+    '/use-cases/run-local-llm-on-android',
+    '/use-cases/private-ai-chat-no-account',
+    '/compare/local-chatgpt-alternative-android',
+    '/blog/run-gguf-models-on-android',
     '/blog/ollama-on-android-termux',
     '/compare/blorple-vs-pocketpal-ai',
     '/privacy',

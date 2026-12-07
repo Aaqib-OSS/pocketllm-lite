@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
+  APP_VERSION,
   CONTENT_UPDATED,
   GITHUB_REPO,
   KNOWN_LIMITATIONS_URL,
@@ -42,7 +43,7 @@ function UseCaseFaq({ items }: { items: Faq[] }) {
         />
       </div>
       <p className="muted-note" style={{ marginTop: 18 }}>
-        Checked {CONTENT_UPDATED} against Blorple v1.0.64.
+        Checked {CONTENT_UPDATED} against Blorple v{APP_VERSION}.
       </p>
     </>
   );
@@ -70,7 +71,7 @@ export function UseCasesIndexPage() {
         data={webPageSchema({
           name: 'Blorple use cases',
           description:
-            'Practical guides for running Blorple offline while travelling, handling sensitive notes, or connecting Android to an Ollama server.',
+            'Practical guides for offline AI chat without internet, running local LLMs on Android by RAM tier, private no-account AI, travel, sensitive notes, and connecting Ollama.',
           path: '/use-cases',
         })}
       />
@@ -78,12 +79,13 @@ export function UseCasesIndexPage() {
         kicker="Use cases"
         muted="Offline AI"
         title=" for real jobs."
-        lede="Guides for travel, sensitive work and using Ollama from your phone."
+        lede="Guides for offline chat, running local LLMs by RAM tier, no-account privacy, travel, journalism and Ollama on Android."
         trail={[{ name: 'Use cases', path: '/use-cases' }]}
       >
         <div className="pill-row">
-          <span className="pill">Travel &amp; flights</span>
-          <span className="pill">Sensitive notes</span>
+          <span className="pill">Offline AI chat</span>
+          <span className="pill">Local LLMs &amp; RAM</span>
+          <span className="pill">No-account privacy</span>
           <span className="pill">Ollama Android client</span>
         </div>
       </PageHero>
@@ -98,27 +100,45 @@ export function UseCasesIndexPage() {
                 matches your setup.
               </>
             }
-            body="Each guide lists what you need and the exact settings."
+            body="Each guide lists what you need, what stays on the device, and the exact settings."
           />
           <RelatedGrid
             items={[
               {
-                label: 'Travel',
-                title: 'Offline AI for travel',
-                body: 'Prepare a GGUF model, local documents, and Whisper dictation before boarding or switching SIMs.',
-                href: '/use-cases/offline-ai-for-travel',
+                label: 'Offline AI',
+                title: 'Offline AI chat for Android',
+                body: 'What works with zero internet (GGUF, LiteRT-LM, PDF RAG, 59-language translator, Whisper) and how to verify it.',
+                href: '/use-cases/offline-ai-chat-android',
+              },
+              {
+                label: 'Local LLM',
+                title: 'Run a local LLM on Android',
+                body: 'Step-by-step llama.cpp guide with 2 GB to 12 GB+ RAM tiers, real Pixel 10 speeds and KV cache tips.',
+                href: '/use-cases/run-local-llm-on-android',
               },
               {
                 label: 'Privacy',
-                title: 'Private AI for journalists',
-                body: 'A realistic look at app-sandbox storage, Strict Offline, and what is not protected on an unlocked device.',
-                href: '/use-cases/private-ai-for-journalists',
+                title: 'Private AI chat (no account)',
+                body: 'Zero login, zero subscription, CI-blocked analytics SDKs, Strict Offline and AES-256-GCM encrypted backups.',
+                href: '/use-cases/private-ai-chat-no-account',
               },
               {
                 label: 'Ollama',
-                title: 'Ollama on Android',
-                body: 'Connect Blorple to Ollama on a laptop, homelab, or Termux loopback with explicit network warnings.',
+                title: 'Ollama Android client',
+                body: 'Connect Blorple to Ollama, LM Studio or vLLM on a laptop, homelab, or Termux loopback with explicit network warnings.',
                 href: '/use-cases/ollama-android-client',
+              },
+              {
+                label: 'Travel',
+                title: 'Offline AI for travel',
+                body: 'Prepare a GGUF model, local documents, translator packs and Whisper dictation before boarding or switching SIMs.',
+                href: '/use-cases/offline-ai-for-travel',
+              },
+              {
+                label: 'Journalists',
+                title: 'Private AI for journalists',
+                body: 'A realistic look at app-sandbox storage, Strict Offline, and what is not protected on an unlocked device.',
+                href: '/use-cases/private-ai-for-journalists',
               },
             ]}
           />
@@ -1102,22 +1122,40 @@ export function OllamaGuidePage() {
             <RelatedGrid
               items={[
                 {
+                  label: 'Guide',
+                  title: 'Use your PC’s LM Studio or Ollama from Android',
+                  body: 'Step-by-step setup for LM Studio (port 1234), Ollama (port 11434) and Tailscale.',
+                  href: '/blog/use-pc-ollama-lm-studio-from-android',
+                },
+                {
+                  label: 'Termux',
+                  title: 'Run Ollama on Android without a PC (Termux)',
+                  body: 'Connect Blorple to a 127.0.0.1 Termux Ollama server and see when built-in GGUF is simpler.',
+                  href: '/blog/ollama-on-android-termux',
+                },
+                {
+                  label: 'Developer',
+                  title: 'Run a local OpenAI API server on Android',
+                  body: 'Expose Blorple’s loaded phone model on /v1 with SSE, embeddings and /ui browser chat.',
+                  href: '/blog/local-openai-api-android',
+                },
+                {
                   label: 'Comparison',
                   title: 'Blorple vs Ollama',
-                  body: 'When a server is the right answer, and when it is not.',
+                  body: 'When a server is the right answer, and when on-device GGUF is simpler.',
                   href: '/compare/blorple-vs-ollama',
+                },
+                {
+                  label: 'Local LLM',
+                  title: 'Run a local LLM on Android (no server)',
+                  body: 'RAM-tier model picks and measured Pixel 10 speeds with llama.cpp.',
+                  href: '/use-cases/run-local-llm-on-android',
                 },
                 {
                   label: 'Security',
                   title: 'The network boundary',
-                  body: 'Strict Offline, loopback and the embedded API server.',
+                  body: 'Strict Offline, loopback and what leaves the device on LAN.',
                   href: '/security',
-                },
-                {
-                  label: 'Documentation',
-                  title: 'All setup guides',
-                  body: 'Models, documents, voice, backups and the local server.',
-                  href: '/docs',
                 },
               ]}
             />

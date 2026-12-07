@@ -1,0 +1,37 @@
+Blorple (formerly PocketLLM Lite) is a free, MIT open-source offline AI chat app for Android. Run open GGUF (llama.cpp) and LiteRT-LM models directly on your phone without internet, or connect to Ollama, LM Studio, vLLM, and OpenAI-compatible servers you control.
+
+No account. No subscription. No ads. No analytics SDKs.
+
+OFFLINE AI CHAT & ON-DEVICE MODELS
+• Run GGUF models locally via llama.cpp (llamadart) and LiteRT-LM (.litertlm) models on 64-bit Android phones (arm64-v8a).
+• Pick from 10 SHA-256-verified starter models (0.26 GB to 2.5 GB), search phone-filtered Hugging Face repositories, or import any local .gguf file from storage.
+• Built-in RAM fit check reads the GGUF header before downloading and warns if a model is too large for your device.
+• Automatic context management (4,096 tokens default, rolling summaries past 75%, Q8_0/Q4_0 KV cache options, and 2,048-token low-RAM fallback).
+
+PRIVATE BY DESIGN — ZERO ACCOUNT REQUIRED
+• Chats, imported documents, personas, skills, and memories stay in Android's app sandbox on your phone.
+• One-tap Strict Offline Mode blocks all non-loopback app-managed network traffic while keeping 127.0.0.1 open for local servers.
+• Built-in session network audit log shows every connection the app makes.
+• Automated CI regression tests fail the build if ad, analytics, or crash-reporting SDKs are added.
+• Export password-derived AES-256-GCM encrypted (.pllm) backups whenever you move devices.
+
+CHAT WITH LOCAL PDFS & DOCUMENTS (OFFLINE RAG)
+• Import text-based PDF, Markdown, TXT, and CSV files locally.
+• Hybrid BM25 + vector retrieval finds relevant passages with tappable source citations.
+
+VOICE, OFFLINE TRANSLATOR & IMAGE STUDIO
+• Offline Whisper dictation, audio-file transcription, and hands-free voice conversation (SHA-256-verified bundle).
+• On-device text and camera translation across 59 languages (~30 MB packs downloaded on demand; uses Google ML Kit with first-use consent).
+• On-device Image Studio for Stable Diffusion text-to-image (arm64) and subject background removal.
+
+CONNECT OLLAMA, LM STUDIO, VLLM & TOOLS
+• Use Blorple as an Android client for Ollama, LM Studio, vLLM, or any OpenAI-compatible /v1 endpoint over trusted LAN or loopback.
+• Expose your loaded phone model over an authenticated local OpenAI-compatible API (/v1) with a built-in browser chat UI (/ui).
+• 20+ native tools (Calculator, Notes, Reminders, Calendar, Contacts, Timers/Alarms, Clipboard, optional Web Search) with Auto-run, Ask first, or Disabled policies.
+• Connect remote MCP tool servers (Streamable HTTP / SSE) and custom SKILL.md slash-command workflows.
+• Code Mode pairs with Termux or Android's Linux Terminal over 127.0.0.1 with 5 approval modes.
+
+HONEST NOTES
+• On-device inference requires an arm64-v8a Android 7.0+ phone with enough free RAM for the quantized model.
+• Optional network features (Hugging Face downloads, opt-in web search, remote servers, MCP) only run when you use them.
+• Full MIT source code, benchmarks, and security documentation: https://www.blorple.app

@@ -1,6 +1,8 @@
 import {
   APP_VERSION,
+  CONTENT_UPDATED,
   FORMER_NAME,
+  GITHUB_ORG,
   GITHUB_REPO,
   LICENSE_URL,
   SITE_NAME,
@@ -49,19 +51,32 @@ export function siteGraph(): Record<string, unknown> {
         '@type': 'Organization',
         '@id': organizationId,
         name: SITE_NAME,
+        alternateName: [FORMER_NAME, 'blorpleapp'],
         url: SITE_URL,
-        logo: absoluteUrl('/blorple-logo.png'),
+        logo: {
+          '@type': 'ImageObject',
+          url: absoluteUrl('/blorple-logo.png'),
+        },
         founder: authorNode,
-        sameAs: [GITHUB_REPO, 'https://github.com/Mr-Dark-debug'],
+        sameAs: [
+          GITHUB_REPO,
+          GITHUB_ORG,
+          'https://github.com/Mr-Dark-debug',
+          'https://dev.to/prashant_choudhary_98e226',
+          'https://blorple.hashnode.dev',
+          'https://www.promptquorum.com/power-local-llm/pocketllm-lite-review',
+        ],
         description:
-          'The open-source project building Blorple, a local-first AI chat app for Android.',
+          'The open-source project building Blorple (formerly PocketLLM Lite), a private, offline AI chat app for Android.',
+        disambiguatingDescription:
+          'Open-source Android AI software project (blorple.app), distinct from the Blorple interactive fiction browser.',
       },
       {
         '@type': 'WebSite',
         '@id': websiteId,
         url: SITE_URL,
         name: SITE_NAME,
-        alternateName: FORMER_NAME,
+        alternateName: [FORMER_NAME, 'Blorple app'],
         description: SITE_TAGLINE,
         inLanguage: 'en',
         publisher: { '@id': organizationId },
@@ -69,17 +84,22 @@ export function siteGraph(): Record<string, unknown> {
       {
         '@type': 'SoftwareApplication',
         '@id': appId,
-        name: SITE_NAME,
-        alternateName: FORMER_NAME,
+        name: `${SITE_NAME} – Offline AI Chat for Android`,
+        alternateName: [SITE_NAME, FORMER_NAME, 'Blorple app', 'Blorple Android'],
         applicationCategory: 'ProductivityApplication',
-        applicationSubCategory: 'Offline AI assistant',
+        applicationSubCategory: 'Offline AI Chat & Local LLM Client',
         operatingSystem: 'Android 7.0+',
         softwareRequirements:
           'Android 7.0 (API 24) or higher; arm64-v8a recommended for on-device inference',
         memoryRequirements: '2 GB+ RAM (4 GB+ recommended for 1B-3B models)',
         softwareVersion: version?.replace(/^v/, '') ?? APP_VERSION,
+        dateModified: CONTENT_UPDATED,
         description:
-          'Free, MIT-licensed offline AI workspace for Android. Runs GGUF (llama.cpp) and LiteRT-LM models on-device alongside Ollama and OpenAI-compatible endpoints, with hybrid PDF RAG, 59-language offline translation, Stable Diffusion Image Studio, Whisper voice and neural TTS, 20+ tools, MCP servers, a local OpenAI API with browser UI (/ui), Strict Offline mode, encrypted .pllm backups and no analytics of its own.',
+          'Blorple (formerly PocketLLM Lite) is a free, MIT-licensed offline AI chat app for Android. Run GGUF (llama.cpp) and LiteRT-LM models on-device or connect Ollama, LM Studio, vLLM and OpenAI-compatible servers. Includes hybrid PDF RAG, 59-language offline translation, Stable Diffusion Image Studio, Whisper voice, Termux Code mode, 20+ tools, MCP servers, a local OpenAI API (/v1) with browser UI (/ui), Strict Offline mode, encrypted .pllm backups, no account and no analytics SDKs.',
+        disambiguatingDescription:
+          'Open-source offline AI chat application for Android (package app.blorple.android, formerly PocketLLM Lite), unrelated to the Blorple interactive fiction metadata browser.',
+        keywords:
+          'Blorple, PocketLLM Lite, offline AI chat app Android, local LLM Android, GGUF Android, llama.cpp Android, LiteRT-LM Android, Ollama Android client, private AI chat no account, open source AI chat Android',
         url: SITE_URL,
         codeRepository: GITHUB_REPO,
         releaseNotes: absoluteUrl('/changelog'),
@@ -95,6 +115,7 @@ export function siteGraph(): Record<string, unknown> {
         featureList: [
           'On-device GGUF inference through llama.cpp and LiteRT-LM (.litertlm) models',
           'Dynamic GGUF RAM and chip fit checks plus 10 SHA-256-verified starter models',
+          'Code Mode: local Termux and Android Linux Terminal coding agent over 127.0.0.1 with 5 permission modes',
           'Hybrid local RAG (BM25 + vector + MMR) for PDF, TXT, Markdown and CSV with source citations',
           'On-device Image Studio (Stable Diffusion text-to-image and ML Kit background removal)',
           'Offline text and camera translation across 59 languages',
@@ -104,7 +125,7 @@ export function siteGraph(): Record<string, unknown> {
           'Ollama, LM Studio and vLLM client support',
           'Strict Offline application-level network boundary and session audit log',
           'Password-derived AES-256-GCM encrypted .pllm backups',
-          'No account and no ads; CI blocks ad and analytics SDK dependencies',
+          'No account, no subscription and no ads; CI blocks ad and analytics SDK dependencies',
         ],
         screenshot: [
           absoluteUrl('/pocketllm-website/screens/onboarding-globe-light.webp'),
@@ -116,7 +137,7 @@ export function siteGraph(): Record<string, unknown> {
         image: absoluteUrl('/blorple-logo.png'),
         author: authorNode,
         publisher: { '@id': organizationId },
-        sameAs: [GITHUB_REPO],
+        sameAs: [GITHUB_REPO, GITHUB_ORG],
       },
     ],
   };

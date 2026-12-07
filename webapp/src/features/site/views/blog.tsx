@@ -14,6 +14,7 @@ import {
   CtaBand,
   FaqList,
   KeyValueTable,
+  Phone,
   Prose,
   RelatedGrid,
   SectionHead,
@@ -2385,7 +2386,98 @@ export function RunGgufAndroidPost() {
             camera button stays disabled whenever no vision projector is loaded.
           </li>
         </ul>
+
+        <p>
+          Not sure which parameter size fits your phone? See the full{' '}
+          <Link href="/use-cases/run-local-llm-on-android">
+            Android local LLM RAM-tier guide (2 GB to 12 GB+)
+          </Link>{' '}
+          or read the{' '}
+          <Link href="/use-cases/offline-ai-chat-android">
+            offline AI chat for Android overview
+          </Link>
+          .
+        </p>
       </Prose>
+
+      <figure className="article-figure">
+        <Phone
+          src="model-store"
+          alt="Blorple Model Store showing verified starter GGUF models and Hugging Face search on Android"
+        />
+        <span>
+          Verified starter GGUF models and phone-filtered Hugging Face search in
+          Blorple&apos;s Model Store.
+        </span>
+      </figure>
+
+      <JsonLd
+        data={faqPage([
+          {
+            question: 'What is the best GGUF quantization for Android?',
+            answer:
+              'Q4_K_M is the best default on Android for 0.6B to 4B models, balancing output quality, download size and memory bandwidth. Use Q4_K_S or IQ4_XS when RAM is tight, or Q5_K_M for tiny sub-1B models.',
+          },
+          {
+            question: 'Can I import my own .gguf file without downloading from Hugging Face?',
+            answer:
+              'Yes. Open Set up a model and choose Import Local .gguf File. Blorple verifies the 4-byte GGUF magic header and copies the file atomically into its app sandbox so Android scoped-storage permissions never break.',
+          },
+          {
+            question: 'Does Blorple run GGUF models completely offline?',
+            answer:
+              'Yes. Once the .gguf file is stored on the phone, inference runs locally through llama.cpp (llamadart) with zero network traffic. You can enable Strict Offline Mode or airplane mode and continue chatting.',
+          },
+        ])}
+      />
+      <SectionHead
+        eyebrow="FAQ"
+        title={
+          <>
+            <span className="display-muted">Common GGUF</span> questions on
+            Android.
+          </>
+        }
+      />
+      <FaqList
+        items={[
+          {
+            question: 'What is the best GGUF quantization for Android?',
+            answer: (
+              <p>
+                <code>Q4_K_M</code> is the best default on Android for 0.6B to
+                4B models, balancing output quality, download size and memory
+                bandwidth. Use <code>Q4_K_S</code> or <code>IQ4_XS</code> when
+                RAM is tight, or <code>Q5_K_M</code> for tiny sub-1B models.
+              </p>
+            ),
+          },
+          {
+            question:
+              'Can I import my own .gguf file without downloading from Hugging Face?',
+            answer: (
+              <p>
+                Yes. Open <strong>Set up a model</strong> and choose{' '}
+                <strong>Import Local .gguf File</strong>. Blorple verifies the
+                4-byte <code>GGUF</code> magic header and copies the file
+                atomically into its app sandbox so Android scoped-storage
+                permissions never break.
+              </p>
+            ),
+          },
+          {
+            question: 'Does Blorple run GGUF models completely offline?',
+            answer: (
+              <p>
+                Yes. Once the <code>.gguf</code> file is stored on the phone,
+                inference runs locally through <code>llama.cpp</code> (
+                <code>llamadart</code>) with zero network traffic. You can enable
+                Strict Offline Mode or airplane mode and continue chatting.
+              </p>
+            ),
+          },
+        ]}
+      />
     </BlogArticle>
   );
 }

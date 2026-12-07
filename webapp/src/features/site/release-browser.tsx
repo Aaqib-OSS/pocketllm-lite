@@ -162,9 +162,11 @@ export function ReleaseBrowser({
           {filtered.map((release) => (
             <li key={release.tag}>
               <div className="timeline-meta">
-                <a href={release.htmlUrl} target="_blank" rel="noopener noreferrer">
-                  <strong>{release.tag}</strong>
-                </a>
+                <h2>
+                  <a href={release.htmlUrl} target="_blank" rel="noopener noreferrer">
+                    {release.tag}
+                  </a>
+                </h2>
                 <span>{formatDate(release.date)}</span>
               </div>
               <div

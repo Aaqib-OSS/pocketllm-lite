@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/app_theme.dart';
 import '../chat/presentation/providers/chat_provider.dart';
 import '../launcher/launcher_provider.dart';
 import '../sharing/providers/share_provider.dart';
@@ -84,9 +85,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final overlayStyle =
-        isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+        AppTheme.systemUiOverlayStyle(Theme.of(context).brightness);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,

@@ -8,7 +8,8 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart'
     show LicenseEntryWithLineBreaks, LicenseRegistry, kReleaseMode;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart'
+    show SystemChrome, SystemUiMode, SystemUiOverlayStyle, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
 import 'core/navigation.dart';
@@ -44,6 +45,7 @@ void main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   // PulsoIcon's licence asks to be shipped with the app. Registering it here
@@ -218,6 +220,10 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
           debugShowCheckedModeBanner: false,
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.systemUiOverlayStyle(Theme.of(context).brightness),
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

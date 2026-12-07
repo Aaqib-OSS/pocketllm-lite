@@ -2,6 +2,7 @@ import '../../design_system/tokens/app_radii.dart';
 import '../design_system/pocket_design_system.dart';
 import '../widgets/liquid_glass_toggle/liquid_glass_toggle.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 /// Material 3 Expressive Design System for Blorple.
 ///
@@ -14,6 +15,19 @@ import 'package:flutter/material.dart';
 class AppTheme {
   // ── Brand seed color (vibrant purple) ──
   static const Color _seedColor = Color(0xFF6750A4);
+
+  /// Edge-to-edge system bar icon style that avoids deprecated Android 15
+  /// bar-color setters while keeping icons legible in both themes.
+  static SystemUiOverlayStyle systemUiOverlayStyle(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarIconBrightness:
+          isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
 
   // ── Shape Constants ──
   static const double _radiusSM = AppRadii.sm;

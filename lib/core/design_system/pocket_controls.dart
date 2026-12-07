@@ -639,6 +639,7 @@ class PocketPrecisionBarSlider extends StatefulWidget {
     this.unit = '',
     this.hint,
     this.enableHaptics = true,
+    this.labelWidth = 96,
   });
 
   final String label;
@@ -650,7 +651,8 @@ class PocketPrecisionBarSlider extends StatefulWidget {
   final String unit;
   final String? hint;
   final bool enableHaptics;
-  final ValueChanged<double> onChanged;
+  final double labelWidth;
+  final ValueChanged<double>? onChanged;
 
   @override
   State<PocketPrecisionBarSlider> createState() =>
@@ -690,6 +692,8 @@ class _PocketPrecisionBarSliderState extends State<PocketPrecisionBarSlider> {
   }
 
   void _emitFromNorm(double norm) {
+    final onChanged = widget.onChanged;
+    if (onChanged == null) return;
     final raw = widget.min + norm.clamp(0.0, 1.0) * (widget.max - widget.min);
     final snapped =
         (((raw - widget.min) / widget.step).round() * widget.step + widget.min)
@@ -698,11 +702,16 @@ class _PocketPrecisionBarSliderState extends State<PocketPrecisionBarSlider> {
       _lastSnapped = snapped;
       _numController.text = _fmt(snapped);
       if (widget.enableHaptics) HapticFeedback.selectionClick();
-      widget.onChanged(snapped);
+      onChanged(snapped);
     }
   }
 
   void _commitTypedValue(String raw) {
+    final onChanged = widget.onChanged;
+    if (onChanged == null) {
+      _numController.text = _fmt(widget.value);
+      return;
+    }
     final parsed = double.tryParse(raw.trim());
     if (parsed == null) {
       _numController.text = _fmt(widget.value);
@@ -711,7 +720,7 @@ class _PocketPrecisionBarSliderState extends State<PocketPrecisionBarSlider> {
     final clamped = parsed.clamp(widget.min, widget.max);
     _lastSnapped = clamped;
     _numController.text = _fmt(clamped);
-    widget.onChanged(clamped);
+    onChanged(clamped);
   }
 
   @override
@@ -723,205 +732,216 @@ class _PocketPrecisionBarSliderState extends State<PocketPrecisionBarSlider> {
         .clamp(0.0, 1.0);
     final transparentFill = colorScheme.surface.withValues(alpha: 0);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
+    final enabled = widget.onChanged != null;
+
+    return IgnorePointer(
+      ignoring: !enabled,
+      child: Opacity(
+        opacity: enabled ? 1.0 : 0.48,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: 96,
-              child: Text(
-                widget.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14.0,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Overlaid Liquid Glass numeric pill (layered on top of sheet glass)
-            _OverlaidGlassSurface(
-              width: 82,
-              height: 36,
-              radius: 12,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _numController,
-                      focusNode: _focusNode,
-                      textAlign: widget.unit.isEmpty
-                          ? TextAlign.center
-                          : TextAlign.start,
-                      textAlignVertical: TextAlignVertical.center,
-                      cursorColor: colorScheme.onSurface,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      onSubmitted: _commitTypedValue,
-                      onTapOutside: (_) {
-                        if (_focusNode.hasFocus) {
-                          _focusNode.unfocus();
-                          _commitTypedValue(_numController.text);
-                        }
-                      },
-                      style: TextStyle(
-                        fontSize: 13.8,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textStrong,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                      decoration: InputDecoration(
-                        filled: false,
-                        fillColor: transparentFill,
-                        hoverColor: transparentFill,
-                        focusColor: transparentFill,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
+            Row(
+              children: [
+                SizedBox(
+                  width: widget.labelWidth,
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.0,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textSecondary,
                     ),
                   ),
-                  if (widget.unit.isNotEmpty)
-                    Text(
-                      widget.unit,
-                      style: TextStyle(
-                        fontSize: 11.8,
-                        fontWeight: FontWeight.w500,
-                        color: tokens.textMuted,
+                ),
+                const SizedBox(width: 10),
+                // Overlaid Liquid Glass numeric pill (layered on top of sheet glass)
+                _OverlaidGlassSurface(
+                  width: 82,
+                  height: 36,
+                  radius: 12,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          enabled: enabled,
+                          controller: _numController,
+                          focusNode: _focusNode,
+                          textAlign: widget.unit.isEmpty
+                              ? TextAlign.center
+                              : TextAlign.start,
+                          textAlignVertical: TextAlignVertical.center,
+                          cursorColor: colorScheme.onSurface,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          onSubmitted: _commitTypedValue,
+                          onTapOutside: (_) {
+                            if (_focusNode.hasFocus) {
+                              _focusNode.unfocus();
+                              _commitTypedValue(_numController.text);
+                            }
+                          },
+                          style: TextStyle(
+                            fontSize: 13.8,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textStrong,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                          decoration: InputDecoration(
+                            filled: false,
+                            fillColor: transparentFill,
+                            hoverColor: transparentFill,
+                            focusColor: transparentFill,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            // Chunky Pill Track + Glass-Morphing Vertical Bar Thumb
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final barW = constraints.maxWidth;
-                  final thumbW = _dragging ? 24.0 : 14.0;
-                  final thumbH = _dragging ? 31.0 : 26.0;
-                  final thumbCenterX = (norm * barW).clamp(thumbW * 0.5,
-                      math.max(thumbW * 0.5, barW - thumbW * 0.5));
+                      if (widget.unit.isNotEmpty)
+                        Text(
+                          widget.unit,
+                          style: TextStyle(
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w500,
+                            color: tokens.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Chunky Pill Track + Glass-Morphing Vertical Bar Thumb
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final barW = constraints.maxWidth;
+                      final thumbW = _dragging ? 24.0 : 14.0;
+                      final thumbH = _dragging ? 31.0 : 26.0;
+                      final thumbCenterX = (norm * barW).clamp(thumbW * 0.5,
+                          math.max(thumbW * 0.5, barW - thumbW * 0.5));
 
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragStart: (d) {
-                      setState(() => _dragging = true);
-                      _emitFromNorm(d.localPosition.dx / barW);
-                    },
-                    onHorizontalDragUpdate: (d) =>
-                        _emitFromNorm(d.localPosition.dx / barW),
-                    onHorizontalDragEnd: (_) =>
-                        setState(() => _dragging = false),
-                    onHorizontalDragCancel: () =>
-                        setState(() => _dragging = false),
-                    onTapDown: (d) => _emitFromNorm(d.localPosition.dx / barW),
-                    child: SizedBox(
-                      height: 34,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        alignment: Alignment.centerLeft,
-                        children: [
-                          // Track + Fill
-                          Container(
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: tokens.sliderTrack,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor: norm,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: tokens.sliderFill,
-                                    borderRadius: BorderRadius.circular(8),
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragStart: (d) {
+                          setState(() => _dragging = true);
+                          _emitFromNorm(d.localPosition.dx / barW);
+                        },
+                        onHorizontalDragUpdate: (d) =>
+                            _emitFromNorm(d.localPosition.dx / barW),
+                        onHorizontalDragEnd: (_) =>
+                            setState(() => _dragging = false),
+                        onHorizontalDragCancel: () =>
+                            setState(() => _dragging = false),
+                        onTapDown: (d) =>
+                            _emitFromNorm(d.localPosition.dx / barW),
+                        child: SizedBox(
+                          height: 34,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.centerLeft,
+                            children: [
+                              // Track + Fill
+                              Container(
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: tokens.sliderTrack,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FractionallySizedBox(
+                                    widthFactor: norm,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: tokens.sliderFill,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          // Vertical Bar -> Liquid Glass Lens on Drag
-                          Positioned(
-                            left: thumbCenterX - thumbW * 0.5,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 170),
-                              curve: Curves.easeOutBack,
-                              width: thumbW,
-                              height: thumbH,
-                              decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(_dragging ? 10 : 6),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: _dragging ? 0.38 : 0.28,
-                                    ),
-                                    blurRadius: _dragging ? 14 : 6,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(_dragging ? 10 : 6),
-                                child: _dragging
-                                    ? BackdropFilter(
-                                        filter: ui.ImageFilter.blur(
-                                            sigmaX: 5, sigmaY: 5),
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: RadialGradient(
-                                              center: const Alignment(0, -0.6),
-                                              radius: 1.0,
-                                              colors: [
-                                                Colors.white
-                                                    .withValues(alpha: 0.48),
-                                                Colors.white
-                                                    .withValues(alpha: 0.14),
-                                              ],
-                                            ),
-                                            border: Border.all(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.65),
-                                              width: 1.1,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
+                              // Vertical Bar -> Liquid Glass Lens on Drag
+                              Positioned(
+                                left: thumbCenterX - thumbW * 0.5,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 170),
+                                  curve: Curves.easeOutBack,
+                                  width: thumbW,
+                                  height: thumbH,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                        _dragging ? 10 : 6),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: _dragging ? 0.38 : 0.28,
                                         ),
-                                      )
-                                    : const ColoredBox(color: Colors.white),
+                                        blurRadius: _dragging ? 14 : 6,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                        _dragging ? 10 : 6),
+                                    child: _dragging
+                                        ? BackdropFilter(
+                                            filter: ui.ImageFilter.blur(
+                                                sigmaX: 5, sigmaY: 5),
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                gradient: RadialGradient(
+                                                  center:
+                                                      const Alignment(0, -0.6),
+                                                  radius: 1.0,
+                                                  colors: [
+                                                    Colors.white.withValues(
+                                                        alpha: 0.48),
+                                                    Colors.white.withValues(
+                                                        alpha: 0.14),
+                                                  ],
+                                                ),
+                                                border: Border.all(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.65),
+                                                  width: 1.1,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                            ),
+                                          )
+                                        : const ColoredBox(color: Colors.white),
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
+            if (widget.hint != null) ...[
+              const SizedBox(height: 5),
+              Text(
+                widget.hint!,
+                style: TextStyle(fontSize: 11.8, color: tokens.textMuted),
+              ),
+            ],
           ],
         ),
-        if (widget.hint != null) ...[
-          const SizedBox(height: 5),
-          Text(
-            widget.hint!,
-            style: TextStyle(fontSize: 11.8, color: tokens.textMuted),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }

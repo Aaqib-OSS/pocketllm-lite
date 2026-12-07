@@ -20,6 +20,7 @@ import '../../../providers/model_manager_provider.dart';
 import '../../../services/device_model_fit_service.dart';
 import '../../../services/storage_service.dart';
 import '../../media/presentation/screens/media_gallery_screen.dart';
+import '../../settings/presentation/providers/appearance_provider.dart';
 import 'dialogs/chat_settings_dialog.dart';
 import 'providers/chat_provider.dart';
 import 'providers/models_provider.dart';
@@ -169,6 +170,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final hasConversation = ref.watch(
       chatProvider.select((s) => s.messages.isNotEmpty || s.isGenerating),
     );
+    final showAsciiAnimations = ref.watch(
+      appearanceProvider.select((s) => s.asciiAnimations),
+    );
     final modelsAsync = ref.watch(unifiedModelsProvider);
     final localState = ref.watch(modelManagerProvider);
     final activeLoadedId = localState.activeLoadedId;
@@ -234,12 +238,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 // Full-bleed autonomous + touch-reactive ASCII & Halftone Bitmap Shark.
                 // Crisp & interactive in the empty stage; smoothly dims to 0.13
                 // opacity and ignores pointer hits during active conversations.
-                Positioned.fill(
-                  child: InteractiveSharkCanvas(
-                    dimmedForActiveChat: hasConversation,
-                    interactive: !hasConversation,
+                if (showAsciiAnimations)
+                  Positioned.fill(
+                    child: InteractiveSharkCanvas(
+                      dimmedForActiveChat: hasConversation,
+                      interactive: !hasConversation,
+                    ),
                   ),
-                ),
 
                 // Foreground Chat UI (fades smoothly over the live swimming
                 // shark when arriving directly from the onboarding dive).

@@ -1127,7 +1127,7 @@ class ToolCallingService {
     }
     if (includesWebSearch) {
       buffer.writeln(
-        'Cite ONLY returned tool URLs as [Title](URL); say if unanswered.',
+        'Cite returned tool sources inline as [1], [2] (or [Title](URL)); say if unanswered.',
       );
     }
     buffer.writeln('### END TOOLS');

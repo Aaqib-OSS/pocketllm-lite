@@ -342,6 +342,15 @@ class _AppearanceThemesSettingsScreenState
                             },
                           ),
                         ),
+                        LiquidGlassToggleListTile(
+                          title: const Text('ASCII animations'),
+                          style: toggleStyle,
+                          value: appearance.asciiAnimations,
+                          onChanged: (val) {
+                            HapticFeedback.lightImpact();
+                            notifier.updateAsciiAnimations(val);
+                          },
+                        ),
                       ],
                     ),
                   ),

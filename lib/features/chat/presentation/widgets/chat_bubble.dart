@@ -17,6 +17,8 @@ import '../../../../core/utils/image_decoder.dart';
 import '../../../../core/utils/markdown_handlers.dart';
 import '../../../../core/utils/url_validator.dart';
 import '../../domain/models/chat_message.dart';
+import '../../domain/models/cited_answer_model.dart';
+import '../../domain/models/message_citation.dart';
 import '../../domain/models/tool_call_record.dart';
 import '../../../settings/presentation/providers/appearance_provider.dart';
 import '../providers/chat_provider.dart';
@@ -24,6 +26,7 @@ import '../providers/editing_message_provider.dart';
 import '../../../../core/providers.dart';
 import '../dialogs/report_response_dialog.dart';
 import 'activity_trace.dart';
+import 'cited_answer_view.dart';
 import 'thinking_trace.dart';
 import 'tool_calls_timeline.dart';
 import '../providers/audio_provider.dart';
@@ -105,6 +108,35 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
   ThemeData? _cachedTheme;
   double? _cachedFontSize;
   Color? _cachedTextColor;
+
+  // Cache for parsed bidirectional CitedAnswerDocument once streaming settles
+  CitedAnswerDocument? _cachedCitedDoc;
+  String? _cachedCitedContent;
+  List<String>? _cachedCitedRawCitations;
+  List<String>? _cachedCitedRawTools;
+
+  CitedAnswerDocument? _resolveCitedDoc({
+    required bool isStreaming,
+    required ChatMessage message,
+    required List<ToolCallRecord> toolCalls,
+    required List<MessageCitation> citations,
+  }) {
+    if (isStreaming || message.content.trim().isEmpty) return null;
+    if (_cachedCitedContent == message.content &&
+        listEquals(_cachedCitedRawCitations, message.citations) &&
+        listEquals(_cachedCitedRawTools, message.toolCalls)) {
+      return _cachedCitedDoc;
+    }
+    _cachedCitedContent = message.content;
+    _cachedCitedRawCitations = message.citations;
+    _cachedCitedRawTools = message.toolCalls;
+    _cachedCitedDoc = CitedAnswerParser.build(
+      content: message.content,
+      toolCalls: toolCalls,
+      ragCitations: citations,
+    );
+    return _cachedCitedDoc;
+  }
 
   @override
   void initState() {
@@ -525,6 +557,13 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
         // ── ASSISTANT MESSAGE: Open, bubble-less editorial layout ──
         final citations = message.decodedCitations;
         final rawBody = message.content;
+        final citedDoc = _resolveCitedDoc(
+          isStreaming: widget.isStreaming,
+          message: message,
+          toolCalls: toolCalls,
+          citations: citations,
+        );
+        final showHeaderSourceBadge = citations.isNotEmpty && citedDoc == null;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
@@ -621,7 +660,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                               },
                             ),
                           ),
-                          if (citations.isNotEmpty) ...[
+                          if (showHeaderSourceBadge) ...[
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -655,7 +694,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         ],
                       ),
                     )
-                  else if (hasThinking || citations.isNotEmpty)
+                  else if (hasThinking || showHeaderSourceBadge)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(
@@ -706,7 +745,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                             )
                           else
                             const Spacer(),
-                          if (citations.isNotEmpty)
+                          if (showHeaderSourceBadge)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -747,6 +786,43 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                       builder: (context) {
                         final skillIds =
                             storage.getSkills().map((s) => s.id).toList();
+                        if (citedDoc != null) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: CitedAnswerView(
+                              document: citedDoc,
+                              textColor: textColor,
+                              fontSize: fontSize,
+                              markdownStyleSheet: _getStyleSheet(
+                                theme,
+                                fontSize,
+                                textColor,
+                              ),
+                              skillIds: skillIds,
+                              onOpenSkill: (skillId) {
+                                context.push(
+                                  '/settings/skills/details/$skillId',
+                                );
+                              },
+                              onOpenUrl: (uri) async {
+                                if (!UrlValidator.isSecureUrl(uri)) return;
+                                try {
+                                  await ref
+                                      .read(externalNavigationServiceProvider)
+                                      .openHttpUrl(
+                                        uri,
+                                        trigger: 'cited_answer_source',
+                                      );
+                                } catch (error) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(error.toString())),
+                                  );
+                                }
+                              },
+                            ),
+                          );
+                        }
                         final processed = linkInlineCitations(
                           _preprocessContent(rawBody, skillIds),
                           citations,
@@ -806,7 +882,8 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         );
                       },
                     ),
-                  if (citations.isNotEmpty || message.hasNoRetrievedSources)
+                  if (citedDoc == null &&
+                      (citations.isNotEmpty || message.hasNoRetrievedSources))
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: CitationChips(

@@ -433,50 +433,32 @@ class _ImageStudioScreenState extends ConsumerState<ImageStudioScreen> {
                   ],
                   onChanged: (v) => setState(() => _size = v),
                 ),
+                const SizedBox(height: 14),
+                PocketPrecisionBarSlider(
+                  label: 'Steps',
+                  labelWidth: 64,
+                  value: _steps.toDouble(),
+                  min: 1,
+                  max: 16,
+                  step: 1,
+                  decimals: 0,
+                  onChanged: _generating
+                      ? null
+                      : (v) => setState(() => _steps = v.round()),
+                ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      'Steps: $_steps',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: _steps.toDouble(),
-                        min: 1,
-                        max: 16,
-                        divisions: 15,
-                        onChanged: _generating
-                            ? null
-                            : (v) => setState(() => _steps = v.round()),
-                      ),
-                    ),
-                  ],
+                PocketPrecisionBarSlider(
+                  label: 'CFG',
+                  labelWidth: 64,
+                  value: _guidance,
+                  min: 1.0,
+                  max: 7.5,
+                  step: 0.5,
+                  decimals: 1,
+                  onChanged:
+                      _generating ? null : (v) => setState(() => _guidance = v),
                 ),
-                Row(
-                  children: [
-                    Text(
-                      'CFG: ${_guidance.toStringAsFixed(1)}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: _guidance,
-                        min: 1.0,
-                        max: 7.5,
-                        divisions: 13,
-                        onChanged: _generating
-                            ? null
-                            : (v) => setState(() => _guidance = v),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 if (_generating) ...[
                   LinearProgressIndicator(value: _progress?.fraction),
                   const SizedBox(height: 8),

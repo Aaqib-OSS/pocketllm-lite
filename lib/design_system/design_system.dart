@@ -7,6 +7,8 @@
 /// See docs/DESIGN_SYSTEM.md for the full list of pages and components.
 library;
 
+export '../core/design_system/pocket_controls.dart'
+    show PocketPrecisionBarSlider;
 export '../core/theme/app_motion.dart';
 export '../core/widgets/liquid_glass_toggle/liquid_glass_toggle.dart';
 export '../core/widgets/m3_app_bar.dart';

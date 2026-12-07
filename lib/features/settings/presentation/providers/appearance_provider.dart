@@ -31,6 +31,7 @@ class AppearanceState {
   final double fontSize;
   final double chatPadding;
   final bool showAvatars;
+  final bool asciiAnimations;
   final bool bubbleElevation;
   final double msgOpacity;
   final int? customBgColor;
@@ -42,6 +43,7 @@ class AppearanceState {
     required this.fontSize,
     this.chatPadding = 16.0,
     this.showAvatars = false,
+    this.asciiAnimations = true,
     this.bubbleElevation = false,
     this.msgOpacity = 1.0,
     this.customBgColor,
@@ -54,6 +56,7 @@ class AppearanceState {
     double? fontSize,
     double? chatPadding,
     bool? showAvatars,
+    bool? asciiAnimations,
     bool? bubbleElevation,
     double? msgOpacity,
     int? customBgColor,
@@ -66,6 +69,7 @@ class AppearanceState {
       fontSize: fontSize ?? this.fontSize,
       chatPadding: chatPadding ?? this.chatPadding,
       showAvatars: showAvatars ?? this.showAvatars,
+      asciiAnimations: asciiAnimations ?? this.asciiAnimations,
       bubbleElevation: bubbleElevation ?? this.bubbleElevation,
       msgOpacity: msgOpacity ?? this.msgOpacity,
       customBgColor:
@@ -114,6 +118,11 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
         defaultValue: 16.0,
       ),
       showAvatars: showAvatars,
+      asciiAnimations: storage.getSetting(
+            AppConstants.asciiAnimationsKey,
+            defaultValue: true,
+          ) !=
+          false,
       bubbleElevation: storage.getSetting(
         AppConstants.bubbleElevationKey,
         defaultValue: false,
@@ -171,6 +180,13 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
     await ref
         .read(storageServiceProvider)
         .saveSetting(AppConstants.showAvatarsKey, show);
+  }
+
+  Future<void> updateAsciiAnimations(bool enabled) async {
+    state = state.copyWith(asciiAnimations: enabled);
+    await ref
+        .read(storageServiceProvider)
+        .saveSetting(AppConstants.asciiAnimationsKey, enabled);
   }
 
   Future<void> updateBubbleElevation(bool elevation) async {

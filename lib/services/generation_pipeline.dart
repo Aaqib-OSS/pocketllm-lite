@@ -344,7 +344,8 @@ class GenerationPipeline {
                 'If no tool fits, just answer.',
           if (options.allowedTools == null ||
               options.allowedTools!.contains('web_search'))
-            'When using web_search, cite sources as markdown links [Title](URL) '
+            'When using web_search, cite facts inline with [1], [2] matching '
+                'the [Source N] numbers (or markdown links [Title](URL)) '
                 'using ONLY URLs returned in tool results—never invent links. '
                 'If the results do not answer the question, say so plainly. '
                 'Use fetch_url to read a promising result in full.',

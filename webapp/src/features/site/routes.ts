@@ -33,14 +33,14 @@ export type SitePage = {
 export const SITE_PAGES: SitePage[] = [
   {
     path: '/',
-    title: 'Blorple: Private, offline AI workspace for Android',
+    title: 'Blorple: Offline AI Chat for Android (formerly PocketLLM Lite)',
     description:
-      'Blorple is a free, open-source offline AI app for Android. Run GGUF (llama.cpp) and LiteRT-LM models on-device, chat with local PDFs, translate 59 languages, generate images, run tools & MCP servers, or connect Ollama, with no account and no analytics of its own.',
+      'Blorple, formerly PocketLLM Lite, is a free MIT-licensed offline AI chat app for Android. Run GGUF or LiteRT-LM models on-device, connect Ollama or OpenAI-compatible servers when you choose, and start without an account.',
     kicker: 'Blorple',
     group: 'Product',
     priority: 1,
     changeFrequency: 'weekly',
-    lastModified: '2026-12-02',
+    lastModified: '2026-12-07',
     keywords: [
       'Blorple',
       'offline AI Android',

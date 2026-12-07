@@ -371,7 +371,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Is Blorple the same app as PocketLLM Lite?',
     answer:
-      'Yes. Same developer, same MIT-licensed code, same GitHub releases and the same Android package, so it updates in place. It was renamed on 2026-12-02 because "PocketLLM" kept colliding with other apps of similar names. Old links to the previous site and repository land here.',
+      'Yes. Blorple is the continuation of the MIT-licensed PocketLLM Lite project, renamed on 2026-12-02. The Android application ID changed to app.blorple.android in v1.0.65, so the first Blorple install sits beside PocketLLM Lite v1.0.64 and earlier. Export a .pllm backup from the old app, install Blorple, and import the backup. Later Blorple GitHub releases update the new package normally.',
   },
   {
     question: 'Is Blorple really offline?',
@@ -411,7 +411,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Is it on Google Play, and will new APKs update in place?',
     answer:
-      'Releases are distributed from GitHub with published SHA256SUMS and signed with a production RSA 4096 key. From v1.0.66 the package is app.blorple.android, so it installs beside older builds: move chats with a backup export and import.',
+      'Blorple has an invite-only Google Play beta; request access from the beta page using the Google account you use for Play. There is no public Play listing. GitHub APKs are also available with published SHA256SUMS and the production signing key. The app.blorple.android package began in v1.0.65, so move data from PocketLLM Lite v1.0.64 or earlier with a .pllm backup. Play and GitHub builds use different signing channels, so stay on the channel you installed.',
   },
   {
     question: 'Can I use Ollama or another server?',
@@ -768,8 +768,8 @@ export function SecurityPage() {
               <a href="https://github.com/blorpleapp/blorple/blob/main/SECURITY.md">
                 SECURITY.md
               </a>
-              . There is still no Play Store listing and no independent
-              security audit. See the <Link href="/download">download page</Link>{' '}
+              . The Google Play beta is invite-only; there is no public Play listing
+              and no independent security audit. See the <Link href="/download">download page</Link>{' '}
               for update steps, including the backup-first reinstall that
               Android 7 and 8 need.
             </p>

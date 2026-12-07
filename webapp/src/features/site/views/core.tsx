@@ -87,13 +87,13 @@ export function HomePage() {
             <span>Meet Blorple</span>
           </p>
           <h1 className="hero-title">
-            <span className="display-muted">Private AI that lives</span>
-            on your phone.
+            <span className="display-muted">Offline AI chat</span>
+            for Android.
           </h1>
           <p className="hero-lede">
-            Blorple runs open models on your Android phone. No account, no
-            cloud required. Nothing leaves the device unless you choose a
-            server.
+            Blorple is a local-first AI chat app for Android. Run GGUF or LiteRT-LM
+            models on your phone without an account. Download models before
+            going offline, or connect a server you control when you choose.
           </p>
           <div className="hero-actions">
             <DownloadButton />
@@ -736,12 +736,14 @@ export function QuickstartPage() {
         <div className="shell narrow">
           <Prose>
             <p>
-              Since v1.0.60 the APKs on GitHub are signed with a Blorple
-              production key. There is no Play Store listing, so Android will
-              warn you about installing from an unknown source. On Android 9
-              and newer the build installs as a normal update over older ones.
-              On Android 7 and 8 you need to export a backup first, uninstall
-              and restore.
+              GitHub APKs have been signed with the Blorple production key since
+              v1.0.60. An invite-only Google Play beta is also available; request
+              access on the <Link href="/beta">beta page</Link>. There is no public
+              Play listing. Android will warn when you install the GitHub APK
+              directly. The package ID changed to app.blorple.android in v1.0.65,
+              so the first Blorple install sits beside PocketLLM Lite v1.0.64 and
+              earlier. Export a .pllm backup from the old app, install Blorple,
+              then import the backup.
             </p>
 
             <h2>What you need</h2>
@@ -807,14 +809,15 @@ shasum -a 256 app-arm64-v8a-release.apk`}</code>
               need it.
             </p>
             <p>
-              v1.0.60 and newer install as a normal update over older builds on
-              Android 9 and newer, and keep your data. Releases up to v1.0.58
-              were debug-signed, and v1.0.60 carries a signature rotation
-              lineage from that certificate. Android 7 and 8 cannot read the
-              lineage. If Android refuses the update there, export a{' '}
-              <code>.pllm</code> backup (Settings, Chats &amp; Local Data),
-              uninstall the old app, install the new build and restore. To
-              check the signer, run <code>apksigner verify --print-certs</code>{' '}
+              Blorple releases from v1.0.65 onward use the app.blorple.android
+              package and update one another normally. They do not update
+              PocketLLM Lite v1.0.64 or earlier because the application ID
+              changed. Export a <code>.pllm</code> backup in the old app (Settings,
+              Chats &amp; Local Data), install Blorple alongside it, import the
+              backup, and confirm your chats are present before removing the
+              old app. The invite-only Play build is signed by Google Play;
+              stay on the same distribution channel when updating. To check the
+              GitHub APK signer, run <code>apksigner verify --print-certs</code>{' '}
               and compare the SHA-256 with the fingerprint in{' '}
               <a href="https://github.com/blorpleapp/blorple/blob/main/SECURITY.md">
                 SECURITY.md
@@ -980,10 +983,12 @@ export function DownloadPage() {
         <div className="shell">
           <p className="muted-note" style={{ maxWidth: 680 }}>
             GitHub release APKs are signed with the Blorple production key
-            used since v1.0.60. On Android 9+, updates install directly over
-            older builds and keep your data; on Android 7 and 8, export a
-            backup, uninstall, install this build and restore. Verify the SHA-256
-            before installing.
+            used since v1.0.60. The package ID changed to app.blorple.android
+            in v1.0.65: export a .pllm backup from PocketLLM Lite v1.0.64 or
+            earlier, install Blorple as a separate app, then import the backup.
+            Later GitHub releases update the Blorple package normally. The
+            invite-only Google Play beta is signed separately, so keep to one
+            distribution channel. Verify the SHA-256 before installing.
           </p>
 
           <div className="download-primary">

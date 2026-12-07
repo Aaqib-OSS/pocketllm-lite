@@ -1,8 +1,8 @@
-# Blorple
+# Blorple (formerly PocketLLM Lite)
 
-**Private AI that lives on your phone. A local-first AI chat app for Android.**
+**Offline AI chat app for Android. Run GGUF (llama.cpp) and LiteRT-LM models on your phone, or connect Ollama, LM Studio and vLLM — no account, no ads, MIT licensed.**
 
-_Formerly PocketLLM Lite (renamed 2026-12-02). Same app, same MIT code, same developer._
+_Renamed from PocketLLM Lite to Blorple on 2026-12-02. Same app, same MIT code, same developer._
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.41-02569B?logo=flutter)](https://flutter.dev)
 [![Version](https://img.shields.io/badge/version-1.0.66-6750A4)](CHANGELOG.md)
@@ -11,10 +11,13 @@ _Formerly PocketLLM Lite (renamed 2026-12-02). Same app, same MIT code, same dev
 [Download](https://github.com/blorpleapp/blorple/releases/latest) ·
 [Watch the video](https://youtu.be/pXgtUoC0e4Q) ·
 [Website](https://www.blorple.app/) ·
+[Offline AI Guide](https://www.blorple.app/use-cases/offline-ai-chat-android) ·
+[Local LLM RAM Guide](https://www.blorple.app/use-cases/run-local-llm-on-android) ·
+[GGUF Guide](https://www.blorple.app/blog/run-gguf-models-on-android) ·
+[Ollama Client](https://www.blorple.app/use-cases/ollama-android-client) ·
 [Install](#install) ·
 [Tools](#tools) ·
 [Connections](#connections) ·
-[Permissions](#permissions) ·
 [Privacy Policy](https://www.blorple.app/privacy) ·
 [Known limitations](docs/KNOWN_LIMITATIONS.md) ·
 [Contribute](CONTRIBUTING.md)
@@ -23,9 +26,13 @@ _Formerly PocketLLM Lite (renamed 2026-12-02). Same app, same MIT code, same dev
 
 ## What it is
 
-Blorple runs open language models on your Android phone and can also talk to
-servers you control. Chats, documents and memories stay in the app sandbox.
-There is no account, no ads and no analytics SDK, and a regression test in
+Blorple is a private, local-first offline AI chat app and local LLM runner for
+Android (`arm64-v8a`, `x86_64`, and remote-only `armeabi-v7a`). Run quantized
+`.gguf` models on-device with `llama.cpp` or `.litertlm` bundles with LiteRT-LM,
+chat with local PDFs, translate 59 languages offline, or connect to Ollama,
+LM Studio, vLLM, and OpenAI-compatible servers you control. Chats, documents
+and memories stay in the app sandbox. There is no account, no subscription,
+no ads and no analytics SDK, and a regression test in
 [`test/regressions`](test/regressions) fails the build if one appears.
 
 ## Models and runtimes

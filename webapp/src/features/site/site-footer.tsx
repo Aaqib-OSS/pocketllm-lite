@@ -30,9 +30,9 @@ export function SiteFooter() {
               <span>Blorple</span>
             </Link>
             <p>
-              Offline AI chat for Android. Open models run on your phone, and
-              your chats, documents and memories stay under your control. Open
-              source, MIT licensed.
+              Offline AI chat for Android (formerly PocketLLM Lite). Open models
+              run on your phone, and your chats, documents and memories stay
+              under your control. Open source, MIT licensed.
             </p>
             <div className="footer-social">
               <a

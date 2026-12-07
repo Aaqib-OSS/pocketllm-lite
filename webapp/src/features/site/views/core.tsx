@@ -259,46 +259,46 @@ export function HomePage() {
                 before switching.
               </>
             }
-            body="Comparisons, speed measurements, security and practical guides."
+            body="Comparisons, speed measurements, RAM guides, privacy and Ollama setups."
             action={{ label: 'Read the blog', href: '/blog' }}
           />
           <RelatedGrid
             items={[
               {
+                label: 'Offline AI',
+                title: 'Offline AI chat for Android',
+                body: 'What works with Wi-Fi and mobile data off, and how to set it up in five steps.',
+                href: '/use-cases/offline-ai-chat-android',
+              },
+              {
+                label: 'Guide',
+                title: 'Run a local LLM on Android',
+                body: 'Model picks by RAM tier (2 GB to 12 GB+), llama.cpp setup and real Pixel 10 speeds.',
+                href: '/use-cases/run-local-llm-on-android',
+              },
+              {
+                label: 'Privacy',
+                title: 'Private AI chat with no account',
+                body: 'No login, no subscription, CI-blocked analytics SDKs and verifiable Strict Offline mode.',
+                href: '/use-cases/private-ai-chat-no-account',
+              },
+              {
                 label: 'Compare',
-                title: 'Blorple vs PocketPal, MLC and more',
-                body: 'Five honest comparisons, including what the other app does better.',
+                title: 'Local ChatGPT alternative & comparisons',
+                body: 'Ten honest comparisons including ChatGPT, PocketPal, Layla, Edge Gallery and Ollama.',
                 href: '/compare',
               },
               {
                 label: 'Use case',
-                title: 'Offline AI for travel',
-                body: 'A phone that still answers on a plane, a train or a foreign SIM.',
-                href: '/use-cases/offline-ai-for-travel',
-              },
-              {
-                label: 'Use case',
-                title: 'Private AI for journalists',
-                body: 'What stays on the device, what does not, and where the boundary ends.',
-                href: '/use-cases/private-ai-for-journalists',
-              },
-              {
-                label: 'Use case',
-                title: 'Ollama on Android',
-                body: 'Use Blorple as the client for Ollama on your laptop, server or phone.',
+                title: 'Ollama Android client',
+                body: 'Connect Blorple to Ollama, LM Studio or vLLM on your laptop, homelab or phone.',
                 href: '/use-cases/ollama-android-client',
               },
               {
                 label: 'Benchmarks',
-                title: 'The only phone we have measured',
-                body: 'Pixel 10 tokens per second for five small models, with the caveats.',
+                title: 'Measured speed on a Pixel 10',
+                body: 'Tokens per second and TTFT for five GGUF models, with the caveats.',
                 href: '/benchmarks',
-              },
-              {
-                label: 'Security',
-                title: 'The network boundary, explained',
-                body: 'Strict Offline, loopback, the local API server and what it cannot do.',
-                href: '/security',
               },
             ]}
           />
@@ -368,14 +368,14 @@ export function FeaturesPage() {
             headers={['Layer', 'What Blorple does']}
             rows={[
               {
-                label: 'On-device runtime',
+                label: 'On-device runtimes',
                 value:
-                  'llama.cpp through the llamadart package. CPU by default; the Android Vulkan backend is experimental and off.',
+                  'llama.cpp through llamadart (CPU by default; Android Vulkan backend is experimental and off) alongside LiteRT-LM (.litertlm) and legacy Cactus bundles.',
               },
               {
-                label: 'Model format',
+                label: 'Model formats',
                 value:
-                  'GGUF, including any file you import. Legacy Cactus bundles still load through the Cactus runtime.',
+                  'GGUF (including any local .gguf file you import), LiteRT-LM (.litertlm), and legacy Cactus bundles.',
               },
               {
                 label: 'Starter models',
@@ -385,7 +385,7 @@ export function FeaturesPage() {
               {
                 label: 'Context',
                 value:
-                  '4,096 tokens for on-device llama.cpp, with replies up to 1,536 tokens. Legacy Cactus bundles use 2,048.',
+                  '4,096 tokens for on-device llama.cpp, with replies up to 1,536 tokens, rolling summaries above 75%, and automatic 2,048-token low-RAM fallback.',
               },
               {
                 label: 'Remote models',
@@ -393,9 +393,14 @@ export function FeaturesPage() {
                   'Ollama, LM Studio, vLLM or any OpenAI-compatible /v1 endpoint you configure.',
               },
               {
+                label: 'Code mode',
+                value:
+                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token, multi-terminal switcher, background tasks and 5 permission modes.',
+              },
+              {
                 label: 'Local API',
                 value:
-                  'An authenticated OpenAI-compatible server: /v1/models, /v1/chat/completions with SSE, and /v1/embeddings. Bound to loopback by default.',
+                  'An authenticated OpenAI-compatible server: /v1/models, /v1/chat/completions with SSE, /v1/embeddings, and a browser chat UI at /ui. Bound to loopback by default.',
               },
               {
                 label: 'Documents',

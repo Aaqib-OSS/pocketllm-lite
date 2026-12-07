@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/providers.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/ascii_art_engine/ascii_art_engine.dart';
 
@@ -687,8 +688,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
     final palette = AsciiEnginePalette.of(brightness);
-    final overlayStyle =
-        isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+    final overlayStyle = AppTheme.systemUiOverlayStyle(brightness);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,

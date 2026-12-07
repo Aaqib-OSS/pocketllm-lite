@@ -8,10 +8,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.StatFs
+import androidx.activity.enableEdgeToEdge
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -23,7 +24,7 @@ import androidx.work.workDataOf
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.TimeUnit
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private val storageChannel = "pocketllm_lite/storage"
     private val deviceChannel = "pocketllm_lite/device"
     private val ocrChannel = "pocketllm_lite/ocr"
@@ -52,6 +53,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         if (BuildConfig.ENFORCE_SIGNATURE && !SignatureGuard.isTrusted(this)) {
             SignatureGuard.block(this)
         }

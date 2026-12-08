@@ -1,0 +1,65 @@
+{
+  "description": "Redacted pi --mode rpc JSONL transcript fixture for unit testing PiEngine",
+  "stateData": {
+    "sessionFile": "/home/user/.pi/sessions/demo.jsonl",
+    "model": { "id": "claude-sonnet-4-5", "provider": "anthropic" },
+    "thinkingLevel": "medium"
+  },
+  "availableModels": [
+    {
+      "id": "claude-sonnet-4-5",
+      "name": "Claude Sonnet 4.5",
+      "provider": "anthropic",
+      "contextWindow": 200000
+    },
+    {
+      "id": "gpt-5.2",
+      "name": "GPT-5.2",
+      "provider": "openai",
+      "contextWindow": 256000
+    }
+  ],
+  "thinkingLevels": ["off", "low", "medium", "high"],
+  "turnEvents": [
+    {
+      "type": "extension_ui_request",
+      "id": "ui_req_1",
+      "method": "confirm",
+      "title": "Allow bash command?",
+      "message": "Run `git status` in workspace?"
+    },
+    {
+      "type": "tool_execution_start",
+      "toolCallId": "pi_tc_1",
+      "toolName": "bash",
+      "args": { "command": "git status" }
+    },
+    {
+      "type": "tool_execution_end",
+      "toolCallId": "pi_tc_1",
+      "toolName": "bash",
+      "isError": false,
+      "result": { "content": [{ "type": "text", "text": "On branch main" }] }
+    },
+    {
+      "type": "message_update",
+      "assistantMessageEvent": {
+        "type": "thinking_delta",
+        "delta": "Inspecting repo status."
+      }
+    },
+    {
+      "type": "message_update",
+      "assistantMessageEvent": {
+        "type": "text_delta",
+        "delta": "Working tree clean\u2028ready."
+      }
+    },
+    {
+      "type": "agent_end"
+    },
+    {
+      "type": "agent_settled"
+    }
+  ]
+}

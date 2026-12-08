@@ -892,6 +892,7 @@ class _SessionListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final meta = <String>[
+      if (session.isCloudAgent) '${session.engine.displayName} (Cloud)',
       if (session.status == 'running') 'Running',
       if (session.status == 'stopped') 'Stopped',
       if (device != null) device!.name else 'No device',

@@ -22,7 +22,7 @@ export const SUPPORT_EMAIL = 'prashantc592114@gmail.com';
 /** Facts about the shipped Android app. Keep these in sync with pubspec.yaml. */
 export const APP_VERSION = '1.0.66';
 export const APP_RELEASED_AT = '2026-12-02';
-export const CONTENT_UPDATED = '2026-12-06';
+export const CONTENT_UPDATED = '2026-12-08';
 export const ANDROID_MIN = 'Android 7.0 (API 24)';
 export const PACKAGE_ID = 'app.blorple.android';
 
@@ -30,6 +30,7 @@ export const DOWNLOAD_PATH = '/download';
 
 export const NAV_LINKS: { label: string; href: string }[] = [
   { label: 'Code', href: '/code' },
+  { label: 'Agents', href: '/agents' },
   { label: 'Features', href: '/features' },
   { label: 'Docs', href: '/docs' },
   { label: 'Compare', href: '/compare' },
@@ -38,6 +39,7 @@ export const NAV_LINKS: { label: string; href: string }[] = [
 
 export const FOOTER_PRODUCT = [
   { label: 'Code', href: '/code' },
+  { label: 'Agents', href: '/agents' },
   { label: 'Features', href: '/features' },
   { label: 'Download', href: DOWNLOAD_PATH },
   { label: 'Changelog', href: '/changelog' },

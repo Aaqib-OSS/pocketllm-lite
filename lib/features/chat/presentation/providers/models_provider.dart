@@ -3,6 +3,9 @@ import '../../../../core/providers.dart';
 import '../../../../providers/model_manager_provider.dart';
 import '../../../../models/local_model.dart';
 import '../../domain/models/ollama_model.dart';
+import '../../../../services/chatgpt_auth_service.dart';
+import '../../../../services/chatgpt_responses_inference_service.dart';
+import '../../../../services/network_policy_service.dart';
 import '../../../../services/openai_compatible_inference_service.dart';
 import '../../../../services/ollama_service.dart';
 import '../../../../services/remote_provider_registry.dart';
@@ -20,6 +23,17 @@ class UnifiedModel {
   final int size;
   final String backend;
   final bool supportsVision;
+  final String providerId;
+  final String providerLabel;
+
+  /// `'local'` | `'remote'` | `'chatgpt_plan'` | `'agent'`
+  final String engine;
+  final bool leavesDevice;
+  final List<String> reasoningLevels;
+  final String? defaultReasoning;
+
+  /// `'ready'` | `'sign_in'` | `'not_installed'` | `'bridge_offline'`
+  final String availabilityState;
 
   UnifiedModel({
     required this.id,
@@ -28,8 +42,33 @@ class UnifiedModel {
     required this.size,
     required this.backend,
     this.supportsVision = false,
-  });
+    String? providerId,
+    String? providerLabel,
+    String? engine,
+    bool? leavesDevice,
+    this.reasoningLevels = const [],
+    this.defaultReasoning,
+    this.availabilityState = 'ready',
+  })  : providerId = providerId ?? (isLocal ? 'local' : backend),
+        providerLabel = providerLabel ??
+            (isLocal
+                ? 'On this device'
+                : (backend == 'ollama' ? 'Ollama' : 'Connected server')),
+        engine = engine ?? (isLocal ? 'local' : 'remote'),
+        leavesDevice = leavesDevice ?? !isLocal;
+
+  bool get isChatGptPlan =>
+      engine == 'chatgpt_plan' ||
+      ChatGptResponsesInferenceService.isChatGptPlanModel(id);
 }
+
+final chatGptAccountProvider = FutureProvider<ChatGptAccountState>((ref) async {
+  try {
+    return await ref.watch(chatGptAuthServiceProvider).getAccountState();
+  } catch (_) {
+    return const ChatGptAccountState();
+  }
+});
 
 enum OllamaConnectionPhase { connected, disconnected }
 
@@ -102,6 +141,10 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
         isLocal: true,
         size: m.fileSizeInBytes,
         backend: 'local',
+        providerId: 'local',
+        providerLabel: 'On this device',
+        engine: 'local',
+        leavesDevice: false,
         supportsVision: m.manifest?.supportsVision == true,
       ));
     }
@@ -110,6 +153,7 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
   final discoveryTimeout = ref.watch(modelDiscoveryTimeoutProvider);
   final ollama = ref.watch(ollamaServiceProvider);
   final registry = ref.watch(remoteProviderRegistryProvider);
+  final strictOffline = NetworkPolicyService().isStrictOfflineMode;
   List<RemoteProviderConfig> remoteConfigs;
   try {
     remoteConfigs = await registry.load().timeout(discoveryTimeout);
@@ -123,6 +167,11 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
     _discoverOllamaModels(ollama, discoveryTimeout),
     for (final config in remoteConfigs)
       _discoverRemoteModels(config, discoveryTimeout),
+    if (!strictOffline)
+      _discoverChatGptPlanModels(
+        ref.watch(inferenceServiceFactoryProvider).chatGptPlan(),
+        discoveryTimeout,
+      ),
   ];
   for (final discovered in await Future.wait(discoveries)) {
     for (final model in discovered) {
@@ -147,6 +196,8 @@ Future<List<UnifiedModel>> _discoverOllamaModels(
     if (!connected) return const [];
     final List<OllamaModel> ollamaModels =
         await ollama.listModels().timeout(timeout);
+    final uri = Uri.tryParse(ollama.baseUrl);
+    final isLoopback = uri != null && NetworkPolicyService().isLoopback(uri);
     return [
       for (final model in ollamaModels)
         UnifiedModel(
@@ -155,6 +206,10 @@ Future<List<UnifiedModel>> _discoverOllamaModels(
           isLocal: false,
           size: model.size,
           backend: 'ollama',
+          providerId: 'ollama',
+          providerLabel: isLoopback ? 'Ollama (this device)' : 'Ollama server',
+          engine: 'remote',
+          leavesDevice: !isLoopback,
           // The Ollama tags response does not declare input capabilities.
           // Keep image input unavailable until the runtime confirms it.
           supportsVision: false,
@@ -173,6 +228,8 @@ Future<List<UnifiedModel>> _discoverRemoteModels(
     final remoteModels = await OpenAiCompatibleInferenceService(config)
         .listModels()
         .timeout(timeout);
+    final uri = Uri.tryParse(config.baseUrl);
+    final isLoopback = uri != null && NetworkPolicyService().isLoopback(uri);
     return [
       for (final model in remoteModels)
         if (model.id.endsWith(Uri.encodeComponent(config.modelId)))
@@ -182,11 +239,43 @@ Future<List<UnifiedModel>> _discoverRemoteModels(
             isLocal: false,
             size: 0,
             backend: 'remote',
+            providerId: 'remote:${config.id}',
+            providerLabel: config.name,
+            engine: 'remote',
+            leavesDevice: !isLoopback,
             supportsVision: config.supportsVision,
           ),
     ];
   } catch (_) {
     // Unreachable or policy-blocked providers are not selectable.
+    return const [];
+  }
+}
+
+Future<List<UnifiedModel>> _discoverChatGptPlanModels(
+  ChatGptResponsesInferenceService? service,
+  Duration timeout,
+) async {
+  if (service == null) return const [];
+  try {
+    if (!await service.isAvailable()) return const [];
+    final models = await service.listModels().timeout(timeout);
+    return [
+      for (final m in models)
+        UnifiedModel(
+          id: m.id,
+          name: m.name,
+          isLocal: false,
+          size: 0,
+          backend: 'chatgpt_plan',
+          providerId: 'chatgpt_plan',
+          providerLabel: 'ChatGPT Plan',
+          engine: 'chatgpt_plan',
+          leavesDevice: true,
+          supportsVision: m.supportsVision,
+        ),
+    ];
+  } catch (_) {
     return const [];
   }
 }

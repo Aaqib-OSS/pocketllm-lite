@@ -28,8 +28,11 @@ class BridgeHealth {
   final String workspaceRoot;
   final bool wakeLockActive;
   final bool allowBroad;
+  final bool agentRelay;
+  final List<String> capabilities;
   final int activeSessions;
   final int activeJobs;
+  final int activeAgents;
   final int latencyMs;
 
   const BridgeHealth({
@@ -42,8 +45,11 @@ class BridgeHealth {
     required this.workspaceRoot,
     required this.wakeLockActive,
     required this.allowBroad,
+    this.agentRelay = false,
+    this.capabilities = const [],
     required this.activeSessions,
     required this.activeJobs,
+    this.activeAgents = 0,
     required this.latencyMs,
   });
 }
@@ -153,6 +159,10 @@ class LocalBridgeClient {
         .timeout(timeout);
     sw.stop();
     final map = _decodeJson(resp);
+    final caps = (map['capabilities'] as List?)
+            ?.whereType<String>()
+            .toList(growable: false) ??
+        const <String>[];
     return BridgeHealth(
       ok: map['ok'] == true,
       version: map['version'] as String? ?? '1.0.0',
@@ -163,8 +173,11 @@ class LocalBridgeClient {
       workspaceRoot: map['workspaceRoot'] as String? ?? '',
       wakeLockActive: map['wakeLockActive'] == true,
       allowBroad: map['allowBroad'] == true,
+      agentRelay: map['agentRelay'] == true || caps.contains('agents'),
+      capabilities: caps,
       activeSessions: (map['activeSessions'] as num?)?.toInt() ?? 0,
       activeJobs: (map['activeJobs'] as num?)?.toInt() ?? 0,
+      activeAgents: (map['activeAgents'] as num?)?.toInt() ?? 0,
       latencyMs: sw.elapsedMilliseconds,
     );
   }
@@ -432,6 +445,127 @@ class LocalBridgeClient {
         )
         .timeout(const Duration(seconds: 15));
     return BridgeArtifact.fromJson(_decodeJson(resp));
+  }
+
+  /// Lists allow-listed cloud coding agents detected by the bridge.
+  /// Throws [BridgeException] with status 404 when talking to an older bridge
+  /// that predates v1.1.0 agent relay support.
+  Future<List<BridgeAgentDescriptor>> listAgents({
+    required BridgeDevice device,
+    required String token,
+  }) async {
+    final resp = await _client
+        .get(
+          _uri(device.host, device.port, '/v1/agents'),
+          headers: _headers(token),
+        )
+        .timeout(const Duration(seconds: 8));
+    final map = _decodeJson(resp);
+    final raw = map['agents'] as List? ?? const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          BridgeAgentDescriptor.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  Future<Map<String, dynamic>> startAgentSession({
+    required BridgeDevice device,
+    required String token,
+    required String agentId,
+    String? sessionId,
+    String? cwd,
+    CodePermissionMode permissionMode = CodePermissionMode.manual,
+    bool egressFilter = false,
+  }) async {
+    // Cloud agents never permit bypassAll.
+    final safeMode = permissionMode == CodePermissionMode.bypassAll
+        ? CodePermissionMode.manual
+        : permissionMode;
+    final resp = await _client
+        .post(
+          _uri(device.host, device.port, '/v1/agents/$agentId/sessions'),
+          headers: _headers(token, jsonBody: true),
+          body: jsonEncode({
+            if (sessionId != null && sessionId.isNotEmpty)
+              'sessionId': sessionId,
+            if (cwd != null && cwd.isNotEmpty) 'cwd': cwd,
+            'permissionMode': safeMode.name,
+            'egressFilter': egressFilter,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decodeJson(resp);
+  }
+
+  Future<Map<String, dynamic>> getAgentSession({
+    required BridgeDevice device,
+    required String token,
+    required String agentSessionId,
+  }) async {
+    final resp = await _client
+        .get(
+          _uri(device.host, device.port, '/v1/agents/sessions/$agentSessionId'),
+          headers: _headers(token),
+        )
+        .timeout(const Duration(seconds: 6));
+    return _decodeJson(resp);
+  }
+
+  Future<void> setAgentPermissionMode({
+    required BridgeDevice device,
+    required String token,
+    required String agentSessionId,
+    required CodePermissionMode permissionMode,
+  }) async {
+    final safeMode = permissionMode == CodePermissionMode.bypassAll
+        ? CodePermissionMode.manual
+        : permissionMode;
+    final resp = await _client
+        .post(
+          _uri(
+            device.host,
+            device.port,
+            '/v1/agents/sessions/$agentSessionId/mode',
+          ),
+          headers: _headers(token, jsonBody: true),
+          body: jsonEncode({'permissionMode': safeMode.name}),
+        )
+        .timeout(const Duration(seconds: 6));
+    _decodeJson(resp);
+  }
+
+  Future<void> deleteAgentSession({
+    required BridgeDevice device,
+    required String token,
+    required String agentSessionId,
+  }) async {
+    final resp = await _client
+        .delete(
+          _uri(device.host, device.port, '/v1/agents/sessions/$agentSessionId'),
+          headers: _headers(token),
+        )
+        .timeout(const Duration(seconds: 6));
+    _decodeJson(resp);
+  }
+
+  Future<WebSocket> connectAgentWebSocket({
+    required BridgeDevice device,
+    required String token,
+    required String agentSessionId,
+    int afterSeq = 0,
+  }) async {
+    final wsUri = Uri(
+      scheme: 'ws',
+      host: normalizeHost(device.host),
+      port: device.port,
+      path: '/v1/agents/sessions/$agentSessionId/ws',
+      queryParameters: afterSeq > 0 ? {'after': '$afterSeq'} : null,
+    );
+    return WebSocket.connect(
+      wsUri.toString(),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 8));
   }
 
   void close() => _client.close();

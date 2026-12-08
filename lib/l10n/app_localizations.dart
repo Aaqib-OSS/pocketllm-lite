@@ -1391,6 +1391,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skill Instructions'**
   String get skillInstructions;
+
+  /// No description provided for @cloudAgentEngineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding engine'**
+  String get cloudAgentEngineTitle;
+
+  /// No description provided for @cloudAgentLeavesPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves this phone'**
+  String get cloudAgentLeavesPhone;
+
+  /// No description provided for @cloudAgentLocalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local (On-device)'**
+  String get cloudAgentLocalTitle;
+
+  /// No description provided for @cloudAgentBridgeUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the bridge to v1.1.0+'**
+  String get cloudAgentBridgeUpdateTitle;
+
+  /// No description provided for @cloudAgentEgressFilterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Best-effort egress filter'**
+  String get cloudAgentEgressFilterTitle;
+
+  /// No description provided for @cloudAgentConsentConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand'**
+  String get cloudAgentConsentConfirm;
+
+  /// No description provided for @cloudAgentKeepLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep local only'**
+  String get cloudAgentKeepLocal;
+
+  /// No description provided for @chatGptContinueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with ChatGPT'**
+  String get chatGptContinueButton;
+
+  /// No description provided for @chatGptUsingPlanBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Using ChatGPT plan'**
+  String get chatGptUsingPlanBadge;
+
+  /// No description provided for @chatGptManageUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage usage'**
+  String get chatGptManageUsage;
+
+  /// No description provided for @chatGptSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get chatGptSignOut;
 }
 
 class _AppLocalizationsDelegate

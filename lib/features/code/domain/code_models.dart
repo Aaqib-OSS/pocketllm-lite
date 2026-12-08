@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../chat/domain/models/chat_message.dart';
+import 'agent_models.dart';
+
+export 'agent_models.dart';
 
 enum ShellBackendType {
   termux,
@@ -83,6 +86,8 @@ class BridgeDevice {
   final String host;
   final int port;
   final bool isConnected;
+  final String? bridgeVersion;
+  final bool supportsAgentRelay;
   final String? os;
   final String? arch;
   final String? workspaceRoot;
@@ -100,6 +105,8 @@ class BridgeDevice {
     this.host = '127.0.0.1',
     this.port = 8765,
     this.isConnected = false,
+    this.bridgeVersion,
+    this.supportsAgentRelay = false,
     this.os,
     this.arch,
     this.workspaceRoot,
@@ -115,12 +122,23 @@ class BridgeDevice {
 
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
+  /// True when the connected bridge predates v1.1.0 agent relay support.
+  bool get needsBridgeUpdate => isConnected && !supportsAgentRelay;
+
+  /// True when running on a 32-bit ARM host where 64-bit-only CLIs cannot run.
+  bool get is32BitArm {
+    final a = (arch ?? '').toLowerCase();
+    return a == 'arm' || a == 'armv7l' || a == 'armeabi-v7a' || a == '386';
+  }
+
   BridgeDevice copyWith({
     String? name,
     ShellBackendType? backend,
     String? host,
     int? port,
     bool? isConnected,
+    String? bridgeVersion,
+    bool? supportsAgentRelay,
     String? os,
     String? arch,
     String? workspaceRoot,
@@ -139,6 +157,8 @@ class BridgeDevice {
       host: host ?? this.host,
       port: port ?? this.port,
       isConnected: isConnected ?? this.isConnected,
+      bridgeVersion: bridgeVersion ?? this.bridgeVersion,
+      supportsAgentRelay: supportsAgentRelay ?? this.supportsAgentRelay,
       os: os ?? this.os,
       arch: arch ?? this.arch,
       workspaceRoot: workspaceRoot ?? this.workspaceRoot,
@@ -157,6 +177,8 @@ class BridgeDevice {
         'backend': backend.wireValue,
         'host': host,
         'port': port,
+        if (bridgeVersion != null) 'bridgeVersion': bridgeVersion,
+        'supportsAgentRelay': supportsAgentRelay,
         if (os != null) 'os': os,
         if (arch != null) 'arch': arch,
         if (workspaceRoot != null) 'workspaceRoot': workspaceRoot,
@@ -176,6 +198,8 @@ class BridgeDevice {
       backend: ShellBackendType.fromWire(json['backend'] as String?),
       host: safeHost.isEmpty ? '127.0.0.1' : safeHost,
       port: (json['port'] as num?)?.toInt() ?? 8765,
+      bridgeVersion: json['bridgeVersion'] as String?,
+      supportsAgentRelay: json['supportsAgentRelay'] == true,
       os: json['os'] as String?,
       arch: json['arch'] as String?,
       workspaceRoot: json['workspaceRoot'] as String?,
@@ -369,8 +393,12 @@ class CodeSession {
   final String title;
   final String? deviceId;
   final String terminalSessionId;
+  final CodeEngineKind engine;
+  final String? agentSessionId;
   final String model;
+  final String? reasoningLevel;
   final CodePermissionMode permissionMode;
+  final bool egressFilterEnabled;
   final List<ChatMessage> messages;
   final List<BridgeArtifact> artifacts;
   final DateTime createdAt;
@@ -382,8 +410,12 @@ class CodeSession {
     required this.title,
     this.deviceId,
     required this.terminalSessionId,
+    this.engine = CodeEngineKind.local,
+    this.agentSessionId,
     required this.model,
+    this.reasoningLevel,
     this.permissionMode = CodePermissionMode.manual,
+    this.egressFilterEnabled = false,
     this.messages = const [],
     this.artifacts = const [],
     required this.createdAt,
@@ -391,24 +423,45 @@ class CodeSession {
     this.status = 'idle',
   });
 
+  bool get isCloudAgent => engine.isCloudAgent;
+
   CodeSession copyWith({
     String? title,
     String? deviceId,
     String? terminalSessionId,
+    CodeEngineKind? engine,
+    String? agentSessionId,
+    bool clearAgentSessionId = false,
     String? model,
+    String? reasoningLevel,
+    bool clearReasoningLevel = false,
     CodePermissionMode? permissionMode,
+    bool? egressFilterEnabled,
     List<ChatMessage>? messages,
     List<BridgeArtifact>? artifacts,
     DateTime? updatedAt,
     String? status,
   }) {
+    final nextEngine = engine ?? this.engine;
+    final rawMode = permissionMode ?? this.permissionMode;
+    // Cloud agents never permit Bypass all.
+    final safeMode =
+        nextEngine.isCloudAgent && rawMode == CodePermissionMode.bypassAll
+            ? CodePermissionMode.manual
+            : rawMode;
     return CodeSession(
       id: id,
       title: title ?? this.title,
       deviceId: deviceId ?? this.deviceId,
       terminalSessionId: terminalSessionId ?? this.terminalSessionId,
+      engine: nextEngine,
+      agentSessionId:
+          clearAgentSessionId ? null : (agentSessionId ?? this.agentSessionId),
       model: model ?? this.model,
-      permissionMode: permissionMode ?? this.permissionMode,
+      reasoningLevel:
+          clearReasoningLevel ? null : (reasoningLevel ?? this.reasoningLevel),
+      permissionMode: safeMode,
+      egressFilterEnabled: egressFilterEnabled ?? this.egressFilterEnabled,
       messages: messages ?? this.messages,
       artifacts: artifacts ?? this.artifacts,
       createdAt: createdAt,
@@ -422,8 +475,12 @@ class CodeSession {
         'title': title,
         if (deviceId != null) 'deviceId': deviceId,
         'terminalSessionId': terminalSessionId,
+        'engine': engine.wireId,
+        if (agentSessionId != null) 'agentSessionId': agentSessionId,
         'model': model,
+        if (reasoningLevel != null) 'reasoningLevel': reasoningLevel,
         'permissionMode': permissionMode.name,
+        if (egressFilterEnabled) 'egressFilterEnabled': true,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'status': status,
@@ -470,15 +527,23 @@ class CodeSession {
       for (final raw in rawArts)
         if (raw is Map) BridgeArtifact.fromJson(Map<String, dynamic>.from(raw)),
     ];
+    final engine = CodeEngineKind.fromWire(json['engine'] as String?);
+    var mode = CodePermissionMode.fromName(json['permissionMode'] as String?);
+    if (engine.isCloudAgent && mode == CodePermissionMode.bypassAll) {
+      mode = CodePermissionMode.manual;
+    }
     return CodeSession(
       id: json['id'] as String,
       title: json['title'] as String? ?? 'New session',
       deviceId: json['deviceId'] as String?,
       terminalSessionId:
           json['terminalSessionId'] as String? ?? 'agent_${json['id']}',
+      engine: engine,
+      agentSessionId: json['agentSessionId'] as String?,
       model: json['model'] as String? ?? '',
-      permissionMode:
-          CodePermissionMode.fromName(json['permissionMode'] as String?),
+      reasoningLevel: json['reasoningLevel'] as String?,
+      permissionMode: mode,
+      egressFilterEnabled: json['egressFilterEnabled'] == true,
       messages: msgs,
       artifacts: arts,
       createdAt: json['createdAt'] is String

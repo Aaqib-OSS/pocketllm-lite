@@ -28,6 +28,8 @@ import '../../../chat/presentation/widgets/model_picker_chip.dart';
 import '../../../chat/presentation/widgets/model_setup_sheet.dart';
 import '../../domain/code_models.dart';
 import '../../providers/code_providers.dart';
+import '../widgets/agent_consent_sheet.dart';
+import '../widgets/agent_picker_sheet.dart';
 import '../widgets/background_tasks_sheet.dart';
 import '../widgets/device_setup_sheet.dart';
 import '../widgets/multi_terminal_sheet.dart';
@@ -37,8 +39,9 @@ import '../widgets/permission_mode_sheet.dart';
 ///
 /// Preserves Blorple's existing top app bar (`ModelPickerChip` + `ActivePersonaOrb`)
 /// and `LiquidGlassComposerShell`, adding the connected device picker pill,
-/// multi-terminal switcher, 5-mode permission selector (in toolbar & `+` sheet),
-/// background tasks monitor, inline approval cards, and artifact preview/export.
+/// cloud coding engine picker pill, multi-terminal switcher, permission mode
+/// selector (hiding Bypass all for cloud agents), background tasks monitor,
+/// inline approval cards with diffs, and artifact preview/export.
 class CodeSessionScreen extends ConsumerStatefulWidget {
   const CodeSessionScreen({super.key, required this.sessionId});
 
@@ -48,7 +51,8 @@ class CodeSessionScreen extends ConsumerStatefulWidget {
   ConsumerState<CodeSessionScreen> createState() => _CodeSessionScreenState();
 }
 
-class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
+class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
+    with WidgetsBindingObserver {
   final TextEditingController _inputCtrl = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollCtrl = ScrollController();
@@ -62,13 +66,25 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(() {
       ref.read(codeSessionsProvider.notifier).openSession(widget.sessionId);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref
+          .read(codeSessionsProvider.notifier)
+          .reconnectActiveAgent(widget.sessionId);
+      ref.read(codeDevicesProvider.notifier).refreshAll();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _inputCtrl.dispose();
     _focusNode.dispose();
     _scrollCtrl.dispose();
@@ -112,9 +128,24 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
 
   void _scrollToBottom() => _follow(force: true);
 
+  Future<bool> _ensureCloudConsent(CodeEngineKind engine) async {
+    if (!engine.isCloud) return true;
+    final consents = ref.read(cloudAgentConsentsProvider.notifier);
+    if (consents.hasConsent(engine)) return true;
+    final approved = await showAgentConsentSheet(context, engine: engine);
+    if (approved) {
+      await consents.setConsent(engine, true);
+    }
+    return approved;
+  }
+
   Future<void> _send(CodeSession session) async {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty) return;
+    if (session.isCloudAgent) {
+      final consented = await _ensureCloudConsent(session.engine);
+      if (!consented || !mounted) return;
+    }
     HapticFeedback.lightImpact();
     final editing = _editingMessage;
     final imgs = [for (final bytes in _attachedImages) base64Encode(bytes)];
@@ -144,11 +175,52 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
     final next = await showPermissionModeSheet(
       context,
       currentMode: session.permissionMode,
+      isCloudAgent: session.isCloudAgent,
     );
     if (next != null && mounted) {
       await ref
           .read(codeSessionsProvider.notifier)
           .setPermissionMode(session.id, next);
+    }
+  }
+
+  Future<void> _pickEngine(
+    CodeSession session,
+    BridgeDevice? device,
+    List<String> blockedEgressHosts,
+  ) async {
+    HapticFeedback.selectionClick();
+    final result = await showAgentPickerSheet(
+      context,
+      ref,
+      currentEngine: session.engine,
+      device: device,
+      sessionHasMessages: session.messages.isNotEmpty,
+      egressFilterEnabled: session.egressFilterEnabled,
+      blockedEgressHosts: blockedEgressHosts,
+      onToggleEgressFilter: (enabled) {
+        ref
+            .read(codeSessionsProvider.notifier)
+            .setSessionEgressFilter(session.id, enabled);
+      },
+    );
+    if (result == null || !mounted) return;
+    if (result.engine.isCloud) {
+      final consented = await _ensureCloudConsent(result.engine);
+      if (!consented || !mounted) return;
+    }
+    if (result.startNewSession) {
+      final created = ref.read(codeSessionsProvider.notifier).createNewSession(
+            deviceId: device?.id,
+            engine: result.engine,
+          );
+      if (mounted) {
+        context.pushReplacement('/code/session/${created.id}');
+      }
+    } else {
+      await ref
+          .read(codeSessionsProvider.notifier)
+          .setSessionEngine(session.id, result.engine);
     }
   }
 
@@ -439,67 +511,166 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
             const ActivePersonaOrb(size: 26),
             const SizedBox(width: 8),
             Expanded(
-              child: modelsAsync.when(
-                data: (models) {
-                  if (models.isEmpty) {
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        showModelSetupSheet(context);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                'Set up a model',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+              child: session.isCloudAgent
+                  ? Builder(
+                      builder: (context) {
+                        final cached = ref.watch(cachedAgentModelsProvider)[
+                                session.engine.wireId] ??
+                            const <AgentModelOption>[];
+                        final agentModels =
+                            sessionsState.activeAgentModels.isNotEmpty
+                                ? sessionsState.activeAgentModels
+                                : cached;
+                        if (agentModels.isEmpty) {
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _pickEngine(
+                              session,
+                              device,
+                              sessionsState.blockedEgressHosts,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    session.messages.isNotEmpty
+                                        ? session.title
+                                        : session.engine.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    session.model.isNotEmpty
+                                        ? session.model
+                                        : '${session.engine.displayName} · Cloud',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.expand_more_rounded,
-                              size: 16,
-                              color: colors.onSurfaceVariant,
+                          );
+                        }
+                        final unified = [
+                          for (final m in agentModels)
+                            UnifiedModel(
+                              id: m.id,
+                              name: m.name,
+                              isLocal: false,
+                              size: 0,
+                              backend: session.engine.wireId,
+                              supportsVision: m.supportsVision,
+                              providerId: m.providerId,
+                              providerLabel: m.providerLabel,
+                              engine: 'agent',
+                              leavesDevice: true,
+                              reasoningLevels: m.reasoningLevels.isNotEmpty
+                                  ? m.reasoningLevels
+                                  : sessionsState.activeReasoningLevels,
+                              defaultReasoning: m.defaultReasoning,
                             ),
-                          ],
+                        ];
+                        return ModelPickerChip(
+                          title: session.messages.isNotEmpty
+                              ? session.title
+                              : session.engine.displayName,
+                          models: unified,
+                          selectedId: selectedModel.isNotEmpty
+                              ? selectedModel
+                              : unified.first.id,
+                          activeLoadedId: null,
+                          selectedReasoningLevel: session.reasoningLevel,
+                          onReasoningLevelSelected: (level) {
+                            ref
+                                .read(codeSessionsProvider.notifier)
+                                .setSessionReasoningLevel(session.id, level);
+                          },
+                          onGetModels: () => _pickEngine(
+                            session,
+                            device,
+                            sessionsState.blockedEgressHosts,
+                          ),
+                          onSelected: (newModel) {
+                            ref
+                                .read(codeSessionsProvider.notifier)
+                                .setSessionModel(session.id, newModel);
+                          },
+                        );
+                      },
+                    )
+                  : modelsAsync.when(
+                      data: (models) {
+                        if (models.isEmpty) {
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              showModelSetupSheet(context);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Set up a model',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.expand_more_rounded,
+                                    size: 16,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+                        return ModelPickerChip(
+                          title: session.messages.isNotEmpty
+                              ? session.title
+                              : 'Code',
+                          models: models,
+                          selectedId: selectedModel,
+                          activeLoadedId: localState.activeLoadedId,
+                          onGetModels: () => showModelSetupSheet(context),
+                          onSelected: (newModel) {
+                            ref
+                                .read(codeSessionsProvider.notifier)
+                                .setSessionModel(session.id, newModel);
+                            ref.read(chatProvider.notifier).setModel(newModel);
+                          },
+                        );
+                      },
+                      loading: () => const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      error: (_, __) => Text(
+                        'Code',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    );
-                  }
-                  return ModelPickerChip(
-                    title: session.messages.isNotEmpty ? session.title : 'Code',
-                    models: models,
-                    selectedId: selectedModel,
-                    activeLoadedId: localState.activeLoadedId,
-                    onGetModels: () => showModelSetupSheet(context),
-                    onSelected: (newModel) {
-                      ref
-                          .read(codeSessionsProvider.notifier)
-                          .setSessionModel(session.id, newModel);
-                      ref.read(chatProvider.notifier).setModel(newModel);
-                    },
-                  );
-                },
-                loading: () => const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                error: (_, __) => Text(
-                  'Code',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+                    ),
             ),
           ],
         ),
@@ -797,54 +968,145 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Connected Device pill + Multi-Terminal pill directly above composer
+                  if (sessionsState.activePlanEntries.isNotEmpty)
+                    _AgentPlanBanner(entries: sessionsState.activePlanEntries),
+                  if (sessionsState.historyGapDetected)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.warning.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: tokens.warning.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.alertTriangle,
+                              size: 14,
+                              color: tokens.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Some streamed output was trimmed while disconnected. New updates are live.',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (sessionsState.error != null &&
+                      sessionsState.error!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.errorContainer.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: colors.error.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.circleAlert,
+                              size: 14,
+                              color: colors.error,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                sessionsState.error!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.error,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  // Engine pill + Connected Device pill + Multi-Terminal pill directly above composer
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-                    child: Row(
-                      children: [
-                        _DeviceSelectorPill(
-                          device: device,
-                          onTap: () async {
-                            HapticFeedback.selectionClick();
-                            final picked = await showDevicePickerSheet(
-                              context,
-                              ref,
-                              selectedDeviceId: device?.id,
-                            );
-                            if (picked != null) {
-                              await ref
-                                  .read(codeSessionsProvider.notifier)
-                                  .setSessionDevice(session.id, picked);
-                            }
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _TerminalShortcutPill(
-                          shellCount: deviceSessions.length,
-                          connected: device?.isConnected == true,
-                          onTap: () async {
-                            HapticFeedback.selectionClick();
-                            if (device == null) {
-                              await showConnectDeviceSheet(context, ref);
-                            } else {
-                              await showMultiTerminalSheet(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _EngineSelectorPill(
+                            engine: session.engine,
+                            onTap: () => _pickEngine(
+                              session,
+                              device,
+                              sessionsState.blockedEgressHosts,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _DeviceSelectorPill(
+                            device: device,
+                            onTap: () async {
+                              HapticFeedback.selectionClick();
+                              final picked = await showDevicePickerSheet(
                                 context,
-                                device: device,
-                                initialSessionId: session.terminalSessionId,
-                                onShareOutput: (cmd, out) {
-                                  ref
-                                      .read(codeSessionsProvider.notifier)
-                                      .appendTerminalOutputToSession(
-                                        session.id,
-                                        command: cmd,
-                                        output: out,
-                                      );
-                                },
+                                ref,
+                                selectedDeviceId: device?.id,
                               );
-                            }
-                          },
-                        ),
-                      ],
+                              if (picked != null) {
+                                await ref
+                                    .read(codeSessionsProvider.notifier)
+                                    .setSessionDevice(session.id, picked);
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _TerminalShortcutPill(
+                            shellCount: deviceSessions.length,
+                            connected: device?.isConnected == true,
+                            onTap: () async {
+                              HapticFeedback.selectionClick();
+                              if (device == null) {
+                                await showConnectDeviceSheet(context, ref);
+                              } else {
+                                await showMultiTerminalSheet(
+                                  context,
+                                  device: device,
+                                  initialSessionId: session.terminalSessionId,
+                                  onShareOutput: (cmd, out) {
+                                    ref
+                                        .read(codeSessionsProvider.notifier)
+                                        .appendTerminalOutputToSession(
+                                          session.id,
+                                          command: cmd,
+                                          output: out,
+                                        );
+                                  },
+                                );
+                              }
+                            },
+                          ),
+                          if (sessionsState.activeUsage != null) ...[
+                            const SizedBox(width: 8),
+                            _AgentUsageChip(usage: sessionsState.activeUsage!),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
 
@@ -1110,6 +1372,222 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen> {
   }
 }
 
+class _EngineSelectorPill extends StatelessWidget {
+  const _EngineSelectorPill({required this.engine, required this.onTap});
+
+  final CodeEngineKind engine;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = PocketDesignTokens.of(context);
+    final isCloud = engine.isCloud;
+
+    return Material(
+      color: isCloud
+          ? tokens.warning.withValues(alpha: 0.14)
+          : colors.onSurface.withValues(alpha: 0.08),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: isCloud
+              ? tokens.warning.withValues(alpha: 0.45)
+              : colors.outlineVariant.withValues(alpha: 0.3),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isCloud ? LucideIcons.cloud : LucideIcons.cpu,
+                size: 14,
+                color: isCloud ? tokens.warning : colors.onSurface,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                engine.displayName,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
+              if (isCloud) ...[
+                const SizedBox(width: 5),
+                Text(
+                  '· Cloud',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: tokens.warning,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              const SizedBox(width: 3),
+              Icon(
+                Icons.expand_more_rounded,
+                size: 15,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgentUsageChip extends StatelessWidget {
+  const _AgentUsageChip({required this.usage});
+
+  final AgentUsageSnapshot usage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokensK = (usage.usedTokens / 1000).toStringAsFixed(1);
+    final label = usage.contextWindow != null && usage.contextWindow! > 0
+        ? '${tokensK}k / ${(usage.contextWindow! / 1000).round()}k'
+        : '${tokensK}k tok';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.gauge, size: 13, color: colors.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgentPlanBanner extends StatefulWidget {
+  const _AgentPlanBanner({required this.entries});
+
+  final List<AgentPlanEntry> entries;
+
+  @override
+  State<_AgentPlanBanner> createState() => _AgentPlanBannerState();
+}
+
+class _AgentPlanBannerState extends State<_AgentPlanBanner> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = PocketDesignTokens.of(context);
+    final doneCount =
+        widget.entries.where((e) => e.status == 'completed').length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: GlassPanel(
+        radius: 16,
+        density: GlassDensity.thin,
+        shadow: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      LucideIcons.listChecks,
+                      size: 14,
+                      color: colors.onSurface,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Plan · $doneCount/${widget.entries.length} done',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final item in widget.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              item.status == 'completed'
+                                  ? LucideIcons.circleCheck
+                                  : (item.status == 'in_progress'
+                                      ? LucideIcons.loader
+                                      : LucideIcons.circle),
+                              size: 13,
+                              color: item.status == 'completed'
+                                  ? tokens.success
+                                  : colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                item.content,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DeviceSelectorPill extends StatelessWidget {
   const _DeviceSelectorPill({required this.device, required this.onTap});
 
@@ -1123,7 +1601,8 @@ class _DeviceSelectorPill extends StatelessWidget {
     final tokens = PocketDesignTokens.of(context);
     final connected = device?.isConnected == true;
 
-    return Flexible(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 185),
       child: Material(
         color: colors.onSurface.withValues(alpha: 0.08),
         shape: StadiumBorder(

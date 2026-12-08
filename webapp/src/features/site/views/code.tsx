@@ -120,19 +120,64 @@ export function CodePage() {
               },
               {
                 label: 'Plan',
-                value: 'Read-only. Writes and changing commands are blocked.',
+                value:
+                  'Strict read-only mode. Pipes, redirections, command substitutions, mutating find flags, and outside-workspace reads are blocked.',
               },
               {
                 label: 'Build',
                 value: 'Runs ordinary workspace commands without asking.',
               },
               {
-                label: 'Bypass all',
+                label: 'Bypass all (local only)',
                 value:
-                  'Skips routine prompts after a warning. Destructive commands and sensitive Termux APIs still ask.',
+                  'Local models only — disabled for cloud agents. Destructive commands, sensitive Termux APIs, and CLI credential folders (~/.codex, ~/.claude, ~/.gemini, ~/.pi, ~/.ssh) remain blocked.',
               },
             ]}
           />
+        </div>
+      </section>
+
+      <section className="section" id="cloud-agents">
+        <div className="shell narrow">
+          <SectionHead
+            eyebrow="Cloud agents · Bridge v1.1.0"
+            title="Stay local, or drive your own coding CLI."
+            body="Blorple Code keeps on-device models as the default. When you need frontier coding models, blorple-bridge v1.1.0 relays unmodified vendor CLIs over their official protocols — without ever reading your login tokens."
+          />
+          <KeyValueTable
+            headers={['Engine', 'Protocol & privacy']}
+            rows={[
+              {
+                label: 'Local (On-device)',
+                value:
+                  'llama.cpp / LiteRT-LM / local Ollama. Prompts and files stay on your phone.',
+              },
+              {
+                label: 'Antigravity',
+                value:
+                  'ACP v1 (JSON-RPC 2.0) over stdio. Uses your own agy acp --login in Termux or Linux Terminal. Leaves this phone (Google).',
+              },
+              {
+                label: 'pi',
+                value:
+                  'pi --mode rpc with a mandatory SHA-256 verified permission gate extension. Works on both 64-bit and 32-bit ARM via Node.js.',
+              },
+              {
+                label: 'Codex',
+                value:
+                  'codex app-server (JSON-RPC 2.0). Uses your ChatGPT plan or OpenAI API key via codex login in terminal.',
+              },
+              {
+                label: 'Claude Agent',
+                value:
+                  'Streaming JSON relay using your own ANTHROPIC_API_KEY only (never Claude.ai plan login).',
+              },
+            ]}
+          />
+          <p className="muted-note" style={{ marginTop: 14 }}>
+            Read the full provider matrix, install commands, and security limits
+            on the <a href="/agents">Cloud Agents page</a>.
+          </p>
         </div>
       </section>
 
@@ -155,17 +200,17 @@ export function CodePage() {
               {
                 label: 'Bridge',
                 value:
-                  'One small Go program, about 6 MB, downloaded into Termux. The app ships no binaries of its own.',
+                  'One small Go program (v1.1.0, ~6 MB) downloaded into Termux or Android Linux Terminal. The app ships no binaries of its own.',
               },
               {
                 label: 'Sessions',
                 value:
-                  'Each Code session gets its own terminal and folder. Terminals you open yourself stay separate.',
+                  'Each Code session gets its own terminal, workspace folder, and sequence-numbered replay buffer for smooth reconnects.',
               },
               {
-                label: 'Models',
+                label: 'Models & engines',
                 value:
-                  'Use a model on the phone, or Ollama and OpenAI-compatible servers.',
+                  'Use a local model on the phone, Ollama/OpenAI-compatible servers, or opt-in cloud coding CLIs.',
               },
             ]}
           />
@@ -177,22 +222,22 @@ export function CodePage() {
           <RelatedGrid
             items={[
               {
+                href: '/agents',
+                label: 'Cloud Agents',
+                title: 'Antigravity, pi, Codex & Claude Agent',
+                body: 'Official protocols, setup commands, permission gates, and Sign in with ChatGPT.',
+              },
+              {
+                href: '/blog/cloud-coding-agents-on-android',
+                label: 'Engineering',
+                title: 'How Cloud Coding Agents work on Android',
+                body: 'Why we relay official CLI protocols instead of scraping tokens.',
+              },
+              {
                 href: '/blog/ai-coding-agent-on-android-termux',
                 label: 'Guide',
-                title: 'Set it up step by step',
+                title: 'Set up Termux step by step',
                 body: 'From installing Termux to your first approved command.',
-              },
-              {
-                href: '/security',
-                label: 'Security',
-                title: 'Strict Offline and loopback',
-                body: 'What can and cannot leave the phone.',
-              },
-              {
-                href: '/download',
-                label: 'Download',
-                title: 'Get Blorple',
-                body: 'Signed APKs with published SHA-256 sums.',
               },
             ]}
           />
@@ -201,7 +246,7 @@ export function CodePage() {
 
       <CtaBand
         title="Code from your pocket."
-        body="Install Blorple, run one command in Termux and give it a small task."
+        body="Install Blorple, run one command in Termux and pick either an on-device model or your preferred coding CLI."
       />
     </>
   );

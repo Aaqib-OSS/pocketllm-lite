@@ -17,6 +17,11 @@ import '../../chat/domain/models/tool_call_record.dart';
 import '../../chat/presentation/providers/chat_provider.dart';
 import '../domain/code_models.dart';
 import '../presentation/widgets/pairing_confirm_dialog.dart';
+import '../services/agents/acp_engine.dart';
+import '../services/agents/agent_engine.dart';
+import '../services/agents/claude_agent_engine.dart';
+import '../services/agents/codex_engine.dart';
+import '../services/agents/pi_engine.dart';
 import '../services/bridge_client.dart';
 import '../services/bridge_pairing_service.dart';
 import '../services/code_bridge_tools.dart';
@@ -33,6 +38,102 @@ final bridgePairingChannelProvider = Provider<BridgePairingChannel>((ref) {
   ref.onDispose(channel.dispose);
   return channel;
 });
+
+/// Per-vendor consent map for cloud coding agents (off by default).
+class CloudAgentConsentsNotifier extends Notifier<Map<String, bool>> {
+  @override
+  Map<String, bool> build() {
+    try {
+      final raw = ref
+          .read(storageServiceProvider)
+          .getSetting(AppConstants.cloudAgentConsentsKey);
+      if (raw is Map) {
+        return {
+          for (final entry in raw.entries)
+            entry.key.toString(): entry.value == true,
+        };
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  bool hasConsent(CodeEngineKind kind) {
+    if (!kind.isCloud) return true;
+    return state[kind.wireId] == true;
+  }
+
+  Future<void> setConsent(CodeEngineKind kind, bool granted) async {
+    if (!kind.isCloud) return;
+    final next = Map<String, bool>.from(state)..[kind.wireId] = granted;
+    state = next;
+    try {
+      await ref
+          .read(storageServiceProvider)
+          .saveSetting(AppConstants.cloudAgentConsentsKey, next);
+    } catch (_) {}
+  }
+}
+
+final cloudAgentConsentsProvider =
+    NotifierProvider<CloudAgentConsentsNotifier, Map<String, bool>>(
+  CloudAgentConsentsNotifier.new,
+);
+
+/// Persisted last-known model list per cloud agent engine so the model sheet
+/// renders immediately even before a bridge session connects.
+class CachedAgentModelsNotifier
+    extends Notifier<Map<String, List<AgentModelOption>>> {
+  @override
+  Map<String, List<AgentModelOption>> build() {
+    try {
+      final raw = ref
+          .read(storageServiceProvider)
+          .getSetting(AppConstants.cloudAgentCatalogCacheKey);
+      if (raw is Map) {
+        final out = <String, List<AgentModelOption>>{};
+        for (final entry in raw.entries) {
+          final list = entry.value;
+          if (list is List) {
+            out[entry.key.toString()] = [
+              for (final item in list)
+                if (item is Map)
+                  AgentModelOption.fromJson(Map<String, dynamic>.from(item)),
+            ];
+          }
+        }
+        return out;
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  List<AgentModelOption> modelsFor(CodeEngineKind kind) =>
+      state[kind.wireId] ?? const [];
+
+  Future<void> cacheModels(
+    CodeEngineKind kind,
+    List<AgentModelOption> models,
+  ) async {
+    if (!kind.isCloud || models.isEmpty) return;
+    final next = Map<String, List<AgentModelOption>>.from(state)
+      ..[kind.wireId] = List<AgentModelOption>.unmodifiable(models);
+    state = next;
+    try {
+      final serialized = <String, dynamic>{
+        for (final entry in next.entries)
+          entry.key: [for (final m in entry.value) m.toJson()],
+      };
+      await ref
+          .read(storageServiceProvider)
+          .saveSetting(AppConstants.cloudAgentCatalogCacheKey, serialized);
+    } catch (_) {}
+  }
+}
+
+final cachedAgentModelsProvider = NotifierProvider<CachedAgentModelsNotifier,
+    Map<String, List<AgentModelOption>>>(
+  CachedAgentModelsNotifier.new,
+);
 
 /// Holds the active Code Mode execution context for the currently running turn.
 final activeCodeExecutionContextProvider =
@@ -51,6 +152,7 @@ class CodeDevicesState {
   final List<BridgeDevice> devices;
   final String? activeDeviceId;
   final Map<String, List<TerminalSessionInfo>> sessionsByDevice;
+  final Map<String, List<BridgeAgentDescriptor>> agentsByDevice;
   final List<BridgeJobInfo> jobs;
   final bool isPolling;
   final String? lastPairingNotice;
@@ -59,6 +161,7 @@ class CodeDevicesState {
     this.devices = const [],
     this.activeDeviceId,
     this.sessionsByDevice = const {},
+    this.agentsByDevice = const {},
     this.jobs = const [],
     this.isPolling = false,
     this.lastPairingNotice,
@@ -79,6 +182,11 @@ class CodeDevicesState {
     return sessionsByDevice[deviceId] ?? const [];
   }
 
+  List<BridgeAgentDescriptor> agentsFor(String? deviceId) {
+    if (deviceId == null) return const [];
+    return agentsByDevice[deviceId] ?? const [];
+  }
+
   int get runningJobsCount => jobs.where((j) => j.isRunning).length;
 
   CodeDevicesState copyWith({
@@ -86,6 +194,7 @@ class CodeDevicesState {
     String? activeDeviceId,
     bool clearActiveDevice = false,
     Map<String, List<TerminalSessionInfo>>? sessionsByDevice,
+    Map<String, List<BridgeAgentDescriptor>>? agentsByDevice,
     List<BridgeJobInfo>? jobs,
     bool? isPolling,
     String? lastPairingNotice,
@@ -96,6 +205,7 @@ class CodeDevicesState {
       activeDeviceId:
           clearActiveDevice ? null : (activeDeviceId ?? this.activeDeviceId),
       sessionsByDevice: sessionsByDevice ?? this.sessionsByDevice,
+      agentsByDevice: agentsByDevice ?? this.agentsByDevice,
       jobs: jobs ?? this.jobs,
       isPolling: isPolling ?? this.isPolling,
       lastPairingNotice: clearPairingNotice
@@ -235,6 +345,8 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
       activeJobs: health.activeJobs,
       latencyMs: health.latencyMs,
       lastSeenAt: DateTime.now().toUtc(),
+      bridgeVersion: health.version,
+      supportsAgentRelay: health.agentRelay,
     );
 
     final nextDevices = [
@@ -274,6 +386,9 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
     final nextSessions = Map<String, List<TerminalSessionInfo>>.from(
       state.sessionsByDevice,
     )..remove(deviceId);
+    final nextAgents = Map<String, List<BridgeAgentDescriptor>>.from(
+      state.agentsByDevice,
+    )..remove(deviceId);
     final nextJobs =
         state.jobs.where((j) => j.deviceId != deviceId).toList(growable: false);
     state = state.copyWith(
@@ -281,6 +396,7 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
       activeDeviceId: nextActive,
       clearActiveDevice: nextActive == null,
       sessionsByDevice: nextSessions,
+      agentsByDevice: nextAgents,
       jobs: nextJobs,
     );
     await _persistDevices(nextDevices, nextActive);
@@ -336,16 +452,29 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
         activeJobs: health.activeJobs,
         latencyMs: health.latencyMs,
         lastSeenAt: DateTime.now().toUtc(),
+        bridgeVersion: health.version,
+        supportsAgentRelay: health.agentRelay,
         clearError: true,
       );
       _replaceDevice(updated);
 
       final sessions = await client.listSessions(device: updated, token: token);
       final jobs = await client.listJobs(device: updated, token: token);
+      List<BridgeAgentDescriptor> agents = const [];
+      if (health.agentRelay) {
+        try {
+          agents = await client.listAgents(device: updated, token: token);
+        } catch (_) {
+          agents = state.agentsFor(deviceId);
+        }
+      }
 
       final nextSessionsMap = Map<String, List<TerminalSessionInfo>>.from(
         state.sessionsByDevice,
       )..[deviceId] = sessions;
+      final nextAgentsMap = Map<String, List<BridgeAgentDescriptor>>.from(
+        state.agentsByDevice,
+      )..[deviceId] = agents;
 
       final otherJobs =
           state.jobs.where((j) => j.deviceId != deviceId).toList();
@@ -354,6 +483,7 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
 
       state = state.copyWith(
         sessionsByDevice: nextSessionsMap,
+        agentsByDevice: nextAgentsMap,
         jobs: mergedJobs,
       );
     } catch (e) {
@@ -493,6 +623,13 @@ class CodeSessionsState {
   final String streamingContent;
   final String streamingThinkingContent;
   final List<ToolCallRecord> activeToolCalls;
+  final List<AgentPlanEntry> activePlanEntries;
+  final AgentUsageSnapshot? activeUsage;
+  final List<AgentModelOption> activeAgentModels;
+  final List<String> activeReasoningLevels;
+  final List<AgentSlashCommand> activeSlashCommands;
+  final bool historyGapDetected;
+  final List<String> blockedEgressHosts;
   final String? error;
 
   const CodeSessionsState({
@@ -503,6 +640,13 @@ class CodeSessionsState {
     this.streamingContent = '',
     this.streamingThinkingContent = '',
     this.activeToolCalls = const [],
+    this.activePlanEntries = const [],
+    this.activeUsage,
+    this.activeAgentModels = const [],
+    this.activeReasoningLevels = const [],
+    this.activeSlashCommands = const [],
+    this.historyGapDetected = false,
+    this.blockedEgressHosts = const [],
     this.error,
   });
 
@@ -522,6 +666,14 @@ class CodeSessionsState {
     String? streamingContent,
     String? streamingThinkingContent,
     List<ToolCallRecord>? activeToolCalls,
+    List<AgentPlanEntry>? activePlanEntries,
+    AgentUsageSnapshot? activeUsage,
+    bool clearActiveUsage = false,
+    List<AgentModelOption>? activeAgentModels,
+    List<String>? activeReasoningLevels,
+    List<AgentSlashCommand>? activeSlashCommands,
+    bool? historyGapDetected,
+    List<String>? blockedEgressHosts,
     String? error,
     bool clearError = false,
   }) {
@@ -534,9 +686,32 @@ class CodeSessionsState {
       streamingThinkingContent:
           streamingThinkingContent ?? this.streamingThinkingContent,
       activeToolCalls: activeToolCalls ?? this.activeToolCalls,
+      activePlanEntries: activePlanEntries ?? this.activePlanEntries,
+      activeUsage: clearActiveUsage ? null : (activeUsage ?? this.activeUsage),
+      activeAgentModels: activeAgentModels ?? this.activeAgentModels,
+      activeReasoningLevels:
+          activeReasoningLevels ?? this.activeReasoningLevels,
+      activeSlashCommands: activeSlashCommands ?? this.activeSlashCommands,
+      historyGapDetected: historyGapDetected ?? this.historyGapDetected,
+      blockedEgressHosts: blockedEgressHosts ?? this.blockedEgressHosts,
       error: clearError ? null : (error ?? this.error),
     );
   }
+}
+
+class _ActiveCloudAgent {
+  _ActiveCloudAgent({
+    required this.engine,
+    required this.deviceId,
+  });
+
+  final AgentEngine engine;
+  final String deviceId;
+  StreamSubscription<AgentTurnEvent>? subscription;
+  Completer<void>? activeTurnCompleter;
+  final StringBuffer textBuffer = StringBuffer();
+  final StringBuffer thoughtBuffer = StringBuffer();
+  String? lastTurnError;
 }
 
 class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
@@ -545,9 +720,20 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   GenerationCancellationToken? _activeCancellation;
   final Map<String, ({Completer<bool> completer, ParsedToolCall call})>
       _pendingConfirmations = {};
+  final Map<String, _ActiveCloudAgent> _cloudAgents = {};
+  final Map<String, ({String sessionId, String requestId})>
+      _pendingAgentPermissions = {};
 
   @override
   CodeSessionsState build() {
+    ref.onDispose(() {
+      for (final entry in _cloudAgents.values) {
+        unawaited(entry.subscription?.cancel());
+        unawaited(entry.engine.dispose());
+      }
+      _cloudAgents.clear();
+      _pendingAgentPermissions.clear();
+    });
     return _loadSavedSessions();
   }
 
@@ -580,29 +766,74 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     } catch (_) {}
   }
 
-  CodeSession createNewSession({String? deviceId, String? model}) {
+  bool _isStrictOffline() {
+    try {
+      return ref.read(storageServiceProvider).getSetting(
+                AppConstants.strictOfflineModeKey,
+                defaultValue: false,
+              ) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  AgentEngine _createAgentEngine(
+      CodeEngineKind kind, LocalBridgeClient client) {
+    return switch (kind) {
+      CodeEngineKind.agy => AcpEngine(client: client, kind: CodeEngineKind.agy),
+      CodeEngineKind.pi => PiEngine(client: client),
+      CodeEngineKind.codex => CodexEngine(client: client),
+      CodeEngineKind.claude => ClaudeAgentEngine(client: client),
+      CodeEngineKind.local =>
+        throw StateError('Local engine does not use AgentEngine'),
+    };
+  }
+
+  CodeSession createNewSession({
+    String? deviceId,
+    String? model,
+    CodeEngineKind engine = CodeEngineKind.local,
+  }) {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4().substring(0, 12);
     final selectedDeviceId =
         deviceId ?? ref.read(codeDevicesProvider).activeDevice?.id;
-    final selectedModel = model ?? ref.read(chatProvider).selectedModel;
+    final selectedModel = engine.isCloud
+        ? (model ?? '')
+        : (model ?? ref.read(chatProvider).selectedModel);
     final savedModeRaw = ref
         .read(storageServiceProvider)
         .getSetting(AppConstants.defaultCodePermissionModeKey) as String?;
+    var initialMode = CodePermissionMode.fromName(savedModeRaw);
+    if (engine.isCloud && initialMode == CodePermissionMode.bypassAll) {
+      initialMode = CodePermissionMode.manual;
+    }
     final session = CodeSession(
       id: id,
       title: 'New session',
       deviceId: selectedDeviceId,
       terminalSessionId: 'agent_$id',
       model: selectedModel,
-      permissionMode: CodePermissionMode.fromName(savedModeRaw),
+      permissionMode: initialMode,
+      engine: engine,
       createdAt: now,
       updatedAt: now,
     );
     final next = [session, ...state.sessions];
+    final cachedModels = engine.isCloud
+        ? ref.read(cachedAgentModelsProvider.notifier).modelsFor(engine)
+        : const <AgentModelOption>[];
     state = state.copyWith(
       sessions: next,
       activeSessionId: session.id,
+      activePlanEntries: const [],
+      clearActiveUsage: true,
+      activeAgentModels: cachedModels,
+      activeReasoningLevels: const [],
+      activeSlashCommands: const [],
+      historyGapDetected: false,
+      blockedEgressHosts: const [],
       clearError: true,
     );
     unawaited(_persist(next));
@@ -610,7 +841,109 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   }
 
   void openSession(String sessionId) {
-    state = state.copyWith(activeSessionId: sessionId, clearError: true);
+    final target = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    final cachedModels = target != null && target.isCloudAgent
+        ? ref.read(cachedAgentModelsProvider.notifier).modelsFor(target.engine)
+        : const <AgentModelOption>[];
+    state = state.copyWith(
+      activeSessionId: sessionId,
+      activeAgentModels: target?.isCloudAgent == true ? cachedModels : const [],
+      activePlanEntries: const [],
+      clearActiveUsage: true,
+      historyGapDetected: false,
+      clearError: true,
+    );
+  }
+
+  /// Changes the engine of a session ONLY before any messages have been sent.
+  /// Returns `false` if the session already has conversation history.
+  Future<bool> setSessionEngine(
+    String sessionId,
+    CodeEngineKind engine,
+  ) async {
+    final target = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null) return false;
+    if (target.engine == engine) return true;
+    if (target.messages.isNotEmpty) {
+      return false;
+    }
+
+    await _disposeCloudAgent(sessionId, killRemoteSession: true);
+    var safeMode = target.permissionMode;
+    if (engine.isCloud && safeMode == CodePermissionMode.bypassAll) {
+      safeMode = CodePermissionMode.manual;
+    }
+    final cachedModels = engine.isCloud
+        ? ref.read(cachedAgentModelsProvider.notifier).modelsFor(engine)
+        : const <AgentModelOption>[];
+    final next = [
+      for (final s in state.sessions)
+        if (s.id == sessionId)
+          s.copyWith(
+            engine: engine,
+            model: engine.isCloud
+                ? (cachedModels.isNotEmpty ? cachedModels.first.id : '')
+                : ref.read(chatProvider).selectedModel,
+            permissionMode: safeMode,
+            clearAgentSessionId: true,
+            clearReasoningLevel: true,
+            updatedAt: DateTime.now().toUtc(),
+          )
+        else
+          s,
+    ];
+    state = state.copyWith(
+      sessions: next,
+      activeAgentModels: cachedModels,
+      activeReasoningLevels: const [],
+      activePlanEntries: const [],
+      clearActiveUsage: true,
+      historyGapDetected: false,
+      blockedEgressHosts: const [],
+      clearError: true,
+    );
+    await _persist(next);
+    return true;
+  }
+
+  Future<void> setSessionReasoningLevel(
+    String sessionId,
+    String level,
+  ) async {
+    final next = [
+      for (final s in state.sessions)
+        if (s.id == sessionId)
+          s.copyWith(reasoningLevel: level, updatedAt: DateTime.now().toUtc())
+        else
+          s,
+    ];
+    state = state.copyWith(sessions: next);
+    await _persist(next);
+
+    final active = _cloudAgents[sessionId];
+    if (active != null) {
+      try {
+        await active.engine.setReasoningLevel(level);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> setSessionEgressFilter(
+    String sessionId,
+    bool enabled,
+  ) async {
+    final next = [
+      for (final s in state.sessions)
+        if (s.id == sessionId)
+          s.copyWith(
+            egressFilterEnabled: enabled,
+            updatedAt: DateTime.now().toUtc(),
+          )
+        else
+          s,
+    ];
+    state = state.copyWith(sessions: next);
+    await _persist(next);
   }
 
   Future<void> renameSession(String sessionId, String newTitle) async {
@@ -628,6 +961,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   }
 
   Future<void> deleteSession(String sessionId) async {
+    await _disposeCloudAgent(sessionId, killRemoteSession: true);
     final next =
         state.sessions.where((s) => s.id != sessionId).toList(growable: false);
     state = state.copyWith(
@@ -660,28 +994,104 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     ];
     state = state.copyWith(sessions: next);
     await _persist(next);
+
+    final active = _cloudAgents[sessionId];
+    if (active != null) {
+      String? provider;
+      for (final m in state.activeAgentModels) {
+        if (m.id == modelId) {
+          provider = m.providerId;
+          break;
+        }
+      }
+      try {
+        await active.engine.setModel(modelId, provider: provider);
+      } catch (_) {}
+    }
   }
 
   Future<void> setPermissionMode(
     String sessionId,
     CodePermissionMode mode,
   ) async {
+    final target = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    final effectiveMode =
+        (target?.isCloudAgent == true && mode == CodePermissionMode.bypassAll)
+            ? CodePermissionMode.manual
+            : mode;
     final next = [
       for (final s in state.sessions)
         if (s.id == sessionId)
-          s.copyWith(permissionMode: mode, updatedAt: DateTime.now().toUtc())
+          s.copyWith(
+            permissionMode: effectiveMode,
+            updatedAt: DateTime.now().toUtc(),
+          )
         else
           s,
     ];
     state = state.copyWith(sessions: next);
     await _persist(next);
     // Persist default mode (never persist dangerous bypassAll across new sessions).
-    if (mode != CodePermissionMode.bypassAll) {
+    if (effectiveMode != CodePermissionMode.bypassAll) {
       await ref.read(storageServiceProvider).saveSetting(
             AppConstants.defaultCodePermissionModeKey,
-            mode.name,
+            effectiveMode.name,
           );
     }
+
+    final active = _cloudAgents[sessionId];
+    if (active != null) {
+      try {
+        await active.engine.setPermissionMode(effectiveMode);
+      } catch (_) {}
+    }
+  }
+
+  /// Stops all running cloud coding agent subprocesses immediately (for example,
+  /// when the user turns Strict Offline Mode ON).
+  Future<void> stopAllCloudAgents() async {
+    final ids = List<String>.from(_cloudAgents.keys);
+    for (final sessionId in ids) {
+      await _disposeCloudAgent(sessionId, killRemoteSession: true);
+    }
+    _pendingAgentPermissions.clear();
+    if (state.isGenerating && state.activeSession?.isCloudAgent == true) {
+      state = state.copyWith(
+        isGenerating: false,
+        streamingContent: '',
+        streamingThinkingContent: '',
+        activeToolCalls: const [],
+        error: 'Strict Offline Mode enabled. Cloud coding agents were stopped.',
+      );
+    }
+  }
+
+  /// Reconnects the WebSocket relay for an active cloud agent after the app
+  /// returns from background, replaying buffered events without duplicating text.
+  Future<void> reconnectActiveAgent(String sessionId) async {
+    final active = _cloudAgents[sessionId];
+    if (active == null) return;
+    if (_isStrictOffline()) {
+      await stopAllCloudAgents();
+      return;
+    }
+    try {
+      await active.engine.reconnect();
+    } catch (_) {}
+  }
+
+  Future<void> _disposeCloudAgent(
+    String sessionId, {
+    bool killRemoteSession = false,
+  }) async {
+    final existing = _cloudAgents.remove(sessionId);
+    if (existing == null) return;
+    if (existing.activeTurnCompleter != null &&
+        !existing.activeTurnCompleter!.isCompleted) {
+      existing.activeTurnCompleter!.complete();
+    }
+    await existing.subscription?.cancel();
+    await existing.engine.dispose(killRemoteSession: killRemoteSession);
   }
 
   void appendTerminalOutputToSession(
@@ -712,6 +1122,37 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     bool approved, {
     Map<String, dynamic>? editedArgs,
   }) {
+    // 1. Check cloud agent permission requests first.
+    final agentPending = _pendingAgentPermissions.remove(callId);
+    if (agentPending != null) {
+      final active = _cloudAgents[agentPending.sessionId];
+      final selectedOptionId = editedArgs?['selectedOptionId']?.toString();
+      final updated = [
+        for (final r in state.activeToolCalls)
+          if (r.id == callId)
+            r.copyWith(
+              status:
+                  approved ? ToolCallStatus.running : ToolCallStatus.cancelled,
+              clearPermissionOptions: true,
+            )
+          else
+            r,
+      ];
+      state = state.copyWith(activeToolCalls: updated);
+      if (active != null) {
+        unawaited(
+          active.engine.answerPermission(
+            agentPending.requestId,
+            selectedOptionId: selectedOptionId,
+            approved: approved,
+            cancelled: !approved && selectedOptionId == null,
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2. Local tool confirmation flow.
     final pending = _pendingConfirmations.remove(callId);
     if (pending == null || pending.completer.isCompleted) return;
     if (approved && editedArgs != null) {
@@ -748,6 +1189,32 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       }
     }
     _pendingConfirmations.clear();
+
+    // Fail-closed deny all pending cloud agent permissions & cancel active turn.
+    final pendingAgent =
+        Map<String, ({String sessionId, String requestId})>.from(
+      _pendingAgentPermissions,
+    );
+    _pendingAgentPermissions.clear();
+    for (final item in pendingAgent.values) {
+      final active = _cloudAgents[item.sessionId];
+      if (active != null) {
+        unawaited(
+          active.engine.answerPermission(
+            item.requestId,
+            approved: false,
+            cancelled: true,
+          ),
+        );
+      }
+    }
+    final activeId = state.activeSessionId;
+    if (activeId != null) {
+      final active = _cloudAgents[activeId];
+      if (active != null) {
+        unawaited(active.engine.cancel());
+      }
+    }
   }
 
   Future<void> editMessage(
@@ -805,6 +1272,17 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           .firstOrNull;
     }
     device ??= devicesState.activeDevice;
+
+    if (session.isCloudAgent) {
+      await _sendCloudAgentMessage(
+        session: session,
+        device: device,
+        trimmed: trimmed,
+        images: images,
+        isEdited: isEdited,
+      );
+      return;
+    }
 
     final userMsg = ChatMessage(
       role: 'user',
@@ -1149,6 +1627,432 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         streamingThinkingContent: '',
         activeToolCalls: const [],
       );
+    }
+  }
+
+  Future<void> _sendCloudAgentMessage({
+    required CodeSession session,
+    required BridgeDevice? device,
+    required String trimmed,
+    List<String>? images,
+    bool isEdited = false,
+  }) async {
+    final sessionId = session.id;
+    if (_isStrictOffline()) {
+      state = state.copyWith(
+        error:
+            'Strict Offline Mode is enabled. Turn it off in Privacy & Network to use ${session.engine.displayName}.',
+      );
+      return;
+    }
+
+    if (!ref
+        .read(cloudAgentConsentsProvider.notifier)
+        .hasConsent(session.engine)) {
+      state = state.copyWith(
+        error:
+            'Consent is required before sending code to ${session.engine.displayName}.',
+      );
+      return;
+    }
+
+    if (device == null || !device.isConnected) {
+      state = state.copyWith(
+        error:
+            'Connect a Termux or Android Linux Terminal bridge first to run ${session.engine.displayName}.',
+      );
+      return;
+    }
+    if (!device.supportsAgentRelay) {
+      state = state.copyWith(
+        error:
+            'Update blorple-bridge to v1.1.0+ on ${device.name} to run cloud coding agents.',
+      );
+      return;
+    }
+
+    final token =
+        await ref.read(codeDevicesProvider.notifier).tokenForDevice(device.id);
+    if (token == null || token.isEmpty) {
+      state = state.copyWith(
+        error:
+            'Bridge auth token is missing for ${device.name}. Re-pair the device.',
+      );
+      return;
+    }
+
+    final userMsg = ChatMessage(
+      role: 'user',
+      content: trimmed,
+      timestamp: DateTime.now(),
+      images: images,
+      isEdited: isEdited,
+    );
+    final newTitle = session.messages.isEmpty
+        ? (trimmed.length > 48 ? '${trimmed.substring(0, 48)}…' : trimmed)
+        : session.title;
+    final updatedSession = session.copyWith(
+      title: newTitle,
+      deviceId: device.id,
+      messages: [...session.messages, userMsg],
+      status: 'running',
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _updateSession(updatedSession);
+
+    state = state.copyWith(
+      isGenerating: true,
+      isModelLoading: false,
+      streamingContent: '',
+      streamingThinkingContent: '',
+      activeToolCalls: const [],
+      historyGapDetected: false,
+      clearError: true,
+    );
+
+    try {
+      var active = _cloudAgents[sessionId];
+      if (active == null || active.deviceId != device.id) {
+        await _disposeCloudAgent(sessionId, killRemoteSession: true);
+        final client = ref.read(localBridgeClientProvider);
+        final engine = _createAgentEngine(session.engine, client);
+        active = _ActiveCloudAgent(engine: engine, deviceId: device.id);
+        _cloudAgents[sessionId] = active;
+
+        active.subscription = engine.events.listen(
+          (event) => _handleAgentEvent(sessionId, active!, event),
+          onError: (Object err) {
+            active!.lastTurnError = err.toString();
+            if (active.activeTurnCompleter != null &&
+                !active.activeTurnCompleter!.isCompleted) {
+              active.activeTurnCompleter!.complete();
+            }
+          },
+        );
+
+        final handle = await engine.startOrResume(
+          device: device,
+          token: token,
+          cwd:
+              (device.workspaceRoot != null && device.workspaceRoot!.isNotEmpty)
+                  ? device.workspaceRoot!
+                  : '.',
+          existingProtocolSessionId: updatedSession.agentSessionId,
+          permissionMode: updatedSession.permissionMode,
+          enableEgressFilter: updatedSession.egressFilterEnabled,
+          preferredModelId:
+              updatedSession.model.isNotEmpty ? updatedSession.model : null,
+          preferredReasoningLevel: updatedSession.reasoningLevel,
+        );
+
+        if (handle.models.isNotEmpty) {
+          unawaited(
+            ref
+                .read(cachedAgentModelsProvider.notifier)
+                .cacheModels(session.engine, handle.models),
+          );
+        }
+        final latestAfterStart =
+            state.sessions.where((s) => s.id == sessionId).firstOrNull ??
+                updatedSession;
+        final resolvedModel = handle.currentModelId ??
+            (latestAfterStart.model.isNotEmpty
+                ? latestAfterStart.model
+                : (handle.models.isNotEmpty ? handle.models.first.id : ''));
+        _updateSession(
+          latestAfterStart.copyWith(
+            agentSessionId: handle.protocolSessionId,
+            model: resolvedModel,
+            reasoningLevel:
+                handle.currentReasoningLevel ?? latestAfterStart.reasoningLevel,
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+        state = state.copyWith(
+          activeAgentModels: handle.models.isNotEmpty
+              ? handle.models
+              : state.activeAgentModels,
+          activeReasoningLevels: handle.reasoningLevels,
+          activeSlashCommands: handle.commands,
+        );
+      }
+
+      active.textBuffer.clear();
+      active.thoughtBuffer.clear();
+      active.lastTurnError = null;
+      final turnDone = Completer<void>();
+      active.activeTurnCompleter = turnDone;
+
+      await active.engine.prompt(trimmed, images: images);
+      await turnDone.future;
+
+      final mainText = active.textBuffer.toString().trim();
+      final thinkingText = active.thoughtBuffer.toString().trim();
+      final errText = active.lastTurnError;
+      final settledCalls = state.activeToolCalls.isNotEmpty
+          ? [for (final r in _settledToolCalls()) r.encode()]
+          : null;
+
+      final content = errText != null && mainText.isEmpty
+          ? errText
+          : (mainText.isNotEmpty
+              ? mainText
+              : (settledCalls != null ? 'Done.' : 'No response generated.'));
+
+      final assistantMsg = ChatMessage(
+        role: 'assistant',
+        content: content,
+        timestamp: DateTime.now(),
+        thinkingContent: thinkingText.isNotEmpty ? thinkingText : null,
+        toolCalls: settledCalls,
+      );
+
+      final latest =
+          state.sessions.where((s) => s.id == sessionId).firstOrNull ??
+              updatedSession;
+      _updateSession(
+        latest.copyWith(
+          messages: [...latest.messages, assistantMsg],
+          status: errText != null ? 'stopped' : 'idle',
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
+      if (errText != null) {
+        state = state.copyWith(error: errText);
+      }
+    } catch (e) {
+      await _disposeCloudAgent(sessionId, killRemoteSession: false);
+      final latest =
+          state.sessions.where((s) => s.id == sessionId).firstOrNull ??
+              updatedSession;
+      final errMsg = ChatMessage(
+        role: 'assistant',
+        content: 'Agent error: $e',
+        timestamp: DateTime.now(),
+        toolCalls: state.activeToolCalls.isNotEmpty
+            ? [for (final r in _settledToolCalls()) r.encode()]
+            : null,
+      );
+      _updateSession(
+        latest.copyWith(
+          messages: [...latest.messages, errMsg],
+          status: 'stopped',
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
+      state = state.copyWith(error: e.toString());
+    } finally {
+      _pendingAgentPermissions
+          .removeWhere((_, value) => value.sessionId == sessionId);
+      state = state.copyWith(
+        isGenerating: false,
+        isModelLoading: false,
+        streamingContent: '',
+        streamingThinkingContent: '',
+        activeToolCalls: const [],
+      );
+    }
+  }
+
+  void _handleAgentEvent(
+    String sessionId,
+    _ActiveCloudAgent active,
+    AgentTurnEvent event,
+  ) {
+    final isCurrent = state.activeSessionId == sessionId;
+    switch (event) {
+      case AgentTextDelta(:final text):
+        active.textBuffer.write(text);
+        if (isCurrent) {
+          state = state.copyWith(
+            streamingContent: active.textBuffer.toString(),
+          );
+        }
+      case AgentThoughtDelta(:final text):
+        active.thoughtBuffer.write(text);
+        if (isCurrent) {
+          state = state.copyWith(
+            streamingThinkingContent: active.thoughtBuffer.toString(),
+          );
+        }
+      case AgentToolCallEvent():
+        final status = switch (event.status) {
+          'completed' => ToolCallStatus.success,
+          'failed' => ToolCallStatus.failed,
+          'cancelled' => ToolCallStatus.cancelled,
+          _ => ToolCallStatus.running,
+        };
+        final existingIdx =
+            state.activeToolCalls.indexWhere((r) => r.id == event.id);
+        final updatedCalls = List<ToolCallRecord>.from(state.activeToolCalls);
+        if (existingIdx >= 0) {
+          final prev = updatedCalls[existingIdx];
+          updatedCalls[existingIdx] = prev.copyWith(
+            humanSummary:
+                event.title.isNotEmpty ? event.title : prev.humanSummary,
+            status: status,
+            arguments: event.input.isNotEmpty ? event.input : prev.arguments,
+            rawOutput: event.output ?? prev.rawOutput,
+            outputSummary: event.output ?? prev.outputSummary,
+            error: event.error ?? prev.error,
+            diffPath: event.diffPath ?? prev.diffPath,
+            diffOldText: event.diffOldText ?? prev.diffOldText,
+            diffNewText: event.diffNewText ?? prev.diffNewText,
+            clearPermissionOptions:
+                status != ToolCallStatus.awaitingConfirmation,
+          );
+        } else {
+          updatedCalls.add(
+            ToolCallRecord(
+              id: event.id,
+              toolName: event.toolName,
+              appName: active.engine.kind.displayName,
+              humanSummary:
+                  event.title.isNotEmpty ? event.title : event.toolName,
+              status: status,
+              arguments: event.input,
+              rawOutput: event.output,
+              outputSummary: event.output,
+              error: event.error,
+              diffPath: event.diffPath,
+              diffOldText: event.diffOldText,
+              diffNewText: event.diffNewText,
+            ),
+          );
+        }
+        if (isCurrent) {
+          state = state.copyWith(activeToolCalls: updatedCalls);
+        }
+      case AgentPermissionRequested(:final request):
+        final callId = request.toolCallId.isNotEmpty
+            ? request.toolCallId
+            : request.requestId;
+        _pendingAgentPermissions[callId] = (
+          sessionId: sessionId,
+          requestId: request.requestId,
+        );
+        final permOptions = [
+          for (final opt in request.options)
+            {
+              'optionId': opt.optionId,
+              'name': opt.label,
+              'kind': opt.kind,
+            },
+        ];
+        final args = <String, dynamic>{
+          if (request.command != null && request.command!.isNotEmpty)
+            'command': request.command,
+          if (request.path != null && request.path!.isNotEmpty)
+            'path': request.path,
+        };
+        final existingIdx =
+            state.activeToolCalls.indexWhere((r) => r.id == callId);
+        final updatedCalls = List<ToolCallRecord>.from(state.activeToolCalls);
+        if (existingIdx >= 0) {
+          final prev = updatedCalls[existingIdx];
+          updatedCalls[existingIdx] = prev.copyWith(
+            humanSummary:
+                request.title.isNotEmpty ? request.title : prev.humanSummary,
+            status: ToolCallStatus.awaitingConfirmation,
+            arguments: args.isNotEmpty ? args : prev.arguments,
+            diffPath: request.path ?? prev.diffPath,
+            diffOldText: request.diffOldText ?? prev.diffOldText,
+            diffNewText: request.diffNewText ?? prev.diffNewText,
+            permissionOptions: permOptions,
+          );
+        } else {
+          updatedCalls.add(
+            ToolCallRecord(
+              id: callId,
+              toolName: request.toolName,
+              appName: active.engine.kind.displayName,
+              humanSummary: request.title,
+              status: ToolCallStatus.awaitingConfirmation,
+              arguments: args,
+              diffPath: request.path,
+              diffOldText: request.diffOldText,
+              diffNewText: request.diffNewText,
+              permissionOptions: permOptions,
+            ),
+          );
+        }
+        if (isCurrent) {
+          state = state.copyWith(activeToolCalls: updatedCalls);
+        }
+      case AgentPlanUpdated(:final entries):
+        if (isCurrent) {
+          state = state.copyWith(activePlanEntries: entries);
+        }
+      case AgentUsageUpdated(:final usage):
+        if (isCurrent) {
+          state = state.copyWith(activeUsage: usage);
+        }
+      case AgentConfigUpdated():
+        if (event.models.isNotEmpty) {
+          unawaited(
+            ref
+                .read(cachedAgentModelsProvider.notifier)
+                .cacheModels(active.engine.kind, event.models),
+          );
+        }
+        if (isCurrent) {
+          state = state.copyWith(
+            activeAgentModels: event.models.isNotEmpty
+                ? event.models
+                : state.activeAgentModels,
+            activeReasoningLevels: event.reasoningLevels.isNotEmpty
+                ? event.reasoningLevels
+                : state.activeReasoningLevels,
+          );
+        }
+        if (event.currentModelId != null ||
+            event.currentReasoningLevel != null) {
+          final target =
+              state.sessions.where((s) => s.id == sessionId).firstOrNull;
+          if (target != null) {
+            _updateSession(
+              target.copyWith(
+                model: event.currentModelId ?? target.model,
+                reasoningLevel:
+                    event.currentReasoningLevel ?? target.reasoningLevel,
+              ),
+            );
+          }
+        }
+      case AgentCommandsUpdated(:final commands):
+        if (isCurrent) {
+          state = state.copyWith(activeSlashCommands: commands);
+        }
+      case AgentHistoryGap():
+        if (isCurrent) {
+          state = state.copyWith(historyGapDetected: true);
+        }
+      case AgentEgressBlocked(:final host):
+        if (isCurrent && !state.blockedEgressHosts.contains(host)) {
+          state = state.copyWith(
+            blockedEgressHosts: [...state.blockedEgressHosts, host],
+          );
+        }
+      case AgentNotice():
+        break;
+      case AgentTurnCompleted():
+        if (active.activeTurnCompleter != null &&
+            !active.activeTurnCompleter!.isCompleted) {
+          active.activeTurnCompleter!.complete();
+        }
+      case AgentProcessExited(:final exitCode, :final message):
+        active.lastTurnError = message ??
+            '${active.engine.kind.displayName} exited (code ${exitCode ?? -1}).';
+        if (active.activeTurnCompleter != null &&
+            !active.activeTurnCompleter!.isCompleted) {
+          active.activeTurnCompleter!.complete();
+        }
+      case AgentErrorEvent(:final message):
+        active.lastTurnError = message;
+        if (active.activeTurnCompleter != null &&
+            !active.activeTurnCompleter!.isCompleted) {
+          active.activeTurnCompleter!.complete();
+        }
     }
   }
 

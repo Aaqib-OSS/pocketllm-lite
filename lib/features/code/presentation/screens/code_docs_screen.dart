@@ -98,13 +98,24 @@ class CodeDocsScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           _DocCard(
             icon: LucideIcons.shieldCheck,
-            title: 'Five Permission Modes',
+            title: 'Permission Modes & Credential Protection',
             bullets: const [
               'Manual (default): asks for inline Approve / Edit / Deny before every command and file write.',
               'Accept edits: auto-saves workspace files, still asks before shell commands.',
-              'Plan: read-only mode — inspects files and plans without making changes.',
+              'Plan: strict read-only mode — pipes, redirections, command substitutions, mutating find flags, and outside-workspace reads are blocked.',
               'Build: auto-runs non-destructive workspace commands and file edits.',
-              'Bypass all (red): skips permission prompts automatically, while still holding catastrophic wipe commands (rm -rf /, mkfs, dd) and sensitive Termux device APIs.',
+              'Bypass all (red, local models only): disabled for cloud coding agents. Sensitive credential directories (~/.codex, ~/.claude, ~/.gemini, ~/.pi, ~/.ssh, ~/.config/blorple-bridge) are hard-blocked across every mode.',
+            ],
+          ),
+          const SizedBox(height: 12),
+          _DocCard(
+            icon: LucideIcons.cloud,
+            title: 'Cloud Coding Agents (Bridge v1.1.0+)',
+            bullets: const [
+              'Optionally drive unmodified vendor CLIs over official protocols: Google Antigravity (ACP), pi (RPC + mandatory permission gate extension), OpenAI Codex (app-server), and Claude Agent (API key only — never Claude.ai plan login).',
+              'Blorple never reads, copies, or stores any CLI login credentials — you sign in directly in Termux or Android Linux Terminal.',
+              'Every cloud agent is opt-in per vendor, labeled "Leaves this phone", and immediately blocked/stopped whenever Strict Offline Mode is enabled.',
+              'Models, reasoning levels, diffs, and approval options are discovered dynamically from each agent protocol with zero hardcoded model lists.',
             ],
           ),
         ],

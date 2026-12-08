@@ -737,4 +737,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skillInstructions => 'Skill Instructions';
+
+  @override
+  String get cloudAgentEngineTitle => 'Coding engine';
+
+  @override
+  String get cloudAgentLeavesPhone => 'Leaves this phone';
+
+  @override
+  String get cloudAgentLocalTitle => 'Local (On-device)';
+
+  @override
+  String get cloudAgentBridgeUpdateTitle => 'Update the bridge to v1.1.0+';
+
+  @override
+  String get cloudAgentEgressFilterTitle => 'Best-effort egress filter';
+
+  @override
+  String get cloudAgentConsentConfirm => 'I understand';
+
+  @override
+  String get cloudAgentKeepLocal => 'Keep local only';
+
+  @override
+  String get chatGptContinueButton => 'Continue with ChatGPT';
+
+  @override
+  String get chatGptUsingPlanBadge => 'Using ChatGPT plan';
+
+  @override
+  String get chatGptManageUsage => 'Manage usage';
+
+  @override
+  String get chatGptSignOut => 'Sign out';
 }

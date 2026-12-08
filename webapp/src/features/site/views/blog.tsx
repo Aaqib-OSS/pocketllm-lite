@@ -3296,3 +3296,187 @@ export function Millie2IphonePost() {
     </BlogArticle>
   );
 }
+
+const CLOUD_AGENTS_FAQ = [
+  {
+    question: 'Does Blorple read or store my Antigravity, Codex, pi, or Anthropic credentials?',
+    answer:
+      'No. Blorple never opens, reads, copies, or transmits credential files belonging to any CLI. Readiness badges in the picker use os.Stat file-existence checks only. You sign in directly in Termux or Android Linux Terminal using each vendor’s official command.',
+  },
+  {
+    question: 'Why does Blorple support Claude Agent with an API key only?',
+    answer:
+      'Anthropic prohibits driving Claude.ai consumer subscription logins through third-party harnesses. Blorple respects those terms strictly: Claude Agent requires your own ANTHROPIC_API_KEY in the shell environment and is always labeled "Claude Agent".',
+  },
+  {
+    question: 'Can I still use Blorple completely offline without any cloud agents?',
+    answer:
+      'Yes. Local on-device models remain the default in both Chat and Code Mode. Every cloud agent is opt-in per vendor, labeled "Leaves this phone", and immediately blocked and terminated if you turn on Strict Offline Mode.',
+  },
+  {
+    question: 'Are approval cards and the egress filter a full OS sandbox?',
+    answer:
+      'No. Cloud CLIs still execute inside your Termux or Android Linux Terminal user account. Plan mode, hard-blocked credential directories, pi’s SHA-256 verified permission gate extension, and the optional HTTP_PROXY/HTTPS_PROXY egress filter are practical safety gates — not an OS kernel sandbox.',
+  },
+];
+
+export function CloudCodingAgentsPost() {
+  return (
+    <BlogArticle
+      path="/blog/cloud-coding-agents-on-android"
+      kicker="Engineering"
+      muted="Cloud coding agents"
+      title=" on Android without touching your tokens."
+      breadcrumb="Cloud coding agents on Android"
+      lede="How blorple-bridge v1.1.0 drives unmodified Antigravity, pi, Codex, and Claude Agent CLIs over their official protocols — while keeping local models the default."
+      published="2026-12-08"
+      schemaTitle="Cloud Coding Agents on Android: Antigravity, pi, Codex & Claude Agent in Blorple Code"
+      schemaDescription="How Blorple Code drives unmodified coding CLIs over ACP v1, pi RPC, Codex app-server, and Claude Agent API key with Plan mode hardening, fail-closed approvals, and zero credential scraping."
+      relatedPaths={[
+        '/blog/ai-coding-agent-on-android-termux',
+        '/blog/strict-offline-is-not-airplane-mode',
+        '/blog/no-analytics-policy',
+        '/blog/use-pc-ollama-lm-studio-from-android',
+      ]}
+      ctaTitle="Try local models and cloud agents side by side."
+      ctaBody="Start offline on-device, then connect blorple-bridge v1.1.0 when you want Antigravity, pi, Codex, or Claude Agent."
+      sources={[
+        { label: 'Blorple Cloud Agents overview', href: '/agents' },
+        { label: 'Blorple Code Mode', href: '/code' },
+        { label: 'Known limitations', href: KNOWN_LIMITATIONS_URL },
+        { label: 'Security policy', href: SECURITY_URL },
+      ]}
+    >
+      <Prose>
+        <p>
+          On-device models are getting faster every quarter, and for quick shell
+          scripts or offline edits on a train, running Qwen or Gemma directly on
+          your phone is hard to beat. But when you are refactoring a multi-file
+          repository from your pocket, you sometimes want a frontier coding
+          agent — without giving up Blorple&apos;s approval cards, diffs, or
+          privacy boundaries.
+        </p>
+        <p>
+          With <code>blorple-bridge</code> v1.1.0, Blorple Code adds optional
+          support for four cloud coding CLIs — <strong>Antigravity</strong>,{' '}
+          <strong>pi</strong>, <strong>Codex</strong>, and{' '}
+          <strong>Claude Agent</strong> — plus optional{' '}
+          <strong>Sign in with ChatGPT</strong> in Chat. Just as important as
+          what we built is what we refused to build: no credential scraping, no
+          unofficial proxy shims, no bundled third-party binaries, and no
+          hardcoded model lists.
+        </p>
+
+        <h2>1. Hardening Plan mode and credential directories first</h2>
+        <p>
+          Before adding any cloud agent, we audited Code Mode&apos;s existing
+          read-only Plan mode and bridge file APIs. Checking only the first word
+          of a shell command is never enough: commands like{' '}
+          <code>cat README.md | sh</code>, <code>ls $(rm -rf .)</code>, or{' '}
+          <code>find . -delete</code> all start with harmless binaries.
+        </p>
+        <p>
+          We hardened <code>CommandSafetyGuard</code> so pipes, redirections,
+          command substitutions, newlines, background operators, mutating{' '}
+          <code>find</code> flags, and outside-workspace reads can never qualify
+          as read-only in Plan mode. On top of that, both the Flutter app and
+          the Go bridge now hard-block CLI credential folders (
+          <code>~/.codex</code>, <code>~/.claude</code>, <code>~/.gemini</code>,{' '}
+          <code>~/.pi</code>, <code>~/.ssh</code>, and{' '}
+          <code>~/.config/blorple-bridge</code>) across every permission mode
+          and across symlink-resolved bridge paths.
+        </p>
+
+        <h2>2. One loopback relay, four official protocols</h2>
+        <p>
+          Rather than embedding closed SDKs inside the Android APK or inventing
+          fragile PTY screen scrapers, <code>blorple-bridge</code> v1.1.0 adds a
+          strict LF-delimited stdio relay over <code>127.0.0.1</code> with a
+          fixed compile-time allow-list of four agent IDs:
+        </p>
+        <ul>
+          <li>
+            <strong>Google Antigravity (<code>agy acp</code>):</strong> speaks
+            Agent Client Protocol (ACP v1) JSON-RPC 2.0. Models, reasoning
+            levels, diffs, task plans, usage updates, and exact approval button
+            options come dynamically from the protocol&apos;s{' '}
+            <code>configOptions</code> and session updates.
+          </li>
+          <li>
+            <strong>pi (<code>pi --mode rpc</code>):</strong> speaks
+            LF-delimited JSONL RPC. Because pi runs tools automatically by
+            default, the bridge writes and SHA-256 verifies a mandatory
+            permission gate extension (<code>blorple-permission-gate.ts</code>)
+            before launching pi — refusing to start if verification fails.
+          </li>
+          <li>
+            <strong>OpenAI Codex (<code>codex app-server</code>):</strong>{' '}
+            speaks Codex&apos;s JSON-RPC 2.0 app-server protocol with live model
+            discovery, reasoning effort controls, rate-limit metadata, and
+            fail-closed command/file approval callbacks.
+          </li>
+          <li>
+            <strong>Claude Agent (API key only):</strong> runs the unmodified
+            CLI in streaming JSON mode using your own{' '}
+            <code>ANTHROPIC_API_KEY</code>. Claude.ai consumer plan logins are
+            intentionally not supported, and <code>--dangerously-skip-permissions</code>{' '}
+            is never passed.
+          </li>
+        </ul>
+
+        <h2>3. Reconnect resilience &amp; fail-closed approvals</h2>
+        <p>
+          Android aggressively backgrounds apps whenever you switch to a browser
+          or check a message. The bridge keeps a bounded sequence-numbered ring
+          buffer (up to 2,000 frames / 8 MiB) so returning to Blorple reconnects
+          with <code>?after=N</code> without losing in-flight tokens or
+          duplicating messages. If the buffer overflows while you were away, the
+          app displays an explicit gap notice instead of silently dropping text.
+        </p>
+        <p>
+          Every approval path is strictly <strong>fail-closed</strong>: if a
+          permission request times out, is cancelled, or the WebSocket drops,
+          Blorple immediately sends a deny response. And{' '}
+          <strong>Bypass all</strong> is completely disabled for cloud agents.
+        </p>
+
+        <h2>4. Optional Sign in with ChatGPT in Chat</h2>
+        <p>
+          For regular Chat conversations, we also added optional{' '}
+          <strong>Sign in with ChatGPT</strong> using OpenAI&apos;s documented
+          OAuth 2.0 PKCE dynamic client registration flow (
+          <code>client_id=dynamic_agent_client</code> with a persistent opaque{' '}
+          <code>ext_agent_host_id</code> and local <code>127.0.0.1</code>{' '}
+          callback). Requests go directly to{' '}
+          <code>https://api.openai.com/v1/responses</code> with{' '}
+          <code>store: false</code> and <code>stream: true</code>, and tokens
+          live only in Android encrypted secure storage — excluded from Hive and
+          excluded from <code>.pllm</code> backups.
+        </p>
+
+        <h2>5. Being honest about boundaries</h2>
+        <p>
+          Blorple itself still ships with zero analytics SDKs and zero developer
+          telemetry. Once you opt in to a cloud coding agent or Sign in with
+          ChatGPT, however, prompts and referenced files leave your phone to
+          that vendor under their terms and telemetry policies. Our optional
+          bridge egress filter routes proxy-aware HTTP/HTTPS traffic through a
+          local allow-list, but it is best-effort and cannot stop direct raw
+          sockets or vendor-side logging. Turning on{' '}
+          <strong>Strict Offline Mode</strong> remains the hard kill switch: it
+          blocks cloud agents and ChatGPT sign-in and stops any running cloud
+          agent sessions immediately.
+        </p>
+        <p>
+          Explore the full setup commands and provider matrix on the{' '}
+          <Link href="/agents">Cloud Agents page</Link>, or start from{' '}
+          <Link href="/code">Blorple Code</Link>.
+        </p>
+
+        <h2>FAQ</h2>
+      </Prose>
+      <FaqList items={CLOUD_AGENTS_FAQ} />
+    </BlogArticle>
+  );
+}
+

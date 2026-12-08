@@ -1,0 +1,433 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../../domain/code_models.dart';
+import '../bridge_client.dart';
+import 'agent_engine.dart';
+
+/// Claude Agent (API key only — never Claude.ai plan login) adapter driving
+/// the unmodified CLI in streaming JSON mode over the bridge's stdio relay.
+///
+/// Legal rules:
+/// - Always displayed as "Claude Agent", never "Claude Code".
+/// - Uses the user's own `ANTHROPIC_API_KEY` inside the shell environment.
+/// - Never passes `--dangerously-skip-permissions`.
+class ClaudeAgentEngine implements AgentEngine {
+  ClaudeAgentEngine({
+    required this.client,
+    this.transportFactory,
+    this.permissionTimeout = const Duration(minutes: 5),
+  });
+
+  final LocalBridgeClient client;
+  final AgentLineTransport Function(
+    BridgeDevice device,
+    String token,
+    String bridgeSessionId,
+  )? transportFactory;
+  final Duration permissionTimeout;
+
+  final StreamController<AgentTurnEvent> _events =
+      StreamController<AgentTurnEvent>.broadcast();
+
+  AgentLineTransport? _transport;
+  StreamSubscription<Map<String, dynamic>>? _transportSub;
+  BridgeDevice? _device;
+  String? _token;
+  String? _bridgeSessionId;
+  String? _claudeSessionId;
+  String? _activeModel;
+
+  final Map<String, ({String requestId, Timer? timer})> _pendingControls = {};
+
+  @override
+  CodeEngineKind get kind => CodeEngineKind.claude;
+
+  @override
+  Stream<AgentTurnEvent> get events => _events.stream;
+
+  @override
+  String? get bridgeSessionId => _bridgeSessionId;
+
+  @override
+  String? get protocolSessionId => _claudeSessionId;
+
+  @override
+  int get lastSequenceNumber => _transport?.lastSeq ?? 0;
+
+  @override
+  Future<AgentSessionHandle> startOrResume({
+    required BridgeDevice device,
+    required String token,
+    required String cwd,
+    String? existingBridgeSessionId,
+    String? existingProtocolSessionId,
+    required CodePermissionMode permissionMode,
+    bool enableEgressFilter = false,
+    String? preferredModelId,
+    String? preferredReasoningLevel,
+  }) async {
+    _device = device;
+    _token = token;
+    _claudeSessionId = existingProtocolSessionId;
+
+    final safeMode = permissionMode == CodePermissionMode.bypassAll
+        ? CodePermissionMode.manual
+        : permissionMode;
+
+    final started = await client.startAgentSession(
+      device: device,
+      token: token,
+      agentId: CodeEngineKind.claude.wireId,
+      cwd: cwd,
+      permissionMode: safeMode,
+      egressFilter: enableEgressFilter,
+    );
+    final bridgeSid = started['id'] as String;
+    final resolvedCwd = (started['cwd'] as String?) ?? cwd;
+    _bridgeSessionId = bridgeSid;
+
+    final transport = transportFactory?.call(device, token, bridgeSid) ??
+        BridgeAgentLineTransport(
+          client: client,
+          device: device,
+          token: token,
+          bridgeSessionId: bridgeSid,
+        );
+    _transport = transport;
+    _transportSub = transport.frames.listen(_handleRelayFrame);
+    await transport.connect(afterSeq: 0);
+
+    return AgentSessionHandle(
+      bridgeSessionId: bridgeSid,
+      protocolSessionId: _claudeSessionId ?? bridgeSid,
+      cwd: resolvedCwd,
+      currentModelId: _activeModel,
+    );
+  }
+
+  @override
+  Future<void> prompt(String text, {List<String>? images}) async {
+    final transport = _transport;
+    if (transport == null || !transport.isConnected) {
+      throw StateError('Claude Agent relay is not connected.');
+    }
+    final contentBlocks = <Map<String, dynamic>>[
+      {'type': 'text', 'text': text},
+      if (images != null)
+        for (final img in images)
+          {
+            'type': 'image',
+            'source': {
+              'type': 'base64',
+              'media_type': 'image/jpeg',
+              'data': img,
+            },
+          },
+    ];
+    transport.sendLine(jsonEncode({
+      'type': 'user',
+      'message': {
+        'role': 'user',
+        'content': contentBlocks,
+      },
+      if (_claudeSessionId != null && _claudeSessionId!.isNotEmpty)
+        'session_id': _claudeSessionId,
+    }));
+  }
+
+  @override
+  Future<void> cancel() async {
+    _denyAllPendingControls();
+    final transport = _transport;
+    if (transport != null && transport.isConnected) {
+      transport.sendLine(jsonEncode({
+        'type': 'control_request',
+        'request_id': 'cancel_${DateTime.now().microsecondsSinceEpoch}',
+        'request': {'subtype': 'interrupt'},
+      }));
+    }
+  }
+
+  @override
+  Future<void> answerPermission(
+    String requestId, {
+    String? selectedOptionId,
+    bool approved = false,
+    bool cancelled = false,
+  }) async {
+    final pending = _pendingControls.remove(requestId);
+    if (pending == null) return;
+    pending.timer?.cancel();
+    final transport = _transport;
+    if (transport == null || !transport.isConnected) return;
+    final allow = approved && !cancelled;
+    transport.sendLine(jsonEncode({
+      'type': 'control_response',
+      'response': {
+        'subtype': 'success',
+        'request_id': pending.requestId,
+        'response': {
+          'behavior': allow ? 'allow' : 'deny',
+          if (!allow) 'message': 'Denied by user in Blorple.',
+        },
+      },
+    }));
+  }
+
+  @override
+  Future<void> setModel(String modelId, {String? provider}) async {
+    _activeModel = modelId;
+  }
+
+  @override
+  Future<void> setReasoningLevel(String level) async {}
+
+  @override
+  Future<void> setPermissionMode(CodePermissionMode mode) async {
+    final safeMode =
+        mode == CodePermissionMode.bypassAll ? CodePermissionMode.manual : mode;
+    if (_device != null && _token != null && _bridgeSessionId != null) {
+      await client.setAgentPermissionMode(
+        device: _device!,
+        token: _token!,
+        agentSessionId: _bridgeSessionId!,
+        permissionMode: safeMode,
+      );
+    }
+  }
+
+  @override
+  Future<void> reconnect() async {
+    final transport = _transport;
+    if (transport == null) return;
+    await transport.connect(afterSeq: transport.lastSeq);
+  }
+
+  @override
+  Future<void> dispose({bool killRemoteSession = false}) async {
+    _denyAllPendingControls();
+    await _transportSub?.cancel();
+    _transportSub = null;
+    try {
+      _transport?.sendEof();
+    } catch (_) {}
+    await _transport?.close();
+    _transport = null;
+    if (killRemoteSession &&
+        _device != null &&
+        _token != null &&
+        _bridgeSessionId != null) {
+      try {
+        await client.deleteAgentSession(
+          device: _device!,
+          token: _token!,
+          agentSessionId: _bridgeSessionId!,
+        );
+      } catch (_) {}
+    }
+    if (!_events.isClosed) await _events.close();
+  }
+
+  void _handleRelayFrame(Map<String, dynamic> frame) {
+    final type = frame['type'] as String? ?? '';
+    switch (type) {
+      case 'line':
+        _handleStdoutLine(frame['data'] as String? ?? '');
+      case 'stderr':
+        final text = (frame['data'] as String? ?? '').trim();
+        if (text.isNotEmpty) {
+          _emit(AgentNotice(
+            severity: 'info',
+            title: 'Claude Agent stderr',
+            description: text,
+          ));
+        }
+      case 'gap':
+        _emit(AgentHistoryGap(
+          missedBefore: (frame['missedBefore'] as num?)?.toInt() ?? 0,
+          lastSeq: (frame['lastSeq'] as num?)?.toInt() ?? 0,
+        ));
+      case 'egress_blocked':
+        final host = frame['host'] as String? ?? '';
+        if (host.isNotEmpty) _emit(AgentEgressBlocked(host));
+      case 'exit':
+        _denyAllPendingControls();
+        _emit(AgentProcessExited(
+          exitCode: (frame['exitCode'] as num?)?.toInt(),
+          message: 'Claude Agent exited.',
+        ));
+      case 'transport_closed':
+      case 'transport_error':
+        _denyAllPendingControls();
+      default:
+        break;
+    }
+  }
+
+  void _handleStdoutLine(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || !trimmed.startsWith('{')) return;
+    Map<String, dynamic> rec;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is! Map) return;
+      rec = Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      return;
+    }
+
+    final type = rec['type'] as String? ?? '';
+    switch (type) {
+      case 'system':
+        if (rec['session_id'] is String) {
+          _claudeSessionId = rec['session_id'] as String;
+        }
+        if (rec['model'] is String) {
+          _activeModel = rec['model'] as String;
+          _emit(AgentConfigUpdated(
+            models: [
+              AgentModelOption(
+                id: _activeModel!,
+                name: _activeModel!,
+                providerId: 'agent:claude',
+                providerLabel: 'Claude Agent',
+                engine: CodeEngineKind.claude,
+              ),
+            ],
+            currentModelId: _activeModel,
+          ));
+        }
+
+      case 'assistant':
+        final msg = rec['message'];
+        if (msg is! Map) return;
+        final content = msg['content'];
+        if (content is List) {
+          for (final block in content) {
+            if (block is! Map) continue;
+            final bType = block['type'] as String? ?? '';
+            if (bType == 'text' && block['text'] is String) {
+              _emit(AgentTextDelta(block['text'] as String));
+            } else if (bType == 'thinking' && block['thinking'] is String) {
+              _emit(AgentThoughtDelta(block['thinking'] as String));
+            } else if (bType == 'tool_use') {
+              final id = (block['id'] as String?) ??
+                  'claude_tool_${DateTime.now().microsecondsSinceEpoch}';
+              final name = (block['name'] as String?) ?? 'tool';
+              final input = block['input'] is Map
+                  ? Map<String, dynamic>.from(block['input'] as Map)
+                  : const <String, dynamic>{};
+              _emit(AgentToolCallEvent(
+                id: id,
+                toolName: name,
+                title: input['command'] as String? ??
+                    input['file_path'] as String? ??
+                    name,
+                status: 'in_progress',
+                input: input,
+              ));
+            }
+          }
+        }
+
+      case 'user':
+        final msg = rec['message'];
+        if (msg is Map && msg['content'] is List) {
+          for (final block in msg['content'] as List) {
+            if (block is Map && block['type'] == 'tool_result') {
+              final id = block['tool_use_id'] as String? ?? '';
+              if (id.isEmpty) continue;
+              final isErr = block['is_error'] == true;
+              final out = block['content']?.toString();
+              _emit(AgentToolCallEvent(
+                id: id,
+                toolName: 'tool',
+                title: 'Tool result',
+                status: isErr ? 'failed' : 'completed',
+                output: out,
+                error: isErr ? out : null,
+              ));
+            }
+          }
+        }
+
+      case 'control_request':
+        final reqId = rec['request_id'] as String? ?? '';
+        final req = rec['request'] is Map
+            ? Map<String, dynamic>.from(rec['request'] as Map)
+            : const <String, dynamic>{};
+        if (reqId.isNotEmpty && req['subtype'] == 'can_use_tool') {
+          final toolName = (req['tool_name'] as String?) ?? 'tool';
+          final input = req['input'] is Map
+              ? Map<String, dynamic>.from(req['input'] as Map)
+              : const <String, dynamic>{};
+          final timer = Timer(permissionTimeout, () {
+            unawaited(answerPermission(reqId, cancelled: true));
+          });
+          _pendingControls[reqId] = (requestId: reqId, timer: timer);
+          _emit(AgentPermissionRequested(
+            AgentPermissionRequest(
+              requestId: reqId,
+              toolCallId: reqId,
+              title: 'Allow Claude Agent to run $toolName?',
+              toolName: toolName,
+              command: input['command'] as String?,
+              path: input['file_path'] as String? ?? input['path'] as String?,
+              options: const [
+                AgentPermissionOption(
+                  optionId: 'allow',
+                  label: 'Allow',
+                  kind: 'allow_once',
+                ),
+                AgentPermissionOption(
+                  optionId: 'deny',
+                  label: 'Deny',
+                  kind: 'reject_once',
+                ),
+              ],
+              timeout: permissionTimeout,
+            ),
+          ));
+        }
+
+      case 'result':
+        if (rec['usage'] is Map) {
+          final u = rec['usage'] as Map;
+          final inputT = (u['input_tokens'] as num?)?.toInt() ?? 0;
+          final outputT = (u['output_tokens'] as num?)?.toInt() ?? 0;
+          final cost = (rec['total_cost_usd'] as num?)?.toDouble();
+          _emit(AgentUsageUpdated(
+            AgentUsageSnapshot(
+              usedTokens: inputT + outputT,
+              costAmount: cost,
+              costCurrency: cost != null ? 'USD' : null,
+            ),
+          ));
+        }
+        if (rec['is_error'] == true) {
+          final errText = (rec['result'] as String?) ?? 'Claude Agent error';
+          _emit(AgentErrorEvent(
+            errText,
+            authRequired: errText.toLowerCase().contains('api key') ||
+                errText.toLowerCase().contains('401'),
+          ));
+        }
+        _emit(const AgentTurnCompleted('end_turn'));
+
+      default:
+        break;
+    }
+  }
+
+  void _denyAllPendingControls() {
+    final ids = _pendingControls.keys.toList(growable: false);
+    for (final id in ids) {
+      unawaited(answerPermission(id, cancelled: true));
+    }
+  }
+
+  void _emit(AgentTurnEvent event) {
+    if (!_events.isClosed) _events.add(event);
+  }
+}

@@ -448,7 +448,8 @@ class _TimelineStepRow extends StatelessWidget {
     final colors = theme.colorScheme;
     final hasDetails = record.arguments.isNotEmpty ||
         record.rawOutput != null ||
-        record.error != null;
+        record.error != null ||
+        record.hasDiff;
 
     Widget primary = Text(
       record.humanSummary,
@@ -891,6 +892,199 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
   Widget build(BuildContext context) {
     final record = widget.record;
     final tokens = PocketDesignTokens.of(context);
+
+    // Cloud agent permission request card (uses the agent's exact option list)
+    final permOpts = record.permissionOptions;
+    if (permOpts != null && permOpts.isNotEmpty) {
+      final colors = Theme.of(context).colorScheme;
+      final theme = Theme.of(context);
+      final warning = record.error;
+      final commandText = record.arguments['command']?.toString() ??
+          record.arguments['cmd']?.toString();
+      final detailText = record.outputSummary ??
+          (commandText != null && commandText.isNotEmpty
+              ? '\$ $commandText'
+              : (record.arguments.isNotEmpty
+                  ? const JsonEncoder.withIndent('  ').convert(record.arguments)
+                  : null));
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: GlassPanel(
+            radius: 22,
+            density: GlassDensity.regular,
+            shadow: false,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        warning != null
+                            ? LucideIcons.shieldAlert
+                            : LucideIcons.shieldCheck,
+                        size: 16,
+                        color:
+                            warning != null ? colors.error : colors.onSurface,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          record.humanSummary,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: warning != null
+                                ? colors.error
+                                : colors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (warning != null && warning.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colors.errorContainer.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        warning,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (detailText != null && detailText.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest
+                            .withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: SelectableText(
+                        detailText,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          color: colors.onSurface,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (record.hasDiff) ...[
+                    const SizedBox(height: 10),
+                    _DiffPreviewBox(
+                      path: record.diffPath,
+                      oldText: record.diffOldText,
+                      newText: record.diffNewText,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final opt in permOpts)
+                        Builder(
+                          builder: (context) {
+                            final optId = opt['optionId']?.toString() ?? '';
+                            final optName = opt['name']?.toString() ?? optId;
+                            final optKind = opt['kind']?.toString() ?? '';
+                            final isReject =
+                                optKind.toLowerCase().contains('reject') ||
+                                    optKind.toLowerCase().contains('deny') ||
+                                    optKind.toLowerCase().contains('cancel') ||
+                                    optId == 'decline' ||
+                                    optId == 'deny';
+                            final isPrimaryAllow =
+                                optKind == 'allow_once' || optId == 'allow';
+                            if (isPrimaryAllow) {
+                              return FilledButton(
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  widget.onConfirmStep(
+                                    record.id,
+                                    true,
+                                    editedArgs: {
+                                      'selectedOptionId': optId,
+                                      'optionKind': optKind,
+                                    },
+                                  );
+                                },
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: colors.onSurface,
+                                  foregroundColor: colors.surface,
+                                  shape: const StadiumBorder(),
+                                  minimumSize: const Size(0, 40),
+                                ),
+                                child: Text(optName),
+                              );
+                            }
+                            if (isReject) {
+                              return TextButton(
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  widget.onConfirmStep(
+                                    record.id,
+                                    false,
+                                    editedArgs: {
+                                      'selectedOptionId': optId,
+                                      'optionKind': optKind,
+                                    },
+                                  );
+                                },
+                                style: TextButton.styleFrom(
+                                  foregroundColor: colors.error,
+                                  shape: const StadiumBorder(),
+                                  minimumSize: const Size(0, 40),
+                                ),
+                                child: Text(optName),
+                              );
+                            }
+                            return OutlinedButton(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                widget.onConfirmStep(
+                                  record.id,
+                                  true,
+                                  editedArgs: {
+                                    'selectedOptionId': optId,
+                                    'optionKind': optKind,
+                                  },
+                                );
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colors.onSurface,
+                                side: BorderSide(color: colors.outlineVariant),
+                                shape: const StadiumBorder(),
+                                minimumSize: const Size(0, 40),
+                              ),
+                              child: Text(optName),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     // Interactive Shell Approval Card (Approve / Edit / Deny)
     if (record.toolName == 'shell_exec') {
@@ -1379,6 +1573,17 @@ class _StepPayloadDrawer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (record.hasDiff) ...[
+            _DiffPreviewBox(
+              path: record.diffPath,
+              oldText: record.diffOldText,
+              newText: record.diffNewText,
+            ),
+            if (record.arguments.isNotEmpty ||
+                record.rawOutput != null ||
+                record.error != null)
+              const SizedBox(height: 8),
+          ],
           if (record.arguments.isNotEmpty)
             _PayloadCodeBox(
               title: 'Parameters',
@@ -1421,6 +1626,120 @@ class _StepPayloadDrawer extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _DiffPreviewBox extends StatelessWidget {
+  const _DiffPreviewBox({
+    this.path,
+    this.oldText,
+    this.newText,
+  });
+
+  final String? path;
+  final String? oldText;
+  final String? newText;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = PocketDesignTokens.of(context);
+
+    final oldLines = (oldText == null || oldText!.isEmpty)
+        ? const <String>[]
+        : oldText!.split('\n');
+    final newLines = (newText == null || newText!.isEmpty)
+        ? const <String>[]
+        : newText!.split('\n');
+
+    final previewLines = <({String prefix, String text, Color color})>[];
+    const maxPerSide = 12;
+    for (final line in oldLines.take(maxPerSide)) {
+      previewLines.add((prefix: '-', text: line, color: colors.error));
+    }
+    if (oldLines.length > maxPerSide) {
+      previewLines.add((
+        prefix: '…',
+        text: '${oldLines.length - maxPerSide} more removed lines',
+        color: colors.onSurfaceVariant,
+      ));
+    }
+    for (final line in newLines.take(maxPerSide)) {
+      previewLines.add((prefix: '+', text: line, color: tokens.success));
+    }
+    if (newLines.length > maxPerSide) {
+      previewLines.add((
+        prefix: '…',
+        text: '${newLines.length - maxPerSide} more added lines',
+        color: colors.onSurfaceVariant,
+      ));
+    }
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 600),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: 0.65),
+            width: 1.1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.fileDiff,
+                    size: 13,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      path != null && path!.isNotEmpty ? path! : 'File diff',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (previewLines.isNotEmpty)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final item in previewLines)
+                      Text(
+                        '${item.prefix} ${item.text}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'monospace',
+                          fontSize: 11.5,
+                          height: 1.4,
+                          color: item.color,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

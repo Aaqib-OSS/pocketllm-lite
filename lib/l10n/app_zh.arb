@@ -213,5 +213,16 @@
   "skillSource": "来源",
   "skillActive": "已启用并运行",
   "skillDisabled": "已禁用／已暂停",
-  "skillInstructions": "技能说明"
+  "skillInstructions": "技能说明",
+  "cloudAgentEngineTitle": "编程引擎",
+  "cloudAgentLeavesPhone": "数据会离开本机",
+  "cloudAgentLocalTitle": "本地（端侧）",
+  "cloudAgentBridgeUpdateTitle": "将桥接更新至 v1.1.0+",
+  "cloudAgentEgressFilterTitle": "尽力而为的出站过滤",
+  "cloudAgentConsentConfirm": "我已了解",
+  "cloudAgentKeepLocal": "仅保留本地",
+  "chatGptContinueButton": "使用 ChatGPT 继续",
+  "chatGptUsingPlanBadge": "正在使用 ChatGPT 套餐",
+  "chatGptManageUsage": "管理用量",
+  "chatGptSignOut": "退出登录"
 }

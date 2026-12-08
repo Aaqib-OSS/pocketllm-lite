@@ -336,5 +336,16 @@
   "skillSource": "Source",
   "skillActive": "Active & Running",
   "skillDisabled": "Disabled / Paused",
-  "skillInstructions": "Skill Instructions"
+  "skillInstructions": "Skill Instructions",
+  "cloudAgentEngineTitle": "Coding engine",
+  "cloudAgentLeavesPhone": "Leaves this phone",
+  "cloudAgentLocalTitle": "Local (On-device)",
+  "cloudAgentBridgeUpdateTitle": "Update the bridge to v1.1.0+",
+  "cloudAgentEgressFilterTitle": "Best-effort egress filter",
+  "cloudAgentConsentConfirm": "I understand",
+  "cloudAgentKeepLocal": "Keep local only",
+  "chatGptContinueButton": "Continue with ChatGPT",
+  "chatGptUsingPlanBadge": "Using ChatGPT plan",
+  "chatGptManageUsage": "Manage usage",
+  "chatGptSignOut": "Sign out"
 }

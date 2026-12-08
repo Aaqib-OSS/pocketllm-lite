@@ -1,0 +1,630 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketllm_lite/features/code/domain/code_models.dart';
+import 'package:pocketllm_lite/features/code/services/agents/acp_engine.dart';
+import 'package:pocketllm_lite/features/code/services/agents/agent_engine.dart';
+import 'package:pocketllm_lite/features/code/services/agents/claude_agent_engine.dart';
+import 'package:pocketllm_lite/features/code/services/agents/codex_engine.dart';
+import 'package:pocketllm_lite/features/code/services/agents/pi_engine.dart';
+import 'package:pocketllm_lite/features/code/services/bridge_client.dart';
+
+class _StubBridgeClient extends LocalBridgeClient {
+  String lastStartedAgentId = '';
+  CodePermissionMode? lastMode;
+  bool lastEgressFilter = false;
+  int deleteCount = 0;
+
+  @override
+  Future<Map<String, dynamic>> startAgentSession({
+    required BridgeDevice device,
+    required String token,
+    required String agentId,
+    String? sessionId,
+    String? cwd,
+    CodePermissionMode permissionMode = CodePermissionMode.manual,
+    bool egressFilter = false,
+  }) async {
+    lastStartedAgentId = agentId;
+    lastMode = permissionMode;
+    lastEgressFilter = egressFilter;
+    return {
+      'id': sessionId ?? 'bridge_agent_1',
+      'agentId': agentId,
+      'cwd': cwd ?? '/tmp/ws',
+    };
+  }
+
+  @override
+  Future<void> setAgentPermissionMode({
+    required BridgeDevice device,
+    required String token,
+    required String agentSessionId,
+    required CodePermissionMode permissionMode,
+  }) async {
+    lastMode = permissionMode;
+  }
+
+  @override
+  Future<void> deleteAgentSession({
+    required BridgeDevice device,
+    required String token,
+    required String agentSessionId,
+  }) async {
+    deleteCount++;
+  }
+}
+
+class _FakeLineTransport implements AgentLineTransport {
+  final StreamController<Map<String, dynamic>> _controller =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final List<String> sentLines = [];
+  bool _connected = false;
+  int _seq = 0;
+  void Function(String rawJsonLine)? onSent;
+
+  @override
+  Stream<Map<String, dynamic>> get frames => _controller.stream;
+
+  @override
+  int get lastSeq => _seq;
+
+  @override
+  bool get isConnected => _connected;
+
+  @override
+  Future<void> connect({int afterSeq = 0}) async {
+    _connected = true;
+  }
+
+  void pushStdout(String line) {
+    _seq++;
+    _controller.add({'type': 'line', 'seq': _seq, 'data': line});
+  }
+
+  void pushJson(Map<String, dynamic> obj) => pushStdout(jsonEncode(obj));
+
+  void pushFrame(Map<String, dynamic> frame) {
+    _controller.add(frame);
+  }
+
+  @override
+  void sendLine(String rawJsonLine) {
+    sentLines.add(rawJsonLine);
+    onSent?.call(rawJsonLine);
+  }
+
+  @override
+  void sendEof() {}
+
+  @override
+  Future<void> close() async {
+    _connected = false;
+    await _controller.close();
+  }
+}
+
+BridgeDevice _testDevice({String arch = 'arm64', String version = '1.1.0'}) =>
+    BridgeDevice(
+      id: 'dev_1',
+      name: 'Termux',
+      backend: ShellBackendType.termux,
+      host: '127.0.0.1',
+      port: 8765,
+      isConnected: true,
+      os: 'android',
+      arch: arch,
+      workspaceRoot: '/tmp/ws',
+      bridgeVersion: version,
+      supportsAgentRelay: version.startsWith('1.1'),
+    );
+
+void main() {
+  group('Domain models & backwards compatibility', () {
+    test(
+        'CodeSession defaults engine to local and downgrades bypassAll for cloud',
+        () {
+      final legacy = CodeSession.fromJson({
+        'id': 's1',
+        'title': 'Old session',
+        'terminalSessionId': 'agent_s1',
+        'model': 'qwen3',
+        'permissionMode': 'bypassAll',
+        'createdAt': '2026-12-01T00:00:00Z',
+        'updatedAt': '2026-12-01T00:00:00Z',
+      });
+      expect(legacy.engine, CodeEngineKind.local);
+      expect(legacy.isCloudAgent, isFalse);
+      expect(legacy.permissionMode, CodePermissionMode.bypassAll);
+
+      final cloud = CodeSession.fromJson({
+        'id': 's2',
+        'title': 'Cloud session',
+        'terminalSessionId': 'agent_s2',
+        'model': 'gemini-3-pro',
+        'permissionMode': 'bypassAll',
+        'engine': 'agy',
+        'createdAt': '2026-12-01T00:00:00Z',
+        'updatedAt': '2026-12-01T00:00:00Z',
+      });
+      expect(cloud.engine, CodeEngineKind.agy);
+      expect(cloud.isCloudAgent, isTrue);
+      // Cloud agents must NEVER stay in bypassAll!
+      expect(cloud.permissionMode, CodePermissionMode.manual);
+    });
+
+    test('BridgeDevice detects outdated bridge and 32-bit ARM', () {
+      final oldBridge = _testDevice(version: '1.0.4');
+      expect(oldBridge.needsBridgeUpdate, isTrue);
+
+      final newBridge = _testDevice(version: '1.1.0');
+      expect(newBridge.needsBridgeUpdate, isFalse);
+
+      final arm32 = _testDevice(arch: 'arm');
+      expect(arm32.is32BitArm, isTrue);
+      expect(CodeEngineKind.agy.requires64Bit, isTrue);
+      expect(CodeEngineKind.pi.requires64Bit, isFalse);
+    });
+
+    test('Claude UI display name is strictly Claude Agent, never Claude Code',
+        () {
+      expect(CodeEngineKind.claude.displayName, 'Claude Agent');
+      final desc = BridgeAgentDescriptor.fromJson({
+        'id': 'claude',
+        'name': 'Claude Code',
+        'protocol': 'stream-json',
+        'installed': true,
+        'state': 'api_key_required',
+      });
+      expect(desc.name, 'Claude Agent');
+      expect(desc.availability, BridgeAgentAvailability.apiKeyRequired);
+    });
+  });
+
+  group('AcpEngine (Antigravity / ACP v1)', () {
+    test(
+        'replays redacted ACP fixture: configOptions, thoughts, diff, approval, plan, usage, U+2028, unknown tolerance',
+        () async {
+      final fixture = jsonDecode(
+        File('test/fixtures/acp_transcript_fixture.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = AcpEngine(
+        client: bridge,
+        kind: CodeEngineKind.agy,
+        transportFactory: (_, __, ___) => transport,
+      );
+
+      final events = <AgentTurnEvent>[];
+      final sub = engine.events.listen(events.add);
+
+      transport.onSent = (line) {
+        final req = jsonDecode(line) as Map<String, dynamic>;
+        final method = req['method'];
+        final id = req['id'];
+        if (method == 'initialize') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': fixture['initializeResult'],
+          });
+        } else if (method == 'session/new') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': fixture['sessionNewResult'],
+          });
+        } else if (method == 'session/prompt') {
+          for (final frame in (fixture['turnFrames'] as List)) {
+            if (frame is String) {
+              transport.pushStdout(frame);
+            } else if (frame is Map) {
+              transport.pushJson(Map<String, dynamic>.from(frame));
+            }
+          }
+          // Wait briefly for permission answer before finishing prompt RPC
+          Future<void>.delayed(const Duration(milliseconds: 30), () {
+            transport.pushJson({
+              'jsonrpc': '2.0',
+              'id': id,
+              'result': {'stopReason': 'end_turn'},
+            });
+          });
+        }
+      };
+
+      final handle = await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+        enableEgressFilter: true,
+      );
+
+      expect(bridge.lastStartedAgentId, 'agy');
+      expect(bridge.lastEgressFilter, isTrue);
+      expect(handle.protocolSessionId, 'acp_sess_demo_01');
+      expect(
+          handle.models.map((m) => m.id), ['gemini-3-pro', 'gemini-3-flash']);
+      expect(handle.reasoningLevels, ['off', 'low', 'medium', 'high']);
+
+      final permFuture = engine.events
+          .where((e) => e is AgentPermissionRequested)
+          .cast<AgentPermissionRequested>()
+          .first;
+
+      final promptFuture = engine.prompt('Update main.dart');
+      final permEvt = await permFuture;
+      expect(permEvt.request.options.length, 2);
+      expect(permEvt.request.options.first.optionId, 'allow-once');
+
+      await engine.answerPermission(
+        permEvt.request.requestId,
+        selectedOptionId: 'allow-once',
+        approved: true,
+      );
+      await promptFuture;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Verify exact ACP permission response was written
+      final permReply = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['id'] == 99);
+      expect(permReply['result']['outcome']['outcome'], 'selected');
+      expect(permReply['result']['outcome']['optionId'], 'allow-once');
+
+      // Verify text (with U+2028 intact), thought, diff, plan, usage, commands
+      final text = events.whereType<AgentTextDelta>().map((e) => e.text).join();
+      expect(text, 'Updated line\u2028safely.');
+      final thought =
+          events.whereType<AgentThoughtDelta>().map((e) => e.text).join();
+      expect(thought, 'Checking diff target...');
+      final diffTool = events
+          .whereType<AgentToolCallEvent>()
+          .firstWhere((t) => t.diffPath == 'lib/main.dart');
+      expect(diffTool.diffOldText, 'final a = 1;');
+      expect(diffTool.diffNewText, 'final a = 2;');
+      expect(events.whereType<AgentPlanUpdated>().last.entries.length, 2);
+      expect(
+          events.whereType<AgentUsageUpdated>().last.usage.usedTokens, 12400);
+      expect(events.whereType<AgentCommandsUpdated>().last.commands.first.name,
+          'fix');
+
+      await sub.cancel();
+      await engine.dispose();
+    });
+
+    test('fails closed (denies) unanswered permission requests on timeout',
+        () async {
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = AcpEngine(
+        client: bridge,
+        transportFactory: (_, __, ___) => transport,
+        permissionTimeout: const Duration(milliseconds: 40),
+      );
+
+      transport.onSent = (line) {
+        final req = jsonDecode(line) as Map<String, dynamic>;
+        if (req['method'] == 'initialize') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': req['id'],
+            'result': {'protocolVersion': 1},
+          });
+        } else if (req['method'] == 'session/new') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': req['id'],
+            'result': {'sessionId': 's_timeout'},
+          });
+        }
+      };
+
+      await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+
+      transport.pushJson({
+        'jsonrpc': '2.0',
+        'id': 77,
+        'method': 'session/request_permission',
+        'params': {
+          'sessionId': 's_timeout',
+          'toolCall': {'toolCallId': 'tc_x', 'title': 'Run rm'},
+          'options': [
+            {'optionId': 'allow', 'name': 'Allow', 'kind': 'allow_once'},
+            {'optionId': 'deny', 'name': 'Deny', 'kind': 'reject_once'},
+          ],
+        },
+      });
+
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      final reply = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['id'] == 77);
+      // Timed out permission MUST fail closed!
+      expect(reply['result']['outcome']['outcome'], isNot('selected'));
+
+      await engine.dispose();
+    });
+  });
+
+  group('PiEngine (pi --mode rpc)', () {
+    test(
+        'replays redacted pi RPC fixture and handles confirm UI + agent_settled',
+        () async {
+      final fixture = jsonDecode(
+        File('test/fixtures/pi_rpc_transcript_fixture.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = PiEngine(
+        client: bridge,
+        transportFactory: (_, __, ___) => transport,
+      );
+
+      final events = <AgentTurnEvent>[];
+      final sub = engine.events.listen(events.add);
+
+      transport.onSent = (line) {
+        final req = jsonDecode(line) as Map<String, dynamic>;
+        final type = req['type'];
+        final id = req['id'];
+        if (type == 'get_state') {
+          transport.pushJson({
+            'type': 'response',
+            'id': id,
+            'command': 'get_state',
+            'success': true,
+            'data': fixture['stateData'],
+          });
+        } else if (type == 'get_available_models') {
+          transport.pushJson({
+            'type': 'response',
+            'id': id,
+            'command': 'get_available_models',
+            'success': true,
+            'data': {'models': fixture['availableModels']},
+          });
+        } else if (type == 'get_available_thinking_levels') {
+          transport.pushJson({
+            'type': 'response',
+            'id': id,
+            'command': 'get_available_thinking_levels',
+            'success': true,
+            'data': {'levels': fixture['thinkingLevels']},
+          });
+        } else if (type == 'get_commands') {
+          transport.pushJson({
+            'type': 'response',
+            'id': id,
+            'command': 'get_commands',
+            'success': true,
+            'data': {'commands': []},
+          });
+        } else if (type == 'prompt') {
+          transport.pushJson({
+            'type': 'response',
+            'id': id,
+            'command': 'prompt',
+            'success': true,
+          });
+          for (final evt in (fixture['turnEvents'] as List)) {
+            transport.pushJson(Map<String, dynamic>.from(evt as Map));
+          }
+        }
+      };
+
+      final handle = await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+
+      expect(handle.models.length, 2);
+      expect(handle.reasoningLevels, ['off', 'low', 'medium', 'high']);
+
+      final permFuture = engine.events
+          .where((e) => e is AgentPermissionRequested)
+          .cast<AgentPermissionRequested>()
+          .first;
+      final doneFuture = engine.events
+          .where((e) => e is AgentTurnCompleted)
+          .cast<AgentTurnCompleted>()
+          .first;
+
+      await engine.prompt('Check git status');
+      final permEvt = await permFuture;
+      await engine.answerPermission(permEvt.request.requestId, approved: true);
+      await doneFuture;
+
+      final uiReply = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['type'] == 'extension_ui_response');
+      expect(uiReply['id'], 'ui_req_1');
+      expect(uiReply['confirmed'], isTrue);
+
+      final text = events.whereType<AgentTextDelta>().map((e) => e.text).join();
+      expect(text, 'Working tree clean\u2028ready.');
+
+      await sub.cancel();
+      await engine.dispose();
+    });
+  });
+
+  group('CodexEngine & ClaudeAgentEngine', () {
+    test(
+        'CodexEngine discovers models, streams deltas, and fails closed on approval',
+        () async {
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = CodexEngine(
+        client: bridge,
+        transportFactory: (_, __, ___) => transport,
+        permissionTimeout: const Duration(milliseconds: 40),
+      );
+
+      final events = <AgentTurnEvent>[];
+      final sub = engine.events.listen(events.add);
+
+      transport.onSent = (line) {
+        final req = jsonDecode(line) as Map<String, dynamic>;
+        final method = req['method'];
+        final id = req['id'];
+        if (method == 'initialize') {
+          transport.pushJson({'jsonrpc': '2.0', 'id': id, 'result': {}});
+        } else if (method == 'account/read') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': {'signedIn': true},
+          });
+        } else if (method == 'model/list') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': {
+              'data': [
+                {
+                  'id': 'gpt-5.2-codex',
+                  'name': 'GPT-5.2 Codex',
+                  'reasoningEfforts': ['low', 'medium', 'high'],
+                }
+              ]
+            },
+          });
+        } else if (method == 'account/rateLimits/read') {
+          transport.pushJson({'jsonrpc': '2.0', 'id': id, 'result': {}});
+        } else if (method == 'thread/start') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': {
+              'thread': {'id': 'thr_1'}
+            },
+          });
+        } else if (method == 'turn/start') {
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': {
+              'turn': {'id': 'turn_1'}
+            },
+          });
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'method': 'item/agentMessage/delta',
+            'params': {'delta': 'Codex hello'},
+          });
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'id': 501,
+            'method': 'item/commandExecution/requestApproval',
+            'params': {'command': 'rm -rf build', 'itemId': 'cmd_1'},
+          });
+          transport.pushJson({
+            'jsonrpc': '2.0',
+            'method': 'turn/completed',
+            'params': {'status': 'completed'},
+          });
+        }
+      };
+
+      final handle = await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+      expect(handle.models.first.id, 'gpt-5.2-codex');
+
+      await engine.prompt('Say hi');
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+
+      final approvalReply = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['id'] == 501);
+      expect(approvalReply['result']['decision'], 'decline');
+      expect(events.whereType<AgentTextDelta>().map((e) => e.text).join(),
+          'Codex hello');
+
+      await sub.cancel();
+      await engine.dispose();
+    });
+
+    test(
+        'ClaudeAgentEngine parses stream-json and fails closed on control_request',
+        () async {
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = ClaudeAgentEngine(
+        client: bridge,
+        transportFactory: (_, __, ___) => transport,
+        permissionTimeout: const Duration(milliseconds: 40),
+      );
+
+      final events = <AgentTurnEvent>[];
+      final sub = engine.events.listen(events.add);
+
+      await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+      expect(bridge.lastStartedAgentId, 'claude');
+
+      transport.pushJson({
+        'type': 'system',
+        'subtype': 'init',
+        'session_id': 'claude_s1',
+        'model': 'claude-sonnet-4-5',
+      });
+      transport.pushJson({
+        'type': 'assistant',
+        'message': {
+          'content': [
+            {'type': 'text', 'text': 'Hello from Claude Agent'},
+          ],
+        },
+      });
+      transport.pushJson({
+        'type': 'control_request',
+        'request_id': 'ctrl_1',
+        'request': {
+          'subtype': 'can_use_tool',
+          'tool_name': 'Bash',
+          'input': {'command': 'ls'},
+        },
+      });
+      transport.pushJson({
+        'type': 'result',
+        'subtype': 'success',
+        'usage': {'input_tokens': 100, 'output_tokens': 50},
+      });
+
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      final ctrlReply = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['type'] == 'control_response');
+      expect(ctrlReply['response']['response']['behavior'], 'deny');
+      expect(events.whereType<AgentTextDelta>().map((e) => e.text).join(),
+          'Hello from Claude Agent');
+      // No thinking blocks emitted -> zero AgentThoughtDelta events (no empty thinking box)
+      expect(events.whereType<AgentThoughtDelta>(), isEmpty);
+
+      await sub.cancel();
+      await engine.dispose();
+    });
+  });
+}

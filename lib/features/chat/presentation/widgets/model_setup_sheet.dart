@@ -287,6 +287,11 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
   }
 
   Widget _buildRootOptions(BuildContext context) {
+    final strictOffline = ref.read(storageServiceProvider).getSetting(
+              AppConstants.strictOfflineModeKey,
+              defaultValue: false,
+            ) ==
+        true;
     return Column(
       key: const ValueKey('setup_root'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -313,6 +318,18 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
           title: 'OpenAI-Compatible Server',
           onTap: () {
             setState(() => _page = _SetupSubPage.openAiServer);
+          },
+        ),
+        LiquidGlassSheetTile(
+          icon: LucideIcons.cloud,
+          iconTone: GlassIconTone.neutral,
+          title: 'Continue with ChatGPT',
+          badge: strictOffline ? 'Offline' : 'ChatGPT plan',
+          badgeTone: GlassIconTone.neutral,
+          onTap: () {
+            final router = GoRouter.of(context);
+            Navigator.of(context).pop();
+            router.push('/settings/privacy-network');
           },
         ),
         LiquidGlassSheetTile(

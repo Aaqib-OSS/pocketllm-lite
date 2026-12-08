@@ -213,5 +213,16 @@
   "skillSource": "소스",
   "skillActive": "활성 및 실행 중",
   "skillDisabled": "비활성화 / 일시 중지",
-  "skillInstructions": "스킬 지침"
+  "skillInstructions": "스킬 지침",
+  "cloudAgentEngineTitle": "코딩 엔진",
+  "cloudAgentLeavesPhone": "기기 외부로 전송",
+  "cloudAgentLocalTitle": "로컬 (온디바이스)",
+  "cloudAgentBridgeUpdateTitle": "브릿지를 v1.1.0+로 업데이트",
+  "cloudAgentEgressFilterTitle": "최선형 이그레스 필터",
+  "cloudAgentConsentConfirm": "이해했습니다",
+  "cloudAgentKeepLocal": "로컬만 유지",
+  "chatGptContinueButton": "ChatGPT로 계속하기",
+  "chatGptUsingPlanBadge": "ChatGPT 플랜 사용 중",
+  "chatGptManageUsage": "사용량 관리",
+  "chatGptSignOut": "로그아웃"
 }

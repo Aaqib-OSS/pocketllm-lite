@@ -213,5 +213,16 @@
   "skillSource": "स्रोत",
   "skillActive": "सक्रिय और चल रहा है",
   "skillDisabled": "अक्षम / रुका हुआ",
-  "skillInstructions": "स्किल निर्देश"
+  "skillInstructions": "स्किल निर्देश",
+  "cloudAgentEngineTitle": "कोडिंग इंजन",
+  "cloudAgentLeavesPhone": "इस फ़ोन से बाहर जाता है",
+  "cloudAgentLocalTitle": "लोकल (ऑन-डिवाइस)",
+  "cloudAgentBridgeUpdateTitle": "ब्रिज को v1.1.0+ पर अपडेट करें",
+  "cloudAgentEgressFilterTitle": "बेस्ट-एफ़र्ट इग्रेस फ़िल्टर",
+  "cloudAgentConsentConfirm": "मैं समझता हूँ",
+  "cloudAgentKeepLocal": "केवल लोकल रखें",
+  "chatGptContinueButton": "ChatGPT के साथ जारी रखें",
+  "chatGptUsingPlanBadge": "ChatGPT प्लान उपयोग में",
+  "chatGptManageUsage": "उपयोग प्रबंधित करें",
+  "chatGptSignOut": "साइन आउट"
 }

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import "../features/site/site.css";
 import {
@@ -66,6 +67,10 @@ const fontVariables = [
 ]
   .map((font) => font.variable)
   .join(" ");
+
+const rawGaId = (process.env.NEXT_PUBLIC_GA_ID ?? "G-GNXL7J1SBN").trim();
+const GA_MEASUREMENT_ID =
+  rawGaId && rawGaId.toLowerCase() !== "off" ? rawGaId : "";
 
 /**
  * Root layout for Blorple.
@@ -177,9 +182,25 @@ export default function RootLayout({
           <Toaster />
         </ThemeProvider>
         <JsonLd data={siteGraph()} />
-        {/* Vercel Web Analytics + Speed Insights. In production both scripts and
-            their beacons are served from this origin (/_vercel/...), so the
-            CSP and the "no third-party request" test still hold. */}
+        {/* Google Analytics 4 (gtag.js) + Vercel Web Analytics + Speed Insights.
+            Allows GA4 measurement (G-GNXL7J1SBN) alongside first-party Vercel
+            beacons (/_vercel/...). */}
+        {GA_MEASUREMENT_ID ? (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(
+                GA_MEASUREMENT_ID
+              )}`}
+              strategy="afterInteractive"
+            />
+            <Script id="google-analytics" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${GA_MEASUREMENT_ID}');`}
+            </Script>
+          </>
+        ) : null}
         <Analytics />
         <SpeedInsights />
       </body>

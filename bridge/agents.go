@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -28,10 +30,12 @@ type AgentDescriptor struct {
 	Protocol        string   `json:"protocol"` // "acp" | "pi_rpc" | "codex_app_server" | "claude_stream_json"
 	Installed       bool     `json:"installed"`
 	Version         string   `json:"version,omitempty"`
-	State           string   `json:"state"`   // "ready" | "sign_in_required" | "api_key_required" | "not_installed" | "unsupported_arch"
-	Runtime         string   `json:"runtime"` // "native" | "proot_debian" | "avf_linux" | "unavailable"
+	State           string   `json:"state"`   // "ready" | "sign_in_required" | "api_key_required" | "runtime_error" | "not_installed" | "unsupported_arch"
+	Runtime         string   `json:"runtime"` // "native" | "proot_debian" | "proot_ubuntu" | "avf_linux" | "unavailable"
 	Arch            string   `json:"arch"`
 	SupportedOnArch bool     `json:"supportedOnArch"`
+	InstallPath     string   `json:"installPath,omitempty"`
+	Diagnostic      string   `json:"diagnostic,omitempty"`
 	InstallCommand  string   `json:"installCommand"`
 	SignInCommand   string   `json:"signInCommand"`
 	TelemetryNote   string   `json:"telemetryNote"`
@@ -49,8 +53,10 @@ type agentAllowSpec struct {
 	versionArgs    []string
 	requires64Bit  bool
 	requiresGlibc  bool
-	requiresAPIKey string // e.g., ANTHROPIC_API_KEY for Claude Agent
-	credDirRel     string // checked ONLY with os.Stat (never opened/read)
+	requiresAPIKey string   // e.g., ANTHROPIC_API_KEY for Claude Agent
+	credDirRel     string   // checked ONLY with os.Stat (never opened/read)
+	altCredRels    []string // optional additional paths checked ONLY with os.Stat
+	authEnvVars    []string // optional env vars whose non-empty presence indicates auth
 	forcedEnv      []string
 	installCommand string
 	signInCommand  string
@@ -59,6 +65,8 @@ type agentAllowSpec struct {
 	privacyURL     string
 	allowedHosts   []string
 }
+
+var validAgentModelArg = regexp.MustCompile(`^[a-zA-Z0-9._:/-]{1,120}$`)
 
 // Fixed, compile-time allow-list. The app sends only an agent ID — NEVER a
 // command line — and NO skip-permissions flags are ever passed.
@@ -72,10 +80,11 @@ var allowedAgentSpecs = []agentAllowSpec{
 		versionArgs:    []string{"--version"},
 		requires64Bit:  true,
 		credDirRel:     filepath.Join(".gemini", "antigravity-cli"),
+		authEnvVars:    []string{"GEMINI_API_KEY"},
 		installCommand: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
 		signInCommand:  "agy acp --login",
 		telemetryNote:  "Antigravity telemetry is controlled in /config inside agy. Prompts and code are sent to Google under Antigravity terms.",
-		docsURL:        "https://antigravity.google/docs/cli/acp/",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#agy",
 		privacyURL:     "https://antigravity.google/terms",
 		allowedHosts: []string{
 			"generativelanguage.googleapis.com",
@@ -86,6 +95,67 @@ var allowedAgentSpecs = []agentAllowSpec{
 		},
 	},
 	{
+		id:             "opencode",
+		name:           "OpenCode",
+		protocol:       "acp",
+		binary:         "opencode",
+		args:           []string{"acp"},
+		versionArgs:    []string{"--version"},
+		requires64Bit:  true,
+		requiresGlibc:  true,
+		credDirRel:     filepath.Join(".local", "share", "opencode", "auth.json"),
+		altCredRels:    []string{filepath.Join(".config", "opencode", "opencode.json")},
+		authEnvVars:    []string{"OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"},
+		installCommand: "curl -fsSL https://opencode.ai/install | bash",
+		signInCommand:  "opencode auth login",
+		telemetryNote:  "OpenCode supports 75+ providers (including Groq, OpenRouter, Anthropic, OpenAI, Gemini, and Ollama). Prompts go to whichever provider you configure.",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#opencode",
+		privacyURL:     "https://opencode.ai/docs",
+		allowedHosts:   nil, // multi-provider inside OpenCode
+	},
+	{
+		id:             "gemini",
+		name:           "Gemini CLI",
+		protocol:       "acp",
+		binary:         "gemini",
+		args:           []string{"--experimental-acp"},
+		versionArgs:    []string{"--version"},
+		requires64Bit:  false,
+		credDirRel:     filepath.Join(".gemini", "oauth_creds.json"),
+		altCredRels:    []string{filepath.Join(".gemini", "google_accounts.json")},
+		authEnvVars:    []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"},
+		forcedEnv:      []string{"GEMINI_CLI_TELEMETRY_ENABLED=false"},
+		installCommand: "pkg install -y nodejs git && npm install -g @google/gemini-cli",
+		signInCommand:  "gemini",
+		telemetryNote:  "GEMINI_CLI_TELEMETRY_ENABLED=false is set. Prompts go to Google under Gemini CLI terms.",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#gemini",
+		privacyURL:     "https://github.com/google-gemini/gemini-cli/blob/main/docs/tos-privacy.md",
+		allowedHosts: []string{
+			"generativelanguage.googleapis.com",
+			"cloudcode-pa.googleapis.com",
+			"oauth2.googleapis.com",
+			"accounts.google.com",
+		},
+	},
+	{
+		id:             "qwen",
+		name:           "Qwen Code",
+		protocol:       "acp",
+		binary:         "qwen",
+		args:           []string{"--acp"},
+		versionArgs:    []string{"--version"},
+		requires64Bit:  false,
+		credDirRel:     filepath.Join(".qwen", "oauth_creds.json"),
+		altCredRels:    []string{filepath.Join(".qwen", "settings.json")},
+		authEnvVars:    []string{"OPENAI_API_KEY", "DASHSCOPE_API_KEY"},
+		installCommand: "pkg install -y nodejs git && npm install -g @qwen-code/qwen-code",
+		signInCommand:  "qwen",
+		telemetryNote:  "Prompts go to Qwen or your configured OpenAI-compatible provider.",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#qwen",
+		privacyURL:     "https://github.com/QwenLM/qwen-code",
+		allowedHosts:   nil, // supports Qwen OAuth or custom OpenAI-compatible endpoints
+	},
+	{
 		id:             "pi",
 		name:           "pi",
 		protocol:       "pi_rpc",
@@ -94,11 +164,12 @@ var allowedAgentSpecs = []agentAllowSpec{
 		versionArgs:    []string{"--version"},
 		requires64Bit:  false,
 		credDirRel:     filepath.Join(".pi", "agent"),
+		authEnvVars:    []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"},
 		forcedEnv:      []string{"PI_OFFLINE=1"},
 		installCommand: "pkg install -y nodejs git && npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
 		signInCommand:  "pi",
 		telemetryNote:  "PI_OFFLINE=1 is set and analytics stay off by default. Prompts go to whichever provider you signed in to inside pi.",
-		docsURL:        "https://docs.pi.dev/latest/termux",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#pi",
 		privacyURL:     "https://docs.pi.dev/latest/rpc",
 		allowedHosts:   nil, // multi-provider inside pi
 	},
@@ -112,13 +183,14 @@ var allowedAgentSpecs = []agentAllowSpec{
 		requires64Bit: true,
 		requiresGlibc: true,
 		credDirRel:    ".codex",
+		authEnvVars:   []string{"OPENAI_API_KEY"},
 		forcedEnv: []string{
 			"CODEX_DISABLE_TELEMETRY=1",
 		},
 		installCommand: "npm install -g @openai/codex",
 		signInCommand:  "codex login",
 		telemetryNote:  "Set analytics.enabled = false, feedback.enabled = false, check_for_update_on_startup = false in ~/.codex/config.toml. Prompts go to OpenAI.",
-		docsURL:        "https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#codex",
 		privacyURL:     "https://openai.com/policies/privacy-policy",
 		allowedHosts: []string{
 			"api.openai.com",
@@ -144,7 +216,7 @@ var allowedAgentSpecs = []agentAllowSpec{
 		installCommand: "npm install -g @anthropic-ai/claude-code",
 		signInCommand:  "export ANTHROPIC_API_KEY=your_key_here",
 		telemetryNote:  "Claude Agent uses your Anthropic API key only (no Claude.ai plan login). Non-essential traffic env switches are set; prompts go to Anthropic.",
-		docsURL:        "https://code.claude.com/docs/en/headless",
+		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#claude",
 		privacyURL:     "https://code.claude.com/docs/en/legal-and-compliance",
 		allowedHosts: []string{
 			"api.anthropic.com",
@@ -356,6 +428,7 @@ type StartAgentSessionRequest struct {
 	Cwd            string `json:"cwd,omitempty"`
 	PermissionMode string `json:"permissionMode,omitempty"`
 	EgressFilter   bool   `json:"egressFilter,omitempty"`
+	Model          string `json:"model,omitempty"`
 }
 
 type AgentManager struct {
@@ -428,26 +501,403 @@ func (m *AgentManager) lookupSpec(id string) (agentAllowSpec, bool) {
 	return agentAllowSpec{}, false
 }
 
-func (m *AgentManager) hasProotDebian() bool {
-	if m.backend != "termux" {
-		return false
+func commonAgentBinDirs(extraDirs ...string) []string {
+	home, _ := os.UserHomeDir()
+	prefix := strings.TrimSpace(os.Getenv("PREFIX"))
+	candidates := make([]string, 0, len(extraDirs)+10)
+	candidates = append(candidates, extraDirs...)
+	if home != "" {
+		candidates = append(candidates,
+			filepath.Join(home, ".opencode", "bin"),
+			filepath.Join(home, ".local", "bin"),
+			filepath.Join(home, ".antigravity", "bin"),
+			filepath.Join(home, ".npm-global", "bin"),
+			filepath.Join(home, ".bun", "bin"),
+			filepath.Join(home, ".cargo", "bin"),
+			filepath.Join(home, "bin"),
+		)
 	}
-	if _, err := exec.LookPath("proot-distro"); err != nil {
-		return false
+	if prefix != "" {
+		candidates = append(candidates, filepath.Join(prefix, "bin"))
+	}
+	if runtime.GOOS != "windows" {
+		candidates = append(candidates, "/usr/local/bin")
+	}
+	seen := make(map[string]struct{}, len(candidates))
+	out := make([]string, 0, len(candidates))
+	for _, d := range candidates {
+		d = strings.TrimSpace(d)
+		if d == "" {
+			continue
+		}
+		cleaned := filepath.Clean(d)
+		if _, dup := seen[cleaned]; dup {
+			continue
+		}
+		seen[cleaned] = struct{}{}
+		out = append(out, cleaned)
+	}
+	return out
+}
+
+func mergePathEnv(baseEnv []string, extraDirs ...string) []string {
+	dirs := commonAgentBinDirs(extraDirs...)
+	pathIdx := -1
+	existingPath := ""
+	out := make([]string, 0, len(baseEnv)+1)
+	for _, entry := range baseEnv {
+		if strings.HasPrefix(entry, "PATH=") {
+			pathIdx = len(out)
+			existingPath = strings.TrimPrefix(entry, "PATH=")
+		}
+		out = append(out, entry)
+	}
+	parts := make([]string, 0, len(dirs)+8)
+	seen := map[string]struct{}{}
+	add := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			return
+		}
+		if _, ok := seen[p]; ok {
+			return
+		}
+		seen[p] = struct{}{}
+		parts = append(parts, p)
+	}
+	for _, d := range dirs {
+		add(d)
+	}
+	for _, p := range filepath.SplitList(existingPath) {
+		add(p)
+	}
+	joined := "PATH=" + strings.Join(parts, string(os.PathListSeparator))
+	if pathIdx >= 0 {
+		out[pathIdx] = joined
+	} else {
+		out = append(out, joined)
+	}
+	return out
+}
+
+func (m *AgentManager) customPathsFile() string {
+	return filepath.Join(m.configDir, "agent-paths.json")
+}
+
+func (m *AgentManager) loadCustomPaths() map[string]string {
+	out := map[string]string{}
+	data, err := os.ReadFile(m.customPathsFile())
+	if err != nil {
+		return out
+	}
+	_ = json.Unmarshal(data, &out)
+	return out
+}
+
+func (m *AgentManager) saveCustomPaths(paths map[string]string) error {
+	if err := os.MkdirAll(m.configDir, 0o700); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(paths, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(m.customPathsFile(), data, 0o600)
+}
+
+func expandUserPath(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
 	}
 	home, _ := os.UserHomeDir()
-	prefix := os.Getenv("PREFIX")
-	for _, p := range []string{
-		filepath.Join(prefix, "var", "lib", "proot-distro", "installed-rootfs", "debian"),
-		filepath.Join(home, ".proot-distro", "debian"),
-	} {
-		if p != "" {
-			if st, err := os.Stat(p); err == nil && st.IsDir() {
-				return true
+	if home != "" {
+		if trimmed == "~" {
+			return home
+		}
+		if strings.HasPrefix(trimmed, "~/") || strings.HasPrefix(trimmed, `~\`) {
+			return filepath.Join(home, trimmed[2:])
+		}
+		trimmed = strings.ReplaceAll(trimmed, "$HOME", home)
+	}
+	if prefix := os.Getenv("PREFIX"); prefix != "" {
+		trimmed = strings.ReplaceAll(trimmed, "$PREFIX", prefix)
+	}
+	return filepath.Clean(trimmed)
+}
+
+func (m *AgentManager) SetCustomPath(agentID, rawPath string) (AgentDescriptor, error) {
+	spec, ok := m.lookupSpec(agentID)
+	if !ok {
+		return AgentDescriptor{}, fmt.Errorf("agent %q is not in the bridge allow-list", agentID)
+	}
+	cleaned := expandUserPath(rawPath)
+	if cleaned != "" && IsSensitiveCredentialPath(cleaned) {
+		return AgentDescriptor{}, ErrSensitiveCredentialPath
+	}
+	m.mu.Lock()
+	paths := m.loadCustomPaths()
+	if cleaned == "" {
+		delete(paths, agentID)
+	} else {
+		paths[agentID] = cleaned
+	}
+	err := m.saveCustomPaths(paths)
+	m.mu.Unlock()
+	if err != nil {
+		return AgentDescriptor{}, err
+	}
+	return m.probeAgent(spec), nil
+}
+
+func (m *AgentManager) UninstallAgent(agentID string) (AgentDescriptor, error) {
+	spec, ok := m.lookupSpec(agentID)
+	if !ok {
+		return AgentDescriptor{}, fmt.Errorf("agent %q is not in the bridge allow-list", agentID)
+	}
+
+	// Stop any active sessions for this agent first.
+	m.mu.Lock()
+	var toClose []*AgentSession
+	for sid, sess := range m.sessions {
+		if sess.Snapshot().AgentID == agentID {
+			toClose = append(toClose, sess)
+			delete(m.sessions, sid)
+		}
+	}
+	paths := m.loadCustomPaths()
+	customPath := paths[agentID]
+	delete(paths, agentID)
+	_ = m.saveCustomPaths(paths)
+	m.mu.Unlock()
+
+	for _, sess := range toClose {
+		_ = sess.Close()
+	}
+
+	home, _ := os.UserHomeDir()
+	prefix := strings.TrimSpace(os.Getenv("PREFIX"))
+
+	safeRemoveFile := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" || IsSensitiveCredentialPath(p) {
+			return
+		}
+		if st, err := os.Lstat(p); err == nil && !st.IsDir() {
+			_ = os.Remove(p)
+		}
+	}
+
+	safeRemoveDedicatedDir := func(dir string) {
+		dir = filepath.Clean(strings.TrimSpace(dir))
+		if dir == "" || dir == "/" || dir == "." || IsSensitiveCredentialPath(dir) {
+			return
+		}
+		if home != "" && dir == filepath.Clean(home) {
+			return
+		}
+		if prefix != "" && (dir == filepath.Clean(prefix) || dir == filepath.Clean(filepath.Join(prefix, "bin"))) {
+			return
+		}
+		if dir == "/usr/bin" || dir == "/usr/local/bin" || (home != "" && dir == filepath.Clean(filepath.Join(home, ".local", "bin"))) {
+			return
+		}
+		_ = os.RemoveAll(dir)
+	}
+
+	// Remove registered custom location (either single binary or dedicated agent folder).
+	if customPath != "" {
+		if st, err := os.Lstat(customPath); err == nil {
+			if st.IsDir() {
+				safeRemoveFile(filepath.Join(customPath, spec.binary))
+				safeRemoveFile(filepath.Join(customPath, "bin", spec.binary))
+				// Only remove the whole custom directory when it's a dedicated agent directory.
+				base := strings.ToLower(filepath.Base(customPath))
+				if strings.Contains(base, spec.id) || strings.Contains(base, spec.binary) {
+					safeRemoveDedicatedDir(customPath)
+				}
+			} else {
+				safeRemoveFile(customPath)
 			}
 		}
 	}
-	return false
+
+	// Remove standalone installer directories/symlinks for known agents.
+	if home != "" {
+		safeRemoveFile(filepath.Join(home, ".local", "bin", spec.binary))
+		safeRemoveFile(filepath.Join(home, "bin", spec.binary))
+		if spec.id == "opencode" {
+			safeRemoveDedicatedDir(filepath.Join(home, ".opencode"))
+		}
+		if spec.id == "agy" {
+			safeRemoveDedicatedDir(filepath.Join(home, ".antigravity"))
+		}
+	}
+	if prefix != "" {
+		// Remove Termux symlink if present.
+		link := filepath.Join(prefix, "bin", spec.binary)
+		if st, err := os.Lstat(link); err == nil && st.Mode()&os.ModeSymlink != 0 {
+			_ = os.Remove(link)
+		}
+	}
+
+	return m.probeAgent(spec), nil
+}
+
+func (m *AgentManager) detectProotDistro() string {
+	if m.backend != "termux" {
+		return ""
+	}
+	if _, err := exec.LookPath("proot-distro"); err != nil {
+		return ""
+	}
+	home, _ := os.UserHomeDir()
+	prefix := os.Getenv("PREFIX")
+	for _, distro := range []string{"debian", "ubuntu"} {
+		for _, p := range []string{
+			filepath.Join(prefix, "var", "lib", "proot-distro", "installed-rootfs", distro),
+			filepath.Join(home, ".proot-distro", distro),
+		} {
+			if p != "" {
+				if st, err := os.Stat(p); err == nil && st.IsDir() {
+					return distro
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func (m *AgentManager) hasProotDebian() bool {
+	return m.detectProotDistro() != ""
+}
+
+type resolvedAgentBinary struct {
+	execBinary  string
+	installPath string
+	prootDistro string
+	extraDirs   []string
+	version     string
+	diagnostic  string
+	found       bool
+	runnable    bool
+}
+
+func isRegularExecutable(p string) bool {
+	st, err := os.Stat(p)
+	if err != nil || st.IsDir() {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return true
+	}
+	return st.Mode()&0o111 != 0
+}
+
+func (m *AgentManager) resolveAgentBinary(spec agentAllowSpec) resolvedAgentBinary {
+	customPaths := m.loadCustomPaths()
+	customRaw := strings.TrimSpace(customPaths[spec.id])
+	extraDirs := make([]string, 0, 4)
+
+	candidateFiles := make([]string, 0, 14)
+	addFile := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			return
+		}
+		cleaned := filepath.Clean(p)
+		for _, existing := range candidateFiles {
+			if existing == cleaned {
+				return
+			}
+		}
+		candidateFiles = append(candidateFiles, cleaned)
+	}
+
+	if customRaw != "" {
+		expanded := expandUserPath(customRaw)
+		if st, err := os.Stat(expanded); err == nil && st.IsDir() {
+			extraDirs = append(extraDirs, expanded, filepath.Join(expanded, "bin"))
+			addFile(filepath.Join(expanded, spec.binary))
+			addFile(filepath.Join(expanded, "bin", spec.binary))
+		} else {
+			extraDirs = append(extraDirs, filepath.Dir(expanded))
+			addFile(expanded)
+		}
+	}
+
+	if looked, err := exec.LookPath(spec.binary); err == nil {
+		addFile(looked)
+	}
+
+	for _, dir := range commonAgentBinDirs(extraDirs...) {
+		addFile(filepath.Join(dir, spec.binary))
+		if runtime.GOOS == "windows" {
+			addFile(filepath.Join(dir, spec.binary+".exe"))
+			addFile(filepath.Join(dir, spec.binary+".cmd"))
+		}
+	}
+
+	probeEnv := mergePathEnv(os.Environ(), extraDirs...)
+	var foundNotRunnable resolvedAgentBinary
+
+	for _, cand := range candidateFiles {
+		if !isRegularExecutable(cand) {
+			continue
+		}
+		ver, stderrOut, ok := probeCommandVersionWithEnv(cand, probeEnv, spec.versionArgs...)
+		if ok {
+			return resolvedAgentBinary{
+				execBinary:  cand,
+				installPath: cand,
+				extraDirs:   append(extraDirs, filepath.Dir(cand)),
+				version:     ver,
+				found:       true,
+				runnable:    true,
+			}
+		}
+		if !foundNotRunnable.found {
+			diag := strings.TrimSpace(stderrOut)
+			if diag == "" {
+				diag = fmt.Sprintf("Found at %s, but failed to execute", cand)
+			}
+			if spec.requiresGlibc && m.backend == "termux" {
+				diag = fmt.Sprintf("Found at %s, but this binary needs glibc (install Debian via proot-distro in Termux or use Android Linux Terminal)", cand)
+			}
+			foundNotRunnable = resolvedAgentBinary{
+				execBinary:  cand,
+				installPath: cand,
+				extraDirs:   append(extraDirs, filepath.Dir(cand)),
+				diagnostic:  diag,
+				found:       true,
+				runnable:    false,
+			}
+		}
+	}
+
+	// Fallback: check inside Termux proot-distro (debian / ubuntu) for glibc CLIs.
+	if spec.requiresGlibc {
+		if distro := m.detectProotDistro(); distro != "" {
+			shellCmd := fmt.Sprintf(
+				`export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin:$HOME/bin:$PATH"; command -v %s >/dev/null 2>&1 && %s %s`,
+				spec.binary, spec.binary, strings.Join(spec.versionArgs, " "),
+			)
+			ver, _, ok := probeCommandVersionWithEnv("proot-distro", probeEnv, "login", distro, "--", "bash", "-lc", shellCmd)
+			if ok {
+				return resolvedAgentBinary{
+					execBinary:  spec.binary,
+					installPath: "proot:" + distro + ":" + spec.binary,
+					prootDistro: distro,
+					extraDirs:   extraDirs,
+					version:     ver,
+					found:       true,
+					runnable:    true,
+				}
+			}
+		}
+	}
+
+	return foundNotRunnable
 }
 
 func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
@@ -474,32 +924,29 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 		return desc
 	}
 
-	binPath, err := exec.LookPath(spec.binary)
-	useProot := false
-	if err != nil && spec.requiresGlibc && m.hasProotDebian() {
-		useProot = true
-		desc.Runtime = "proot_debian"
-	} else if err != nil {
+	resolved := m.resolveAgentBinary(spec)
+	if !resolved.found {
 		desc.Installed = false
 		desc.State = "not_installed"
-		if spec.requiresGlibc && m.backend == "termux" {
+		if spec.requiresGlibc && m.backend == "termux" && m.detectProotDistro() == "" {
 			desc.Runtime = "unavailable"
 		}
 		return desc
+	}
+
+	desc.Installed = true
+	desc.InstallPath = resolved.installPath
+	desc.Version = resolved.version
+	if resolved.prootDistro != "" {
+		desc.Runtime = "proot_" + resolved.prootDistro
 	} else if m.backend == "avf_linux" {
 		desc.Runtime = "avf_linux"
 	}
 
-	desc.Installed = true
-	if useProot {
-		desc.Version = probeCommandVersion("proot-distro", append([]string{"login", "debian", "--", spec.binary}, spec.versionArgs...)...)
-		if desc.Version == "" {
-			desc.Installed = false
-			desc.State = "not_installed"
-			return desc
-		}
-	} else {
-		desc.Version = probeCommandVersion(binPath, spec.versionArgs...)
+	if !resolved.runnable {
+		desc.State = "runtime_error"
+		desc.Diagnostic = resolved.diagnostic
+		return desc
 	}
 
 	// API key check for Claude Agent (API key only — never Claude.ai plan login)
@@ -512,19 +959,37 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 		return desc
 	}
 
+	// OpenCode ships built-in free models (OpenCode Zen) and works immediately
+	// over ACP even before `opencode auth login`.
+	if spec.id == "opencode" {
+		desc.State = "ready"
+		return desc
+	}
+
 	// Credential directory existence check ONLY via os.Stat (never read/open/log contents!)
-	if spec.credDirRel != "" {
+	if spec.credDirRel != "" || len(spec.altCredRels) > 0 || len(spec.authEnvVars) > 0 {
 		home, _ := os.UserHomeDir()
 		if home != "" {
-			if _, statErr := os.Stat(filepath.Join(home, spec.credDirRel)); statErr == nil {
+			if spec.credDirRel != "" {
+				if _, statErr := os.Stat(filepath.Join(home, spec.credDirRel)); statErr == nil {
+					desc.State = "ready"
+					return desc
+				}
+			}
+			for _, alt := range spec.altCredRels {
+				if alt != "" {
+					if _, statErr := os.Stat(filepath.Join(home, alt)); statErr == nil {
+						desc.State = "ready"
+						return desc
+					}
+				}
+			}
+		}
+		for _, envKey := range spec.authEnvVars {
+			if strings.TrimSpace(os.Getenv(envKey)) != "" {
 				desc.State = "ready"
 				return desc
 			}
-		}
-		// Antigravity can also authenticate via GEMINI_API_KEY
-		if spec.id == "agy" && strings.TrimSpace(os.Getenv("GEMINI_API_KEY")) != "" {
-			desc.State = "ready"
-			return desc
 		}
 		desc.State = "sign_in_required"
 		return desc
@@ -534,22 +999,38 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 	return desc
 }
 
-func probeCommandVersion(binary string, args ...string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+func probeCommandVersionWithEnv(binary string, env []string, args ...string) (string, string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
+	if len(env) > 0 {
+		cmd.Env = env
 	}
-	line := strings.TrimSpace(string(out))
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	if err != nil {
+		errLine := strings.TrimSpace(stderr.String())
+		if idx := strings.IndexByte(errLine, '\n'); idx >= 0 {
+			errLine = strings.TrimSpace(errLine[:idx])
+		}
+		if len(errLine) > 160 {
+			errLine = errLine[:160]
+		}
+		return "", errLine, false
+	}
+	line := strings.TrimSpace(stdout.String())
+	if line == "" {
+		line = strings.TrimSpace(stderr.String())
+	}
 	if idx := strings.IndexByte(line, '\n'); idx >= 0 {
 		line = strings.TrimSpace(line[:idx])
 	}
 	if len(line) > 80 {
 		line = line[:80]
 	}
-	return line
+	return line, "", true
 }
 
 func (m *AgentManager) ListAgents() []AgentDescriptor {
@@ -610,6 +1091,11 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 
 	permMode := sanitizeCloudPermissionMode(req.PermissionMode)
 	args := append([]string(nil), spec.args...)
+	if spec.id == "claude" {
+		if mArg := strings.TrimSpace(req.Model); mArg != "" && validAgentModelArg.MatchString(mArg) {
+			args = append(args, "--model", mArg)
+		}
+	}
 	extraEnv := append([]string(nil), spec.forcedEnv...)
 	var modeFilePath string
 
@@ -635,18 +1121,30 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 		)
 	}
 
-	// Resolve binary (native or proot-distro Debian fallback for glibc binaries in Termux)
-	execBinary := spec.binary
+	// Resolve binary dynamically across custom paths, user bin dirs (~/.opencode/bin,
+	// ~/.local/bin, etc.), PATH, or Termux proot-distro fallback.
+	resolved := m.resolveAgentBinary(spec)
+	if !resolved.found {
+		if modeFilePath != "" {
+			_ = os.Remove(modeFilePath)
+		}
+		return nil, fmt.Errorf("%s (%s) is not installed on this device", spec.name, spec.binary)
+	}
+	if !resolved.runnable {
+		if modeFilePath != "" {
+			_ = os.Remove(modeFilePath)
+		}
+		return nil, fmt.Errorf("%s cannot run: %s", spec.name, resolved.diagnostic)
+	}
+	execBinary := resolved.execBinary
 	execArgs := args
-	if _, lookErr := exec.LookPath(spec.binary); lookErr != nil {
-		if spec.requiresGlibc && m.hasProotDebian() {
-			execBinary = "proot-distro"
-			execArgs = append([]string{"login", "debian", "--shared-tmp", "--", spec.binary}, args...)
-		} else {
-			if modeFilePath != "" {
-				_ = os.Remove(modeFilePath)
-			}
-			return nil, fmt.Errorf("%s (%s) is not installed on this device", spec.name, spec.binary)
+	if resolved.prootDistro != "" {
+		execBinary = "proot-distro"
+		prootCmd := strings.Join(append([]string{spec.binary}, args...), " ")
+		execArgs = []string{
+			"login", resolved.prootDistro, "--shared-tmp", "--",
+			"bash", "-lc",
+			`export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin:$HOME/bin:$PATH"; exec ` + prootCmd,
 		}
 	}
 
@@ -679,16 +1177,19 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 			sess.info.EgressProxyActive = true
 			proxyURL := proxy.URL()
 			extraEnv = append(extraEnv,
+				"HTTP_PROXY="+proxyURL,
+				"http_proxy="+proxyURL,
 				"HTTPS_PROXY="+proxyURL,
 				"https_proxy="+proxyURL,
 				"NO_PROXY=127.0.0.1,localhost",
+				"no_proxy=127.0.0.1,localhost",
 			)
 		}
 	}
 
 	cmd := exec.Command(execBinary, execArgs...)
 	cmd.Dir = cwd
-	cmd.Env = append(os.Environ(), extraEnv...)
+	cmd.Env = mergePathEnv(append(os.Environ(), extraEnv...), resolved.extraDirs...)
 	cmd.Env = append(cmd.Env,
 		"BLORPLE_AGENT_SESSION_ID="+sid,
 		"BLORPLE_WORKSPACE="+cwd,

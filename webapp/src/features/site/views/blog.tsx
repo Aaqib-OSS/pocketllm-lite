@@ -9,6 +9,12 @@ import {
 import { ArticleShare, ArticleToc } from '../article-chrome';
 import { BlogBrowser } from '../blog-browser';
 import { BLOG_POSTS } from '../blog-posts';
+import { CopyCommandBox } from '../copy-command-box';
+import {
+  MobileAiSoftwareStackDiagram,
+  MobileSocUmaDiagram,
+  PrefillVsDecodeDiagram,
+} from '../mobile-ai-diagrams';
 import {
   BreadcrumbNav,
   CtaBand,
@@ -78,6 +84,7 @@ function BlogArticle({
   breadcrumb,
   lede,
   published,
+  modified,
   schemaTitle,
   schemaDescription,
   sources,
@@ -93,6 +100,7 @@ function BlogArticle({
   breadcrumb: string;
   lede: string;
   published: string;
+  modified?: string;
   schemaTitle: string;
   schemaDescription: string;
   sources?: { label: string; href: string }[];
@@ -118,7 +126,7 @@ function BlogArticle({
           description: schemaDescription,
           path,
           datePublished: published,
-          dateModified: published,
+          dateModified: modified ?? published,
         })}
       />
       <JsonLd data={breadcrumbs(fullTrail)} />
@@ -688,8 +696,8 @@ export function PixelBenchmarkPost() {
       relatedPaths={[
         '/blog/how-we-benchmark-on-real-phones',
         '/blog/best-local-llm-8gb-android',
-        '/blog/run-gguf-models-on-android',
-        '/blog/building-flutter-on-device-llm-app',
+        '/blog/run-gemma-4-on-android-offline',
+        '/blog/cpu-gpu-npu-tpu-mobile-ai',
       ]}
       sources={[
         {
@@ -1870,22 +1878,46 @@ export function AuditNetworkNetguardPost() {
 /* Gemma 4 on Android, offline                                        */
 /* ================================================================== */
 
+const GEMMA4_OFFLINE_FAQ = [
+  {
+    question: 'Can Gemma 4 run completely offline on Android?',
+    answer:
+      'Yes. Once you download the gemma-4-E2B-it.litertlm file (~2.6 GB) over Wi-Fi, Gemma 4 E2B runs locally on your phone inside Blorple with no internet connection, no account, and no cloud API. Turn on Strict Offline Mode or airplane mode to verify.',
+  },
+  {
+    question: 'How much RAM and storage does Gemma 4 offline need?',
+    answer:
+      'Gemma 4 E2B in LiteRT-LM format takes about 2.6 GB of storage (2.41 GiB) and used roughly 3.4 GB of RAM while chatting on a Pixel 10. Phones with 8 GB RAM or more fit it comfortably; 4 GB or 6 GB phones should use a smaller 0.6B to 1.7B GGUF model instead.',
+  },
+  {
+    question: 'Does Gemma 4 E2B support images and audio offline?',
+    answer:
+      'Yes. Gemma 4 E2B and E4B .litertlm bundles support native multimodal image and audio input in Blorple’s LiteRT-LM runtime without requiring a separate vision projector file.',
+  },
+  {
+    question: 'Does Gemma 4 run on CPU, GPU, or NPU on Android?',
+    answer:
+      'Blorple’s LiteRT-LM backend supports auto, cpu, gpu, and npu accelerator selection. If a phone’s GPU or NPU delegate fails to initialize for a specific bundle, Blorple falls back cleanly to CPU rather than crashing, while skipping -web.litertlm, Intel desktop, and uncompiled NPU archives automatically.',
+  },
+];
+
 export function Gemma4AndroidPost() {
   return (
     <BlogArticle
       path="/blog/run-gemma-4-on-android-offline"
       kicker="Guide"
-      muted="Run Gemma 4 "
-      title="offline on Android."
-      breadcrumb="Run Gemma 4 offline on Android"
-      lede="Download Gemma 4 E2B in LiteRT-LM format and run it on your Android phone with no internet connection."
+      muted="Gemma 4 offline "
+      title="on Android."
+      breadcrumb="Gemma 4 offline on Android"
+      lede="Run Google’s Gemma 4 E2B model completely offline on an Android phone using LiteRT-LM — with 2.6 GB storage, ~3.4 GB RAM, and zero account."
       published="2026-12-02"
-      schemaTitle="How to run Gemma 4 offline on Android"
-      schemaDescription="Download Gemma 4 E2B in LiteRT-LM format and run it offline on Android with Blorple: exact file name, 2.6 GB storage, 3.4 GB RAM usage, and four setup steps."
+      modified="2026-12-08"
+      schemaTitle="Gemma 4 Offline on Android: Quick-Start Setup, RAM & Speed"
+      schemaDescription="Run Gemma 4 offline on Android with no internet or account. Quick-start steps for Gemma 4 E2B (.litertlm), 2.6 GB storage, 3.4 GB RAM usage, and CPU/GPU/NPU notes."
       relatedPaths={[
+        '/blog/cpu-gpu-npu-tpu-mobile-ai',
         '/blog/best-local-llm-8gb-android',
         '/blog/run-gguf-models-on-android',
-        '/blog/ai-coding-agent-on-android-termux',
         '/blog/airplane-mode-ai-android-2026',
       ]}
       sources={[
@@ -1905,15 +1937,18 @@ export function Gemma4AndroidPost() {
       ctaTitle="Put a model in your pocket."
       ctaBody="Blorple runs LiteRT-LM and GGUF models on the phone, with no account and an MIT licence."
     >
+      <JsonLd data={faqPage(GEMMA4_OFFLINE_FAQ)} />
       <Prose>
         <p>
-          Gemma 4 E2B is Google&apos;s compact Apache 2.0 open model. Packaged
-          in LiteRT-LM format, it runs directly on modern Android phones with
-          no cloud backend. Once the file finishes downloading, chats work
-          identically in airplane mode.
+          <strong>Quick answer:</strong> To run <strong>Gemma 4 offline</strong>{' '}
+          on Android, install the <code>arm64-v8a</code> build of Blorple,
+          download <code>gemma-4-E2B-it.litertlm</code> (~2.6 GB) from the
+          in-app Model Store over Wi-Fi, and load it. After download, chats,
+          image prompts, audio input, and tool calls run directly on your
+          phone&apos;s RAM and processor — even in airplane mode.
         </p>
 
-        <h2>Requirements</h2>
+        <h2>Requirements for running Gemma 4 offline</h2>
       </Prose>
 
       <KeyValueTable
@@ -1937,12 +1972,16 @@ export function Gemma4AndroidPost() {
             value:
               'Used roughly 3.4 GB while chatting on a Pixel 10. Phones with 8 GB RAM or more fit it comfortably.',
           },
+          {
+            label: 'Modalities',
+            value: 'Text, vision (images), and native audio inside the .litertlm bundle.',
+          },
           { label: 'Account', value: 'None.' },
         ]}
       />
 
       <Prose>
-        <h2>Set it up in four steps</h2>
+        <h2>Set up Gemma 4 offline in four steps</h2>
         <ol>
           <li>
             <strong>Install the arm64-v8a APK</strong> from the{' '}
@@ -1951,12 +1990,13 @@ export function Gemma4AndroidPost() {
           <li>
             <strong>Open Model Store</strong> and filter to LiteRT-LM models.
             Select Gemma 4 E2B and pick <code>gemma-4-E2B-it.litertlm</code>{' '}
-            (Blorple hides browser <code>-web.litertlm</code> and desktop Intel
-            files automatically).
+            (Blorple hides browser <code>-web.litertlm</code>, desktop Intel,
+            and uncompiled NPU files automatically).
           </li>
           <li>
             <strong>Download over Wi-Fi.</strong> Blorple checks the file size
-            against your phone&apos;s RAM before starting.
+            against your phone&apos;s RAM before starting and verifies the
+            download.
           </li>
           <li>
             <strong>Load the model and chat.</strong> Switch on{' '}
@@ -1964,6 +2004,26 @@ export function Gemma4AndroidPost() {
             answers locally.
           </li>
         </ol>
+
+        <h2>How Gemma 4 uses CPU, GPU, and NPU on Android</h2>
+        <p>
+          Unlike raw GGUF files (which target <code>CPU</code> or{' '}
+          <code>GPU</code> via <code>llama.cpp</code>), LiteRT-LM models honor{' '}
+          <code>auto</code>, <code>cpu</code>, <code>gpu</code>, and{' '}
+          <code>npu</code> hardware accelerator settings in Blorple. Compiled
+          delegate caches are stored in the app&apos;s temporary{' '}
+          <code>litert_lm_cache</code> directory so subsequent turns stay fast.
+        </p>
+        <p>
+          If a phone&apos;s GPU or NPU delegate rejects a specific bundle,
+          Blorple automatically falls back to CPU execution instead of crashing
+          the load. To understand how each silicon block affects prompt startup
+          versus tokens per second, read our{' '}
+          <Link href="/blog/cpu-gpu-npu-tpu-mobile-ai">
+            CPU vs GPU vs NPU vs TPU on mobile guide
+          </Link>
+          .
+        </p>
 
         <h2>Speed and reasoning on a phone</h2>
         <p>
@@ -1980,7 +2040,8 @@ export function Gemma4AndroidPost() {
         <ul>
           <li>
             <strong>Strong at:</strong> summarising imported notes or PDFs,
-            rewriting drafts, explaining concepts, and writing short scripts.
+            rewriting drafts, explaining concepts, reading attached photos or
+            audio, and writing short scripts.
           </li>
           <li>
             <strong>Weak at:</strong> live news without web search, unassisted
@@ -1992,7 +2053,16 @@ export function Gemma4AndroidPost() {
             such as Qwen3 0.6B or Qwen3 1.7B instead.
           </li>
         </ul>
+
+        <h2>Frequently asked questions</h2>
       </Prose>
+
+      <FaqList
+        items={GEMMA4_OFFLINE_FAQ.map((item) => ({
+          question: item.question,
+          answer: <p>{item.answer}</p>,
+        }))}
+      />
     </BlogArticle>
   );
 }
@@ -3479,4 +3549,905 @@ export function CloudCodingAgentsPost() {
     </BlogArticle>
   );
 }
+
+/* ================================================================== */
+/* Mobile AI hardware: CPU vs GPU vs NPU vs TPU                       */
+/* ================================================================== */
+
+const MOBILE_AI_HARDWARE_FAQ = [
+  {
+    question: 'Does a phone use its CPU, GPU, or NPU to run local AI models?',
+    answer:
+      'It depends on the runtime and file format. Universal GGUF runtimes like llama.cpp run on the CPU by default (using ARM NEON/i8mm) and can offload layers to the GPU via Vulkan, OpenCL, or Metal. Purpose-compiled mobile formats like LiteRT-LM (.litertlm) can dispatch supported models to the phone’s GPU or NPU/TPU via direct vendor delegates such as Qualcomm QNN, falling back to CPU when an operator is unsupported.',
+  },
+  {
+    question: 'What is the difference between a mobile NPU and a TPU?',
+    answer:
+      'NPU (Neural Processing Unit) is the general industry term for dedicated low-precision matrix silicon inside a phone SoC—such as Qualcomm’s Hexagon HTP, Apple’s Neural Engine, or MediaTek’s APU. TPU (Tensor Processing Unit) is Google’s branding: Cloud TPUs are multi-chip data-center accelerators for training and cloud inference, while the Tensor TPU inside Google Pixel phones (Tensor G1–G5) is Google’s mobile NPU-class accelerator.',
+  },
+  {
+    question: 'Why does memory bandwidth matter more than TOPS for LLM speed on a phone?',
+    answer:
+      'Token generation (decode) reads every active model weight from RAM to produce a single new token. Because mobile chips share one LPDDR5 or LPDDR5X memory bus (~60–100+ GB/s), token-per-second speed is bounded by bus bandwidth divided by active weight size, long before a 50+ TOPS NPU runs out of arithmetic compute.',
+  },
+  {
+    question: 'What is the difference between prefill and decode in mobile LLMs?',
+    answer:
+      'Prefill processes your entire prompt (and any retrieved PDF RAG passages) in parallel using dense matrix-matrix math, which is compute-bound and determines Time to First Token (TTFT). Decode generates one token at a time using matrix-vector reads across RAM, which is memory-bandwidth-bound and determines streaming tokens per second.',
+  },
+  {
+    question: 'Why did Android deprecate NNAPI for local AI apps?',
+    answer:
+      'Android’s Neural Networks API (NNAPI) lagged behind fast-changing transformer operators and varied widely across vendor drivers, causing partial fallbacks and slow throughput. Google now directs developers to LiteRT with direct vendor accelerators (such as Qualcomm AI Engine Direct / QNN) or native GPU/CPU runtimes like llama.cpp.',
+  },
+  {
+    question: 'Can you run any Hugging Face NPU model file on any Android phone?',
+    answer:
+      'No. Ahead-of-time NPU artifacts are compiled for a specific SoC vendor and architecture. A desktop Intel NPU bundle or an uncompiled NPU archive will fail on an ARM Android phone. Blorple filters out browser -web.litertlm files, Intel NPU builds, and uncompiled NPU archives automatically and falls back to CPU if a GPU or NPU delegate fails to load.',
+  },
+  {
+    question: 'Why does my phone slow down after several long AI replies?',
+    answer:
+      'Phones cool passively within a ~3–6 watt sustained thermal envelope. Long prompts, continuous token generation, and GPU/CPU heat trigger dynamic voltage and frequency scaling (DVFS) or background OS throttling. Shorter contexts, 4-bit quantization (Q4_K_M), and keeping the app in the foreground with the keep-alive notification help keep speeds steady.',
+  },
+];
+
+export function MobileAiHardwarePost() {
+  return (
+    <BlogArticle
+      path="/blog/cpu-gpu-npu-tpu-mobile-ai"
+      kicker="Hardware guide"
+      muted="CPU vs GPU vs NPU vs TPU: "
+      title="what actually runs AI models on your phone."
+      breadcrumb="CPU vs GPU vs NPU vs TPU on mobile"
+      lede="How mobile silicon, unified LPDDR5X RAM bandwidth, prefill vs decode bottlenecks, and runtimes like llama.cpp and LiteRT-LM determine local LLM speed on Android and iPhone."
+      published="2026-12-08"
+      modified="2026-12-08"
+      schemaTitle="CPU vs GPU vs NPU vs TPU on Mobile: What Runs Local AI Models on Your Phone"
+      schemaDescription="How CPU, GPU, NPU, and TPU run LLMs on Android and iPhone: unified LPDDR5X RAM bandwidth math, prefill vs decode bottlenecks, llama.cpp vs LiteRT-LM, Vulkan, QNN, and real phone speeds."
+      relatedPaths={[
+        '/blog/run-gemma-4-on-android-offline',
+        '/blog/pixel-10-llama-cpp-benchmark',
+        '/blog/best-local-llm-8gb-android',
+        '/blog/run-gguf-models-on-android',
+      ]}
+      sources={[
+        {
+          label: 'Google LiteRT-LM documentation & Gemma 4 deployment',
+          href: 'https://developers.google.com/edge/litert-lm/models/gemma-4',
+        },
+        {
+          label: 'Android NNAPI deprecation & LiteRT migration guide',
+          href: 'https://developer.android.com/ndk/guides/neuralnetworks',
+        },
+        {
+          label: 'llama.cpp on GitHub (CPU, Vulkan, OpenCL, Metal)',
+          href: 'https://github.com/ggml-org/llama.cpp',
+        },
+        {
+          label: 'Qualcomm AI Engine Direct (QNN) overview',
+          href: 'https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk',
+        },
+        {
+          label: 'Blorple Pixel 10 benchmarks',
+          href: '/benchmarks',
+        },
+        {
+          label: 'Blorple device compatibility and measured speeds',
+          href: `${GITHUB_REPO}/blob/main/docs/DEVICE_COMPATIBILITY.md`,
+        },
+      ]}
+      ctaTitle="Test what your phone’s silicon can run."
+      ctaBody="Blorple packages llama.cpp (GGUF) and LiteRT-LM (.litertlm) with RAM fit checks, auto CPU/GPU/NPU selection, and a built-in device benchmark."
+    >
+      <JsonLd data={faqPage(MOBILE_AI_HARDWARE_FAQ)} />
+      <Prose>
+        <p>
+          <strong>Direct answer:</strong> On a smartphone, local AI models run
+          on one System-on-Chip (SoC) where the <strong>CPU</strong> handles
+          universal orchestration and fallback math, the <strong>GPU</strong>{' '}
+          accelerates parallel prompt and vision math via Vulkan, OpenCL, or
+          Metal, and the <strong>NPU / mobile TPU</strong> runs low-precision
+          INT4/INT8 matrix blocks at the highest tokens-per-watt. All three
+          share one <strong>Unified LPDDR RAM</strong> pool—making memory
+          bandwidth (GB/s), not advertised TOPS, the primary ceiling on
+          generation speed.
+        </p>
+
+        <h2>CPU vs GPU vs NPU vs TPU on mobile at a glance</h2>
+        <p>
+          Chipmakers throw around TOPS (trillions of operations per second) on
+          spec sheets, while local LLM apps talk about GGUF, Vulkan, LiteRT-LM,
+          and QNN. Here is how the four processor types differ inside a real
+          phone.
+        </p>
+      </Prose>
+
+      <div className="table-wrap">
+        <table className="data-table">
+          <caption className="visually-hidden">
+            Comparison of mobile CPU, GPU, NPU, and TPU for local LLM inference.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Processor</th>
+              <th scope="col">Designed for</th>
+              <th scope="col">Mobile examples</th>
+              <th scope="col">Local LLM strength</th>
+              <th scope="col">Main bottleneck</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">CPU</th>
+              <td>General control, branching, OS tasks</td>
+              <td>ARM Cortex-X, Qualcomm Oryon, Apple Performance cores</td>
+              <td>Runs every GGUF architecture with zero setup or driver bugs</td>
+              <td>Lower parallel compute; slows prompt prefill and drains battery</td>
+            </tr>
+            <tr>
+              <th scope="row">GPU</th>
+              <td>Parallel pixel, shader, and matrix compute</td>
+              <td>Qualcomm Adreno, ARM Immortalis / Mali, Apple GPU</td>
+              <td>Fast prompt processing &amp; vision encoders via Vulkan/OpenCL/Metal</td>
+              <td>Higher wattage &amp; heat; Android Vulkan/OpenCL driver variance</td>
+            </tr>
+            <tr>
+              <th scope="row">NPU</th>
+              <td>Sustained INT4 / INT8 / FP16 neural tensor math</td>
+              <td>Qualcomm Hexagon HTP, Apple Neural Engine, MediaTek APU</td>
+              <td>Best tokens-per-watt and low heat when model ops are compiled</td>
+              <td>Static shapes &amp; SoC-specific AOT compilation; unsupported ops fall back</td>
+            </tr>
+            <tr>
+              <th scope="row">TPU</th>
+              <td>Google tensor matrix acceleration (cloud or mobile)</td>
+              <td>Google Tensor TPU (Pixel G1–G5); Cloud TPU v5/v6 in data centers</td>
+              <td>Accelerates Google LiteRT / Edge models (Gemma, speech, vision)</td>
+              <td>Cloud TPUs are server pods; mobile Tensor TPU is memory-bus bound</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <Prose>
+        <h2>Why unified RAM bandwidth matters more than TOPS</h2>
+        <p>
+          A desktop workstation GPU has dedicated GDDR6 or HBM memory delivering
+          500 to 3,000+ GB/s exclusively to its shader cores. A smartphone uses
+          a <strong>Unified Memory Architecture (UMA)</strong>: the CPU, GPU,
+          NPU/TPU, display controller, camera ISP, and Android OS all read and
+          write to the same physical <strong>LPDDR5 or LPDDR5X</strong> chips.
+        </p>
+      </Prose>
+
+      <MobileSocUmaDiagram />
+
+      <Prose>
+        <p>
+          Unified memory has one big upside and one hard speed limit. The upside
+          is zero-copy sharing: a model loaded into RAM does not have to be
+          copied across a PCIe cable before the GPU or NPU touches it. The hard
+          limit is bus width. Flagship phones typically move roughly{' '}
+          <strong>60 to 100+ GB/s</strong> across their LPDDR5/5X bus, while
+          mid-range phones sit closer to 34–51 GB/s.
+        </p>
+        <p>
+          Suppose a 4B model in <code>Q4_K_M</code> 4-bit quantization occupies
+          roughly <strong>2.5 GB</strong> of active weights, and your phone
+          delivers <strong>75 GB/s</strong> of real memory bandwidth. To emit a
+          single new token, the processor must stream those weights through its
+          caches:
+        </p>
+        <pre>
+          <code>{`Theoretical ceiling ≈ Memory Bandwidth (GB/s) ÷ Active Weights (GB)
+                    ≈ 75 GB/s ÷ 2.5 GB = 30 tok/s (absolute upper bound)
+Real-world chat     ≈ 14 – 22 tok/s (after KV cache reads, OS sharing & sync)`}</code>
+        </pre>
+        <p>
+          That simple division explains two things spec sheets hide. First, a 50
+          TOPS NPU cannot magically push a dense 4B model to 80 tokens per
+          second on a 75 GB/s bus. Second, running the exact same model at
+          uncompressed 16-bit FP16 (~8 GB) not only risks crashing an 8 GB or 12
+          GB phone, it moves four times as many bytes per token—cutting ceiling
+          speed by 4×. Quantization (Q4_K_M, INT4) is mandatory on mobile because
+          it is a memory-bandwidth multiplier.
+        </p>
+
+        <h2>What each processor actually does during a local AI chat</h2>
+
+        <h3>CPU (ARM Cortex-X, Qualcomm Oryon, Apple Performance cores)</h3>
+        <p>
+          Even when an app advertises GPU or NPU acceleration, the CPU always
+          runs the show: tokenizing text, managing the KV cache map, executing
+          tool-call parsers, and computing any tensor operator the accelerator
+          cannot handle. Using ARM NEON, dot-product (<code>dotprod</code>), and
+          matrix-multiply (<code>i8mm</code>) instructions via{' '}
+          <code>llama.cpp</code> or XNNPACK, modern big CPU cores deliver
+          surprisingly steady chat speeds for 0.5B–3B models.
+        </p>
+        <p>
+          In our own published{' '}
+          <Link href="/blog/pixel-10-llama-cpp-benchmark">
+            Pixel 10 CPU benchmark
+          </Link>{' '}
+          (Tensor G5, 12 GB RAM, <code>Q4_K_M</code>, 2,048 context, CPU only),
+          small GGUFs already outpace human reading speed: <code>SmolLM2 360M</code>{' '}
+          hit <strong>27.6 tok/s</strong> (103 ms first token),{' '}
+          <code>Qwen3 0.6B</code> hit <strong>18.8 tok/s</strong>,{' '}
+          <code>Gemma 3 1B</code> hit <strong>18.3 tok/s</strong>, and{' '}
+          <code>Qwen3 1.7B</code> hit <strong>14.9 tok/s</strong>. Where CPU
+          struggles is long prompt processing and sustained battery efficiency.
+        </p>
+
+        <h3>GPU (Qualcomm Adreno, ARM Immortalis &amp; Mali, Apple GPU)</h3>
+        <p>
+          Mobile GPUs pack hundreds of parallel arithmetic units built for
+          shaders. For LLMs, that parallelism shines during{' '}
+          <strong>prompt ingestion (prefill)</strong> and multimodal vision
+          encoders, cutting the multi-second wait before the first word appears.
+          On iOS, Apple’s unified Metal stack gives <code>llama.cpp</code> and
+          MLC a mature, predictable GPU path.
+        </p>
+        <p>
+          On Android, GPU acceleration runs through <strong>Vulkan</strong> or{' '}
+          <strong>OpenCL</strong>. It varies sharply by driver quality: Qualcomm
+          Adreno GPUs tend to work well with OpenCL/Vulkan kernels, while older
+          Mali/Immortalis drivers sometimes show slower dispatch overhead or
+          shader compilation hiccups that require falling back to CPU.
+        </p>
+
+        <h3>NPU (Qualcomm Hexagon HTP, Apple Neural Engine, MediaTek APU)</h3>
+        <p>
+          An NPU (Neural Processing Unit) strips away graphics rasterization and
+          CPU branch prediction to pack dense INT4, INT8, and FP16 systolic
+          arrays onto tiny silicon. Because it operates at much lower voltage for
+          matrix math, an NPU delivers the best{' '}
+          <strong>tokens per watt</strong>—keeping a phone cool and preserving
+          battery on long sessions.
+        </p>
+        <p>
+          The catch is rigidity. NPUs prefer static tensor shapes and
+          ahead-of-time (AOT) compiled graphs built for one exact vendor NPU
+          (such as Qualcomm’s Hexagon Tensor Processor). You cannot drop a random
+          desktop NPU file onto a phone: in Blorple,{' '}
+          <code>LlamaCppInferenceService</code> explicitly blocks Intel desktop
+          NPU builds (<code>_intel_</code>) and <code>npu_uncompiled</code>{' '}
+          archives before download or load, because neither can execute on
+          mobile ARM NPUs.
+        </p>
+
+        <h3>TPU (Google Cloud TPU vs Pixel Tensor TPU)</h3>
+        <p>
+          “TPU” causes the most confusion in mobile AI discussions because
+          Google uses the same name for two completely different scales of
+          hardware:
+        </p>
+        <ul>
+          <li>
+            <strong>Google Cloud TPU:</strong> massive, liquid-cooled server
+            chips wired into high-bandwidth data-center pods used to train
+            Gemini/Gemma and serve cloud APIs. Your phone never touches one
+            offline.
+          </li>
+          <li>
+            <strong>Google Tensor TPU (Pixel Tensor G1–G5):</strong> a compact,
+            low-power neural accelerator integrated inside Pixel smartphones
+            alongside ARM CPU cores and the GPU. It behaves like an NPU for
+            on-device vision, speech, and Google LiteRT workloads.
+          </li>
+        </ul>
+
+        <h2>Prefill vs decode: the two phases of running an LLM on a phone</h2>
+        <p>
+          Every prompt you send to an offline model runs through two opposite
+          workloads back-to-back. Understanding the split explains why a phone
+          can feel sluggish before replying yet stream smoothly once it starts—or
+          the reverse.
+        </p>
+      </Prose>
+
+      <PrefillVsDecodeDiagram />
+
+      <Prose>
+        <p>
+          Consider a concrete example in Blorple’s{' '}
+          <Link href="/blog/local-rag-pdf-android">offline PDF RAG</Link>: you
+          attach a 15-page contract, and retrieval injects{' '}
+          <strong>2,000 tokens</strong> of context plus your question.
+        </p>
+        <ol>
+          <li>
+            <strong>Prefill (Time to First Token):</strong> the runtime
+            evaluates all 2,000 input tokens together as dense matrix-matrix
+            multiplications (GEMM) to build the initial Key-Value (KV) cache.
+            This phase is <strong>compute-bound</strong>. On CPU alone,
+            2,000 tokens can take several seconds; offloading prefill to a
+            mobile GPU or NPU cuts that wait dramatically.
+          </li>
+          <li>
+            <strong>Decode (Streaming tok/s):</strong> once the first token
+            appears, the model switches to an autoregressive loop generating{' '}
+            <strong>one token per step</strong> (GEMV). Each step streams the
+            model weights plus the growing KV cache from LPDDR RAM. Because
+            only one token is computed per pass, arithmetic units sit mostly
+            idle waiting on RAM.
+          </li>
+        </ol>
+        <p>
+          This is also why KV-cache precision matters on phones. Keeping KV
+          cache in 8-bit quantization (Blorple’s default <code>Q8_0</code> for K
+          and V in <code>llama.cpp</code>) cuts both memory footprint and RAM
+          traffic per generated token roughly in half compared to FP16, leaving
+          more headroom for 4K–8K contexts on 8 GB phones.
+        </p>
+
+        <h2>Flagship mobile chips compared: Snapdragon, Apple, Tensor, and Dimensity</h2>
+        <p>
+          Because every modern SoC balances CPU cores, GPU shaders, NPU blocks,
+          and LPDDR5X channels differently, the fastest backend depends on the
+          chip in your pocket.
+        </p>
+      </Prose>
+
+      <div className="table-wrap">
+        <table className="data-table">
+          <caption className="visually-hidden">
+            Mobile SoC families compared for on-device LLM execution.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">SoC family</th>
+              <th scope="col">CPU</th>
+              <th scope="col">GPU</th>
+              <th scope="col">NPU / TPU</th>
+              <th scope="col">Practical local LLM path</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Qualcomm Snapdragon 8 series</th>
+              <td>Oryon / Cortex-X + efficiency cores</td>
+              <td>Adreno (Vulkan &amp; OpenCL)</td>
+              <td>Hexagon NPU (HTP via QNN)</td>
+              <td>Broadest Android support: LiteRT-LM QNN NPU or llama.cpp CPU/OpenCL/Vulkan</td>
+            </tr>
+            <tr>
+              <th scope="row">Apple A-series (iPhone Pro)</th>
+              <td>Apple P/E cores (AMX matrix)</td>
+              <td>Apple GPU (Metal)</td>
+              <td>Apple Neural Engine (ANE)</td>
+              <td>Metal GPU for GGUF + Core ML / ANE for compiled Apple models</td>
+            </tr>
+            <tr>
+              <th scope="row">Google Tensor (Pixel G4 / G5)</th>
+              <td>ARM Cortex-X / A-series</td>
+              <td>Mali / Immortalis / PowerVR (by gen)</td>
+              <td>Google Tensor TPU + DSP</td>
+              <td>LiteRT-LM (<code>.litertlm</code>) for Gemma 4; reliable CPU fallback for GGUF</td>
+            </tr>
+            <tr>
+              <th scope="row">MediaTek Dimensity 9000 series</th>
+              <td>All-Big-Core ARM Cortex-X / A7xx</td>
+              <td>ARM Immortalis (Vulkan)</td>
+              <td>MediaTek APU (NeuroPilot)</td>
+              <td>Strong multi-core CPU GGUF speeds; Vulkan GPU &amp; LiteRT vendor delegates</td>
+            </tr>
+            <tr>
+              <th scope="row">Mid-range Android (6–8 GB RAM)</th>
+              <td>ARM Cortex-A7x / A5x</td>
+              <td>Mid-tier Adreno / Mali</td>
+              <td>Smaller NPU (lower INT8 TOPS)</td>
+              <td>Keep to 0.6B–2B Q4_K_M GGUF or Gemma 4 E2B; lower LPDDR bus caps speed</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <Prose>
+        <h2>The software stack: GGUF, llama.cpp, LiteRT-LM, Vulkan, QNN, and why NNAPI was retired</h2>
+        <p>
+          Hardware only helps if the inference runtime maps transformer layers
+          onto it without blowing up memory or falling back per-op across CPU
+          and GPU boundaries.
+        </p>
+      </Prose>
+
+      <MobileAiSoftwareStackDiagram />
+
+      <Prose>
+        <ul>
+          <li>
+            <strong><code>llama.cpp</code> (<code>.gguf</code>):</strong> the
+            universal open-weight engine. Any <code>Q4_K_M</code>,{' '}
+            <code>Q5_K_M</code>, or <code>IQ4_XS</code> GGUF from Hugging Face
+            runs on any <code>arm64-v8a</code> phone via CPU, and supports{' '}
+            <code>auto</code>, <code>cpu</code>, or <code>gpu</code> offload
+            plus KV-cache quantization (<code>Q8_0</code>).
+          </li>
+          <li>
+            <strong><code>LiteRT-LM</code> (<code>.litertlm</code>):</strong>{' '}
+            Google’s on-device LLM runtime (evolved from TensorFlow Lite). It
+            packages model weights, tokenizer, and conversation scaffolding into
+            one <code>.litertlm</code> bundle and targets <code>auto</code>,{' '}
+            <code>cpu</code>, <code>gpu</code>, and <code>npu</code> delegates
+            directly (such as Qualcomm QNN HTP), caching compiled kernels in{' '}
+            <code>litert_lm_cache</code>.
+          </li>
+          <li>
+            <strong>Why Android retired NNAPI:</strong> Android’s legacy Neural
+            Networks API (NNAPI) was officially deprecated because fragmented OEM
+            HAL drivers could not keep up with modern LLM attention ops, often
+            splitting graphs back to CPU and hurting latency. Modern apps use
+            LiteRT’s direct vendor delegates (QNN) or <code>llama.cpp</code>{' '}
+            CPU/Vulkan/OpenCL backends directly.
+          </li>
+        </ul>
+        <p>
+          In Blorple, both runtimes run side by side inside{' '}
+          <code>LlamaCppInferenceService</code>. Before downloading or loading a
+          model, <code>DeviceModelFitService</code> checks your phone’s RAM and
+          SoC tier, while <code>LoadRecoveryGuard</code> remembers safe context
+          ceilings if an oversized prompt ever hits an out-of-memory limit. And
+          when a GPU or NPU delegate fails for a specific{' '}
+          <code>.litertlm</code> bundle, Blorple falls back cleanly to CPU—while
+          fixing in v1.0.65 a subtle bug where unsupported generation options
+          like thinking-budget flags previously triggered false CPU fallbacks.
+        </p>
+
+        <h2>Thermals, wattage, and why speed drops on long chats</h2>
+        <p>
+          A laptop GPU can pull 80–150 W with twin fans. A smartphone sits in
+          your hand with no fan and roughly a <strong>3 to 6 watt</strong>{' '}
+          continuous thermal budget. During the first 20–30 seconds of a chat,
+          burst clocks let the CPU or GPU run at peak frequency. Over multi-turn
+          coding sessions or large PDF RAG prefill, SoC skin temperature rises
+          and Android DVFS (Dynamic Voltage and Frequency Scaling) throttles
+          clocks down to stay safe.
+        </p>
+        <p>
+          Android also throttles backgrounded processes aggressively. In our{' '}
+          <Link href="/blog/pixel-10-llama-cpp-benchmark">
+            Pixel 10 benchmark notes
+          </Link>
+          , battery temperature stayed under 30 °C yet isolated OS scheduling
+          stalls still caused single-round dips (such as Qwen3 0.6B dropping from
+          an 18.8 tok/s median to 1.8 tok/s on one round). That is why Blorple
+          keeps the active model resident across app switches and offers a
+          foreground keep-alive notification during long replies.
+        </p>
+
+        <h2>How to pick the right model and backend for your phone</h2>
+        <p>
+          Match the model footprint to your free RAM—leaving ~2.5–3.5 GB for
+          Android itself plus room for the KV cache:
+        </p>
+      </Prose>
+
+      <KeyValueTable
+        headers={['Phone RAM tier', 'Recommended models & runtime']}
+        rows={[
+          {
+            label: '4 GB RAM (budget / older SoC)',
+            value: (
+              <>
+                <code>SmolLM2 360M</code> or <code>Qwen3 0.6B</code> in{' '}
+                <code>Q4_K_M</code> GGUF on CPU (2,048–4,096 context).
+              </>
+            ),
+          },
+          {
+            label: '6 GB RAM (mid-range)',
+            value: (
+              <>
+                <code>Gemma 3 1B</code>, <code>Llama 3.2 1B</code>, or{' '}
+                <code>Qwen3 1.7B</code> GGUF. Expect ~15–20 tok/s on modern
+                big cores.
+              </>
+            ),
+          },
+          {
+            label: '8 GB RAM (mainstream)',
+            value: (
+              <>
+                <Link href="/blog/run-gemma-4-on-android-offline">
+                  Gemma 4 E2B (LiteRT-LM)
+                </Link>{' '}
+                (~3.4 GB active RAM, multimodal) or 3B–4B{' '}
+                <code>Q4_K_M</code> GGUFs like <code>Qwen3 4B</code> and{' '}
+                <code>Phi-4 mini</code>. See our{' '}
+                <Link href="/blog/best-local-llm-8gb-android">
+                  8 GB Android model guide
+                </Link>
+                .
+              </>
+            ),
+          },
+          {
+            label: '12 GB – 16 GB RAM (flagship)',
+            value: (
+              <>
+                <code>Gemma 4 E2B / E4B</code> (LiteRT-LM with{' '}
+                <code>auto/gpu/npu</code>), 4B–8B <code>Q4_K_M</code> GGUFs at
+                8,192 context, plus simultaneous Whisper voice or Stable
+                Diffusion Image Studio.
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <Prose>
+        <p>
+          Want to see exact numbers on your own hardware? Open{' '}
+          <strong>Settings › Benchmark</strong> inside Blorple or follow our{' '}
+          <Link href="/blog/run-gguf-models-on-android">
+            GGUF Android setup guide
+          </Link>{' '}
+          and <Link href="/benchmarks">Pixel 10 benchmark methodology</Link>.
+        </p>
+
+        <h2>Frequently asked questions</h2>
+      </Prose>
+
+      <FaqList
+        items={MOBILE_AI_HARDWARE_FAQ.map((item) => ({
+          question: item.question,
+          answer: <p>{item.answer}</p>,
+        }))}
+      />
+    </BlogArticle>
+  );
+}
+
+/* ================================================================== */
+/* Mobile coding agents setup guide (all 8 providers)                 */
+/* ================================================================== */
+
+const MOBILE_CODING_AGENTS_FAQ = [
+  {
+    question: 'Do I have to copy and paste CLI commands manually into Termux?',
+    answer:
+      'No. Once blorple-bridge is paired, open Coding engine in Blorple Code and tap Install in Termux or Sign in next to any provider. Blorple opens an in-app bridge terminal tab, runs the dependency install and login command for you, and refreshes the status badge to Signed in when you close the sheet.',
+  },
+  {
+    question: 'How do I select a model after picking Claude Agent, OpenCode, Gemini CLI, Qwen Code, Antigravity, pi, or Codex?',
+    answer:
+      'Tap the title pill in the top bar of your Code session. For ACP, pi RPC, and Codex app-server agents, Blorple connects over the bridge and loads the live model list and reasoning levels advertised by that CLI. For Claude Agent, Blorple exposes the CLI’s built-in model aliases (sonnet, opus, haiku) and sends a runtime set_model control request or --model flag.',
+  },
+  {
+    question: 'Can I use Groq, OpenRouter, or custom OpenAI-compatible models in Blorple Code?',
+    answer:
+      'Yes. Use OpenCode (opencode acp) or pi (pi --mode rpc) with your Groq, OpenRouter, or custom provider API key. Standalone TUI-only starter kits such as groq-code-cli do not implement a structured ACP or JSON-RPC protocol, so driving Groq through OpenCode or pi gives you live model discovery, file diffs, and fail-closed approval cards.',
+  },
+  {
+    question: 'Which coding CLIs work natively on Termux without Debian or root?',
+    answer:
+      'Gemini CLI (@google/gemini-cli), Qwen Code (@qwen-code/qwen-code), and pi (@earendil-works/pi-coding-agent) are pure Node.js CLIs and run directly inside Termux on both 64-bit and 32-bit ARM phones. Local GGUF and LiteRT-LM models also run directly inside Blorple without Termux. glibc-linked binaries such as Codex, Claude Agent, and upstream OpenCode run best inside Android 15+ Linux Terminal (AVF) or proot-distro Debian in Termux.',
+  },
+  {
+    question: 'Does Blorple read or store my CLI login tokens or API keys?',
+    answer:
+      'No. Every CLI manages its own credentials in Termux or Linux Terminal. Blorple checks readiness using os.Stat path existence and environment-variable presence only, and hard-blocks ~/.codex, ~/.claude, ~/.gemini, ~/.qwen, ~/.pi, ~/.ssh, ~/.local/share/opencode, and ~/.config/blorple-bridge from agent file tools and shell commands.',
+  },
+];
+
+export function MobileCodingAgentsSetupPost() {
+  return (
+    <BlogArticle
+      path="/blog/mobile-coding-agents-setup"
+      kicker="Guide"
+      muted="Mobile coding agents"
+      title=" on Android: setup guide for every provider."
+      breadcrumb="Mobile coding agents setup"
+      lede="Connect Local on-device models, Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex, or Claude Agent in Blorple Code — with one-tap Termux setup, live model switching, and zero credential scraping."
+      published="2026-12-08"
+      schemaTitle="Set Up Coding Agents on Android: Local, OpenCode, Gemini CLI, Qwen Code, Antigravity, pi, Codex & Claude Agent"
+      schemaDescription="Complete Android Termux and Linux Terminal setup guide for all eight Blorple Code engines: Local GGUF/LiteRT-LM, Antigravity, OpenCode (with Groq/OpenRouter), Gemini CLI, Qwen Code, pi, Codex, and Claude Agent."
+      relatedPaths={[
+        '/blog/cloud-coding-agents-on-android',
+        '/blog/ai-coding-agent-on-android-termux',
+        '/blog/strict-offline-is-not-airplane-mode',
+        '/blog/run-gemma-4-on-android-offline',
+      ]}
+      ctaTitle="Start local, add any coding CLI in one tap."
+      ctaBody="Install Blorple, keep private work on-device, and connect your own coding CLIs through blorple-bridge whenever you want frontier cloud reasoning."
+      sources={[
+        { label: 'Blorple Cloud Agents matrix', href: '/agents' },
+        { label: 'Blorple Code Mode', href: '/code' },
+        { label: 'Agent Client Protocol (ACP) overview', href: 'https://agentclientprotocol.com/' },
+        { label: 'Security & privacy model', href: SECURITY_URL },
+      ]}
+    >
+      <JsonLd data={faqPage(MOBILE_CODING_AGENTS_FAQ)} />
+      <Prose>
+        <p>
+          <strong>Direct answer:</strong> Blorple Code runs{' '}
+          <strong>Local on-device models</strong> out of the box with zero
+          account, and also drives seven unmodified coding CLIs over their
+          official structured protocols through <code>blorple-bridge</code>:{' '}
+          <strong>Antigravity</strong> (ACP), <strong>OpenCode</strong>{' '}
+          (ACP, 75+ providers including Groq and OpenRouter),{' '}
+          <strong>Gemini CLI</strong> (ACP), <strong>Qwen Code</strong> (ACP),{' '}
+          <strong>pi</strong> (JSONL RPC + mandatory permission gate),{' '}
+          <strong>Codex</strong> (app-server JSON-RPC), and{' '}
+          <strong>Claude Agent</strong> (streaming JSON with your{' '}
+          <code>ANTHROPIC_API_KEY</code>).
+        </p>
+        <p>
+          Every provider card in Blorple&apos;s <strong>Coding engine</strong>{' '}
+          sheet includes an <strong>Install in Termux</strong> /{' '}
+          <strong>Sign in</strong> button that runs setup inside an in-app
+          bridge terminal, plus an info icon linking directly to the matching
+          section below.
+        </p>
+
+        <h2>Provider comparison matrix</h2>
+      </Prose>
+
+      <div className="table-wrap" style={{ margin: '18px 0 28px' }}>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Provider</th>
+              <th scope="col">Protocol</th>
+              <th scope="col">Auth &amp; billing</th>
+              <th scope="col">Android runtime</th>
+              <th scope="col">Data boundary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><a href="#local">Local</a></th>
+              <td>Built-in llama.cpp / LiteRT-LM / Ollama</td>
+              <td>No account needed</td>
+              <td>On-device (works offline)</td>
+              <td className="yes">Stays on phone</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#agy">Antigravity</a></th>
+              <td>ACP v1 (<code>agy acp</code>)</td>
+              <td>Google sign-in or <code>GEMINI_API_KEY</code></td>
+              <td>64-bit Linux / AVF / compatible Termux</td>
+              <td className="muted">Leaves phone (Google)</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#opencode">OpenCode</a></th>
+              <td>ACP v1 (<code>opencode acp</code>)</td>
+              <td>75+ providers (Groq, OpenRouter, OpenAI, Anthropic, Gemini, Copilot)</td>
+              <td>64-bit Linux / AVF / Termux proot Debian</td>
+              <td className="muted">Leaves phone (chosen provider)</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#gemini">Gemini CLI</a></th>
+              <td>ACP v1 (<code>gemini --experimental-acp</code>)</td>
+              <td>Free Google OAuth or <code>GEMINI_API_KEY</code></td>
+              <td>Native Termux (Node.js, 64 &amp; 32-bit)</td>
+              <td className="muted">Leaves phone (Google)</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#qwen">Qwen Code</a></th>
+              <td>ACP v1 (<code>qwen --acp</code>)</td>
+              <td>Free Qwen OAuth or OpenAI-compatible API key</td>
+              <td>Native Termux (Node.js, 64 &amp; 32-bit)</td>
+              <td className="muted">Leaves phone (Qwen / custom)</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#pi">pi</a></th>
+              <td>JSONL RPC + SHA-256 permission gate</td>
+              <td>Multi-provider API keys / OAuth (incl. Groq)</td>
+              <td>Native Termux (Node.js, 64 &amp; 32-bit)</td>
+              <td className="muted">Leaves phone (chosen provider)</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#codex">Codex</a></th>
+              <td><code>codex app-server</code> JSON-RPC</td>
+              <td>ChatGPT plan or <code>OPENAI_API_KEY</code></td>
+              <td>64-bit Linux / AVF / Termux proot Debian</td>
+              <td className="muted">Leaves phone (OpenAI)</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#claude">Claude Agent</a></th>
+              <td>Streaming JSON CLI relay</td>
+              <td><code>ANTHROPIC_API_KEY</code> only (no plan login)</td>
+              <td>64-bit Linux / AVF / Termux proot Debian</td>
+              <td className="muted">Leaves phone (Anthropic API)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <Prose>
+        <h2 id="bridge">0. First step: pair blorple-bridge (Termux or AVF Linux)</h2>
+        <p>
+          All cloud coding agents talk to Blorple over a loopback-only{' '}
+          <code>127.0.0.1</code> bridge running inside Termux or Android
+          15+&apos;s built-in Linux Terminal (AVF). Run the one-line installer
+          once inside your terminal, tap the pairing link, and every provider
+          gains one-tap install and sign-in inside Blorple.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh"
+        title="Install or update blorple-bridge"
+      />
+
+      <Prose>
+        <h2 id="local">1. Local (On-device GGUF, LiteRT-LM, or Ollama)</h2>
+        <p>
+          <strong>Local</strong> is the default engine in Blorple Code and works
+          in airplane mode. Download a GGUF model (such as Qwen3 4B or Qwen2.5
+          Coder) or a LiteRT-LM bundle (such as{' '}
+          <Link href="/blog/run-gemma-4-on-android-offline">Gemma 4 E2B</Link>)
+          in <strong>Models</strong>, or point Blorple at your LAN{' '}
+          <Link href="/blog/use-pc-ollama-lm-studio-from-android">
+            Ollama or LM Studio server
+          </Link>
+          . No cloud account is needed and nothing leaves your phone.
+        </p>
+
+        <h2 id="agy">2. Google Antigravity (ACP v1)</h2>
+        <p>
+          Antigravity speaks native <strong>Agent Client Protocol (ACP)</strong>{' '}
+          over stdio. Blorple discovers available models, reasoning effort
+          levels, diffs, task plans, and approval buttons straight from the
+          protocol.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="curl -fsSL https://antigravity.google/cli/install.sh | bash && agy acp --login"
+        title="Install & sign in to Antigravity"
+      />
+
+      <Prose>
+        <h2 id="opencode">3. OpenCode (ACP v1 — Groq, OpenRouter, 75+ providers)</h2>
+        <p>
+          <strong>OpenCode</strong> (<code>anomalyco/opencode</code>) runs as a
+          standard ACP v1 server via <code>opencode acp</code> and connects to
+          more than 75 model providers — including <strong>Groq</strong>,{' '}
+          <strong>OpenRouter</strong>, Anthropic, OpenAI, Google Gemini, GitHub
+          Copilot, and local Ollama. If you want ultra-fast Groq coding models
+          in Blorple Code with proper diffs and approval cards (rather than a
+          TUI-only CLI such as <code>groq-code-cli</code>), OpenCode is the
+          cleanest route.
+        </p>
+        <p>
+          Credentials are stored by OpenCode in{' '}
+          <code>~/.local/share/opencode/auth.json</code> (or via standard
+          provider keys like <code>GROQ_API_KEY</code> or{' '}
+          <code>OPENROUTER_API_KEY</code>). On Android 15+ Linux Terminal (AVF)
+          the official script runs directly; inside Termux, use{' '}
+          <code>proot-distro install debian</code> so glibc binaries run
+          cleanly.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="curl -fsSL https://opencode.ai/install | bash && opencode auth login"
+        title="Install & sign in to OpenCode"
+      />
+
+      <Prose>
+        <h2 id="gemini">4. Gemini CLI (ACP v1 — native Termux)</h2>
+        <p>
+          Google&apos;s open-source <strong>Gemini CLI</strong> (
+          <code>@google/gemini-cli</code>) is pure Node.js and runs natively in
+          Termux without root or Debian. Blorple starts it with{' '}
+          <code>gemini --experimental-acp</code> and sets{' '}
+          <code>GEMINI_CLI_TELEMETRY_ENABLED=false</code>. Sign in once with
+          your Google account (free tier included) or export{' '}
+          <code>GEMINI_API_KEY</code>.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="pkg install -y nodejs git && npm install -g @google/gemini-cli && gemini"
+        title="Install & sign in to Gemini CLI (Termux)"
+      />
+
+      <Prose>
+        <h2 id="qwen">5. Qwen Code (ACP v1 — native Termux)</h2>
+        <p>
+          <strong>Qwen Code</strong> (<code>@qwen-code/qwen-code</code>) is also
+          a pure Node.js ACP v1 coding agent that runs natively inside Termux.
+          Blorple drives it via <code>qwen --acp</code>. Authenticate with your
+          free Qwen account inside <code>qwen</code> (stored in{' '}
+          <code>~/.qwen/oauth_creds.json</code>) or export{' '}
+          <code>OPENAI_API_KEY</code> / <code>DASHSCOPE_API_KEY</code> for any
+          OpenAI-compatible endpoint.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="pkg install -y nodejs git && npm install -g @qwen-code/qwen-code && qwen"
+        title="Install & sign in to Qwen Code (Termux)"
+      />
+
+      <Prose>
+        <h2 id="pi">6. pi (JSONL RPC + mandatory permission gate)</h2>
+        <p>
+          <strong>pi</strong> (<code>@earendil-works/pi-coding-agent</code>) is
+          a lightweight Node.js multi-provider agent that works on both 64-bit
+          and 32-bit ARM phones in Termux and supports Groq, Anthropic, OpenAI,
+          Gemini, OpenRouter, and more. Because pi executes tools automatically
+          by default, <code>blorple-bridge</code> writes and SHA-256 verifies a
+          mandatory permission-gate extension before every launch and sets{' '}
+          <code>PI_OFFLINE=1</code>.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="pkg install -y nodejs git && npm install -g --ignore-scripts @earendil-works/pi-coding-agent && pi"
+        title="Install & configure pi (Termux)"
+      />
+
+      <Prose>
+        <h2 id="codex">7. OpenAI Codex (app-server JSON-RPC)</h2>
+        <p>
+          <strong>Codex</strong> (<code>@openai/codex</code>) communicates over
+          OpenAI&apos;s structured <code>codex app-server</code> protocol with
+          live model discovery and reasoning-effort controls. Authenticate with
+          your ChatGPT plan or OpenAI API key via <code>codex login</code>.
+          Blorple sets <code>CODEX_DISABLE_TELEMETRY=1</code> on launch.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command="npm install -g @openai/codex && codex login"
+        title="Install & sign in to Codex"
+      />
+
+      <Prose>
+        <h2 id="claude">8. Claude Agent (Anthropic API key only)</h2>
+        <p>
+          <strong>Claude Agent</strong> runs the unmodified Anthropic CLI in
+          streaming JSON mode using your own <code>ANTHROPIC_API_KEY</code>{' '}
+          environment variable. Consumer Claude.ai plan logins are intentionally
+          not used, and <code>--dangerously-skip-permissions</code> is never
+          passed. After exporting <code>ANTHROPIC_API_KEY</code> in{' '}
+          <code>~/.bashrc</code>, restart <code>blorple-bridge</code> so the
+          bridge process picks up the environment variable.
+        </p>
+      </Prose>
+      <CopyCommandBox
+        command='npm install -g @anthropic-ai/claude-code && export ANTHROPIC_API_KEY="sk-ant-..."'
+        title="Install Claude Agent & export API key"
+      />
+
+      <Prose>
+        <h2 id="models">Selecting models and reasoning levels</h2>
+        <p>
+          Once an agent shows <strong>Signed in</strong> inside{' '}
+          <strong>Coding engine</strong>, select it for your session and tap the
+          top title bar to switch models:
+        </p>
+        <ul>
+          <li>
+            <strong>ACP, pi, and Codex:</strong> Blorple connects to the CLI
+            through the bridge and pulls the live list of models and reasoning
+            levels directly from the agent — nothing is hardcoded.
+          </li>
+          <li>
+            <strong>Claude Agent:</strong> Blorple exposes Anthropic CLI&apos;s
+            official built-in aliases (<code>sonnet</code>, <code>opus</code>,{' '}
+            <code>haiku</code>) immediately in the top model picker and forwards
+            model changes via <code>--model</code> and runtime{' '}
+            <code>set_model</code> control requests.
+          </li>
+          <li>
+            <strong>Strict Offline Mode:</strong> Turning Strict Offline Mode on
+            in <strong>Settings › Privacy &amp; Network</strong> immediately
+            blocks and terminates all cloud coding agents while leaving Local
+            models working offline.
+          </li>
+        </ul>
+
+        <h2>Frequently asked questions</h2>
+      </Prose>
+
+      <FaqList
+        items={MOBILE_CODING_AGENTS_FAQ.map((item) => ({
+          question: item.question,
+          answer: <p>{item.answer}</p>,
+        }))}
+      />
+    </BlogArticle>
+  );
+}
+
 

@@ -513,14 +513,18 @@ export function PrivacyPage() {
             </p>
             <ul>
               <li>
-                <strong>Site analytics:</strong> the Site uses Vercel Web
-                Analytics and Speed Insights to count page views and measure
-                loading speed. It loads no advertising scripts.
+                <strong>Site analytics:</strong> the Site uses Google Analytics
+                4 (<code>G-GNXL7J1SBN</code>) alongside Vercel Web Analytics and
+                Speed Insights to count page views, search referrals, and
+                loading speed. It loads no advertising scripts, and the Blorple
+                Android app itself contains zero analytics or ad SDKs.
               </li>
               <li>
-                <strong>No tracking cookies:</strong> the marketing and
-                documentation pages set no advertising or cross-site tracking
-                cookies.
+                <strong>Analytics cookies:</strong> Google Analytics 4 sets
+                first-party analytics cookies (such as <code>_ga</code>) to
+                distinguish visitors on the website. The marketing and
+                documentation pages set no advertising or cross-site ad
+                tracking cookies.
               </li>
               <li>
                 <strong>Hosting infrastructure logs:</strong> the Site is hosted

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const bridgeVersion = "1.1.0"
+const bridgeVersion = "1.2.0"
 
 type BridgeServer struct {
 	token          string
@@ -651,8 +651,53 @@ func (s *BridgeServer) handleAgentRoutes(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Route: POST /v1/agents/{id}/sessions
+	// Route: POST /v1/agents/{id}/path (register or clear custom install path)
 	agentID := parts[0]
+	if len(parts) == 2 && parts[1] == "path" {
+		if r.Method != http.MethodPost {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		var body struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		desc, err := s.agents.SetCustomPath(agentID, body.Path)
+		if err != nil {
+			status := http.StatusBadRequest
+			if err == ErrSensitiveCredentialPath || strings.Contains(err.Error(), "not in the bridge allow-list") {
+				status = http.StatusForbidden
+			}
+			writeError(w, status, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, desc)
+		return
+	}
+
+	// Route: DELETE /v1/agents/{id}/install (stop sessions, remove custom path / standalone binary)
+	if len(parts) == 2 && parts[1] == "install" {
+		if r.Method != http.MethodDelete {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		desc, err := s.agents.UninstallAgent(agentID)
+		if err != nil {
+			status := http.StatusBadRequest
+			if err == ErrSensitiveCredentialPath || strings.Contains(err.Error(), "not in the bridge allow-list") {
+				status = http.StatusForbidden
+			}
+			writeError(w, status, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, desc)
+		return
+	}
+
+	// Route: POST /v1/agents/{id}/sessions
 	if len(parts) == 2 && parts[1] == "sessions" {
 		if r.Method != http.MethodPost {
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")

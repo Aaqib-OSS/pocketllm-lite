@@ -710,9 +710,15 @@ export function RunLocalLlmAndroidPage() {
                 },
                 {
                   label: 'LiteRT-LM',
-                  title: 'How to run Gemma 4 offline on Android',
+                  title: 'Gemma 4 offline on Android: setup & RAM guide',
                   body: 'Download Gemma 4 E2B in LiteRT-LM format and run it with no internet.',
                   href: '/blog/run-gemma-4-on-android-offline',
+                },
+                {
+                  label: 'Mobile Silicon',
+                  title: 'CPU vs GPU vs NPU vs TPU on mobile',
+                  body: 'How unified LPDDR5X RAM bandwidth, prefill/decode phases, llama.cpp, and LiteRT-LM shape phone speed.',
+                  href: '/blog/cpu-gpu-npu-tpu-mobile-ai',
                 },
               ]}
             />

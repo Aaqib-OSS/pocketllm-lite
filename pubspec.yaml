@@ -103,6 +103,7 @@ flutter:
   assets:
     - assets/
     - assets/branding/app/
+    - assets/agent_logos/
     - assets/search_logos/
     - third_party/pulsoicon/LICENSE
 

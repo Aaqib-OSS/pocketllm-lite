@@ -122,8 +122,23 @@ class BridgeDevice {
 
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
-  /// True when the connected bridge predates v1.1.0 agent relay support.
-  bool get needsBridgeUpdate => isConnected && !supportsAgentRelay;
+  /// True when the connected bridge predates v1.2.0 (missing expanded ACP
+  /// agents, dynamic PATH/custom-path detection, and uninstall endpoints).
+  bool get needsBridgeUpdate =>
+      isConnected &&
+      (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 0));
+
+  static bool _meetsMinVersion(String? raw, int reqMaj, int reqMin, int reqPatch) {
+    if (raw == null || raw.trim().isEmpty) return false;
+    final clean = raw.trim().replaceFirst(RegExp(r'^v'), '').split('-').first;
+    final parts = clean.split('.');
+    final maj = parts.isNotEmpty ? (int.tryParse(parts[0]) ?? 0) : 0;
+    final min = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    final pat = parts.length > 2 ? (int.tryParse(parts[2]) ?? 0) : 0;
+    if (maj != reqMaj) return maj > reqMaj;
+    if (min != reqMin) return min > reqMin;
+    return pat >= reqPatch;
+  }
 
   /// True when running on a 32-bit ARM host where 64-bit-only CLIs cannot run.
   bool get is32BitArm {

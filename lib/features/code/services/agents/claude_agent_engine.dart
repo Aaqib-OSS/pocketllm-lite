@@ -38,6 +38,31 @@ class ClaudeAgentEngine implements AgentEngine {
   String? _claudeSessionId;
   String? _activeModel;
 
+  /// Built-in CLI `--model` aliases documented by Anthropic's CLI.
+  static const List<AgentModelOption> cliAliases = [
+    AgentModelOption(
+      id: 'sonnet',
+      name: 'Claude Sonnet (alias)',
+      providerId: 'agent:claude',
+      providerLabel: 'Claude Agent',
+      engine: CodeEngineKind.claude,
+    ),
+    AgentModelOption(
+      id: 'opus',
+      name: 'Claude Opus (alias)',
+      providerId: 'agent:claude',
+      providerLabel: 'Claude Agent',
+      engine: CodeEngineKind.claude,
+    ),
+    AgentModelOption(
+      id: 'haiku',
+      name: 'Claude Haiku (alias)',
+      providerId: 'agent:claude',
+      providerLabel: 'Claude Agent',
+      engine: CodeEngineKind.claude,
+    ),
+  ];
+
   final Map<String, ({String requestId, Timer? timer})> _pendingControls = {};
 
   @override
@@ -74,6 +99,11 @@ class ClaudeAgentEngine implements AgentEngine {
     final safeMode = permissionMode == CodePermissionMode.bypassAll
         ? CodePermissionMode.manual
         : permissionMode;
+    final requestedModel =
+        (preferredModelId != null && preferredModelId.trim().isNotEmpty)
+            ? preferredModelId.trim()
+            : null;
+    _activeModel = requestedModel ?? _activeModel;
 
     final started = await client.startAgentSession(
       device: device,
@@ -82,6 +112,7 @@ class ClaudeAgentEngine implements AgentEngine {
       cwd: cwd,
       permissionMode: safeMode,
       egressFilter: enableEgressFilter,
+      model: requestedModel,
     );
     final bridgeSid = started['id'] as String;
     final resolvedCwd = (started['cwd'] as String?) ?? cwd;
@@ -102,7 +133,8 @@ class ClaudeAgentEngine implements AgentEngine {
       bridgeSessionId: bridgeSid,
       protocolSessionId: _claudeSessionId ?? bridgeSid,
       cwd: resolvedCwd,
-      currentModelId: _activeModel,
+      models: _buildModelOptions(_activeModel),
+      currentModelId: _activeModel ?? cliAliases.first.id,
     );
   }
 
@@ -177,7 +209,39 @@ class ClaudeAgentEngine implements AgentEngine {
 
   @override
   Future<void> setModel(String modelId, {String? provider}) async {
-    _activeModel = modelId;
+    final trimmed = modelId.trim();
+    if (trimmed.isEmpty) return;
+    _activeModel = trimmed;
+    final transport = _transport;
+    if (transport != null && transport.isConnected) {
+      transport.sendLine(jsonEncode({
+        'type': 'control_request',
+        'request_id': 'model_${DateTime.now().microsecondsSinceEpoch}',
+        'request': {
+          'subtype': 'set_model',
+          'model': trimmed,
+        },
+      }));
+    }
+  }
+
+  List<AgentModelOption> _buildModelOptions(String? reportedModel) {
+    final out = <AgentModelOption>[...cliAliases];
+    if (reportedModel != null &&
+        reportedModel.isNotEmpty &&
+        !out.any((m) => m.id == reportedModel)) {
+      out.insert(
+        0,
+        AgentModelOption(
+          id: reportedModel,
+          name: reportedModel,
+          providerId: 'agent:claude',
+          providerLabel: 'Claude Agent',
+          engine: CodeEngineKind.claude,
+        ),
+      );
+    }
+    return out;
   }
 
   @override
@@ -286,15 +350,7 @@ class ClaudeAgentEngine implements AgentEngine {
         if (rec['model'] is String) {
           _activeModel = rec['model'] as String;
           _emit(AgentConfigUpdated(
-            models: [
-              AgentModelOption(
-                id: _activeModel!,
-                name: _activeModel!,
-                providerId: 'agent:claude',
-                providerLabel: 'Claude Agent',
-                engine: CodeEngineKind.claude,
-              ),
-            ],
+            models: _buildModelOptions(_activeModel),
             currentModelId: _activeModel,
           ));
         }

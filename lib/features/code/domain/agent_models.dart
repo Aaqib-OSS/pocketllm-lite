@@ -1,9 +1,12 @@
 /// Domain models for cloud coding agents driven through the loopback bridge
-/// (Antigravity via ACP, pi via JSONL RPC, Codex via app-server, and
-/// Claude Agent via API key).
+/// (Antigravity, OpenCode, Gemini CLI, and Qwen Code via ACP; pi via JSONL RPC;
+/// Codex via app-server; Claude Agent via API key).
 enum CodeEngineKind {
   local,
   agy,
+  opencode,
+  gemini,
+  qwen,
   pi,
   codex,
   claude;
@@ -11,6 +14,9 @@ enum CodeEngineKind {
   String get wireId => switch (this) {
         CodeEngineKind.local => 'local',
         CodeEngineKind.agy => 'agy',
+        CodeEngineKind.opencode => 'opencode',
+        CodeEngineKind.gemini => 'gemini',
+        CodeEngineKind.qwen => 'qwen',
         CodeEngineKind.pi => 'pi',
         CodeEngineKind.codex => 'codex',
         CodeEngineKind.claude => 'claude',
@@ -20,8 +26,11 @@ enum CodeEngineKind {
   ///
   /// Legal rule: always use "Claude Agent", never "Claude Code".
   String get displayName => switch (this) {
-        CodeEngineKind.local => 'Local model',
+        CodeEngineKind.local => 'Local',
         CodeEngineKind.agy => 'Antigravity',
+        CodeEngineKind.opencode => 'OpenCode',
+        CodeEngineKind.gemini => 'Gemini CLI',
+        CodeEngineKind.qwen => 'Qwen Code',
         CodeEngineKind.pi => 'pi',
         CodeEngineKind.codex => 'Codex',
         CodeEngineKind.claude => 'Claude Agent',
@@ -30,6 +39,9 @@ enum CodeEngineKind {
   String get shortLabel => switch (this) {
         CodeEngineKind.local => 'Local',
         CodeEngineKind.agy => 'Antigravity',
+        CodeEngineKind.opencode => 'OpenCode',
+        CodeEngineKind.gemini => 'Gemini',
+        CodeEngineKind.qwen => 'Qwen',
         CodeEngineKind.pi => 'pi',
         CodeEngineKind.codex => 'Codex',
         CodeEngineKind.claude => 'Claude Agent',
@@ -38,10 +50,29 @@ enum CodeEngineKind {
   String get vendorName => switch (this) {
         CodeEngineKind.local => 'On this phone',
         CodeEngineKind.agy => 'Google Antigravity',
+        CodeEngineKind.opencode => 'OpenCode (your chosen provider)',
+        CodeEngineKind.gemini => 'Google Gemini CLI',
+        CodeEngineKind.qwen => 'Qwen Code',
         CodeEngineKind.pi => 'pi (your chosen provider)',
         CodeEngineKind.codex => 'OpenAI',
         CodeEngineKind.claude => 'Anthropic (API key)',
       };
+
+  /// Official downloaded logo asset path for each cloud coding engine.
+  String? get logoAsset => switch (this) {
+        CodeEngineKind.local => null,
+        CodeEngineKind.agy => 'assets/agent_logos/antigravity.png',
+        CodeEngineKind.opencode => 'assets/agent_logos/opencode.png',
+        CodeEngineKind.gemini => 'assets/agent_logos/gemini.png',
+        CodeEngineKind.qwen => 'assets/agent_logos/qwen.png',
+        CodeEngineKind.pi => 'assets/agent_logos/pi.png',
+        CodeEngineKind.codex => 'assets/agent_logos/openai.png',
+        CodeEngineKind.claude => 'assets/agent_logos/anthropic.png',
+      };
+
+  /// Anchor link into the Blorple setup guide for this engine.
+  String get guideUrl =>
+      'https://www.blorple.app/blog/mobile-coding-agents-setup#$wireId';
 
   bool get isCloudAgent => this != CodeEngineKind.local;
 
@@ -49,15 +80,24 @@ enum CodeEngineKind {
 
   bool get requires64Bit => switch (this) {
         CodeEngineKind.agy ||
+        CodeEngineKind.opencode ||
         CodeEngineKind.codex ||
         CodeEngineKind.claude =>
           true,
-        CodeEngineKind.local || CodeEngineKind.pi => false,
+        CodeEngineKind.local ||
+        CodeEngineKind.gemini ||
+        CodeEngineKind.qwen ||
+        CodeEngineKind.pi =>
+          false,
       };
 
   String get dataSettingsUrl => switch (this) {
         CodeEngineKind.local => '',
         CodeEngineKind.agy => 'https://antigravity.google/terms',
+        CodeEngineKind.opencode => 'https://opencode.ai/docs',
+        CodeEngineKind.gemini =>
+          'https://github.com/google-gemini/gemini-cli/blob/main/docs/tos-privacy.md',
+        CodeEngineKind.qwen => 'https://github.com/QwenLM/qwen-code',
         CodeEngineKind.pi => 'https://docs.pi.dev/latest/rpc',
         CodeEngineKind.codex => 'https://chatgpt.com/#settings/DataControls',
         CodeEngineKind.claude =>
@@ -69,6 +109,12 @@ enum CodeEngineKind {
           'Runs locally on your device or configured server.',
         CodeEngineKind.agy =>
           'Prompts, code files Antigravity reads, and tool outputs leave this phone and are sent to Google under Antigravity terms. Blorple never reads your Google credentials and cannot disable server-side logging.',
+        CodeEngineKind.opencode =>
+          'Prompts, files OpenCode reads, and tool outputs leave this phone to whichever provider you configured in OpenCode (Anthropic, OpenAI, Gemini, Groq, OpenRouter, or custom). Blorple never reads your OpenCode credentials.',
+        CodeEngineKind.gemini =>
+          'Prompts, files Gemini CLI reads, and tool outputs leave this phone and are sent to Google under Gemini CLI terms. Blorple never reads your Google sign-in tokens.',
+        CodeEngineKind.qwen =>
+          'Prompts, files Qwen Code reads, and tool outputs leave this phone to Qwen or your configured OpenAI-compatible provider. Blorple never reads your Qwen credentials.',
         CodeEngineKind.pi =>
           'Prompts, files pi reads, and tool outputs leave this phone to whichever provider you signed in to inside pi. Blorple sets PI_OFFLINE=1 and attaches a mandatory permission gate in Manual mode, but cannot block provider logging.',
         CodeEngineKind.codex =>
@@ -82,6 +128,14 @@ enum CodeEngineKind {
       case 'agy':
       case 'antigravity':
         return CodeEngineKind.agy;
+      case 'opencode':
+        return CodeEngineKind.opencode;
+      case 'gemini':
+      case 'gemini_cli':
+        return CodeEngineKind.gemini;
+      case 'qwen':
+      case 'qwen_code':
+        return CodeEngineKind.qwen;
       case 'pi':
         return CodeEngineKind.pi;
       case 'codex':
@@ -99,6 +153,7 @@ enum BridgeAgentAvailability {
   ready,
   signInRequired,
   apiKeyRequired,
+  runtimeError,
   notInstalled,
   unsupportedArch,
   bridgeOffline,
@@ -108,6 +163,7 @@ enum BridgeAgentAvailability {
         BridgeAgentAvailability.ready => 'Ready',
         BridgeAgentAvailability.signInRequired => 'Sign in',
         BridgeAgentAvailability.apiKeyRequired => 'API key',
+        BridgeAgentAvailability.runtimeError => 'Fix runtime',
         BridgeAgentAvailability.notInstalled => 'Not installed',
         BridgeAgentAvailability.unsupportedArch => '64-bit only',
         BridgeAgentAvailability.bridgeOffline => 'Bridge offline',
@@ -122,6 +178,8 @@ enum BridgeAgentAvailability {
         return BridgeAgentAvailability.signInRequired;
       case 'api_key_required':
         return BridgeAgentAvailability.apiKeyRequired;
+      case 'runtime_error':
+        return BridgeAgentAvailability.runtimeError;
       case 'unsupported_arch':
         return BridgeAgentAvailability.unsupportedArch;
       default:
@@ -136,6 +194,8 @@ class BridgeAgentDescriptor {
   final String protocol;
   final bool installed;
   final String? version;
+  final String? installPath;
+  final String? diagnostic;
   final BridgeAgentAvailability availability;
   final String runtime;
   final String arch;
@@ -153,6 +213,8 @@ class BridgeAgentDescriptor {
     required this.protocol,
     required this.installed,
     this.version,
+    this.installPath,
+    this.diagnostic,
     required this.availability,
     required this.runtime,
     required this.arch,
@@ -167,6 +229,8 @@ class BridgeAgentDescriptor {
 
   factory BridgeAgentDescriptor.fromJson(Map<String, dynamic> json) {
     final engine = CodeEngineKind.fromWire(json['id'] as String?);
+    final rawPath = (json['installPath'] as String?)?.trim();
+    final rawDiag = (json['diagnostic'] as String?)?.trim();
     return BridgeAgentDescriptor(
       engine: engine,
       // Always normalize Claude UI naming to "Claude Agent".
@@ -178,6 +242,10 @@ class BridgeAgentDescriptor {
       version: (json['version'] as String?)?.trim().isNotEmpty == true
           ? (json['version'] as String).trim()
           : null,
+      installPath:
+          rawPath != null && rawPath.isNotEmpty ? rawPath : null,
+      diagnostic:
+          rawDiag != null && rawDiag.isNotEmpty ? rawDiag : null,
       availability: BridgeAgentAvailability.fromWire(json['state'] as String?),
       runtime: json['runtime'] as String? ?? 'native',
       arch: json['arch'] as String? ?? '',

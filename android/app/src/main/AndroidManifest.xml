@@ -123,6 +123,15 @@
                     android:scheme="blorple"
                     android:host="pair" />
             </intent-filter>
+            <!-- Returns to Blorple automatically after loopback OAuth sign-in. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="blorple"
+                    android:host="oauth-return" />
+            </intent-filter>
             <!-- Share to Blorple: text, links and a few document types. Only
                  content:// streams are read (see ShareIntentHandler). -->
             <intent-filter>

@@ -20,10 +20,27 @@ const PAGES = [
 ];
 
 /**
- * A privacy-first product cannot phone home from its own website: no
- * third-party fonts, scripts, analytics or GitHub API calls on any page.
+ * Keep website third-party calls strictly bounded: only first-party site
+ * requests and Google Analytics 4 (googletagmanager.com / google-analytics.com)
+ * are allowed; no external fonts, ads, or GitHub API calls may run in the
+ * browser.
  */
-test('no page makes a third-party request', async ({ page, baseURL }) => {
+function isAllowedAnalyticsOrigin(origin: string): boolean {
+  try {
+    const { hostname, protocol } = new URL(origin);
+    if (protocol !== 'https:') return false;
+    return (
+      hostname === 'www.googletagmanager.com' ||
+      hostname === 'www.google-analytics.com' ||
+      hostname.endsWith('.google-analytics.com') ||
+      hostname.endsWith('.analytics.google.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+test('no page makes unapproved third-party requests', async ({ page, baseURL }) => {
   const origins = new Set<string>();
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -38,7 +55,11 @@ test('no page makes a third-party request', async ({ page, baseURL }) => {
     await page.waitForLoadState('networkidle');
   }
 
-  expect([...origins]).toEqual([new URL(baseURL!).origin]);
+  const siteOrigin = new URL(baseURL!).origin;
+  const unexpected = [...origins].filter(
+    (origin) => origin !== siteOrigin && !isAllowedAnalyticsOrigin(origin)
+  );
+  expect(unexpected).toEqual([]);
 });
 
 test('responses carry the security headers', async ({ request }) => {

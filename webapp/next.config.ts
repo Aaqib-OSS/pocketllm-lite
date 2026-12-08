@@ -3,20 +3,20 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV === "development";
 
 /**
- * Content Security Policy for the website. Everything (scripts, styles,
- * fonts, images, video) is served from this origin; the only outbound call is
- * the server-side Hugging Face search in /api/hf, which the browser never
- * makes itself. 'unsafe-inline' is needed for Next's inline bootstrap and the
- * theme script; 'unsafe-eval' only in development, as Next's docs require.
+ * Content Security Policy for the website. Static assets, fonts, and video are
+ * served from this origin; Google Analytics 4 (G-GNXL7J1SBN) is permitted via
+ * googletagmanager.com and google-analytics.com, and /api/hf calls Hugging Face
+ * server-side. 'unsafe-inline' is needed for Next's inline bootstrap, GA4
+ * config, and the theme script; 'unsafe-eval' only in development.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
+  "img-src 'self' blob: data: https://www.google-analytics.com https://www.googletagmanager.com",
   "media-src 'self'",
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws:" : ""}`,
+  `connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

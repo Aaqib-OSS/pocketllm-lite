@@ -51,6 +51,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
   bool _pointerDown = false;
   Offset? _pointerDownPos;
   DateTime? _pointerDownAt;
+  bool _wasShowingPuppy = false;
 
   @override
   void initState() {
@@ -73,15 +74,21 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     final stageObj = _stageKey.currentContext?.findRenderObject();
     final targetObj = key.currentContext?.findRenderObject();
     if (stageObj is! RenderBox ||
+        !stageObj.attached ||
         !stageObj.hasSize ||
+        stageObj.debugNeedsLayout ||
         targetObj is! RenderBox ||
-        !targetObj.hasSize) {
+        !targetObj.attached ||
+        !targetObj.hasSize ||
+        targetObj.debugNeedsLayout) {
       return null;
     }
-    final topLeft = stageObj.globalToLocal(
-      targetObj.localToGlobal(Offset.zero),
-    );
-    return topLeft & targetObj.size;
+    try {
+      final topLeft = targetObj.localToGlobal(Offset.zero, ancestor: stageObj);
+      return topLeft & targetObj.size;
+    } catch (_) {
+      return null;
+    }
   }
 
   CodeScreenAnchors _resolvePuppyAnchors() {
@@ -157,7 +164,13 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     }).toList(growable: false);
 
     final hasSessions = sessionsState.sessions.isNotEmpty;
-    final puppyInteractive = showAsciiAnimations && !hasSessions && !_searching;
+    final showPuppy = showAsciiAnimations && !hasSessions && !_searching;
+    if (_wasShowingPuppy && !showPuppy) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _puppyController.resetUiSprings();
+      });
+    }
+    _wasShowingPuppy = showPuppy;
 
     Widget buildAppBarTitle() {
       const letters = ['C', 'o', 'd', 'e'];
@@ -166,7 +179,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
         letterSpacing: -0.2,
         color: colors.onSurface,
       );
-      if (!showAsciiAnimations) {
+      if (!showPuppy) {
         return Text(
           'Code',
           maxLines: 1,
@@ -178,11 +191,9 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
         key: _titleKey,
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          if (puppyInteractive) {
-            _puppyController.handleTitleTapped(
-              enableHaptics: _hapticsEnabled(),
-            );
-          }
+          _puppyController.handleTitleTapped(
+            enableHaptics: _hapticsEnabled(),
+          );
         },
         child: AnimatedBuilder(
           animation: _puppyController,
@@ -224,7 +235,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
           child: InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: () {
-              if (showAsciiAnimations) {
+              if (showPuppy) {
                 _puppyController.fabScale.v -= 1.2;
                 final fabRect = _rectInStage(_fabKey);
                 if (fabRect != null) {
@@ -245,7 +256,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
         ),
       );
 
-      if (!showAsciiAnimations) return baseFab;
+      if (!showPuppy) return baseFab;
 
       return AnimatedBuilder(
         animation: _puppyController,
@@ -291,7 +302,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
         leading: AnimatedBuilder(
           animation: _puppyController,
           builder: (context, child) {
-            final dy = showAsciiAnimations ? _puppyController.menuY.x : 0.0;
+            final dy = showPuppy ? _puppyController.menuY.x : 0.0;
             return Transform.translate(offset: Offset(0, dy), child: child);
           },
           child: IconButton(
@@ -299,7 +310,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
             tooltip: 'Sidebar',
             onPressed: () {
               HapticFeedback.selectionClick();
-              if (showAsciiAnimations) {
+              if (showPuppy) {
                 _puppyController.menuY.v -= 70.0;
                 final r = _rectInStage(_menuBtnKey);
                 if (r != null) {
@@ -318,7 +329,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
           AnimatedBuilder(
             animation: _puppyController,
             builder: (context, child) {
-              if (!showAsciiAnimations) return child!;
+              if (!showPuppy) return child!;
               final dy = _puppyController.searchY.x;
               final rotRad = _puppyController.searchRot.x * math.pi / 180.0;
               return Transform(
@@ -334,7 +345,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
               tooltip: _searching ? 'Close search' : 'Search sessions',
               onPressed: () {
                 HapticFeedback.selectionClick();
-                if (showAsciiAnimations) {
+                if (showPuppy) {
                   _puppyController.searchY.v -= 75.0;
                   final r = _rectInStage(_searchBtnKey);
                   if (r != null) {
@@ -491,7 +502,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                           child: AnimatedBuilder(
                             animation: _puppyController,
                             builder: (context, child) {
-                              if (!showAsciiAnimations) return child!;
+                              if (!showPuppy) return child!;
                               final dy = _puppyController.pillY.x;
                               final rotRad =
                                   _puppyController.pillRot.x * math.pi / 180.0;
@@ -509,7 +520,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                               connected: false,
                               icon: LucideIcons.plus,
                               onTap: () {
-                                if (showAsciiAnimations) {
+                                if (showPuppy) {
                                   _puppyController.pillY.v -= 60.0;
                                   final r = _rectInStage(_pillKey);
                                   if (r != null) {
@@ -549,7 +560,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                             ? LucideIcons.cpu
                                             : LucideIcons.laptop,
                                     onTap: () {
-                                      if (i == 0 && showAsciiAnimations) {
+                                      if (i == 0 && showPuppy) {
                                         _puppyController.pillY.v -= 60.0;
                                         final r = _rectInStage(_pillKey);
                                         if (r != null) {
@@ -566,7 +577,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                       );
                                     },
                                   );
-                                  if (i != 0 || !showAsciiAnimations) {
+                                  if (i != 0 || !showPuppy) {
                                     return pill;
                                   }
                                   return AnimatedBuilder(
@@ -724,7 +735,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
         filterController: _sidebarFilterController,
         isCodeActive: true,
       ),
-      body: showAsciiAnimations
+      body: showPuppy
           ? Listener(
               behavior: HitTestBehavior.translucent,
               onPointerDown: (event) {
@@ -733,7 +744,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                 _pointerDownAt = DateTime.now();
                 _puppyController.handlePointerDown(
                   event.localPosition,
-                  interactive: puppyInteractive,
+                  interactive: true,
                   enableHaptics: _hapticsEnabled(),
                 );
               },
@@ -741,7 +752,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                 _puppyController.handlePointerMove(
                   event.localPosition,
                   isDown: _pointerDown,
-                  interactive: puppyInteractive,
+                  interactive: true,
                   enableHaptics: _hapticsEnabled(),
                 );
               },
@@ -751,7 +762,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                 _pointerDown = false;
                 _pointerDownPos = null;
                 _pointerDownAt = null;
-                if (puppyInteractive && downPos != null && downAt != null) {
+                if (downPos != null && downAt != null) {
                   final moved = (event.localPosition - downPos).distance;
                   final elapsedMs =
                       DateTime.now().difference(downAt).inMilliseconds;
@@ -783,7 +794,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                   Positioned.fill(
                     child: InteractivePuppyCanvas(
                       controller: _puppyController,
-                      dimmedForSessions: hasSessions,
+                      dimmedForSessions: false,
                     ),
                   ),
                 ],

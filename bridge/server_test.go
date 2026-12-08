@@ -234,6 +234,80 @@ func TestCredentialPathsAndSymlinksBlocked(t *testing.T) {
 	_ = resp.Body.Close()
 }
 
+func TestDanglingSymlinksBlocked(t *testing.T) {
+	home := t.TempDir()
+	workspace := t.TempDir()
+	outside := t.TempDir()
+
+	sshDir := filepath.Join(home, ".ssh")
+	if err := os.MkdirAll(sshDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Direct dangling symlink inside workspace -> non-existent ~/.ssh/authorized_keys
+	danglingSSH := filepath.Join(workspace, "dangling_ssh_key")
+	targetSSHFile := filepath.Join(sshDir, "authorized_keys")
+	if err := os.Symlink(targetSSHFile, danglingSSH); err != nil {
+		t.Skip("symlinks unavailable without elevation on this OS")
+	}
+	if _, err := ResolveSafePath(workspace, "dangling_ssh_key", true); err != ErrSensitiveCredentialPath {
+		t.Fatalf("expected ErrSensitiveCredentialPath for dangling symlink (allowBroad=true), got %v", err)
+	}
+	if _, err := ResolveSafePath(workspace, "dangling_ssh_key", false); err != ErrSensitiveCredentialPath {
+		t.Fatalf("expected ErrSensitiveCredentialPath for dangling symlink (allowBroad=false), got %v", err)
+	}
+
+	// 2. Chained dangling symlink: link1 -> link2 -> ~/.ssh/new_subdir/id_ed25519
+	link2 := filepath.Join(workspace, "link2")
+	if err := os.Symlink(filepath.Join(sshDir, "new_subdir", "id_ed25519"), link2); err != nil {
+		t.Fatal(err)
+	}
+	link1 := filepath.Join(workspace, "link1")
+	if err := os.Symlink(link2, link1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveSafePath(workspace, "link1", true); err != ErrSensitiveCredentialPath {
+		t.Fatalf("expected ErrSensitiveCredentialPath for chained dangling symlink, got %v", err)
+	}
+
+	// 3. Intermediate dangling dir symlink -> ~/.ssh/nonexistent_dir
+	danglingDir := filepath.Join(workspace, "dangling_ssh_dir")
+	if err := os.Symlink(filepath.Join(sshDir, "nonexistent_dir"), danglingDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveSafePath(workspace, filepath.Join("dangling_ssh_dir", "key"), true); err != ErrSensitiveCredentialPath {
+		t.Fatalf("expected ErrSensitiveCredentialPath for intermediate dangling dir symlink, got %v", err)
+	}
+
+	// 4. Dangling symlink escaping outside workspace in strict mode (allowBroad=false)
+	danglingOutside := filepath.Join(workspace, "dangling_outside")
+	if err := os.Symlink(filepath.Join(outside, "escaped.txt"), danglingOutside); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveSafePath(workspace, "dangling_outside", false); err != ErrPathEscape {
+		t.Fatalf("expected ErrPathEscape for dangling symlink outside workspace (strict), got %v", err)
+	}
+
+	// 5. End-to-end HTTP write through dangling symlink with allowBroad=true MUST return 403 and not create file
+	token := "blrp_dangling_test_token_0123456789abcdef0123456789abcdef"
+	bridge := NewBridgeServer(token, workspace, "termux", true, true, 8, 12)
+	ts := httptest.NewServer(bridge.Handler())
+	defer ts.Close()
+	defer bridge.Close()
+
+	resp := doAuthReq(t, http.MethodPost, ts.URL+"/v1/files/write", token, map[string]any{
+		"path":    "dangling_ssh_key",
+		"content": "ssh-ed25519 AAAAC3Nza attacker\n",
+	})
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 writing through dangling symlink to ~/.ssh, got %d", resp.StatusCode)
+	}
+	_ = resp.Body.Close()
+	if _, statErr := os.Stat(targetSSHFile); !os.IsNotExist(statErr) {
+		t.Fatalf("target credential file should never be created through dangling symlink")
+	}
+}
+
 func TestExecAndBackgroundJobLifecycle(t *testing.T) {
 	ts, _, token := newTestServer(t)
 

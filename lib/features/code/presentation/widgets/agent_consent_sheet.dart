@@ -29,20 +29,16 @@ class _AgentConsentSheet extends StatelessWidget {
 
   String get _vendorRecipient => switch (engine) {
         CodeEngineKind.agy => 'Google (Antigravity)',
+        CodeEngineKind.opencode => 'the model provider you configured in OpenCode',
+        CodeEngineKind.gemini => 'Google (Gemini CLI)',
+        CodeEngineKind.qwen => 'Qwen or your configured provider in Qwen Code',
         CodeEngineKind.pi => 'the model provider you configured in pi',
         CodeEngineKind.codex => 'OpenAI (Codex)',
         CodeEngineKind.claude => 'Anthropic (via your ANTHROPIC_API_KEY)',
         CodeEngineKind.local => 'this phone only',
       };
 
-  String get _vendorPolicyUrl => switch (engine) {
-        CodeEngineKind.agy => 'https://antigravity.google/terms',
-        CodeEngineKind.pi => 'https://docs.pi.dev',
-        CodeEngineKind.codex => 'https://chatgpt.com/#settings/DataControls',
-        CodeEngineKind.claude =>
-          'https://console.anthropic.com/settings/privacy',
-        CodeEngineKind.local => '',
-      };
+  String get _vendorPolicyUrl => engine.dataSettingsUrl;
 
   @override
   Widget build(BuildContext context) {

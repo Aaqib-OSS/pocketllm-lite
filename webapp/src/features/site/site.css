@@ -508,6 +508,31 @@ html { scroll-behavior: smooth; }
 }
 .site .prose hr { border: 0; border-top: 1px solid var(--line); margin: 36px 0; }
 .site .prose .table-wrap { margin: 26px 0; }
+.site .diagram-figure {
+  margin: 28px 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.site .diagram-canvas {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.site .diagram-canvas svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+.site .diagram-figure figcaption {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
 
 .site .article-hero {
   padding: clamp(114px, 14vw, 154px) 0 clamp(36px, 5vw, 52px);

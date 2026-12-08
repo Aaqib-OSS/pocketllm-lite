@@ -459,7 +459,7 @@ class LocalBridgeClient {
           _uri(device.host, device.port, '/v1/agents'),
           headers: _headers(token),
         )
-        .timeout(const Duration(seconds: 8));
+        .timeout(const Duration(seconds: 12));
     final map = _decodeJson(resp);
     final raw = map['agents'] as List? ?? const [];
     return [
@@ -467,6 +467,39 @@ class LocalBridgeClient {
         if (item is Map)
           BridgeAgentDescriptor.fromJson(Map<String, dynamic>.from(item)),
     ];
+  }
+
+  /// Registers or clears a custom install path for an allow-listed agent ID.
+  Future<BridgeAgentDescriptor> setAgentCustomPath({
+    required BridgeDevice device,
+    required String token,
+    required String agentId,
+    required String path,
+  }) async {
+    final resp = await _client
+        .post(
+          _uri(device.host, device.port, '/v1/agents/$agentId/path'),
+          headers: _headers(token, jsonBody: true),
+          body: jsonEncode({'path': path}),
+        )
+        .timeout(const Duration(seconds: 10));
+    return BridgeAgentDescriptor.fromJson(_decodeJson(resp));
+  }
+
+  /// Stops active sessions for [agentId] and removes its registered custom
+  /// binary/folder or standalone installer directory on the bridge device.
+  Future<BridgeAgentDescriptor> uninstallAgent({
+    required BridgeDevice device,
+    required String token,
+    required String agentId,
+  }) async {
+    final resp = await _client
+        .delete(
+          _uri(device.host, device.port, '/v1/agents/$agentId/install'),
+          headers: _headers(token),
+        )
+        .timeout(const Duration(seconds: 15));
+    return BridgeAgentDescriptor.fromJson(_decodeJson(resp));
   }
 
   Future<Map<String, dynamic>> startAgentSession({
@@ -477,6 +510,7 @@ class LocalBridgeClient {
     String? cwd,
     CodePermissionMode permissionMode = CodePermissionMode.manual,
     bool egressFilter = false,
+    String? model,
   }) async {
     // Cloud agents never permit bypassAll.
     final safeMode = permissionMode == CodePermissionMode.bypassAll
@@ -492,6 +526,7 @@ class LocalBridgeClient {
             if (cwd != null && cwd.isNotEmpty) 'cwd': cwd,
             'permissionMode': safeMode.name,
             'egressFilter': egressFilter,
+            if (model != null && model.trim().isNotEmpty) 'model': model.trim(),
           }),
         )
         .timeout(const Duration(seconds: 12));

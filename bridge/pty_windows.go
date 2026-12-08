@@ -95,3 +95,7 @@ func buildShellExecCmd(command, cwd string) *exec.Cmd {
 	cmd.Dir = cwd
 	return cmd
 }
+
+func isProcessAlive(pid int) bool {
+	return false
+}

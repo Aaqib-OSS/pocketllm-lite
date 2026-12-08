@@ -17,8 +17,9 @@ var (
 )
 
 // IsSensitiveCredentialPath reports whether path targets a protected CLI
-// credential directory (~/.codex, ~/.claude, ~/.gemini, ~/.pi, ~/.ssh, or
-// ~/.config/blorple-bridge) anywhere in its normalized segment list.
+// credential directory (~/.codex, ~/.claude, ~/.gemini, ~/.qwen, ~/.pi, ~/.ssh,
+// ~/.local/share/opencode, or ~/.config/blorple-bridge) anywhere in its
+// normalized segment list.
 func IsSensitiveCredentialPath(path string) bool {
 	if strings.TrimSpace(path) == "" {
 		return false
@@ -28,10 +29,14 @@ func IsSensitiveCredentialPath(path string) bool {
 	segments := strings.Split(lower, "/")
 	for i, seg := range segments {
 		switch seg {
-		case ".codex", ".claude", ".gemini", ".pi", ".ssh":
+		case ".codex", ".claude", ".gemini", ".qwen", ".pi", ".ssh":
 			return true
 		case ".config":
 			if i+1 < len(segments) && segments[i+1] == "blorple-bridge" {
+				return true
+			}
+		case ".local":
+			if i+2 < len(segments) && segments[i+1] == "share" && segments[i+2] == "opencode" {
 				return true
 			}
 		}
@@ -102,6 +107,82 @@ func isAllowedOrigin(origin string) bool {
 	return strings.HasPrefix(lower, "http://127.0.0.1:") || lower == "http://127.0.0.1"
 }
 
+const maxSymlinkDepth = 40
+
+func splitRootAndComponents(absPath string) (string, []string) {
+	cleaned := filepath.Clean(strings.TrimPrefix(absPath, `\\?\`))
+	vol := filepath.VolumeName(cleaned)
+	rest := cleaned[len(vol):]
+	root := vol + string(filepath.Separator)
+	trimmed := strings.TrimLeft(filepath.ToSlash(rest), "/")
+	if trimmed == "" {
+		return root, nil
+	}
+	return root, strings.Split(trimmed, "/")
+}
+
+// resolvePathWithDangling resolves symlinks component-by-component, including
+// dangling symlinks whose final or intermediate targets do not yet exist, so
+// credential and workspace containment checks cannot be bypassed by creating
+// a file through a dangling symlink.
+func resolvePathWithDangling(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	current, remaining := splitRootAndComponents(absPath)
+	hops := 0
+
+	for len(remaining) > 0 {
+		comp := remaining[0]
+		remaining = remaining[1:]
+		if comp == "" || comp == "." {
+			continue
+		}
+		if comp == ".." {
+			current = filepath.Dir(current)
+			continue
+		}
+
+		next := filepath.Join(current, comp)
+		fi, lstatErr := os.Lstat(next)
+		if lstatErr == nil && fi.Mode()&os.ModeSymlink != 0 {
+			hops++
+			if hops > maxSymlinkDepth {
+				return "", errors.New("too many symbolic links")
+			}
+			target, readErr := os.Readlink(next)
+			if readErr != nil {
+				return "", readErr
+			}
+			target = strings.TrimPrefix(target, `\\?\`)
+			if IsSensitiveCredentialPath(target) {
+				return "", ErrSensitiveCredentialPath
+			}
+			if filepath.IsAbs(target) {
+				newRoot, targetParts := splitRootAndComponents(target)
+				current = newRoot
+				remaining = append(targetParts, remaining...)
+			} else {
+				targetParts := strings.Split(filepath.ToSlash(target), "/")
+				remaining = append(targetParts, remaining...)
+			}
+			continue
+		}
+		if lstatErr == nil || errors.Is(lstatErr, os.ErrNotExist) {
+			current = next
+			continue
+		}
+		return "", lstatErr
+	}
+
+	resolved := filepath.Clean(current)
+	if IsSensitiveCredentialPath(resolved) {
+		return "", ErrSensitiveCredentialPath
+	}
+	return resolved, nil
+}
+
 // ResolveSafePath canonicalizes relPath against workspaceRoot and blocks any
 // parent traversal or symlink escape outside workspaceRoot unless allowBroad is true.
 func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, error) {
@@ -142,78 +223,21 @@ func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, er
 		return "", ErrSensitiveCredentialPath
 	}
 
-	if allowBroad {
-		if resolved, err := filepath.EvalSymlinks(candidate); err == nil {
-			if IsSensitiveCredentialPath(resolved) {
-				return "", ErrSensitiveCredentialPath
-			}
-			return resolved, nil
-		}
-		// Target may not exist yet: check deepest existing ancestor symlink.
-		cur := filepath.Dir(candidate)
-		for {
-			if resolved, err := filepath.EvalSymlinks(cur); err == nil {
-				if IsSensitiveCredentialPath(resolved) {
-					return "", ErrSensitiveCredentialPath
-				}
-				break
-			}
-			parent := filepath.Dir(cur)
-			if parent == cur {
-				break
-			}
-			cur = parent
-		}
-		return candidate, nil
-	}
-
-	// Verify lexical containment first.
-	if !isWithinBase(realRoot, candidate) {
+	if !allowBroad && !isWithinBase(realRoot, candidate) {
 		return "", ErrPathEscape
 	}
 
-	// Verify symlink containment on the deepest existing ancestor (and target if it exists).
-	if resolved, err := filepath.EvalSymlinks(candidate); err == nil {
-		if IsSensitiveCredentialPath(resolved) {
-			return "", ErrSensitiveCredentialPath
-		}
-		if !isWithinBase(realRoot, resolved) {
-			return "", ErrPathEscape
-		}
-		return resolved, nil
+	resolved, err := resolvePathWithDangling(candidate)
+	if err != nil {
+		return "", err
 	}
-
-	// Target does not exist yet: walk up to deepest existing parent and verify symlinks.
-	cur := filepath.Dir(candidate)
-	for {
-		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
-			if IsSensitiveCredentialPath(resolved) {
-				return "", ErrSensitiveCredentialPath
-			}
-			if !isWithinBase(realRoot, resolved) {
-				return "", ErrPathEscape
-			}
-			relFromCur, relErr := filepath.Rel(cur, candidate)
-			if relErr != nil {
-				return "", ErrPathEscape
-			}
-			finalPath := filepath.Clean(filepath.Join(resolved, relFromCur))
-			if IsSensitiveCredentialPath(finalPath) {
-				return "", ErrSensitiveCredentialPath
-			}
-			if !isWithinBase(realRoot, finalPath) {
-				return "", ErrPathEscape
-			}
-			return finalPath, nil
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			break
-		}
-		cur = parent
+	if IsSensitiveCredentialPath(resolved) {
+		return "", ErrSensitiveCredentialPath
 	}
-
-	return "", ErrPathEscape
+	if !allowBroad && !isWithinBase(realRoot, resolved) {
+		return "", ErrPathEscape
+	}
+	return resolved, nil
 }
 
 func isWithinBase(base, target string) bool {

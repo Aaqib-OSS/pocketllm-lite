@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import '../core/constants/app_constants.dart';
@@ -109,9 +111,11 @@ class ChatGptAuthService {
   static const String dynamicRegistrationClientId = 'dynamic_agent_client';
   static const String appDisplayName = 'Blorple';
   static const String manageUsageUrl = 'https://chatgpt.com/#settings';
+  static const String apiResource = 'https://api.openai.com/v1';
   static const String authorizeEndpoint =
-      'https://auth.openai.com/oauth/authorize';
-  static const String tokenEndpoint = 'https://auth.openai.com/oauth/token';
+      'https://auth.openai.com/api/accounts/authorize';
+  static const String tokenEndpoint =
+      'https://auth.openai.com/api/accounts/oauth/token';
   static const String scopes =
       'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 
@@ -181,8 +185,10 @@ class ChatGptAuthService {
             Future<ChatGptAccountState> completion,
             Future<void> Function() cancel
           })>
-      beginLoopbackSignIn(
-          {Duration timeout = const Duration(minutes: 5)}) async {
+      beginLoopbackSignIn({
+    Duration timeout = const Duration(minutes: 5),
+    Future<void> Function()? waitForForeground,
+  }) async {
     if (_policy.isStrictOfflineMode) {
       throw const NetworkPolicyError(
         'Sign in with ChatGPT is blocked while Strict Offline mode is on.',
@@ -191,10 +197,15 @@ class ChatGptAuthService {
     final hostId = await ensureHostId();
     final existingMeta =
         _storage.getSetting(AppConstants.chatGptAccountMetaKey);
-    final savedClientId =
+    final rawSavedClientId =
         (existingMeta is Map && existingMeta['clientId'] is String)
-            ? existingMeta['clientId'] as String
+            ? (existingMeta['clientId'] as String).trim()
             : null;
+    final savedClientId = (rawSavedClientId != null &&
+            rawSavedClientId.isNotEmpty &&
+            rawSavedClientId != dynamicRegistrationClientId)
+        ? rawSavedClientId
+        : null;
 
     final verifier = _randomBase64Url(48);
     final challenge =
@@ -252,9 +263,10 @@ class ChatGptAuthService {
             request.response
               ..statusCode = HttpStatus.ok
               ..headers.contentType = ContentType.html
-              ..write(
-                '<!doctype html><html><body><h2>Sign-in cancelled</h2><p>You can return to Blorple.</p></body></html>',
-              );
+              ..write(_callbackHtml(
+                title: 'Sign-in cancelled',
+                body: 'You can close this tab and return to Blorple.',
+              ));
             await request.response.close();
             await cleanup();
             if (!completer.isCompleted) {
@@ -266,8 +278,17 @@ class ChatGptAuthService {
 
           final returnedState = q['state'];
           final code = q['code'];
+          final callbackClientId = q['client_id']?.trim();
           final issuedClientId =
-              q['client_id'] ?? savedClientId ?? dynamicRegistrationClientId;
+              (callbackClientId != null && callbackClientId.isNotEmpty)
+                  ? callbackClientId
+                  : (savedClientId ?? dynamicRegistrationClientId);
+          debugPrint(
+            '[ChatGptAuth] callback keys=${q.keys.toList()} '
+            'hasCallbackClientId=${callbackClientId != null && callbackClientId.isNotEmpty} '
+            'clientPrefix=${issuedClientId.length > 10 ? issuedClientId.substring(0, 10) : issuedClientId} '
+            'redirectUri=$redirectUri',
+          );
           if (returnedState != state || code == null || code.isEmpty) {
             request.response
               ..statusCode = HttpStatus.badRequest
@@ -279,11 +300,27 @@ class ChatGptAuthService {
           request.response
             ..statusCode = HttpStatus.ok
             ..headers.contentType = ContentType.html
-            ..write(
-              '<!doctype html><html><body><h2>Connected to Blorple</h2><p>You can close this tab and return to Blorple.</p></body></html>',
-            );
+            ..write(_callbackHtml(
+              title: 'Returning to Blorple…',
+              body:
+                  'Tap below if Blorple does not open automatically.',
+              returnUrl: 'blorple://oauth-return',
+            ));
           await request.response.close();
           await cleanup();
+
+          // On Android 12+, Chrome Custom Tabs keeps Blorple in the background
+          // while hitting 127.0.0.1/callback, which causes OS DNS blocking
+          // (errno = 7) until Blorple resumes to the foreground.
+          if (waitForForeground != null) {
+            await waitForForeground();
+          }
+
+          if (issuedClientId == dynamicRegistrationClientId) {
+            throw StateError(
+              'OpenAI did not return an issued client_id for dynamic registration.',
+            );
+          }
 
           final account = await exchangeAuthorizationCode(
             code: code,
@@ -291,6 +328,7 @@ class ChatGptAuthService {
             redirectUri: redirectUri,
             clientId: issuedClientId,
             hostId: hostId,
+            waitForForeground: waitForForeground,
           );
           if (!completer.isCompleted) {
             completer.complete(account);
@@ -332,14 +370,72 @@ class ChatGptAuthService {
         'client_id': clientId,
         'redirect_uri': redirectUri,
         'scope': scopes,
+        'resource': apiResource,
         'code_challenge': codeChallenge,
         'code_challenge_method': 'S256',
         'state': state,
         'nonce': nonce,
         'ext_agent_host_id': hostId,
-        if (isDynamic) 'client_name': appDisplayName,
+        if (isDynamic) 'agent_name_hint': appDisplayName,
       },
     );
+  }
+
+  static bool _isTransientNetworkError(Object error) {
+    if (error is NetworkPolicyError) return false;
+    if (error is SocketException || error is HandshakeException) return true;
+    final msg = error.toString().toLowerCase();
+    return msg.contains('failed host lookup') ||
+        msg.contains('socketexception') ||
+        msg.contains('errno = 7') ||
+        msg.contains('temporary failure in name resolution') ||
+        msg.contains('connection reset') ||
+        msg.contains('connection closed');
+  }
+
+  Future<http.Response> _postWithTransientRetry(
+    Uri uri, {
+    required String trigger,
+    required String infoSent,
+    required Map<String, String> headers,
+    required Object body,
+    Future<void> Function()? waitForForeground,
+  }) async {
+    const backoffMs = [350, 700, 1100, 1600, 2200, 3000];
+    Object? lastError;
+    for (var attempt = 0; attempt <= backoffMs.length; attempt++) {
+      if (_policy.isStrictOfflineMode) {
+        throw const NetworkPolicyError(
+          'Sign in with ChatGPT is blocked while Strict Offline mode is on.',
+        );
+      }
+      try {
+        return await _network.post(
+          uri,
+          purpose: ConnectionPurpose.remoteInference,
+          trigger: trigger,
+          infoSent: infoSent,
+          headers: headers,
+          body: body,
+        );
+      } catch (e) {
+        lastError = e;
+        if (!_isTransientNetworkError(e) || attempt >= backoffMs.length) {
+          rethrow;
+        }
+        if (waitForForeground != null) {
+          await waitForForeground();
+        }
+        await Future<void>.delayed(Duration(milliseconds: backoffMs[attempt]));
+        // Probe DNS before retrying so the single-use OAuth code isn't spent
+        // while Android is still restoring UID network access.
+        try {
+          await InternetAddress.lookup(uri.host)
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {}
+      }
+    }
+    throw lastError ?? StateError('OpenAI request failed.');
   }
 
   Future<ChatGptAccountState> exchangeAuthorizationCode({
@@ -348,29 +444,45 @@ class ChatGptAuthService {
     required String redirectUri,
     required String clientId,
     required String hostId,
+    Future<void> Function()? waitForForeground,
   }) async {
     final uri = Uri.parse(tokenEndpoint);
     if (!isAllowedOpenAiHost(uri)) {
       throw const NetworkPolicyError('Refused non-OpenAI token endpoint.');
     }
-    final resp = await _network.post(
+    // Per OpenAI SIWC open-source spec: POST form-encoded authorization_code
+    // grant with issued client_id, code, code_verifier, redirect_uri, resource
+    // (no client_secret and no ext_agent_host_id on the token endpoint).
+    final resp = await _postWithTransientRetry(
       uri,
-      purpose: ConnectionPurpose.remoteInference,
       trigger: 'chatgpt_siwc_token_exchange',
-      infoSent: 'OAuth authorization code, PKCE verifier, and host ID',
-      headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
+      infoSent: 'OAuth authorization code, PKCE verifier, and client ID',
+      headers: const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
       body: {
         'grant_type': 'authorization_code',
         'code': code,
         'redirect_uri': redirectUri,
         'client_id': clientId,
         'code_verifier': codeVerifier,
-        'ext_agent_host_id': hostId,
+        'resource': apiResource,
       },
+      waitForForeground: waitForForeground,
     );
     if (resp.statusCode != 200) {
+      debugPrint(
+        '[ChatGptAuth] token exchange HTTP ${resp.statusCode}: ${resp.body}',
+      );
+      final detail = _extractSafeOAuthError(resp.body);
+      if (detail == 'invalid_client') {
+        await _storage.deleteSetting(AppConstants.chatGptAccountMetaKey);
+      }
       throw StateError(
-        'OpenAI token exchange failed (HTTP ${resp.statusCode}).',
+        detail != null
+            ? 'OpenAI token exchange failed (HTTP ${resp.statusCode}: $detail).'
+            : 'OpenAI token exchange failed (HTTP ${resp.statusCode}).',
       );
     }
     return _persistTokenResponse(resp.body, clientId: clientId, hostId: hostId);
@@ -398,23 +510,28 @@ class ChatGptAuthService {
     if (!isAllowedOpenAiHost(uri)) {
       throw const NetworkPolicyError('Refused non-OpenAI token endpoint.');
     }
-    final resp = await _network.post(
+    final resp = await _postWithTransientRetry(
       uri,
-      purpose: ConnectionPurpose.remoteInference,
       trigger: 'chatgpt_siwc_token_refresh',
-      infoSent: 'OAuth refresh token and host ID',
-      headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
+      infoSent: 'OAuth refresh token and client ID',
+      headers: const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
       body: {
         'grant_type': 'refresh_token',
         'refresh_token': bundle.refreshToken!,
         'client_id': bundle.clientId,
-        'ext_agent_host_id': hostId,
+        'resource': apiResource,
       },
     );
     if (resp.statusCode != 200) {
       await signOut();
+      final detail = _extractSafeOAuthError(resp.body);
       throw StateError(
-        'ChatGPT session expired (HTTP ${resp.statusCode}). Sign in again.',
+        detail != null
+            ? 'ChatGPT session expired (HTTP ${resp.statusCode}: $detail). Sign in again.'
+            : 'ChatGPT session expired (HTTP ${resp.statusCode}). Sign in again.',
       );
     }
     await _persistTokenResponse(
@@ -466,7 +583,9 @@ class ChatGptAuthService {
     await _secrets.writeChatGptTokensJson(jsonEncode(bundle.toJson()));
     // Non-secret metadata for display & reusing issued client_id.
     await _storage.saveSetting(AppConstants.chatGptAccountMetaKey, {
-      'clientId': resolvedClientId,
+      if (resolvedClientId.isNotEmpty &&
+          resolvedClientId != dynamicRegistrationClientId)
+        'clientId': resolvedClientId,
       if (accountLabel != null) 'accountLabel': accountLabel,
     });
     await _storage.saveSetting(AppConstants.chatGptEnabledKey, true);
@@ -482,7 +601,53 @@ class ChatGptAuthService {
 
   Future<void> signOut() async {
     await _secrets.deleteChatGptTokens();
+    await _storage.deleteSetting(AppConstants.chatGptAccountMetaKey);
     await _storage.saveSetting(AppConstants.chatGptEnabledKey, false);
+  }
+
+  static String _callbackHtml({
+    required String title,
+    required String body,
+    String? returnUrl,
+  }) {
+    final redirectHead = returnUrl != null
+        ? '<meta http-equiv="refresh" content="0;url=$returnUrl">'
+        : '';
+    final redirectBody = returnUrl != null
+        ? '<p style="margin-top:20px"><a href="$returnUrl" '
+            'style="display:inline-block;padding:12px 20px;border-radius:999px;'
+            'background:#111;color:#fff;text-decoration:none;font-weight:600">'
+            'Return to Blorple</a></p>'
+            '<script>setTimeout(function(){window.location.href="$returnUrl";},50);</script>'
+        : '';
+    return '<!doctype html><html><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '$redirectHead'
+        '<title>$title</title>'
+        '<style>body{font-family:system-ui,-apple-system,sans-serif;padding:32px 24px;'
+        'max-width:460px;margin:0 auto;line-height:1.5;color:#111;background:#fafafa}'
+        '@media(prefers-color-scheme:dark){body{color:#f2f2f4;background:#111113}'
+        'a{background:#f2f2f4!important;color:#111!important}}'
+        'h2{margin:0 0 8px;font-size:22px}p{margin:0;opacity:.8}</style>'
+        '</head><body><h2>$title</h2><p>$body</p>$redirectBody</body></html>';
+  }
+
+  static String? _extractSafeOAuthError(String responseBody) {
+    try {
+      final decoded = jsonDecode(responseBody);
+      if (decoded is! Map) return null;
+      final desc = decoded['error_description'];
+      if (desc is String && desc.trim().isNotEmpty) return desc.trim();
+      final err = decoded['error'];
+      if (err is String && err.trim().isNotEmpty) return err.trim();
+      if (err is Map) {
+        final msg = err['message'];
+        if (msg is String && msg.trim().isNotEmpty) return msg.trim();
+        final code = err['code'];
+        if (code is String && code.trim().isNotEmpty) return code.trim();
+      }
+    } catch (_) {}
+    return null;
   }
 
   static String? _extractLabelFromJwt(String? jwt) {

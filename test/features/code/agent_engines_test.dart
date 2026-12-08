@@ -2,20 +2,27 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketllm_lite/core/constants/app_constants.dart';
+import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/features/code/domain/code_models.dart';
+import 'package:pocketllm_lite/features/code/providers/code_providers.dart';
 import 'package:pocketllm_lite/features/code/services/agents/acp_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/agent_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/claude_agent_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/codex_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/pi_engine.dart';
 import 'package:pocketllm_lite/features/code/services/bridge_client.dart';
+import 'package:pocketllm_lite/services/app_secret_service.dart';
+import 'package:pocketllm_lite/services/storage_service.dart';
 
 class _StubBridgeClient extends LocalBridgeClient {
   String lastStartedAgentId = '';
   CodePermissionMode? lastMode;
   bool lastEgressFilter = false;
   int deleteCount = 0;
+  final List<String> deletedSessionIds = [];
 
   @override
   Future<Map<String, dynamic>> startAgentSession({
@@ -26,6 +33,7 @@ class _StubBridgeClient extends LocalBridgeClient {
     String? cwd,
     CodePermissionMode permissionMode = CodePermissionMode.manual,
     bool egressFilter = false,
+    String? model,
   }) async {
     lastStartedAgentId = agentId;
     lastMode = permissionMode;
@@ -54,7 +62,131 @@ class _StubBridgeClient extends LocalBridgeClient {
     required String agentSessionId,
   }) async {
     deleteCount++;
+    deletedSessionIds.add(agentSessionId);
   }
+}
+
+class _InMemoryStorageService extends StorageService {
+  final Map<String, dynamic> settings = {};
+
+  @override
+  dynamic getSetting(String key, {dynamic defaultValue}) =>
+      settings.containsKey(key) ? settings[key] : defaultValue;
+
+  @override
+  Future<void> saveSetting(String key, dynamic value) async {
+    settings[key] = value;
+  }
+
+  @override
+  Future<void> deleteSetting(String key) async {
+    settings.remove(key);
+  }
+}
+
+class _FakeSecretService extends AppSecretService {
+  final Map<String, String> tokens;
+  _FakeSecretService(this.tokens);
+
+  @override
+  Future<String?> readBridgeToken(String deviceId) async => tokens[deviceId];
+}
+
+class _DeferredStartAgentEngine implements AgentEngine {
+  _DeferredStartAgentEngine(this.startGate);
+
+  final Completer<AgentSessionHandle> startGate;
+  final StreamController<AgentTurnEvent> _events =
+      StreamController<AgentTurnEvent>.broadcast();
+  bool startCalled = false;
+  bool promptCalled = false;
+  int disposeCount = 0;
+  String? _bridgeSessionId;
+  String? _protocolSessionId;
+
+  @override
+  CodeEngineKind get kind => CodeEngineKind.codex;
+
+  @override
+  Stream<AgentTurnEvent> get events => _events.stream;
+
+  @override
+  String? get bridgeSessionId => _bridgeSessionId;
+
+  @override
+  String? get protocolSessionId => _protocolSessionId;
+
+  @override
+  int get lastSequenceNumber => 0;
+
+  @override
+  Future<AgentSessionHandle> startOrResume({
+    required BridgeDevice device,
+    required String token,
+    required String cwd,
+    String? existingBridgeSessionId,
+    String? existingProtocolSessionId,
+    required CodePermissionMode permissionMode,
+    bool enableEgressFilter = false,
+    String? preferredModelId,
+    String? preferredReasoningLevel,
+  }) async {
+    startCalled = true;
+    final handle = await startGate.future;
+    _bridgeSessionId = handle.bridgeSessionId;
+    _protocolSessionId = handle.protocolSessionId;
+    return handle;
+  }
+
+  @override
+  Future<void> prompt(String text, {List<String>? images}) async {
+    promptCalled = true;
+  }
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  Future<void> answerPermission(
+    String requestId, {
+    String? selectedOptionId,
+    bool approved = false,
+    bool cancelled = false,
+  }) async {}
+
+  @override
+  Future<void> setModel(String modelId, {String? provider}) async {}
+
+  @override
+  Future<void> setReasoningLevel(String level) async {}
+
+  @override
+  Future<void> setPermissionMode(CodePermissionMode mode) async {}
+
+  @override
+  Future<void> reconnect() async {}
+
+  @override
+  Future<void> dispose({bool killRemoteSession = false}) async {
+    disposeCount++;
+    if (!_events.isClosed) {
+      await _events.close();
+    }
+  }
+}
+
+class _StaticDevicesNotifier extends CodeDevicesNotifier {
+  _StaticDevicesNotifier(this._initial);
+  final CodeDevicesState _initial;
+
+  @override
+  CodeDevicesState build() => _initial;
+
+  @override
+  Future<void> refreshAll() async {}
+
+  @override
+  Future<void> refreshDevice(String deviceId) async {}
 }
 
 class _FakeLineTransport implements AgentLineTransport {
@@ -106,7 +238,7 @@ class _FakeLineTransport implements AgentLineTransport {
   }
 }
 
-BridgeDevice _testDevice({String arch = 'arm64', String version = '1.1.0'}) =>
+BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.0'}) =>
     BridgeDevice(
       id: 'dev_1',
       name: 'Termux',
@@ -118,7 +250,7 @@ BridgeDevice _testDevice({String arch = 'arm64', String version = '1.1.0'}) =>
       arch: arch,
       workspaceRoot: '/tmp/ws',
       bridgeVersion: version,
-      supportsAgentRelay: version.startsWith('1.1'),
+      supportsAgentRelay: version.startsWith('1.1') || version.startsWith('1.2'),
     );
 
 void main() {
@@ -159,7 +291,10 @@ void main() {
       final oldBridge = _testDevice(version: '1.0.4');
       expect(oldBridge.needsBridgeUpdate, isTrue);
 
-      final newBridge = _testDevice(version: '1.1.0');
+      final prevBridge = _testDevice(version: '1.1.0');
+      expect(prevBridge.needsBridgeUpdate, isTrue);
+
+      final newBridge = _testDevice(version: '1.2.0');
       expect(newBridge.needsBridgeUpdate, isFalse);
 
       final arm32 = _testDevice(arch: 'arm');
@@ -626,5 +761,75 @@ void main() {
       await sub.cancel();
       await engine.dispose();
     });
+  });
+
+  group('Strict Offline race protection during cloud agent startup', () {
+    test(
+      'deletes bridge session and skips prompt when Strict Offline is enabled while startOrResume is awaiting',
+      () async {
+        final storage = _InMemoryStorageService();
+        storage.settings[AppConstants.cloudAgentConsentsKey] = {
+          CodeEngineKind.codex.wireId: true,
+        };
+        final bridge = _StubBridgeClient();
+        final startGate = Completer<AgentSessionHandle>();
+        final fakeEngine = _DeferredStartAgentEngine(startGate);
+        final device = _testDevice();
+
+        final container = ProviderContainer(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            appSecretServiceProvider
+                .overrideWithValue(_FakeSecretService({device.id: 'tok'})),
+            localBridgeClientProvider.overrideWithValue(bridge),
+            agentEngineFactoryProvider.overrideWithValue((_, __) => fakeEngine),
+            codeDevicesProvider.overrideWith(
+              () => _StaticDevicesNotifier(
+                CodeDevicesState(
+                  devices: [device],
+                  activeDeviceId: device.id,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(codeSessionsProvider.notifier);
+        final session = notifier.createNewSession(
+          deviceId: device.id,
+          engine: CodeEngineKind.codex,
+        );
+
+        final sendFuture = notifier.sendMessage(session.id, 'Fix bug');
+        // Wait until startOrResume has been entered and is awaiting the bridge.
+        for (var i = 0; i < 20 && !fakeEngine.startCalled; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(fakeEngine.startCalled, isTrue);
+
+        // User enables Strict Offline while startOrResume is still in flight.
+        await storage.saveSetting(AppConstants.strictOfflineModeKey, true);
+        await notifier.stopAllCloudAgents();
+        expect(bridge.deleteCount, 0);
+
+        // Bridge finishes starting the agent and returns the new bridge session ID.
+        startGate.complete(
+          const AgentSessionHandle(
+            bridgeSessionId: 'bridge_race_99',
+            protocolSessionId: 'thr_race_99',
+            cwd: '/tmp/ws',
+          ),
+        );
+        await sendFuture;
+
+        expect(fakeEngine.promptCalled, isFalse);
+        expect(bridge.deletedSessionIds, contains('bridge_race_99'));
+        final state = container.read(codeSessionsProvider);
+        expect(state.isGenerating, isFalse);
+        expect(state.error, contains('Strict Offline'));
+        expect(state.activeSession?.status, 'stopped');
+      },
+    );
   });
 }

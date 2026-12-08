@@ -70,9 +70,22 @@ class CommandSafetyGuard {
   /// Known credential & CLI auth directories that must NEVER be auto-allowed
   /// or silently accessed in any mode (Plan, Manual, Accept edits, Build, or
   /// Bypass all).
+  static const List<String> _protectedDotDirs = [
+    '.codex',
+    '.claude',
+    '.gemini',
+    '.qwen',
+    '.pi',
+    '.ssh',
+  ];
+
   static final List<RegExp> _sensitiveCredentialPatterns = [
     RegExp(
-      r'(^|[\s/"\x27=:])\.(codex|claude|gemini|pi|ssh)($|[\s/"\x27:;])',
+      r'(^|[\s/"\x27=:])\.(codex|claude|gemini|qwen|pi|ssh)($|[\s/"\x27:;])',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'(^|[\s/"\x27=:])\.local/share/opencode($|[\s/"\x27:;])',
       caseSensitive: false,
     ),
     RegExp(
@@ -107,28 +120,342 @@ class CommandSafetyGuard {
   );
 
   /// Arguments that leave the session workspace (home expansion, env home/prefix,
-  /// parent traversal, or absolute paths other than `/dev/null`).
+  /// or absolute paths other than `/dev/null`).
   static final RegExp _outsideWorkspacePathArg = RegExp(
-    r'(^|\s)["\x27]?((~|\$HOME|\$\{HOME\}|\$PREFIX|\$\{PREFIX\})(/|\s|["\x27]|$)|\.\.(/|$|\s|["\x27])|/(?!dev/null(\s|["\x27]|$)))',
+    r'(^|[\s=])["\x27]?((~|\$HOME|\$\{HOME\}|\$PREFIX|\$\{PREFIX\})(/|\s|["\x27]|$)|/(?!dev/null(\s|["\x27]|$)))',
   );
+
+  /// Matches any `..` path segment regardless of position in an argument
+  /// (e.g. `../secret.txt`, `lib/../../secret.txt`, `lib/..`, `--file=../x`).
+  static final RegExp _parentTraversalSegment = RegExp(
+    r'(^|[\s/"\x27=:])\.\.($|[\s/"\x27:])',
+  );
+
+  static final RegExp _globMetaChars = RegExp(r'[*?\[]');
 
   /// Returns true if [input] (a command or file path) references a protected
   /// credential directory such as `~/.codex`, `~/.claude`, `~/.gemini`,
-  /// `~/.pi`, `~/.ssh`, or `~/.config/blorple-bridge`.
+  /// `~/.pi`, `~/.ssh`, or `~/.config/blorple-bridge` — directly or via shell
+  /// glob / brace expansion.
   bool referencesSensitiveCredentialPath(String input) {
     if (input.trim().isEmpty) return false;
-    final normalized = input
+    final slashNormalized = input
         .replaceAll('\\', '/')
         .replaceAll(RegExp(r'/+'), '/')
         // Defeat simple quote-splitting like ~/.co"d"ex or ~/.ssh''
         .replaceAll('"', '')
         .replaceAll("'", '');
-    for (final p in _sensitiveCredentialPatterns) {
-      if (p.hasMatch(normalized)) {
+    // Also check Unix backslash-escape stripping (e.g. ~/.s\sh/id_ed25519).
+    final escapeStripped = input
+        .replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!)
+        .replaceAll(RegExp(r'/+'), '/')
+        .replaceAll('"', '')
+        .replaceAll("'", '');
+
+    for (final candidate in [slashNormalized, escapeStripped]) {
+      for (final p in _sensitiveCredentialPatterns) {
+        if (p.hasMatch(candidate)) {
+          return true;
+        }
+      }
+    }
+
+    return _referencesGlobbedCredentialPath(input);
+  }
+
+  /// Detects shell glob / brace / extglob expressions that can expand to a
+  /// protected credential directory (e.g. `cat ~/.s*/id_ed25519`,
+  /// `cat ~/.??/agent/auth.json`, `cat ~/.[s]sh/id_rsa`,
+  /// `cat ~/{.ssh,.codex}/id_ed25519`, `cat ~/.config/blorple-*/token`).
+  bool _referencesGlobbedCredentialPath(String input) {
+    // Simplify bash extglobs (`@(...)`, `+(...)`, `*(...)`, `?(...)`, `!(...)`)
+    // before splitting on `(` / `)` / `|` shell separators.
+    final extNormalized = _normalizeExtglob(input);
+    final rawTokens = extNormalized.split(RegExp(r'[\s;|&<>()]+'));
+    for (final rawToken in rawTokens) {
+      if (rawToken.isEmpty) continue;
+      // Split flag=value assignments so `--file=~/.s*/id_ed25519` is inspected.
+      final eqIdx = rawToken.indexOf('=');
+      final tokenVariants = eqIdx >= 0 && eqIdx + 1 < rawToken.length
+          ? [rawToken, rawToken.substring(eqIdx + 1)]
+          : [rawToken];
+
+      for (final token in tokenVariants) {
+        if (token.isEmpty) continue;
+        final isFullyQuoted = token.length >= 2 &&
+            ((token.startsWith('"') && token.endsWith('"')) ||
+                (token.startsWith("'") && token.endsWith("'")));
+        final unquoted = token
+            .replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!)
+            .replaceAll('\\', '/')
+            .replaceAll('"', '')
+            .replaceAll("'", '')
+            .replaceAll(RegExp(r'/+'), '/');
+        if (unquoted.isEmpty) continue;
+
+        final expanded = _expandBraces(unquoted);
+        for (final variant in expanded) {
+          final lower = variant.toLowerCase();
+          if (_matchesSensitiveSegmentChain(
+            lower,
+            isFullyQuotedStandalone: isFullyQuoted && !lower.contains('/'),
+          )) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Expands shell brace expressions like `{.ssh,.codex}` or `.{s,c}*` up to a
+  /// bounded fan-out, ignoring `${VAR}` parameter expansions.
+  static List<String> _expandBraces(String token, {int depth = 0}) {
+    if (depth >= 3 || !token.contains('{')) return [token];
+    final openIdx = _findBraceOpen(token);
+    if (openIdx < 0) return [token];
+    final closeIdx = _findMatchingBraceClose(token, openIdx);
+    if (closeIdx < 0) return [token];
+
+    final inner = token.substring(openIdx + 1, closeIdx);
+    final options = _splitTopLevelCommas(inner);
+    if (options.length < 2) return [token];
+
+    final prefix = token.substring(0, openIdx);
+    final suffix = token.substring(closeIdx + 1);
+    final out = <String>[];
+    for (final opt in options) {
+      for (final next
+          in _expandBraces('$prefix$opt$suffix', depth: depth + 1)) {
+        out.add(next);
+        if (out.length >= 64) return out;
+      }
+    }
+    return out;
+  }
+
+  static int _findBraceOpen(String s) {
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] == '{' && (i == 0 || s[i - 1] != r'$')) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  static int _findMatchingBraceClose(String s, int openIdx) {
+    var depth = 0;
+    for (var i = openIdx; i < s.length; i++) {
+      if (s[i] == '{') {
+        depth++;
+      } else if (s[i] == '}') {
+        depth--;
+        if (depth == 0) return i;
+      }
+    }
+    return -1;
+  }
+
+  static List<String> _splitTopLevelCommas(String s) {
+    final parts = <String>[];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < s.length; i++) {
+      final ch = s[i];
+      if (ch == '{') {
+        depth++;
+      } else if (ch == '}') {
+        depth--;
+      } else if (ch == ',' && depth == 0) {
+        parts.add(s.substring(start, i));
+        start = i + 1;
+      }
+    }
+    parts.add(s.substring(start));
+    return parts;
+  }
+
+  static bool _matchesSensitiveSegmentChain(
+    String lowerToken, {
+    required bool isFullyQuotedStandalone,
+  }) {
+    final segments = lowerToken
+        .split('/')
+        .map((s) => s.replaceAll(RegExp(r'[:;]+$'), ''))
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+    if (segments.isEmpty) return false;
+
+    for (var i = 0; i < segments.length; i++) {
+      final seg = segments[i];
+      // Do not treat a standalone quoted regex like `grep ".*" file.txt` as a
+      // filesystem dotfile glob.
+      if (isFullyQuotedStandalone && seg == '.*') {
+        continue;
+      }
+
+      for (final dotDir in _protectedDotDirs) {
+        if (_dotDirGlobMatches(seg, dotDir)) {
+          return true;
+        }
+      }
+
+      if (i + 1 < segments.length && _dotDirGlobMatches(seg, '.config')) {
+        final next = segments[i + 1];
+        if (next != '*' && _globMatches(next, 'blorple-bridge')) {
+          return true;
+        }
+        if (i + 2 < segments.length &&
+            _globMatches(next, 'blorple-bridge') &&
+            _globMatches(segments[i + 2], 'token')) {
+          return true;
+        }
+      }
+
+      if (i + 1 < segments.length &&
+          seg != '*' &&
+          _globMatches(seg, 'blorple-bridge') &&
+          _globMatches(segments[i + 1], 'token')) {
         return true;
       }
     }
     return false;
+  }
+
+  /// Matches [pattern] against a protected dot-directory [target] (which starts
+  /// with `.`). Enforces the POSIX leading-dot rule so ordinary globs such as
+  /// `*` or `*.dart` do not match dotfiles, while `.s*`, `.??`, `.[s]sh`,
+  /// `.*`, and `[.]ssh` do.
+  static bool _dotDirGlobMatches(String pattern, String target) {
+    if (pattern == target) return true;
+    final normalized = _normalizeExtglob(pattern);
+    if (!_globMetaChars.hasMatch(normalized)) {
+      return normalized == target;
+    }
+    if (normalized.startsWith('.')) {
+      return _globMatches(normalized, target);
+    }
+    // Also catch bracket class explicitly including '.' at index 0 (e.g. `[.]ssh`).
+    if (normalized.startsWith('[')) {
+      final close = normalized.indexOf(']', 1);
+      if (close > 1) {
+        final cls = normalized.substring(1, close);
+        final negated = cls.startsWith('!') || cls.startsWith('^');
+        if (!negated && cls.contains('.')) {
+          return _globMatches(normalized, target);
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Conservatively simplifies bash extglob operators (`@(...)`, `+(...)`,
+  /// `*(...)`, `?(...)`, `!(...)`) into standard `*` globs.
+  static String _normalizeExtglob(String pattern) {
+    if (!pattern.contains('(')) return pattern;
+    return pattern.replaceAll(RegExp(r'[@+*?!]\([^)]*\)'), '*');
+  }
+
+  /// Iterative glob matcher supporting `*`, `?`, and `[...]` character classes
+  /// (including `[!...]`, `[^...]`, and ranges like `[a-z]`).
+  static bool _globMatches(String rawPattern, String target) {
+    final pattern = _normalizeExtglob(rawPattern);
+    if (pattern == target) return true;
+    final pLen = pattern.length;
+    final tLen = target.length;
+    final memo = List<int>.filled((pLen + 1) * (tLen + 1), 0);
+
+    bool match(int pi, int ti) {
+      final key = pi * (tLen + 1) + ti;
+      if (memo[key] != 0) return memo[key] == 1;
+
+      bool ok = false;
+      if (pi == pLen) {
+        ok = ti == tLen;
+      } else {
+        final ch = pattern[pi];
+        if (ch == '*') {
+          ok = match(pi + 1, ti) || (ti < tLen && match(pi, ti + 1));
+        } else if (ch == '?') {
+          ok = ti < tLen && match(pi + 1, ti + 1);
+        } else if (ch == '[') {
+          final close = _findBracketClose(pattern, pi);
+          if (close > pi + 1 && ti < tLen) {
+            if (_charMatchesClass(
+                pattern.substring(pi + 1, close), target[ti])) {
+              ok = match(close + 1, ti + 1);
+            }
+          } else {
+            ok = ti < tLen && target[ti] == '[' && match(pi + 1, ti + 1);
+          }
+        } else {
+          ok = ti < tLen && ch == target[ti] && match(pi + 1, ti + 1);
+        }
+      }
+
+      memo[key] = ok ? 1 : -1;
+      return ok;
+    }
+
+    return match(0, 0);
+  }
+
+  static int _findBracketClose(String pattern, int openIdx) {
+    var i = openIdx + 1;
+    if (i < pattern.length && (pattern[i] == '!' || pattern[i] == '^')) {
+      i++;
+    }
+    if (i < pattern.length && pattern[i] == ']') {
+      i++;
+    }
+    for (; i < pattern.length; i++) {
+      if (pattern[i] == ']') return i;
+    }
+    return -1;
+  }
+
+  static bool _charMatchesClass(String cls, String ch) {
+    var negated = false;
+    var i = 0;
+    if (cls.isNotEmpty && (cls[0] == '!' || cls[0] == '^')) {
+      negated = true;
+      i = 1;
+    }
+    final code = ch.codeUnitAt(0);
+    var matched = false;
+    while (i < cls.length) {
+      if (i + 2 < cls.length && cls[i + 1] == '-') {
+        final lo = cls.codeUnitAt(i);
+        final hi = cls.codeUnitAt(i + 2);
+        if (code >= lo && code <= hi) {
+          matched = true;
+          break;
+        }
+        i += 3;
+      } else {
+        if (cls.codeUnitAt(i) == code) {
+          matched = true;
+          break;
+        }
+        i++;
+      }
+    }
+    return negated ? !matched : matched;
+  }
+
+  /// Returns true if [command] contains any `..` path traversal segment at any
+  /// position (e.g. `cat lib/../../secret.txt`, `cat lib/..`, `cat ../a`).
+  bool _hasParentTraversalSegment(String command) {
+    final slashNorm =
+        command.replaceAll('\\', '/').replaceAll('"', '').replaceAll("'", '');
+    if (_parentTraversalSegment.hasMatch(slashNorm)) {
+      return true;
+    }
+    final escapeNorm = command
+        .replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!)
+        .replaceAll('"', '')
+        .replaceAll("'", '');
+    return _parentTraversalSegment.hasMatch(escapeNorm);
   }
 
   /// Returns true if a file [path] attempts to escape the session workspace.
@@ -154,6 +481,7 @@ class CommandSafetyGuard {
     if (_unsafeReadOnlyShellOps.hasMatch(trimmed)) return false;
     if (referencesSensitiveCredentialPath(trimmed)) return false;
     if (_outsideWorkspacePathArg.hasMatch(trimmed)) return false;
+    if (_hasParentTraversalSegment(trimmed)) return false;
 
     final matchesPrefix = _readOnlyPrefixes.any((p) => p.hasMatch(trimmed));
     if (!matchesPrefix) return false;

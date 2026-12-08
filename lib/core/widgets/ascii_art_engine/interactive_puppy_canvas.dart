@@ -1373,6 +1373,7 @@ class _InteractivePuppyCanvasState extends State<InteractivePuppyCanvas>
   double _pendingDt = 0.0;
   static const double _frameInterval = 1 / 30;
   Size _lastSize = Size.zero;
+  bool _seedScheduled = false;
   bool _appResumed = true;
   bool _reduceMotion = false;
   bool _routeActive = true;
@@ -1399,6 +1400,9 @@ class _InteractivePuppyCanvasState extends State<InteractivePuppyCanvas>
   @override
   void didUpdateWidget(covariant InteractivePuppyCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.dimmedForSessions && !oldWidget.dimmedForSessions) {
+      _ctrl.resetUiSprings();
+    }
     _syncTicker();
   }
 
@@ -1409,7 +1413,10 @@ class _InteractivePuppyCanvasState extends State<InteractivePuppyCanvas>
   }
 
   void _syncTicker() {
-    final shouldRun = _appResumed && !_reduceMotion && _routeActive;
+    final shouldRun = _appResumed &&
+        !_reduceMotion &&
+        _routeActive &&
+        !widget.dimmedForSessions;
     if (shouldRun && !_ticker.isActive) {
       _lastElapsed = Duration.zero;
       _pendingDt = 0.0;
@@ -1472,7 +1479,14 @@ class _InteractivePuppyCanvasState extends State<InteractivePuppyCanvas>
               constraints.maxHeight.isFinite ? constraints.maxHeight : 820.0,
             );
             _lastSize = nextSize;
-            _ctrl.ensureSeeded(nextSize);
+            if (!_seedScheduled) {
+              _seedScheduled = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _seedScheduled = false;
+                if (!mounted) return;
+                _ctrl.ensureSeeded(_lastSize);
+              });
+            }
 
             return RepaintBoundary(
               child: CustomPaint(

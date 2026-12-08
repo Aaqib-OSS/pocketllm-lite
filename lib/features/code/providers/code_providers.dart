@@ -27,6 +27,26 @@ import '../services/bridge_pairing_service.dart';
 import '../services/code_bridge_tools.dart';
 import '../services/command_safety_guard.dart';
 
+typedef AgentEngineFactory = AgentEngine Function(
+  CodeEngineKind kind,
+  LocalBridgeClient client,
+);
+
+final agentEngineFactoryProvider = Provider<AgentEngineFactory>((ref) {
+  return (kind, client) => switch (kind) {
+        CodeEngineKind.agy ||
+        CodeEngineKind.opencode ||
+        CodeEngineKind.gemini ||
+        CodeEngineKind.qwen =>
+          AcpEngine(client: client, kind: kind),
+        CodeEngineKind.pi => PiEngine(client: client),
+        CodeEngineKind.codex => CodexEngine(client: client),
+        CodeEngineKind.claude => ClaudeAgentEngine(client: client),
+        CodeEngineKind.local =>
+          throw StateError('Local engine does not use AgentEngine'),
+      };
+});
+
 final localBridgeClientProvider = Provider<LocalBridgeClient>((ref) {
   final client = LocalBridgeClient();
   ref.onDispose(client.close);
@@ -107,8 +127,28 @@ class CachedAgentModelsNotifier
     return const {};
   }
 
-  List<AgentModelOption> modelsFor(CodeEngineKind kind) =>
-      state[kind.wireId] ?? const [];
+  List<AgentModelOption> modelsFor(CodeEngineKind kind) {
+    final cached = state[kind.wireId];
+    if (cached != null && cached.isNotEmpty) return cached;
+    if (kind == CodeEngineKind.claude) return ClaudeAgentEngine.cliAliases;
+    return const [];
+  }
+
+  Future<void> clearModels(CodeEngineKind kind) async {
+    if (!state.containsKey(kind.wireId)) return;
+    final next = Map<String, List<AgentModelOption>>.from(state)
+      ..remove(kind.wireId);
+    state = next;
+    try {
+      final serialized = <String, dynamic>{
+        for (final entry in next.entries)
+          entry.key: [for (final m in entry.value) m.toJson()],
+      };
+      await ref
+          .read(storageServiceProvider)
+          .saveSetting(AppConstants.cloudAgentCatalogCacheKey, serialized);
+    } catch (_) {}
+  }
 
   Future<void> cacheModels(
     CodeEngineKind kind,
@@ -557,6 +597,43 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
     await refreshDevice(device.id);
   }
 
+  Future<void> setAgentCustomPath({
+    required BridgeDevice device,
+    required CodeEngineKind engine,
+    required String path,
+  }) async {
+    final token = await tokenForDevice(device.id);
+    if (token == null || token.isEmpty) return;
+    try {
+      await ref.read(localBridgeClientProvider).setAgentCustomPath(
+            device: device,
+            token: token,
+            agentId: engine.wireId,
+            path: path,
+          );
+    } catch (_) {
+      // Older bridges without /v1/agents/{id}/path safely ignore this.
+    }
+    await refreshDevice(device.id);
+  }
+
+  Future<void> uninstallAgent({
+    required BridgeDevice device,
+    required CodeEngineKind engine,
+  }) async {
+    final token = await tokenForDevice(device.id);
+    if (token == null || token.isEmpty) return;
+    try {
+      await ref.read(localBridgeClientProvider).uninstallAgent(
+            device: device,
+            token: token,
+            agentId: engine.wireId,
+          );
+    } catch (_) {}
+    await ref.read(cachedAgentModelsProvider.notifier).clearModels(engine);
+    await refreshDevice(device.id);
+  }
+
   Future<String> fetchJobLogs(BridgeJobInfo job) async {
     BridgeDevice? device;
     for (final d in state.devices) {
@@ -780,14 +857,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
   AgentEngine _createAgentEngine(
       CodeEngineKind kind, LocalBridgeClient client) {
-    return switch (kind) {
-      CodeEngineKind.agy => AcpEngine(client: client, kind: CodeEngineKind.agy),
-      CodeEngineKind.pi => PiEngine(client: client),
-      CodeEngineKind.codex => CodexEngine(client: client),
-      CodeEngineKind.claude => ClaudeAgentEngine(client: client),
-      CodeEngineKind.local =>
-        throw StateError('Local engine does not use AgentEngine'),
-    };
+    return ref.read(agentEngineFactoryProvider)(kind, client);
   }
 
   CodeSession createNewSession({
@@ -904,6 +974,129 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     );
     await _persist(next);
     return true;
+  }
+
+  /// Connects the cloud agent session over the bridge (when installed & ready)
+  /// to discover its live models and reasoning levels before the first turn.
+  Future<List<AgentModelOption>> discoverCloudAgentModels(
+    String sessionId,
+  ) async {
+    final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (session == null || !session.isCloudAgent) return const [];
+    if (_isStrictOffline()) return const [];
+    if (!ref.read(cloudAgentConsentsProvider.notifier).hasConsent(session.engine)) {
+      return const [];
+    }
+
+    final devicesState = ref.read(codeDevicesProvider);
+    final device = (session.deviceId != null
+            ? devicesState.devices
+                .where((d) => d.id == session.deviceId)
+                .firstOrNull
+            : null) ??
+        devicesState.activeDevice;
+    if (device == null || !device.isConnected || device.needsBridgeUpdate) {
+      return const [];
+    }
+    final desc = devicesState
+        .agentsFor(device.id)
+        .where((a) => a.engine == session.engine)
+        .firstOrNull;
+    if (desc != null && desc.availability != BridgeAgentAvailability.ready) {
+      return const [];
+    }
+
+    final token =
+        await ref.read(codeDevicesProvider.notifier).tokenForDevice(device.id);
+    if (token == null || token.isEmpty) return const [];
+
+    if (_cloudAgents[sessionId] != null && state.activeAgentModels.isNotEmpty) {
+      return state.activeAgentModels;
+    }
+
+    final client = ref.read(localBridgeClientProvider);
+    final engine = _createAgentEngine(session.engine, client);
+    final active = _ActiveCloudAgent(engine: engine, deviceId: device.id);
+    _cloudAgents[sessionId] = active;
+    active.subscription = engine.events.listen(
+      (event) => _handleAgentEvent(sessionId, active, event),
+      onError: (_) {},
+    );
+
+    try {
+      final handle = await engine.startOrResume(
+        device: device,
+        token: token,
+        cwd: (device.workspaceRoot != null && device.workspaceRoot!.isNotEmpty)
+            ? device.workspaceRoot!
+            : '.',
+        existingProtocolSessionId: session.agentSessionId,
+        permissionMode: session.permissionMode,
+        enableEgressFilter: session.egressFilterEnabled,
+        preferredModelId: session.model.isNotEmpty ? session.model : null,
+        preferredReasoningLevel: session.reasoningLevel,
+      );
+
+      if (_isStrictOffline() || !identical(_cloudAgents[sessionId], active)) {
+        if (identical(_cloudAgents[sessionId], active)) {
+          _cloudAgents.remove(sessionId);
+        }
+        await active.subscription?.cancel();
+        final remoteSid = handle.bridgeSessionId.isNotEmpty
+            ? handle.bridgeSessionId
+            : (engine.bridgeSessionId ?? '');
+        try {
+          await engine.dispose(killRemoteSession: remoteSid.isEmpty);
+        } catch (_) {}
+        if (remoteSid.isNotEmpty) {
+          try {
+            await client.deleteAgentSession(
+              device: device,
+              token: token,
+              agentSessionId: remoteSid,
+            );
+          } catch (_) {}
+        }
+        return const [];
+      }
+
+      if (handle.models.isNotEmpty) {
+        unawaited(
+          ref
+              .read(cachedAgentModelsProvider.notifier)
+              .cacheModels(session.engine, handle.models),
+        );
+      }
+      final latest =
+          state.sessions.where((s) => s.id == sessionId).firstOrNull ?? session;
+      final resolvedModel = handle.currentModelId ??
+          (latest.model.isNotEmpty
+              ? latest.model
+              : (handle.models.isNotEmpty ? handle.models.first.id : ''));
+      _updateSession(
+        latest.copyWith(
+          agentSessionId: handle.protocolSessionId,
+          model: resolvedModel,
+          reasoningLevel: handle.currentReasoningLevel ?? latest.reasoningLevel,
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
+      if (state.activeSessionId == sessionId) {
+        state = state.copyWith(
+          activeAgentModels: handle.models.isNotEmpty
+              ? handle.models
+              : state.activeAgentModels,
+          activeReasoningLevels: handle.reasoningLevels,
+          activeSlashCommands: handle.commands,
+        );
+      }
+      return handle.models;
+    } catch (_) {
+      if (identical(_cloudAgents[sessionId], active)) {
+        await _disposeCloudAgent(sessionId, killRemoteSession: true);
+      }
+      return const [];
+    }
   }
 
   Future<void> setSessionReasoningLevel(
@@ -1673,6 +1866,13 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
     final token =
         await ref.read(codeDevicesProvider.notifier).tokenForDevice(device.id);
+    if (_isStrictOffline()) {
+      state = state.copyWith(
+        error:
+            'Strict Offline Mode is enabled. Turn it off in Privacy & Network to use ${session.engine.displayName}.',
+      );
+      return;
+    }
     if (token == null || token.isEmpty) {
       state = state.copyWith(
         error:
@@ -1710,13 +1910,32 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       clearError: true,
     );
 
+    final client = ref.read(localBridgeClientProvider);
+    _ActiveCloudAgent? startedActive;
+
     try {
       var active = _cloudAgents[sessionId];
       if (active == null || active.deviceId != device.id) {
         await _disposeCloudAgent(sessionId, killRemoteSession: true);
-        final client = ref.read(localBridgeClientProvider);
+        if (_isStrictOffline()) {
+          final latest =
+              state.sessions.where((s) => s.id == sessionId).firstOrNull ??
+                  updatedSession;
+          _updateSession(
+            latest.copyWith(
+              status: 'stopped',
+              updatedAt: DateTime.now().toUtc(),
+            ),
+          );
+          state = state.copyWith(
+            error:
+                'Strict Offline Mode enabled. Cloud coding agents were stopped.',
+          );
+          return;
+        }
         final engine = _createAgentEngine(session.engine, client);
         active = _ActiveCloudAgent(engine: engine, deviceId: device.id);
+        startedActive = active;
         _cloudAgents[sessionId] = active;
 
         active.subscription = engine.events.listen(
@@ -1744,6 +1963,48 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
               updatedSession.model.isNotEmpty ? updatedSession.model : null,
           preferredReasoningLevel: updatedSession.reasoningLevel,
         );
+
+        // Recheck Strict Offline and agent ownership after awaiting startup:
+        // stopAllCloudAgents() may have run before the bridge session ID was
+        // known, leaving the newly started remote session alive.
+        final offlineAfterStart = _isStrictOffline();
+        if (offlineAfterStart || !identical(_cloudAgents[sessionId], active)) {
+          if (identical(_cloudAgents[sessionId], active)) {
+            _cloudAgents.remove(sessionId);
+          }
+          await active.subscription?.cancel();
+          final remoteBridgeId = handle.bridgeSessionId.isNotEmpty
+              ? handle.bridgeSessionId
+              : (engine.bridgeSessionId ?? '');
+          try {
+            await engine.dispose(killRemoteSession: remoteBridgeId.isEmpty);
+          } catch (_) {}
+          if (remoteBridgeId.isNotEmpty) {
+            try {
+              await client.deleteAgentSession(
+                device: device,
+                token: token,
+                agentSessionId: remoteBridgeId,
+              );
+            } catch (_) {}
+          }
+          if (offlineAfterStart) {
+            final latest =
+                state.sessions.where((s) => s.id == sessionId).firstOrNull ??
+                    updatedSession;
+            _updateSession(
+              latest.copyWith(
+                status: 'stopped',
+                updatedAt: DateTime.now().toUtc(),
+              ),
+            );
+            state = state.copyWith(
+              error:
+                  'Strict Offline Mode enabled. Cloud coding agents were stopped.',
+            );
+          }
+          return;
+        }
 
         if (handle.models.isNotEmpty) {
           unawaited(
@@ -1775,6 +2036,28 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           activeReasoningLevels: handle.reasoningLevels,
           activeSlashCommands: handle.commands,
         );
+      }
+
+      if (_isStrictOffline() || !identical(_cloudAgents[sessionId], active)) {
+        if (identical(_cloudAgents[sessionId], active)) {
+          await _disposeCloudAgent(sessionId, killRemoteSession: true);
+        }
+        if (_isStrictOffline()) {
+          final latest =
+              state.sessions.where((s) => s.id == sessionId).firstOrNull ??
+                  updatedSession;
+          _updateSession(
+            latest.copyWith(
+              status: 'stopped',
+              updatedAt: DateTime.now().toUtc(),
+            ),
+          );
+          state = state.copyWith(
+            error:
+                'Strict Offline Mode enabled. Cloud coding agents were stopped.',
+          );
+        }
+        return;
       }
 
       active.textBuffer.clear();
@@ -1821,26 +2104,60 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         state = state.copyWith(error: errText);
       }
     } catch (e) {
-      await _disposeCloudAgent(sessionId, killRemoteSession: false);
+      final offline = _isStrictOffline();
+      await _disposeCloudAgent(sessionId, killRemoteSession: offline);
+      if (startedActive != null) {
+        final sid = startedActive.engine.bridgeSessionId ?? '';
+        await startedActive.subscription?.cancel();
+        if (offline || !identical(_cloudAgents[sessionId], startedActive)) {
+          try {
+            await startedActive.engine.dispose(
+              killRemoteSession: sid.isEmpty && offline,
+            );
+          } catch (_) {}
+          if (sid.isNotEmpty && offline) {
+            try {
+              await client.deleteAgentSession(
+                device: device,
+                token: token,
+                agentSessionId: sid,
+              );
+            } catch (_) {}
+          }
+        }
+      }
       final latest =
           state.sessions.where((s) => s.id == sessionId).firstOrNull ??
               updatedSession;
-      final errMsg = ChatMessage(
-        role: 'assistant',
-        content: 'Agent error: $e',
-        timestamp: DateTime.now(),
-        toolCalls: state.activeToolCalls.isNotEmpty
-            ? [for (final r in _settledToolCalls()) r.encode()]
-            : null,
-      );
-      _updateSession(
-        latest.copyWith(
-          messages: [...latest.messages, errMsg],
-          status: 'stopped',
-          updatedAt: DateTime.now().toUtc(),
-        ),
-      );
-      state = state.copyWith(error: e.toString());
+      if (offline) {
+        _updateSession(
+          latest.copyWith(
+            status: 'stopped',
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+        state = state.copyWith(
+          error:
+              'Strict Offline Mode enabled. Cloud coding agents were stopped.',
+        );
+      } else {
+        final errMsg = ChatMessage(
+          role: 'assistant',
+          content: 'Agent error: $e',
+          timestamp: DateTime.now(),
+          toolCalls: state.activeToolCalls.isNotEmpty
+              ? [for (final r in _settledToolCalls()) r.encode()]
+              : null,
+        );
+        _updateSession(
+          latest.copyWith(
+            messages: [...latest.messages, errMsg],
+            status: 'stopped',
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+        state = state.copyWith(error: e.toString());
+      }
     } finally {
       _pendingAgentPermissions
           .removeWhere((_, value) => value.sessionId == sessionId);

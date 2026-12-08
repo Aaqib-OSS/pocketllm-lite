@@ -133,18 +133,28 @@ func (p *EgressProxy) handleConn(client net.Conn) {
 	}
 	_ = client.SetReadDeadline(time.Time{})
 
+	extractHostOnly := func(raw string) string {
+		h := strings.TrimSpace(raw)
+		if parsed, _, splitErr := net.SplitHostPort(h); splitErr == nil {
+			h = parsed
+		}
+		return strings.Trim(strings.ToLower(strings.TrimSpace(h)), "[]")
+	}
+
 	targetHost := req.Host
-	if targetHost == "" && req.URL != nil {
+	if req.URL != nil && req.URL.Host != "" {
 		targetHost = req.URL.Host
 	}
-	hostOnly := targetHost
-	if h, _, splitErr := net.SplitHostPort(targetHost); splitErr == nil {
-		hostOnly = h
-	}
-	hostOnly = strings.ToLower(strings.TrimSpace(hostOnly))
+	hostOnly := extractHostOnly(targetHost)
+	headerHostOnly := extractHostOnly(req.Host)
 
 	if !p.isAllowed(hostOnly) {
 		p.recordBlocked(hostOnly)
+		_, _ = io.WriteString(client, "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nBlocked by Blorple egress filter\n")
+		return
+	}
+	if headerHostOnly != "" && headerHostOnly != hostOnly && !p.isAllowed(headerHostOnly) {
+		p.recordBlocked(headerHostOnly)
 		_, _ = io.WriteString(client, "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nBlocked by Blorple egress filter\n")
 		return
 	}

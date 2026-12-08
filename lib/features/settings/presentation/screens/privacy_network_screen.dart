@@ -1,5 +1,6 @@
 import '../../../../core/build_config.dart';
 import '../../../../design_system/design_system.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -1005,12 +1006,56 @@ class _ChatGptSignInCard extends ConsumerStatefulWidget {
   ConsumerState<_ChatGptSignInCard> createState() => _ChatGptSignInCardState();
 }
 
-class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard> {
+class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard>
+    with WidgetsBindingObserver {
   bool _busy = false;
   Future<void> Function()? _cancelPending;
+  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
+  Completer<void>? _resumedCompleter;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lifecycleState =
+        WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
+    if (state == AppLifecycleState.resumed) {
+      final pending = _resumedCompleter;
+      if (pending != null && !pending.isCompleted) {
+        pending.complete();
+      }
+    }
+  }
+
+  Future<void> _waitForForeground() async {
+    final current = WidgetsBinding.instance.lifecycleState ?? _lifecycleState;
+    if (current != AppLifecycleState.resumed) {
+      final completer = Completer<void>();
+      _resumedCompleter = completer;
+      try {
+        await completer.future.timeout(const Duration(seconds: 90));
+      } catch (_) {}
+      if (identical(_resumedCompleter, completer)) {
+        _resumedCompleter = null;
+      }
+      // Give Android's UID network policy a brief moment to lift background
+      // DNS restrictions after returning from Chrome Custom Tabs.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    final pending = _resumedCompleter;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete();
+    }
     final cancel = _cancelPending;
     if (cancel != null) {
       cancel();
@@ -1023,12 +1068,15 @@ class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard> {
     setState(() => _busy = true);
     try {
       final auth = ref.read(chatGptAuthServiceProvider);
-      final flow = await auth.beginLoopbackSignIn();
+      final flow = await auth.beginLoopbackSignIn(
+        waitForForeground: _waitForForeground,
+      );
       _cancelPending = flow.cancel;
       try {
         await ref.read(externalNavigationServiceProvider).openHttpUrl(
               flow.authorizeUri,
               trigger: 'chatgpt_oauth_sign_in',
+              preferInAppBrowser: true,
             );
       } catch (e) {
         await flow.cancel();
@@ -1108,14 +1156,14 @@ class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
+                      color: colors.onSurface.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
                       'Using ChatGPT plan',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: colors.onPrimaryContainer,
+                        color: colors.onSurface,
                       ),
                     ),
                   ),
@@ -1143,11 +1191,19 @@ class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard> {
                 if (!signedIn)
                   FilledButton.icon(
                     onPressed: (widget.strictOffline || _busy) ? null : _signIn,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.onSurface,
+                      foregroundColor: colors.surface,
+                      shape: const StadiumBorder(),
+                    ),
                     icon: _busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colors.surface,
+                            ),
                           )
                         : const Icon(LucideIcons.logIn, size: 16),
                     label: Text(

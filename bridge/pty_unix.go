@@ -41,7 +41,7 @@ func startPTYProcess(cwd string, env []string, cols, rows int) (PTYProcess, erro
 	shell := detectShell()
 	cmd := exec.Command(shell)
 	cmd.Dir = cwd
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = mergePathEnv(append(os.Environ(), env...))
 	cmd.Stdin = slave
 	cmd.Stdout = slave
 	cmd.Stderr = slave
@@ -169,7 +169,7 @@ func startPipeShell(cwd string, env []string) (PTYProcess, error) {
 	shell := detectShell()
 	cmd := exec.Command(shell)
 	cmd.Dir = cwd
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = mergePathEnv(append(os.Environ(), env...))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -231,6 +231,14 @@ func buildShellExecCmd(command, cwd string) *exec.Cmd {
 	shell := detectShell()
 	cmd := exec.Command(shell, "-c", command)
 	cmd.Dir = cwd
+	cmd.Env = mergePathEnv(os.Environ())
 	configureExecProcessGroup(cmd)
 	return cmd
+}
+
+func isProcessAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	return syscall.Kill(pid, 0) == nil
 }

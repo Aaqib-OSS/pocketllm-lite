@@ -89,23 +89,39 @@ class ChatGptResponsesInferenceService implements InferenceService {
       );
     }
     final decoded = jsonDecode(resp.body);
-    final data = decoded is Map ? decoded['data'] : null;
-    if (data is! List) return const [];
+    if (decoded is! Map) return const [];
 
-    return [
-      for (final item in data)
-        if (item is Map &&
-            item['id'] is String &&
-            (item['id'] as String).isNotEmpty)
-          LLMModel(
-            id: encodeModelId(item['id'] as String),
-            name: (item['display_name'] as String?) ?? (item['id'] as String),
-            backend: InferenceBackend.remote,
-            isDownloaded: false,
-            supportsVision: true,
-            supportsToolCalling: true,
-          ),
-    ];
+    // OpenAI SIWC `/v1/models` returns `{models: [{slug, display_name, visibility}]}`,
+    // while standard OpenAI endpoints return `{data: [{id, display_name}]}`.
+    final rawList = decoded['models'] is List
+        ? decoded['models'] as List
+        : (decoded['data'] is List ? decoded['data'] as List : const []);
+
+    final out = <LLMModel>[];
+    for (final item in rawList) {
+      if (item is! Map) continue;
+      final visibility = item['visibility'] as String?;
+      if (visibility != null && visibility.isNotEmpty && visibility != 'list') {
+        continue;
+      }
+      final rawId =
+          ((item['slug'] as String?) ?? (item['id'] as String?) ?? '').trim();
+      if (rawId.isEmpty) continue;
+      final displayName = (item['display_name'] as String?)?.trim();
+      out.add(
+        LLMModel(
+          id: encodeModelId(rawId),
+          name: (displayName != null && displayName.isNotEmpty)
+              ? displayName
+              : rawId,
+          backend: InferenceBackend.remote,
+          isDownloaded: false,
+          supportsVision: true,
+          supportsToolCalling: true,
+        ),
+      );
+    }
+    return out;
   }
 
   @override

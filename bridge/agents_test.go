@@ -11,9 +11,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -128,7 +129,7 @@ func TestAgentAllowListAndHealthCapabilities(t *testing.T) {
 		t.Fatalf("unexpected health payload: %+v", health)
 	}
 
-	// GET /v1/agents lists the 4 allow-listed agents
+	// GET /v1/agents lists the 7 allow-listed agents
 	resp = doAuthReq(t, http.MethodGet, ts.URL+"/v1/agents", token, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 on /v1/agents, got %d", resp.StatusCode)
@@ -138,12 +139,19 @@ func TestAgentAllowListAndHealthCapabilities(t *testing.T) {
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&listResp)
 	_ = resp.Body.Close()
-	if len(listResp.Agents) != 4 {
-		t.Fatalf("expected 4 allow-listed agents, got %d", len(listResp.Agents))
+	if len(listResp.Agents) != 7 {
+		t.Fatalf("expected 7 allow-listed agents, got %d", len(listResp.Agents))
 	}
+	foundIDs := map[string]bool{}
 	for _, a := range listResp.Agents {
+		foundIDs[a.ID] = true
 		if a.ID == "claude" && a.Name != "Claude Agent" {
 			t.Fatalf("Claude agent UI name must be 'Claude Agent', got %q", a.Name)
+		}
+	}
+	for _, reqID := range []string{"agy", "opencode", "gemini", "qwen", "pi", "codex", "claude"} {
+		if !foundIDs[reqID] {
+			t.Fatalf("missing allow-listed agent %q in /v1/agents response", reqID)
 		}
 	}
 
@@ -158,6 +166,9 @@ func TestAgentAllowListAndHealthCapabilities(t *testing.T) {
 }
 
 func TestAgentRelayLineFramingReplayGapAndProcessGroupCleanup(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX sh mock and process group cleanup require Unix")
+	}
 	ts, bridge, token := newTestServer(t)
 	bridge.agents.replayMaxFrames = 5
 	bridge.agents.configDir = t.TempDir()
@@ -266,7 +277,7 @@ done
 	if pidBytes, err := os.ReadFile(childPidFile); err == nil {
 		var childPid int
 		if _, scanErr := fmt.Sscanf(strings.TrimSpace(string(pidBytes)), "%d", &childPid); scanErr == nil && childPid > 0 {
-			if err := syscall.Kill(childPid, 0); err == nil {
+			if isProcessAlive(childPid) {
 				t.Fatalf("orphaned child process %d still alive after agent session deletion!", childPid)
 			}
 		}
@@ -345,5 +356,306 @@ func TestEgressProxyAllowsAndBlocksHosts(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatalf("did not receive blocked host callback")
+	}
+
+	// Plain HTTP request to an unlisted host must ALSO be blocked with 403 and reported.
+	conn2, err := net.DialTimeout("tcp", addr, 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn2.Close()
+	_, _ = io.WriteString(conn2, "GET http://plain-http.evil.example/leak HTTP/1.1\r\nHost: api.openai.com\r\n\r\n")
+	br2 := bufio.NewReader(conn2)
+	statusLine2, err := br2.ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(statusLine2, "403") {
+		t.Fatalf("expected 403 for plain HTTP to unlisted host, got %q", statusLine2)
+	}
+	select {
+	case host := <-blockedCh:
+		if host != "plain-http.evil.example" {
+			t.Fatalf("expected plain-http.evil.example, got %q", host)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("did not receive blocked host callback for plain HTTP request")
+	}
+
+	// Plain HTTP request to an allow-listed host must still be rejected (405; HTTPS CONNECT required).
+	conn3, err := net.DialTimeout("tcp", addr, 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn3.Close()
+	_, _ = io.WriteString(conn3, "GET http://api.openai.com/v1/models HTTP/1.1\r\nHost: api.openai.com\r\n\r\n")
+	br3 := bufio.NewReader(conn3)
+	statusLine3, err := br3.ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(statusLine3, "405") {
+		t.Fatalf("expected 405 for plain HTTP to allow-listed host, got %q", statusLine3)
+	}
+}
+
+func TestEgressFilterSetsHTTPAndHTTPSProxyEnvVars(t *testing.T) {
+	ts, bridge, token := newTestServer(t)
+	bridge.agents.configDir = t.TempDir()
+
+	scriptDir := t.TempDir()
+	envOut := filepath.Join(scriptDir, "env.txt")
+	var bin string
+	var args []string
+	if runtime.GOOS == "windows" {
+		bin = "cmd.exe"
+		batPath := filepath.Join(scriptDir, "dump-env.cmd")
+		batBody := fmt.Sprintf("@echo off\r\n(\r\necho HTTP_PROXY=%%HTTP_PROXY%%\r\necho http_proxy=%%http_proxy%%\r\necho HTTPS_PROXY=%%HTTPS_PROXY%%\r\necho https_proxy=%%https_proxy%%\r\n) > %q\r\n", envOut)
+		if err := os.WriteFile(batPath, []byte(batBody), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		args = []string{"/C", batPath}
+	} else {
+		mockScript := filepath.Join(scriptDir, "dump-env.sh")
+		scriptBody := fmt.Sprintf(`#!/usr/bin/env sh
+printf 'HTTP_PROXY=%%s\nhttp_proxy=%%s\nHTTPS_PROXY=%%s\nhttps_proxy=%%s\n' "$HTTP_PROXY" "$http_proxy" "$HTTPS_PROXY" "$https_proxy" > %q
+sleep 5
+`, envOut)
+		if err := os.WriteFile(mockScript, []byte(scriptBody), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bin = mockScript
+	}
+
+	bridge.agents.testSpecOverride = map[string]agentAllowSpec{
+		"codex": {
+			id:           "codex",
+			name:         "Codex",
+			protocol:     "codex_app_server",
+			binary:       bin,
+			args:         args,
+			allowedHosts: []string{"api.openai.com"},
+		},
+	}
+
+	resp := doAuthReq(t, http.MethodPost, ts.URL+"/v1/agents/codex/sessions", token, map[string]any{
+		"egressFilter": true,
+	})
+	if resp.StatusCode != http.StatusCreated {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		t.Fatalf("expected 201, got %d: %s", resp.StatusCode, string(bodyBytes))
+	}
+	var sessInfo AgentSessionInfo
+	_ = json.NewDecoder(resp.Body).Decode(&sessInfo)
+	_ = resp.Body.Close()
+	defer doAuthReq(t, http.MethodDelete, ts.URL+"/v1/agents/sessions/"+sessInfo.ID, token, nil)
+
+	var content string
+	for i := 0; i < 30; i++ {
+		if b, err := os.ReadFile(envOut); err == nil && len(b) > 0 {
+			content = string(b)
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	for _, key := range []string{"HTTP_PROXY=http://127.0.0.1:", "http_proxy=http://127.0.0.1:", "HTTPS_PROXY=http://127.0.0.1:", "https_proxy=http://127.0.0.1:"} {
+		if !strings.Contains(content, key) {
+			t.Fatalf("expected %q in agent env, got:\n%s", key, content)
+		}
+	}
+}
+
+func TestPiPermissionExtensionBuildModeWorkspaceContainment(t *testing.T) {
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available in PATH")
+	}
+	configDir := t.TempDir()
+	extPath, err := ensurePiPermissionExtension(configDir)
+	if err != nil {
+		t.Fatalf("ensurePiPermissionExtension failed: %v", err)
+	}
+
+	workspace := t.TempDir()
+	outside := t.TempDir()
+	sshDir := filepath.Join(outside, ".ssh")
+	if err := os.MkdirAll(sshDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(workspace, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, "lib", "main.dart"), []byte("void main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outsideFile := filepath.Join(outside, "secret.txt")
+	if err := os.WriteFile(outsideFile, []byte("top-secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	symlinkOutside := filepath.Join(workspace, "escape_link.txt")
+	hasSymlinks := os.Symlink(outsideFile, symlinkOutside) == nil
+	danglingSSH := filepath.Join(workspace, "dangling_ssh")
+	if hasSymlinks {
+		_ = os.Symlink(filepath.Join(sshDir, "authorized_keys"), danglingSSH)
+	}
+
+	runnerPath := filepath.Join(configDir, "test_runner.mjs")
+	runnerCode := fmt.Sprintf(`
+import { pathToFileURL } from "node:url";
+const mod = await import(pathToFileURL(%q).href);
+const gate = mod.default;
+
+let handler = null;
+gate({ on(ev, fn) { if (ev === "tool_call") handler = fn; } });
+
+async function runCall(toolName, input, mode, approve = false) {
+  process.env.BLORPLE_PERMISSION_MODE = mode;
+  process.env.BLORPLE_WORKSPACE = %q;
+  let confirmCalled = false;
+  const res = await handler({ toolName, input }, {
+    hasUI: true,
+    ui: {
+      async confirm() {
+        confirmCalled = true;
+        return approve;
+      },
+    },
+  });
+  return { res, confirmCalled };
+}
+
+function assert(cond, msg) {
+  if (!cond) {
+    console.error("ASSERT FAILED:", msg);
+    process.exit(1);
+  }
+}
+
+// 1. Build mode auto-allows workspace-local read/grep/find/ls
+for (const tc of [
+  ["read", { path: "lib/main.dart" }],
+  ["grep", { pattern: ".*", path: "lib" }],
+  ["find", { path: "." }],
+  ["ls", { path: "lib" }],
+]) {
+  const r = await runCall(tc[0], tc[1], "build");
+  assert(r.res === undefined && !r.confirmCalled, "expected auto-allow for workspace " + tc[0] + ": " + JSON.stringify(r));
+}
+
+// 2. Build mode MUST NOT auto-allow outside-workspace reads (must prompt UI)
+for (const tc of [
+  ["read", { path: %q }],
+  ["read", { path: "../secret.txt" }],
+  ["read", { path: "lib/../../secret.txt" }],
+  ["grep", { pattern: "secret", path: %q }],
+  ["find", { path: %q }],
+  ["ls", { path: %q }],
+]) {
+  const r = await runCall(tc[0], tc[1], "build", false);
+  assert(r.confirmCalled && r.res?.block === true, "expected confirmation prompt for outside " + tc[0] + " " + JSON.stringify(tc[1]) + ": " + JSON.stringify(r));
+}
+
+// 3. Plan mode blocks embedded parent traversal in bash
+{
+  const r = await runCall("bash", { command: "cat lib/../../secret.txt" }, "plan");
+  assert(r.res?.block === true && !r.confirmCalled, "expected plan block for embedded ..: " + JSON.stringify(r));
+}
+
+// 4. Glob-expanded credential bash command is hard-blocked in build mode without prompting
+{
+  const r = await runCall("bash", { command: "cat ~/.s*/id_ed25519" }, "build", true);
+  assert(r.res?.block === true && !r.confirmCalled, "expected hard block for globbed ~/.s*: " + JSON.stringify(r));
+}
+
+// 5. Symlink escape in Build mode requires confirmation; dangling symlink to ~/.ssh is hard-blocked
+if (%v) {
+  const r1 = await runCall("read", { path: "escape_link.txt" }, "build", false);
+  assert(r1.confirmCalled && r1.res?.block === true, "expected confirmation for symlink escape in build mode: " + JSON.stringify(r1));
+  const r2 = await runCall("write", { path: "dangling_ssh", content: "x" }, "build", true);
+  assert(r2.res?.block === true && !r2.confirmCalled, "expected hard block for dangling ssh symlink: " + JSON.stringify(r2));
+}
+
+console.log("PI_GATE_OK");
+`, extPath, workspace, outsideFile, outside, outside, outside, hasSymlinks)
+	if err := os.WriteFile(runnerPath, []byte(runnerCode), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := exec.Command(nodeBin, "--experimental-strip-types", runnerPath)
+	cmd.Dir = workspace
+	out, runErr := cmd.CombinedOutput()
+	if runErr != nil {
+		if strings.Contains(string(out), "bad option: --experimental-strip-types") {
+			t.Skipf("node version does not support --experimental-strip-types: %s", string(out))
+		}
+		t.Fatalf("pi permission gate test failed: %v\noutput:\n%s", runErr, string(out))
+	}
+	if !strings.Contains(string(out), "PI_GATE_OK") {
+		t.Fatalf("expected PI_GATE_OK, got:\n%s", string(out))
+	}
+}
+
+func TestAgentCustomPathDiscoveryAndUninstall(t *testing.T) {
+	ts, bridge, token := newTestServer(t)
+	bridge.agents.configDir = t.TempDir()
+
+	// Create a fake executable inside a dedicated custom agent folder.
+	customDir := filepath.Join(t.TempDir(), "custom-opencode")
+	binDir := filepath.Join(customDir, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var binPath string
+	if runtime.GOOS == "windows" {
+		binPath = filepath.Join(binDir, "opencode.cmd")
+		if err := os.WriteFile(binPath, []byte("@echo off\r\necho opencode 1.2.3\r\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		binPath = filepath.Join(binDir, "opencode")
+		if err := os.WriteFile(binPath, []byte("#!/usr/bin/env sh\necho opencode 1.2.3\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Reject sensitive credential path registration
+	resp := doAuthReq(t, http.MethodPost, ts.URL+"/v1/agents/opencode/path", token, map[string]any{
+		"path": "~/.ssh",
+	})
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for credential path registration, got %d", resp.StatusCode)
+	}
+	_ = resp.Body.Close()
+
+	// Register custom install directory — bridge should immediately detect it without restart
+	resp = doAuthReq(t, http.MethodPost, ts.URL+"/v1/agents/opencode/path", token, map[string]any{
+		"path": binPath,
+	})
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("expected 200 registering custom path, got %d: %s", resp.StatusCode, string(body))
+	}
+	var desc AgentDescriptor
+	_ = json.NewDecoder(resp.Body).Decode(&desc)
+	_ = resp.Body.Close()
+
+	if !desc.Installed || desc.State != "ready" {
+		t.Fatalf("expected opencode installed+ready from custom path, got %+v", desc)
+	}
+	if desc.InstallPath != binPath {
+		t.Fatalf("expected installPath %q, got %q", binPath, desc.InstallPath)
+	}
+
+	// Uninstall removes registered binary and clears custom path
+	resp = doAuthReq(t, http.MethodDelete, ts.URL+"/v1/agents/opencode/install", token, nil)
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("expected 200 uninstalling agent, got %d: %s", resp.StatusCode, string(body))
+	}
+	_ = resp.Body.Close()
+
+	if _, err := os.Stat(binPath); !os.IsNotExist(err) {
+		t.Fatalf("expected custom binary %q to be deleted, stat err=%v", binPath, err)
 	}
 }

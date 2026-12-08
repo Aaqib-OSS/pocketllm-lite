@@ -61,6 +61,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   ChatMessage? _editingMessage;
   bool _stickToBottom = true;
   bool _followScheduled = false;
+  bool _discoveringAgentModels = false;
   double _lastBottomInset = 0;
 
   @override
@@ -214,6 +215,11 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             deviceId: device?.id,
             engine: result.engine,
           );
+      if (result.engine.isCloud) {
+        ref
+            .read(codeSessionsProvider.notifier)
+            .discoverCloudAgentModels(created.id);
+      }
       if (mounted) {
         context.pushReplacement('/code/session/${created.id}');
       }
@@ -221,6 +227,40 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       await ref
           .read(codeSessionsProvider.notifier)
           .setSessionEngine(session.id, result.engine);
+      if (result.engine.isCloud) {
+        ref
+            .read(codeSessionsProvider.notifier)
+            .discoverCloudAgentModels(session.id);
+      }
+    }
+  }
+
+  Future<void> _discoverOrPickAgentModels(
+    CodeSession session,
+    BridgeDevice? device,
+    BridgeAgentDescriptor? desc,
+    List<String> blockedEgressHosts,
+  ) async {
+    final isReady = device != null &&
+        device.isConnected &&
+        !device.needsBridgeUpdate &&
+        (desc == null || desc.availability == BridgeAgentAvailability.ready);
+    if (!isReady) {
+      await _pickEngine(session, device, blockedEgressHosts);
+      return;
+    }
+    final consented = await _ensureCloudConsent(session.engine);
+    if (!consented || !mounted) return;
+    setState(() => _discoveringAgentModels = true);
+    try {
+      final discovered = await ref
+          .read(codeSessionsProvider.notifier)
+          .discoverCloudAgentModels(session.id);
+      if (discovered.isEmpty && mounted) {
+        await _pickEngine(session, device, blockedEgressHosts);
+      }
+    } finally {
+      if (mounted) setState(() => _discoveringAgentModels = false);
     }
   }
 
@@ -516,23 +556,50 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       builder: (context) {
                         final cached = ref.watch(cachedAgentModelsProvider)[
                                 session.engine.wireId] ??
-                            const <AgentModelOption>[];
+                            ref
+                                .read(cachedAgentModelsProvider.notifier)
+                                .modelsFor(session.engine);
                         final agentModels =
                             sessionsState.activeAgentModels.isNotEmpty
                                 ? sessionsState.activeAgentModels
                                 : cached;
+                        final desc = devicesState
+                            .agentsFor(device?.id)
+                            .where((a) => a.engine == session.engine)
+                            .firstOrNull;
                         if (agentModels.isEmpty) {
+                          final statusSub = _discoveringAgentModels
+                              ? 'Loading models…'
+                              : switch (desc?.availability) {
+                                  BridgeAgentAvailability.ready =>
+                                    'Select model',
+                                  BridgeAgentAvailability.signInRequired =>
+                                    'Sign in',
+                                  BridgeAgentAvailability.apiKeyRequired =>
+                                    'API key',
+                                  BridgeAgentAvailability.runtimeError =>
+                                    'Fix runtime',
+                                  BridgeAgentAvailability.notInstalled =>
+                                    'Not installed',
+                                  _ => (device == null || !device.isConnected)
+                                      ? 'Connect bridge'
+                                      : 'Set up',
+                                };
                           return InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () => _pickEngine(
-                              session,
-                              device,
-                              sessionsState.blockedEgressHosts,
-                            ),
+                            onTap: _discoveringAgentModels
+                                ? null
+                                : () => _discoverOrPickAgentModels(
+                                      session,
+                                      device,
+                                      desc,
+                                      sessionsState.blockedEgressHosts,
+                                    ),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
@@ -543,17 +610,44 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
+                                      height: 1.12,
                                     ),
                                   ),
-                                  Text(
-                                    session.model.isNotEmpty
-                                        ? session.model
-                                        : '${session.engine.displayName} · Cloud',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          session.model.isNotEmpty
+                                              ? session.model
+                                              : statusSub,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            fontSize: 10.5,
+                                            height: 1.12,
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      if (_discoveringAgentModels)
+                                        SizedBox(
+                                          width: 10,
+                                          height: 10,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.5,
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                        )
+                                      else
+                                        Icon(
+                                          Icons.expand_more_rounded,
+                                          size: 14,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -1404,11 +1498,22 @@ class _EngineSelectorPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                isCloud ? LucideIcons.cloud : LucideIcons.cpu,
-                size: 14,
-                color: isCloud ? tokens.warning : colors.onSurface,
-              ),
+              if (engine.logoAsset != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: Image.asset(
+                    engine.logoAsset!,
+                    width: 15,
+                    height: 15,
+                    fit: BoxFit.contain,
+                  ),
+                )
+              else
+                Icon(
+                  LucideIcons.cpu,
+                  size: 14,
+                  color: colors.onSurface,
+                ),
               const SizedBox(width: 6),
               Text(
                 engine.displayName,

@@ -154,6 +154,7 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
   final ollama = ref.watch(ollamaServiceProvider);
   final registry = ref.watch(remoteProviderRegistryProvider);
   final strictOffline = NetworkPolicyService().isStrictOfflineMode;
+  ref.watch(chatGptAccountProvider);
   List<RemoteProviderConfig> remoteConfigs;
   try {
     remoteConfigs = await registry.load().timeout(discoveryTimeout);

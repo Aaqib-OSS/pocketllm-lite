@@ -12,6 +12,15 @@ import { JsonLd, webPageSchema } from '../structured-data';
 const BRIDGE_SETUP_CMD =
   'curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh';
 
+const OPENCODE_INSTALL_CMD =
+  'curl -fsSL https://opencode.ai/install | bash && opencode auth login';
+
+const GEMINI_INSTALL_CMD =
+  'pkg install -y nodejs git && npm install -g @google/gemini-cli && gemini';
+
+const QWEN_INSTALL_CMD =
+  'pkg install -y nodejs git && npm install -g @qwen-code/qwen-code && qwen';
+
 const PI_INSTALL_CMD =
   'pkg install -y nodejs git && npm install -g --ignore-scripts @earendil-works/pi-coding-agent';
 
@@ -36,7 +45,7 @@ export function AgentsPage() {
         kicker="Cloud Agents"
         muted="Bring your own"
         title=" coding agent to Android."
-        lede="Stay 100% local on-device, or drive unmodified vendor CLIs — Antigravity, pi, Codex, and Claude Agent — over their official protocols through blorple-bridge v1.1.0."
+        lede="Stay 100% local on-device, or drive unmodified vendor CLIs — Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex, and Claude Agent — over their official protocols through blorple-bridge."
         trail={[
           { name: 'Code', path: '/code' },
           { name: 'Agents', path: '/agents' },
@@ -57,7 +66,7 @@ export function AgentsPage() {
             eyebrow="Providers"
             title={
               <>
-                <span className="display-muted">Five coding engines,</span> one
+                <span className="display-muted">Eight coding engines,</span> one
                 approval workflow.
               </>
             }
@@ -91,6 +100,35 @@ export function AgentsPage() {
                   </td>
                   <td>64-bit Linux / AVF / compatible Termux</td>
                   <td className="muted">Leaves this phone (Google)</td>
+                </tr>
+                <tr>
+                  <th scope="row">OpenCode</th>
+                  <td>ACP v1 (<code>opencode acp</code>)</td>
+                  <td>
+                    75+ providers (Groq, OpenRouter, OpenAI, Anthropic, Gemini,
+                    Copilot)
+                  </td>
+                  <td>64-bit Linux / AVF / Termux proot Debian</td>
+                  <td className="muted">Leaves this phone (chosen provider)</td>
+                </tr>
+                <tr>
+                  <th scope="row">Gemini CLI</th>
+                  <td>ACP v1 (<code>gemini --experimental-acp</code>)</td>
+                  <td>
+                    Google OAuth via <code>gemini</code> or{' '}
+                    <code>GEMINI_API_KEY</code>
+                  </td>
+                  <td>Termux (Node.js — works on 64-bit &amp; 32-bit ARM)</td>
+                  <td className="muted">Leaves this phone (Google)</td>
+                </tr>
+                <tr>
+                  <th scope="row">Qwen Code</th>
+                  <td>ACP v1 (<code>qwen --acp</code>)</td>
+                  <td>
+                    Qwen OAuth via <code>qwen</code> or OpenAI-compatible key
+                  </td>
+                  <td>Termux (Node.js — works on 64-bit &amp; 32-bit ARM)</td>
+                  <td className="muted">Leaves this phone (Qwen / custom)</td>
                 </tr>
                 <tr>
                   <th scope="row">pi</th>
@@ -145,6 +183,24 @@ export function AgentsPage() {
           <CopyCommandBox command={BRIDGE_SETUP_CMD} title="1. Bridge v1.1.0+" />
 
           <div style={{ marginTop: 22 }}>
+            <CopyCommandBox
+              command={OPENCODE_INSTALL_CMD}
+              title="OpenCode (ACP · 75+ providers incl. Groq)"
+            />
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <CopyCommandBox
+              command={GEMINI_INSTALL_CMD}
+              title="Gemini CLI (Termux Node.js)"
+            />
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <CopyCommandBox
+              command={QWEN_INSTALL_CMD}
+              title="Qwen Code (Termux Node.js)"
+            />
+          </div>
+          <div style={{ marginTop: 14 }}>
             <CopyCommandBox
               command={PI_INSTALL_CMD}
               title="pi (Termux Node.js)"
@@ -215,7 +271,7 @@ export function AgentsPage() {
               {
                 label: 'Fixed allow-list',
                 value:
-                  'The app sends only allow-listed agent IDs (agy, pi, codex, claude) to 127.0.0.1. Arbitrary command templates are rejected.',
+                  'The app sends only allow-listed agent IDs (agy, opencode, gemini, qwen, pi, codex, claude) to 127.0.0.1. Arbitrary command templates are rejected.',
               },
               {
                 label: 'Bypass all disabled',
@@ -230,7 +286,7 @@ export function AgentsPage() {
               {
                 label: 'Credential protection',
                 value:
-                  '~/.codex, ~/.claude, ~/.gemini, ~/.pi, ~/.ssh, and ~/.config/blorple-bridge are hard-blocked across all permission modes and bridge file APIs (including symlinks).',
+                  '~/.codex, ~/.claude, ~/.gemini, ~/.qwen, ~/.pi, ~/.ssh, ~/.local/share/opencode, and ~/.config/blorple-bridge are hard-blocked across all permission modes and bridge file APIs (including symlinks).',
               },
               {
                 label: 'Strict Offline kill switch',
@@ -251,6 +307,12 @@ export function AgentsPage() {
         <div className="shell">
           <RelatedGrid
             items={[
+              {
+                href: '/blog/mobile-coding-agents-setup',
+                label: 'Setup guide',
+                title: 'Set up every coding agent on Android',
+                body: 'Step-by-step Termux and Linux Terminal setup for Local, OpenCode, Gemini CLI, Qwen Code, Antigravity, pi, Codex, and Claude Agent.',
+              },
               {
                 href: '/blog/cloud-coding-agents-on-android',
                 label: 'Deep dive',

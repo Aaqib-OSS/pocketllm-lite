@@ -22,6 +22,8 @@ Future<void> showMultiTerminalSheet(
   BuildContext context, {
   required BridgeDevice device,
   String? initialSessionId,
+  String? initialCommand,
+  String? initialTabLabel,
   void Function(String command, String output)? onShareOutput,
 }) {
   return showGlassSheet<void>(
@@ -31,6 +33,8 @@ Future<void> showMultiTerminalSheet(
     builder: (_) => _MultiTerminalSheet(
       device: device,
       initialSessionId: initialSessionId,
+      initialCommand: initialCommand,
+      initialTabLabel: initialTabLabel,
       onShareOutput: onShareOutput,
     ),
   );
@@ -40,11 +44,15 @@ class _MultiTerminalSheet extends ConsumerStatefulWidget {
   const _MultiTerminalSheet({
     required this.device,
     this.initialSessionId,
+    this.initialCommand,
+    this.initialTabLabel,
     this.onShareOutput,
   });
 
   final BridgeDevice device;
   final String? initialSessionId;
+  final String? initialCommand;
+  final String? initialTabLabel;
   final void Function(String command, String output)? onShareOutput;
 
   @override
@@ -64,6 +72,7 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
   StreamSubscription<dynamic>? _wsSub;
   bool _fullHeight = false;
   bool _connecting = false;
+  bool _initialCommandSent = false;
   String? _statusNote;
 
   @override
@@ -88,6 +97,12 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
         .read(codeDevicesProvider.notifier)
         .refreshDevice(widget.device.id);
     if (!mounted) return;
+    final hasInitialCmd =
+        widget.initialCommand != null && widget.initialCommand!.trim().isNotEmpty;
+    if (hasInitialCmd) {
+      await _createNewUserShell(label: widget.initialTabLabel);
+      return;
+    }
     final sessions =
         ref.read(codeDevicesProvider).sessionsFor(widget.device.id);
     if (widget.initialSessionId != null &&
@@ -100,7 +115,7 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
     }
   }
 
-  Future<void> _createNewUserShell() async {
+  Future<void> _createNewUserShell({String? label}) async {
     setState(() {
       _connecting = true;
       _statusNote = 'Starting new shell…';
@@ -108,7 +123,7 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
     try {
       final created = await ref
           .read(codeDevicesProvider.notifier)
-          .createUserTerminal(device: widget.device);
+          .createUserTerminal(device: widget.device, label: label);
       if (mounted) {
         await _attachToSession(created.id);
       }
@@ -185,6 +200,17 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
       // Sync terminal size cleanly.
       _sendResize(80, _fullHeight ? 32 : 20);
       setState(() => _connecting = false);
+
+      final initCmd = widget.initialCommand?.trim();
+      if (!_initialCommandSent && initCmd != null && initCmd.isNotEmpty) {
+        _initialCommandSent = true;
+        _lastCommand = initCmd;
+        // Wait briefly for the shell prompt to initialize before sending.
+        Future<void>.delayed(const Duration(milliseconds: 350), () {
+          if (!mounted || _ws == null) return;
+          _sendRawInput('$initCmd\n');
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() {

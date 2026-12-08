@@ -120,7 +120,7 @@ func (s *BridgeServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		sess, err := s.sessions.Create(req)
 		if err != nil {
 			status := http.StatusBadRequest
-			if err == ErrPathEscape {
+			if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
 				status = http.StatusForbidden
 			}
 			writeError(w, status, err.Error())
@@ -243,7 +243,7 @@ func (s *BridgeServer) handleExec(w http.ResponseWriter, r *http.Request) {
 	cwd, sess, err := s.resolveSessionWorkspace(req.SessionID, req.Cwd)
 	if err != nil {
 		status := http.StatusBadRequest
-		if err == ErrPathEscape {
+		if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
 			status = http.StatusForbidden
 		}
 		writeError(w, status, err.Error())
@@ -342,7 +342,7 @@ func (s *BridgeServer) handleFileWrite(w http.ResponseWriter, r *http.Request) {
 	target, _, err := s.resolveSessionWorkspace(req.SessionID, req.Path)
 	if err != nil {
 		status := http.StatusBadRequest
-		if err == ErrPathEscape {
+		if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
 			status = http.StatusForbidden
 		}
 		writeError(w, status, err.Error())
@@ -413,7 +413,7 @@ func (s *BridgeServer) handleFileRead(w http.ResponseWriter, r *http.Request) {
 	target, _, err := s.resolveSessionWorkspace(req.SessionID, req.Path)
 	if err != nil {
 		status := http.StatusBadRequest
-		if err == ErrPathEscape {
+		if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
 			status = http.StatusForbidden
 		}
 		writeError(w, status, err.Error())
@@ -453,7 +453,7 @@ func (s *BridgeServer) handleFileList(w http.ResponseWriter, r *http.Request) {
 	target, _, err := s.resolveSessionWorkspace(sessionID, subPath)
 	if err != nil {
 		status := http.StatusBadRequest
-		if err == ErrPathEscape {
+		if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
 			status = http.StatusForbidden
 		}
 		writeError(w, status, err.Error())
@@ -499,7 +499,7 @@ func (s *BridgeServer) handleArtifact(w http.ResponseWriter, r *http.Request) {
 	target, _, err := s.resolveSessionWorkspace(sessionID, relPath)
 	if err != nil {
 		status := http.StatusBadRequest
-		if err == ErrPathEscape {
+		if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
 			status = http.StatusForbidden
 		}
 		writeError(w, status, err.Error())

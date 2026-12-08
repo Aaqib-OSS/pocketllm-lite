@@ -26,6 +26,10 @@ We use a specific versioning pattern:
 
 - **Edge-to-edge on Android:** the app draws behind the status and navigation bars, with bar icons that follow the light or dark theme.
 
+### Security
+
+- **Code Mode Plan mode & credential guard:** pipes (`|`), command substitutions (`$(...)`, backticks), newlines, `&`, mutating `find` actions (`-delete`, `-exec`, etc.), and outside-workspace paths no longer count as read-only in Plan mode; CLI credential and bridge token directories (`~/.codex`, `~/.claude`, `~/.gemini`, `~/.pi`, `~/.ssh`, `~/.config/blorple-bridge`) are hard-blocked across every permission mode and through bridge file APIs including symlinks.
+
 ## [1.0.66]
 
 ### Fixed

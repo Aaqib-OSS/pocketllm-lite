@@ -970,7 +970,8 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
             if (assessment.decision == PermissionDecision.autoAllow) {
               return true;
             }
-            if (assessment.decision == PermissionDecision.blockInPlanMode) {
+            if (assessment.decision == PermissionDecision.blockInPlanMode ||
+                assessment.decision == PermissionDecision.hardBlocked) {
               return false;
             }
 

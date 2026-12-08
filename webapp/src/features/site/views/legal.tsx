@@ -35,7 +35,7 @@ export function PrivacyPage() {
         kicker="Legal"
         muted="Your data stays"
         title=" on your phone."
-        lede="No developer telemetry and no accounts. Every optional network connection is listed here. Last updated December 3, 2026."
+        lede="No developer telemetry and no accounts. Every optional network connection — including opt-in cloud coding agents and Sign in with ChatGPT — is listed here. Last updated December 8, 2026."
         trail={[{ name: 'Privacy policy', path: '/privacy' }]}
       />
       <section className="section-tight">
@@ -416,6 +416,36 @@ export function PrivacyPage() {
                     <td>
                       Model name, prompts, conversation context, retrieved RAG
                       passages, tool results, and optional API key.
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Cloud coding agents (Code Mode, opt-in)</th>
+                    <td>
+                      Google (Antigravity via ACP), OpenAI (Codex via
+                      app-server), Anthropic API (Claude Agent via{' '}
+                      <code>ANTHROPIC_API_KEY</code>), or the provider you
+                      configured inside <code>pi</code>
+                    </td>
+                    <td>
+                      Code Mode prompts, files read by the CLI, diffs, and
+                      command outputs sent directly by the unmodified vendor CLI
+                      you installed in Termux or Android Linux Terminal. Blorple
+                      never reads or stores those CLI credentials and cannot
+                      disable vendor-side logging or CLI telemetry.
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Sign in with ChatGPT (Chat, opt-in)</th>
+                    <td>
+                      OpenAI (<code>auth.openai.com</code> for OAuth 2.0 PKCE
+                      and <code>api.openai.com/v1/responses</code> with{' '}
+                      <code>store: false</code>)
+                    </td>
+                    <td>
+                      Chat prompts and conversation context when you select a
+                      ChatGPT plan model. OAuth tokens are stored only in
+                      Android encrypted secure storage and are excluded from
+                      backups.
                     </td>
                   </tr>
                   <tr>

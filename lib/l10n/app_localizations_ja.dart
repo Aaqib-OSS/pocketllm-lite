@@ -725,4 +725,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get skillInstructions => 'スキルの手順';
+
+  @override
+  String get cloudAgentEngineTitle => 'コーディングエンジン';
+
+  @override
+  String get cloudAgentLeavesPhone => '端末外へ送信';
+
+  @override
+  String get cloudAgentLocalTitle => 'ローカル（オンデバイス）';
+
+  @override
+  String get cloudAgentBridgeUpdateTitle => 'ブリッジを v1.1.0+ に更新';
+
+  @override
+  String get cloudAgentEgressFilterTitle => 'ベストエフォート送信フィルター';
+
+  @override
+  String get cloudAgentConsentConfirm => '同意して続行';
+
+  @override
+  String get cloudAgentKeepLocal => 'ローカルのみ';
+
+  @override
+  String get chatGptContinueButton => 'ChatGPT で続行';
+
+  @override
+  String get chatGptUsingPlanBadge => 'ChatGPT プランを使用中';
+
+  @override
+  String get chatGptManageUsage => '利用状況を管理';
+
+  @override
+  String get chatGptSignOut => 'サインアウト';
 }

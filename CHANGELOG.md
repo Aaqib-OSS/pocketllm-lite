@@ -17,6 +17,14 @@ We use a specific versioning pattern:
 
 ## [Unreleased]
 
+### Added
+
+- **Cloud Coding Agents in Code Mode (`blorple-bridge` v1.1.0):** drive unmodified user-installed coding CLIs over their official protocols — **Antigravity** (`agy acp` over ACP v1), **pi** (`pi --mode rpc` with a mandatory SHA-256 verified permission gate extension), **Codex** (`codex app-server`), and **Claude Agent** (API key only, never Claude.ai plan login). Models, reasoning levels, diffs, task plans, and approval options are discovered dynamically from each agent with zero hardcoded model lists.
+- **Sign in with ChatGPT (Chat):** optional OAuth 2.0 PKCE + dynamic client registration flow (`Continue with ChatGPT`) calling the OpenAI Responses API (`store: false`, `stream: true`) with tokens stored exclusively in platform secure storage and excluded from backups.
+- **Unified Model Picker:** models are grouped dynamically by provider with clear **"Leaves this phone"** badges on cloud groups, inline reasoning-level selectors, and `"Using ChatGPT plan"` / `"Manage usage"` controls.
+- **Bridge v1.1.0 agent relay & optional best-effort egress filter:** fixed allow-list of agent IDs, strict LF-only stdio line relay (`U+2028`/`U+2029` safe, up to 16 MiB lines), bounded sequence-numbered reconnect replay buffer with gap detection, process-group cleanup, `os.Stat`-only auth checks, and an opt-in local HTTP/HTTPS CONNECT allow-list proxy.
+- **Website:** added the dedicated `/agents` page, new `/blog/cloud-coding-agents-on-android` article, updated `/code` with cloud agent options, and updated the Privacy Policy and Security page.
+
 ### Fixed
 
 - **Model download notification** now shows on Android 13 and newer: Blorple asks for notification permission before the first download. The download starts whatever you answer.
@@ -29,6 +37,7 @@ We use a specific versioning pattern:
 ### Security
 
 - **Code Mode Plan mode & credential guard:** pipes (`|`), command substitutions (`$(...)`, backticks), newlines, `&`, mutating `find` actions (`-delete`, `-exec`, etc.), and outside-workspace paths no longer count as read-only in Plan mode; CLI credential and bridge token directories (`~/.codex`, `~/.claude`, `~/.gemini`, `~/.pi`, `~/.ssh`, `~/.config/blorple-bridge`) are hard-blocked across every permission mode and through bridge file APIs including symlinks.
+- **Cloud agent safety gates:** **Bypass all** is disabled for cloud agents, unanswered/disconnected/cancelled approval prompts always fail closed (deny), per-vendor consent is off by default, and turning **Strict Offline Mode** on blocks and immediately stops all cloud coding agents and ChatGPT plan requests.
 
 ## [1.0.66]
 

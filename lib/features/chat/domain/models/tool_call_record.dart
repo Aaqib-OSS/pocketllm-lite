@@ -26,6 +26,10 @@ class ToolCallRecord {
   final int? durationMs;
   final String? targetPersonaId;
   final String? targetAvatarSeed;
+  final String? diffPath;
+  final String? diffOldText;
+  final String? diffNewText;
+  final List<Map<String, dynamic>>? permissionOptions;
 
   const ToolCallRecord({
     required this.id,
@@ -42,6 +46,10 @@ class ToolCallRecord {
     this.durationMs,
     this.targetPersonaId,
     this.targetAvatarSeed,
+    this.diffPath,
+    this.diffOldText,
+    this.diffNewText,
+    this.permissionOptions,
   });
 
   bool get isDone =>
@@ -54,6 +62,11 @@ class ToolCallRecord {
       status == ToolCallStatus.failed ||
       status == ToolCallStatus.blocked ||
       status == ToolCallStatus.cancelled;
+
+  bool get hasDiff =>
+      (diffPath != null && diffPath!.isNotEmpty) ||
+      diffNewText != null ||
+      diffOldText != null;
 
   String get subtitle {
     if (appName != null && appName!.trim().isNotEmpty) return appName!.trim();
@@ -73,6 +86,11 @@ class ToolCallRecord {
     int? durationMs,
     String? targetPersonaId,
     String? targetAvatarSeed,
+    String? diffPath,
+    String? diffOldText,
+    String? diffNewText,
+    List<Map<String, dynamic>>? permissionOptions,
+    bool clearPermissionOptions = false,
   }) {
     return ToolCallRecord(
       id: id,
@@ -89,6 +107,12 @@ class ToolCallRecord {
       durationMs: durationMs ?? this.durationMs,
       targetPersonaId: targetPersonaId ?? this.targetPersonaId,
       targetAvatarSeed: targetAvatarSeed ?? this.targetAvatarSeed,
+      diffPath: diffPath ?? this.diffPath,
+      diffOldText: diffOldText ?? this.diffOldText,
+      diffNewText: diffNewText ?? this.diffNewText,
+      permissionOptions: clearPermissionOptions
+          ? null
+          : (permissionOptions ?? this.permissionOptions),
     );
   }
 
@@ -107,6 +131,11 @@ class ToolCallRecord {
         if (durationMs != null) 'durationMs': durationMs,
         if (targetPersonaId != null) 'targetPersonaId': targetPersonaId,
         if (targetAvatarSeed != null) 'targetAvatarSeed': targetAvatarSeed,
+        if (diffPath != null) 'diffPath': diffPath,
+        if (diffOldText != null) 'diffOldText': diffOldText,
+        if (diffNewText != null) 'diffNewText': diffNewText,
+        if (permissionOptions != null && permissionOptions!.isNotEmpty)
+          'permissionOptions': permissionOptions,
       };
 
   String encode() => jsonEncode(toJson());
@@ -126,6 +155,7 @@ class ToolCallRecord {
         orElse: () => ToolCallStatus.success,
       );
       final rawArgs = map['arguments'];
+      final rawPermOpts = map['permissionOptions'];
       return ToolCallRecord(
         id: id,
         toolName: toolName,
@@ -142,6 +172,15 @@ class ToolCallRecord {
         durationMs: (map['durationMs'] as num?)?.toInt(),
         targetPersonaId: map['targetPersonaId'] as String?,
         targetAvatarSeed: map['targetAvatarSeed'] as String?,
+        diffPath: map['diffPath'] as String?,
+        diffOldText: map['diffOldText'] as String?,
+        diffNewText: map['diffNewText'] as String?,
+        permissionOptions: rawPermOpts is List
+            ? [
+                for (final item in rawPermOpts)
+                  if (item is Map) Map<String, dynamic>.from(item),
+              ]
+            : null,
       );
     } catch (_) {
       return null;

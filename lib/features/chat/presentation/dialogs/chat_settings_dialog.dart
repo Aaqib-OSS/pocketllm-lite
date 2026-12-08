@@ -195,24 +195,45 @@ class _ChatSettingsDialogState extends ConsumerState<ChatSettingsDialog> {
                       ),
                     ],
                     const SizedBox(height: 20),
-                    PocketPrecisionBarSlider(
-                      label: 'Temperature',
-                      value: _temp,
-                      min: 0.0,
-                      max: 2.0,
-                      step: 0.1,
-                      decimals: 1,
-                      onChanged: (val) => setState(() => _temp = val),
-                    ),
-                    const SizedBox(height: 16),
-                    PocketPrecisionBarSlider(
-                      label: 'Top P',
-                      value: _topP,
-                      min: 0.0,
-                      max: 1.0,
-                      step: 0.05,
-                      decimals: 2,
-                      onChanged: (val) => setState(() => _topP = val),
+                    Builder(
+                      builder: (context) {
+                        final selectedModel = ref.watch(
+                          chatProvider.select((s) => s.selectedModel),
+                        );
+                        final isChatGptPlan =
+                            selectedModel.startsWith('chatgpt_plan::');
+                        if (isChatGptPlan) {
+                          return const PocketEditorialCallout(
+                            title: 'Using ChatGPT plan',
+                            message:
+                                'Temperature, Top P, and max tokens are managed by your ChatGPT plan and hidden here.',
+                          );
+                        }
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PocketPrecisionBarSlider(
+                              label: 'Temperature',
+                              value: _temp,
+                              min: 0.0,
+                              max: 2.0,
+                              step: 0.1,
+                              decimals: 1,
+                              onChanged: (val) => setState(() => _temp = val),
+                            ),
+                            const SizedBox(height: 16),
+                            PocketPrecisionBarSlider(
+                              label: 'Top P',
+                              value: _topP,
+                              min: 0.0,
+                              max: 1.0,
+                              step: 0.05,
+                              decimals: 2,
+                              onChanged: (val) => setState(() => _topP = val),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 18),
                     Divider(height: 1, color: tokens.hairline),

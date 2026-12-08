@@ -716,4 +716,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get skillInstructions => '技能说明';
+
+  @override
+  String get cloudAgentEngineTitle => '编程引擎';
+
+  @override
+  String get cloudAgentLeavesPhone => '数据会离开本机';
+
+  @override
+  String get cloudAgentLocalTitle => '本地（端侧）';
+
+  @override
+  String get cloudAgentBridgeUpdateTitle => '将桥接更新至 v1.1.0+';
+
+  @override
+  String get cloudAgentEgressFilterTitle => '尽力而为的出站过滤';
+
+  @override
+  String get cloudAgentConsentConfirm => '我已了解';
+
+  @override
+  String get cloudAgentKeepLocal => '仅保留本地';
+
+  @override
+  String get chatGptContinueButton => '使用 ChatGPT 继续';
+
+  @override
+  String get chatGptUsingPlanBadge => '正在使用 ChatGPT 套餐';
+
+  @override
+  String get chatGptManageUsage => '管理用量';
+
+  @override
+  String get chatGptSignOut => '退出登录';
 }

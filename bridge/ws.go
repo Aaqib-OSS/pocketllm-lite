@@ -142,8 +142,8 @@ func (c *WSConn) ReadMessage() (byte, []byte, error) {
 			length = binary.BigEndian.Uint64(ext[:])
 		}
 
-		// Protect memory against oversized frames (2 MiB cap).
-		if length > 2*1024*1024 {
+		// Protect memory against oversized frames (16 MiB cap for large diffs/images).
+		if length > 16*1024*1024 {
 			return 0, nil, errors.New("websocket frame too large")
 		}
 

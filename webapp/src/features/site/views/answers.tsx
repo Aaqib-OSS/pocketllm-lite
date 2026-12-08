@@ -706,9 +706,24 @@ export function SecurityPage() {
                 Install an offline voice if that matters to you.
               </li>
               <li>
-                A remote provider you configure receives whatever the request
-                needs, which can include prompts, history, attachments and
-                embedding text.
+                A remote provider you configure — or an opt-in cloud coding
+                agent CLI (Antigravity, pi, Codex, Claude Agent) or Sign in with
+                ChatGPT — receives whatever the request needs, which can include
+                prompts, workspace files, diffs, history, attachments, and
+                embedding text. Turning Strict Offline on blocks starting cloud
+                agents or ChatGPT sign-in and immediately stops running cloud
+                agent sessions.
+              </li>
+              <li>
+                In Code Mode, Plan mode hardening, hard-blocked credential
+                folders (<code>~/.codex</code>, <code>~/.claude</code>,{' '}
+                <code>~/.gemini</code>, <code>~/.pi</code>, <code>~/.ssh</code>,{' '}
+                <code>~/.config/blorple-bridge</code>), pi&apos;s SHA-256
+                verified permission gate extension, and the optional
+                HTTP/HTTPS proxy egress filter are safety gates —{' '}
+                <strong>not</strong> an OS sandbox. Cloud CLIs still run under
+                your Termux or Android Linux Terminal user, and direct sockets
+                or vendor server telemetry are outside Blorple&apos;s control.
               </li>
             </ul>
 

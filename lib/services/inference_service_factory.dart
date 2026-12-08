@@ -1,3 +1,5 @@
+import 'chatgpt_auth_service.dart';
+import 'chatgpt_responses_inference_service.dart';
 import 'error_log_service.dart';
 import 'inference_service.dart';
 import 'llama_cpp_inference_service.dart';
@@ -12,16 +14,19 @@ class InferenceServiceFactory {
   final OllamaService ollamaService;
   final ErrorLogService errorLogService;
   final RemoteProviderRegistry remoteProviderRegistry;
+  final ChatGptAuthService? chatGptAuthService;
   LocalInferenceService? _localService;
   LlamaCppInferenceService? _llamaService;
   LocalRuntimeRouter? _localRouter;
   OllamaInferenceService? _ollamaInferenceService;
+  ChatGptResponsesInferenceService? _chatGptService;
   final Map<String, OpenAiCompatibleInferenceService> _remoteServices = {};
 
   InferenceServiceFactory({
     required this.ollamaService,
     required this.errorLogService,
     RemoteProviderRegistry? remoteProviderRegistry,
+    this.chatGptAuthService,
   }) : remoteProviderRegistry =
             remoteProviderRegistry ?? const RemoteProviderRegistry();
 
@@ -51,7 +56,23 @@ class InferenceServiceFactory {
     return _ollamaInferenceService ??= OllamaInferenceService(ollamaService);
   }
 
+  ChatGptResponsesInferenceService? chatGptPlan() {
+    final auth = chatGptAuthService;
+    if (auth == null) return null;
+    return _chatGptService ??=
+        ChatGptResponsesInferenceService(authService: auth);
+  }
+
   Future<InferenceService> chooseForModel(String modelId) async {
+    if (ChatGptResponsesInferenceService.isChatGptPlanModel(modelId)) {
+      final svc = chatGptPlan();
+      if (svc == null) {
+        throw const InferenceError(
+          'Sign in with ChatGPT is not available in this session.',
+        );
+      }
+      return svc;
+    }
     final remote = RemoteProviderConfig.decodeSelection(modelId);
     if (remote != null) {
       final config = await remoteProviderRegistry.find(remote.providerId);

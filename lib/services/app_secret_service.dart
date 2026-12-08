@@ -7,6 +7,7 @@ class AppSecretService {
   static const String _tavilyKey = 'tavily_api_key_v1';
   static const String _searchPrefix = 'search_secret_v1_';
   static const String _bridgeTokenPrefix = 'bridge_token_v1_';
+  static const String _chatGptTokensKey = 'chatgpt_siwc_tokens_v1';
   final FlutterSecureStorage _storage;
 
   const AppSecretService({FlutterSecureStorage? storage})
@@ -27,6 +28,23 @@ class AppSecretService {
 
   Future<void> deleteBridgeToken(String deviceId) =>
       _storage.delete(key: '$_bridgeTokenPrefix$deviceId');
+
+  /// Encrypted slot for Sign in with ChatGPT OAuth tokens.
+  /// Stored exclusively in platform secure storage and never included in
+  /// Hive settings or encrypted backup exports.
+  Future<String?> readChatGptTokensJson() =>
+      _storage.read(key: _chatGptTokensKey);
+
+  Future<void> writeChatGptTokensJson(String json) async {
+    final normalized = json.trim();
+    if (normalized.isEmpty) {
+      await _storage.delete(key: _chatGptTokensKey);
+    } else {
+      await _storage.write(key: _chatGptTokensKey, value: normalized);
+    }
+  }
+
+  Future<void> deleteChatGptTokens() => _storage.delete(key: _chatGptTokensKey);
 
   Future<String?> getTavilyApiKey() => _storage.read(key: _tavilyKey);
 

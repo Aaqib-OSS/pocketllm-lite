@@ -9,23 +9,26 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
 
-const bridgeVersion = "1.0.0"
+const bridgeVersion = "1.1.0"
 
 type BridgeServer struct {
-	token           string
-	workspaceRoot   string
-	backend         string
-	hostname        string
-	wakeLockActive  bool
-	allowBroad      bool
-	startedAt       time.Time
-	sessions        *SessionManager
-	jobs            *JobManager
-	mux             *http.ServeMux
+	token          string
+	workspaceRoot  string
+	configDir      string
+	backend        string
+	hostname       string
+	wakeLockActive bool
+	allowBroad     bool
+	startedAt      time.Time
+	sessions       *SessionManager
+	jobs           *JobManager
+	agents         *AgentManager
+	mux            *http.ServeMux
 }
 
 func NewBridgeServer(
@@ -37,9 +40,15 @@ func NewBridgeServer(
 	if host == "" {
 		host = "local-device"
 	}
+	homeDir, _ := os.UserHomeDir()
+	configDir := filepath.Join(workspaceRoot, ".blorple-bridge-runtime")
+	if homeDir != "" {
+		configDir = filepath.Join(homeDir, ".config", "blorple-bridge")
+	}
 	s := &BridgeServer{
 		token:          token,
 		workspaceRoot:  workspaceRoot,
+		configDir:      configDir,
 		backend:        backend,
 		hostname:       host,
 		wakeLockActive: wakeLockActive,
@@ -47,6 +56,7 @@ func NewBridgeServer(
 		startedAt:      time.Now().UTC(),
 		sessions:       NewSessionManager(workspaceRoot, maxSessions, allowBroad),
 		jobs:           NewJobManager(maxJobs),
+		agents:         NewAgentManager(workspaceRoot, configDir, backend, allowBroad, 6),
 		mux:            http.NewServeMux(),
 	}
 	s.registerRoutes()
@@ -58,6 +68,7 @@ func (s *BridgeServer) Handler() http.Handler {
 }
 
 func (s *BridgeServer) Close() {
+	s.agents.CloseAll()
 	s.jobs.StopAll()
 	s.sessions.CloseAll()
 }
@@ -66,6 +77,8 @@ func (s *BridgeServer) registerRoutes() {
 	s.mux.HandleFunc("/v1/health", s.handleHealth)
 	s.mux.HandleFunc("/v1/sessions", s.handleSessions)
 	s.mux.HandleFunc("/v1/sessions/", s.handleSessionByID)
+	s.mux.HandleFunc("/v1/agents", s.handleAgents)
+	s.mux.HandleFunc("/v1/agents/", s.handleAgentRoutes)
 	s.mux.HandleFunc("/v1/exec", s.handleExec)
 	s.mux.HandleFunc("/v1/jobs", s.handleJobs)
 	s.mux.HandleFunc("/v1/jobs/", s.handleJobByID)
@@ -100,8 +113,11 @@ func (s *BridgeServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"workspaceRoot":  s.workspaceRoot,
 		"wakeLockActive": s.wakeLockActive,
 		"allowBroad":     s.allowBroad,
+		"agentRelay":     true,
+		"capabilities":   []string{"pty", "jobs", "files", "agents", "egress_filter"},
 		"activeSessions": s.sessions.ActiveCount(),
 		"activeJobs":     s.jobs.ActiveCount(),
+		"activeAgents":   s.agents.ActiveCount(),
 		"uptimeSeconds":  int64(time.Since(s.startedAt).Seconds()),
 	})
 }
@@ -536,4 +552,130 @@ func (s *BridgeServer) handleArtifact(w http.ResponseWriter, r *http.Request) {
 		"size":     len(data),
 		"base64":   base64.StdEncoding.EncodeToString(data),
 	})
+}
+
+func (s *BridgeServer) handleAgents(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"bridgeVersion": bridgeVersion,
+		"arch":          runtime.GOARCH,
+		"backend":       s.backend,
+		"agents":        s.agents.ListAgents(),
+	})
+}
+
+func (s *BridgeServer) handleAgentRoutes(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/v1/agents/")
+	parts := strings.Split(strings.Trim(rest, "/"), "/")
+	if len(parts) == 0 || parts[0] == "" {
+		writeError(w, http.StatusNotFound, "agent route required")
+		return
+	}
+
+	// Routes under /v1/agents/sessions/...
+	if parts[0] == "sessions" {
+		if len(parts) == 1 {
+			if r.Method != http.MethodGet {
+				writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"sessions": s.agents.ListSessions(),
+			})
+			return
+		}
+		sid := parts[1]
+		if len(parts) == 2 {
+			switch r.Method {
+			case http.MethodGet:
+				sess, ok := s.agents.Get(sid)
+				if !ok {
+					writeError(w, http.StatusNotFound, "agent session not found")
+					return
+				}
+				writeJSON(w, http.StatusOK, sess.Snapshot())
+			case http.MethodDelete:
+				if err := s.agents.Delete(sid); err != nil {
+					writeError(w, http.StatusNotFound, err.Error())
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": sid})
+			default:
+				writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			}
+			return
+		}
+
+		sess, ok := s.agents.Get(sid)
+		if !ok {
+			writeError(w, http.StatusNotFound, "agent session not found")
+			return
+		}
+		switch parts[2] {
+		case "ws":
+			var after uint64
+			if rawAfter := strings.TrimSpace(r.URL.Query().Get("after")); rawAfter != "" {
+				if parsed, err := strconv.ParseUint(rawAfter, 10, 64); err == nil {
+					after = parsed
+				}
+			}
+			ws, err := UpgradeWebSocket(w, r)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			serveAgentSessionWS(ws, sess, after)
+		case "mode":
+			if r.Method != http.MethodPost {
+				writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			var body struct {
+				PermissionMode string `json:"permissionMode"`
+			}
+			if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid json")
+				return
+			}
+			if err := sess.SetPermissionMode(body.PermissionMode); err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, sess.Snapshot())
+		default:
+			writeError(w, http.StatusNotFound, "unknown agent session action")
+		}
+		return
+	}
+
+	// Route: POST /v1/agents/{id}/sessions
+	agentID := parts[0]
+	if len(parts) == 2 && parts[1] == "sessions" {
+		if r.Method != http.MethodPost {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		var req StartAgentSessionRequest
+		if r.Body != nil {
+			_ = json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req)
+		}
+		sess, err := s.agents.StartSession(agentID, req)
+		if err != nil {
+			status := http.StatusBadRequest
+			if err == ErrPathEscape || err == ErrSensitiveCredentialPath {
+				status = http.StatusForbidden
+			} else if strings.Contains(err.Error(), "not in the bridge allow-list") {
+				status = http.StatusForbidden
+			}
+			writeError(w, status, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, sess.Snapshot())
+		return
+	}
+
+	writeError(w, http.StatusNotFound, "unknown agent route")
 }

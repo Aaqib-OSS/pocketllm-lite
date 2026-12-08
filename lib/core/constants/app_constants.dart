@@ -105,6 +105,15 @@ class AppConstants {
   static const String activeCodeDeviceIdKey = 'code_active_device_id_v1';
   static const String defaultCodePermissionModeKey =
       'code_default_permission_mode_v1';
+  static const String cloudAgentConsentsKey = 'cloud_agent_consents_v1';
+  static const String cloudAgentCatalogCacheKey =
+      'cloud_agent_catalog_cache_v1';
+  static const String selectedReasoningLevelKey = 'selected_reasoning_level_v1';
+
+  // Sign in with ChatGPT (open-source local apps)
+  static const String chatGptHostIdKey = 'chatgpt_siwc_host_id_v1';
+  static const String chatGptEnabledKey = 'chatgpt_siwc_enabled_v1';
+  static const String chatGptAccountMetaKey = 'chatgpt_siwc_account_meta_v1';
 
   // Fixed System Prompt for Enhancer
   static const String promptEnhancerSystemPrompt =

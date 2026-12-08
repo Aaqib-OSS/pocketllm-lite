@@ -213,5 +213,16 @@
   "skillSource": "ソース",
   "skillActive": "有効・実行中",
   "skillDisabled": "無効／一時停止",
-  "skillInstructions": "スキルの手順"
+  "skillInstructions": "スキルの手順",
+  "cloudAgentEngineTitle": "コーディングエンジン",
+  "cloudAgentLeavesPhone": "端末外へ送信",
+  "cloudAgentLocalTitle": "ローカル（オンデバイス）",
+  "cloudAgentBridgeUpdateTitle": "ブリッジを v1.1.0+ に更新",
+  "cloudAgentEgressFilterTitle": "ベストエフォート送信フィルター",
+  "cloudAgentConsentConfirm": "同意して続行",
+  "cloudAgentKeepLocal": "ローカルのみ",
+  "chatGptContinueButton": "ChatGPT で続行",
+  "chatGptUsingPlanBadge": "ChatGPT プランを使用中",
+  "chatGptManageUsage": "利用状況を管理",
+  "chatGptSignOut": "サインアウト"
 }

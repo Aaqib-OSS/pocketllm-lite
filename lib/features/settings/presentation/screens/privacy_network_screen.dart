@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
 import '../../../../models/network_audit_log.dart';
@@ -14,6 +15,7 @@ import '../../../../services/openai_compatible_inference_service.dart';
 import '../../../../services/openai_server_service.dart';
 import '../../../../services/remote_provider_registry.dart';
 import '../../../chat/presentation/providers/models_provider.dart';
+import '../../../code/providers/code_providers.dart';
 
 class PrivacyNetworkScreen extends ConsumerStatefulWidget {
   const PrivacyNetworkScreen({super.key});
@@ -510,14 +512,28 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
               ),
               title: const Text('Strict Offline Mode',
                   style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text('Blocks all external network requests.'),
+              subtitle: const Text(
+                'Blocks all external network requests, cloud coding agents, and ChatGPT plan calls.',
+              ),
               value: strictOffline,
               onChanged: (val) async {
                 await storage.saveSetting(
                     AppConstants.strictOfflineModeKey, val);
-                setState(() {});
+                if (val) {
+                  await ref
+                      .read(codeSessionsProvider.notifier)
+                      .stopAllCloudAgents();
+                }
+                ref.invalidate(unifiedModelsProvider);
+                if (mounted) setState(() {});
               },
             ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Sign in with ChatGPT (ChatGPT Plan in Chat) ──
+          _ChatGptSignInCard(
+            strictOffline: strictOffline,
           ),
           const SizedBox(height: 16),
 
@@ -976,6 +992,199 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ChatGptSignInCard extends ConsumerStatefulWidget {
+  const _ChatGptSignInCard({required this.strictOffline});
+
+  final bool strictOffline;
+
+  @override
+  ConsumerState<_ChatGptSignInCard> createState() => _ChatGptSignInCardState();
+}
+
+class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard> {
+  bool _busy = false;
+  Future<void> Function()? _cancelPending;
+
+  @override
+  void dispose() {
+    final cancel = _cancelPending;
+    if (cancel != null) {
+      cancel();
+    }
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_busy || widget.strictOffline) return;
+    setState(() => _busy = true);
+    try {
+      final auth = ref.read(chatGptAuthServiceProvider);
+      final flow = await auth.beginLoopbackSignIn();
+      _cancelPending = flow.cancel;
+      try {
+        await ref.read(externalNavigationServiceProvider).openHttpUrl(
+              flow.authorizeUri,
+              trigger: 'chatgpt_oauth_sign_in',
+            );
+      } catch (e) {
+        await flow.cancel();
+        rethrow;
+      }
+      await flow.completion;
+      _cancelPending = null;
+      ref.invalidate(chatGptAccountProvider);
+      ref.invalidate(unifiedModelsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Signed in — Using ChatGPT plan'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (err) {
+      _cancelPending = null;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('ChatGPT sign-in failed: $err'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(chatGptAuthServiceProvider).signOut();
+      ref.invalidate(chatGptAccountProvider);
+      ref.invalidate(unifiedModelsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Signed out of ChatGPT'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accountAsync = ref.watch(chatGptAccountProvider);
+    final account = accountAsync.value;
+    final signedIn = account?.signedIn == true;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(LucideIcons.cloud, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Sign in with ChatGPT',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (signedIn)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      'Using ChatGPT plan',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              signedIn
+                  ? 'Connected${account?.accountLabel != null ? ' as ${account!.accountLabel}' : ''}. '
+                      'Chat prompts sent to ChatGPT plan models leave this phone '
+                      'to api.openai.com (store: false). Tokens stay in platform '
+                      'secure storage and are excluded from backups.'
+                  : 'Optional: use your ChatGPT subscription directly in Blorple '
+                      'Chat via OpenAI OAuth 2.0 PKCE. Prompts leave this phone '
+                      'when a ChatGPT plan model is selected.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!signedIn)
+                  FilledButton.icon(
+                    onPressed: (widget.strictOffline || _busy) ? null : _signIn,
+                    icon: _busy
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.logIn, size: 16),
+                    label: Text(
+                      widget.strictOffline
+                          ? 'Blocked (Strict Offline)'
+                          : 'Continue with ChatGPT',
+                    ),
+                  )
+                else ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      ref.read(externalNavigationServiceProvider).openHttpUrl(
+                            Uri.parse('https://chatgpt.com/#settings'),
+                            trigger: 'chatgpt_manage_usage',
+                          );
+                    },
+                    icon: const Icon(LucideIcons.externalLink, size: 15),
+                    label: const Text('Manage usage'),
+                  ),
+                  TextButton.icon(
+                    onPressed: _busy ? null : _signOut,
+                    icon: Icon(
+                      LucideIcons.logOut,
+                      size: 15,
+                      color: colors.error,
+                    ),
+                    label: Text(
+                      'Sign out',
+                      style: TextStyle(color: colors.error),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

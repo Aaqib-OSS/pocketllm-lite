@@ -1,0 +1,171 @@
+{
+  "description": "Redacted ACP v1 JSON-RPC 2.0 transcript fixture for Antigravity / standard ACP agents",
+  "initializeResult": {
+    "protocolVersion": 1,
+    "agentInfo": { "name": "agy", "version": "1.5.8" },
+    "agentCapabilities": { "loadSession": true }
+  },
+  "sessionNewResult": {
+    "sessionId": "acp_sess_demo_01",
+    "configOptions": [
+      {
+        "id": "model",
+        "name": "Model",
+        "category": "model",
+        "type": "select",
+        "currentValue": "gemini-3-pro",
+        "options": [
+          {
+            "group": "google",
+            "name": "Google",
+            "options": [
+              { "value": "gemini-3-pro", "name": "Gemini 3 Pro", "description": "Default reasoning model" },
+              { "value": "gemini-3-flash", "name": "Gemini 3 Flash", "description": "Fast coding model" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "thought_level",
+        "name": "Thinking",
+        "category": "thought_level",
+        "type": "select",
+        "currentValue": "medium",
+        "options": [
+          { "value": "off", "name": "Off" },
+          { "value": "low", "name": "Low" },
+          { "value": "medium", "name": "Medium" },
+          { "value": "high", "name": "High" }
+        ]
+      }
+    ]
+  },
+  "turnFrames": [
+    "non-json banner line from CLI startup should be ignored safely",
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "available_commands_update",
+          "availableCommands": [
+            { "name": "fix", "description": "Fix failing tests" }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            { "content": "Inspect pubspec.yaml", "priority": "high", "status": "completed" },
+            { "content": "Patch widget test", "priority": "medium", "status": "in_progress" }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "agent_thought_chunk",
+          "content": { "type": "text", "text": "Checking diff target..." }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "tc_1",
+          "title": "Edit lib/main.dart",
+          "kind": "edit",
+          "status": "in_progress",
+          "rawInput": { "path": "lib/main.dart" }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 99,
+      "method": "session/request_permission",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "toolCall": {
+          "toolCallId": "tc_1",
+          "title": "Apply edit to lib/main.dart",
+          "kind": "edit"
+        },
+        "options": [
+          { "optionId": "allow-once", "name": "Allow once", "kind": "allow_once" },
+          { "optionId": "reject-once", "name": "Deny", "kind": "reject_once" }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "tc_1",
+          "status": "completed",
+          "content": [
+            {
+              "type": "diff",
+              "path": "lib/main.dart",
+              "oldText": "final a = 1;",
+              "newText": "final a = 2;"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "future_unknown_update_type",
+          "foo": "bar"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "content": { "type": "text", "text": "Updated line\u2028safely." }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "acp_sess_demo_01",
+        "update": {
+          "sessionUpdate": "usage_update",
+          "used": 12400,
+          "size": 128000,
+          "cost": { "amount": 0.012, "currency": "USD" }
+        }
+      }
+    }
+  ]
+}

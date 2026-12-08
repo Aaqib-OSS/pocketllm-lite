@@ -25,6 +25,15 @@ class ModelPickerChip extends StatelessWidget {
   /// smaller line beneath it, on no background, instead of a filled chip.
   final String? title;
 
+  /// Optional active reasoning level for models that advertise reasoning levels.
+  final String? selectedReasoningLevel;
+
+  /// Called when the user selects a reasoning level directly inside the model sheet.
+  final ValueChanged<String>? onReasoningLevelSelected;
+
+  /// Called when the user taps "Manage usage" for a ChatGPT plan model.
+  final VoidCallback? onManageChatGptUsage;
+
   const ModelPickerChip({
     super.key,
     required this.models,
@@ -33,6 +42,9 @@ class ModelPickerChip extends StatelessWidget {
     required this.onSelected,
     required this.onGetModels,
     this.title,
+    this.selectedReasoningLevel,
+    this.onReasoningLevelSelected,
+    this.onManageChatGptUsage,
   });
 
   UnifiedModel? get _selected {
@@ -179,9 +191,12 @@ class ModelPickerChip extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final subLine = selected.isChatGptPlan
+        ? '${selected.name} · Using ChatGPT plan'
+        : selected.name;
     return Semantics(
       button: true,
-      label: '$chatTitle. Model: ${selected.name}. Double tap to change model.',
+      label: '$chatTitle. Model: $subLine. Double tap to change model.',
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -213,7 +228,7 @@ class ModelPickerChip extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        selected.name,
+                        subLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
@@ -252,10 +267,20 @@ class ModelPickerChip extends StatelessWidget {
         models: models,
         selectedId: _selected?.id,
         activeLoadedId: activeLoadedId,
+        selectedReasoningLevel: selectedReasoningLevel,
         onSelected: (id) {
           Navigator.pop(sheetContext);
           onSelected(id);
         },
+        onReasoningLevelSelected: (level) {
+          onReasoningLevelSelected?.call(level);
+        },
+        onManageChatGptUsage: onManageChatGptUsage == null
+            ? null
+            : () {
+                Navigator.pop(sheetContext);
+                onManageChatGptUsage?.call();
+              },
         onGetModels: () {
           Navigator.pop(sheetContext);
           onGetModels();
@@ -265,21 +290,27 @@ class ModelPickerChip extends StatelessWidget {
   }
 }
 
-/// Model list inside the shared glass sheet. Neutral by design: the selected
-/// row is a brighter frosted pane with an ink check, so the sheet reads as one
-/// calm material rather than a purple form.
+/// Model list inside the shared glass sheet. Grouped dynamically by provider,
+/// marking cloud sections clearly as "Leaves this phone" and showing an inline
+/// reasoning-level control beneath the selected model when supported.
 class _ModelSheet extends StatefulWidget {
   final List<UnifiedModel> models;
   final String? selectedId;
   final String? activeLoadedId;
+  final String? selectedReasoningLevel;
   final ValueChanged<String> onSelected;
+  final ValueChanged<String>? onReasoningLevelSelected;
+  final VoidCallback? onManageChatGptUsage;
   final VoidCallback onGetModels;
 
   const _ModelSheet({
     required this.models,
     required this.selectedId,
     required this.activeLoadedId,
+    this.selectedReasoningLevel,
     required this.onSelected,
+    this.onReasoningLevelSelected,
+    this.onManageChatGptUsage,
     required this.onGetModels,
   });
 
@@ -293,6 +324,7 @@ class _ModelSheetState extends State<_ModelSheet>
     vsync: this,
     duration: const Duration(milliseconds: 620),
   );
+  late String? _activeReasoning = widget.selectedReasoningLevel;
 
   @override
   void didChangeDependencies() {
@@ -312,7 +344,7 @@ class _ModelSheetState extends State<_ModelSheet>
   }
 
   Widget _staggered(int index, Widget child) {
-    final start = (0.08 + index * 0.07).clamp(0.0, 0.55);
+    final start = (0.08 + index * 0.05).clamp(0.0, 0.55);
     final animation = CurvedAnimation(
       parent: _intro,
       curve: Interval(start, start + 0.45, curve: Curves.easeOutCubic),
@@ -321,7 +353,7 @@ class _ModelSheetState extends State<_ModelSheet>
       opacity: animation,
       child: SlideTransition(
         position: Tween<Offset>(
-          begin: const Offset(0, 0.18),
+          begin: const Offset(0, 0.14),
           end: Offset.zero,
         ).animate(animation),
         child: child,
@@ -333,24 +365,52 @@ class _ModelSheetState extends State<_ModelSheet>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final local = widget.models.where((m) => m.isLocal).toList();
-    final remote = widget.models.where((m) => !m.isLocal).toList();
+
+    // Group dynamically by providerId while keeping On-device models first.
+    final grouped = <String, List<UnifiedModel>>{};
+    for (final m in widget.models) {
+      grouped.putIfAbsent(m.providerId, () => <UnifiedModel>[]).add(m);
+    }
+    final orderedKeys = grouped.keys.toList()
+      ..sort((a, b) {
+        if (a == 'local') return -1;
+        if (b == 'local') return 1;
+        final aLeaves = grouped[a]!.first.leavesDevice;
+        final bLeaves = grouped[b]!.first.leavesDevice;
+        if (aLeaves != bLeaves) return aLeaves ? 1 : -1;
+        return grouped[a]!
+            .first
+            .providerLabel
+            .compareTo(grouped[b]!.first.providerLabel);
+      });
+
+    final hasCloud = widget.models.any((m) => m.leavesDevice);
+    final subtitle = hasCloud
+        ? 'On-device models stay private. Cloud sections leave this phone.'
+        : 'Local models never leave this phone.';
 
     var row = 0;
     final children = <Widget>[
-      if (local.isNotEmpty) ...[
-        _staggered(row++, const _SectionLabel('On this device')),
-        for (final model in local) _staggered(row++, _tile(context, model)),
-      ],
-      if (remote.isNotEmpty) ...[
-        _staggered(row++, const _SectionLabel('Connected server')),
-        for (final model in remote) _staggered(row++, _tile(context, model)),
+      for (final key in orderedKeys) ...[
+        _staggered(
+          row++,
+          _SectionLabel(
+            grouped[key]!.first.providerLabel,
+            leavesDevice: grouped[key]!.first.leavesDevice,
+            isChatGptPlan: grouped[key]!.first.isChatGptPlan,
+            onManageUsage: grouped[key]!.first.isChatGptPlan
+                ? widget.onManageChatGptUsage
+                : null,
+          ),
+        ),
+        for (final model in grouped[key]!)
+          _staggered(row++, _tile(context, model)),
       ],
     ];
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.74,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -375,7 +435,7 @@ class _ModelSheetState extends State<_ModelSheet>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Local models never leave this phone.',
+                        subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -432,21 +492,36 @@ class _ModelSheetState extends State<_ModelSheet>
     final isDark = theme.brightness == Brightness.dark;
     final isSelected = model.id == widget.selectedId;
     final loaded = model.id == widget.activeLoadedId;
+    final statusBadge = switch (model.availabilityState) {
+      'sign_in' => 'Sign in',
+      'not_installed' => 'Not installed',
+      'bridge_offline' => 'Open Termux',
+      _ => null,
+    };
     final details = <String>[
       if (model.size > 0) _formatSize(model.size),
-      model.backend,
+      if (model.isChatGptPlan) 'Using ChatGPT plan' else model.backend,
       if (model.supportsVision) 'Vision',
+      if (statusBadge != null) statusBadge,
     ].join(' · ');
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
+
+    final showReasoning = isSelected &&
+        model.reasoningLevels.isNotEmpty &&
+        widget.onReasoningLevelSelected != null;
+    final currentLevel = _activeReasoning ??
+        model.defaultReasoning ??
+        (model.reasoningLevels.isNotEmpty ? model.reasoningLevels.first : null);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Semantics(
         selected: isSelected,
         button: true,
-        label: '${model.name}${loaded ? ', loaded' : ''}',
+        label:
+            '${model.name}${loaded ? ', loaded' : ''}${model.leavesDevice ? ', leaves this phone' : ''}',
         excludeSemantics: true,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -473,81 +548,141 @@ class _ModelSheetState extends State<_ModelSheet>
                   ]
                 : null,
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: BorderRadius.circular(24),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                widget.onSelected(model.id);
-              },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-                child: Row(
-                  children: [
-                    CompanyLogoBadge(
-                      modelName: model.name,
-                      modelId: model.id,
-                      source: model.backend,
-                      size: 44,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            model.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(24),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    widget.onSelected(model.id);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+                    child: Row(
+                      children: [
+                        CompanyLogoBadge(
+                          modelName: model.name,
+                          modelId: model.id,
+                          source: model.backend,
+                          size: 44,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (loaded) ...[
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: colors.tertiary,
-                                    shape: BoxShape.circle,
+                              Text(
+                                model.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  if (loaded) ...[
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: colors.tertiary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Loaded',
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: colors.onSurface,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    if (details.isNotEmpty)
+                                      Text('  ·  ', style: muted),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      details,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: muted,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'Loaded',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: colors.onSurface,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                if (details.isNotEmpty)
-                                  Text('  ·  ', style: muted),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  details,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: muted,
-                                ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 10),
+                        _SelectionDot(selected: isSelected),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    _SelectionDot(selected: isSelected),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              if (showReasoning)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Reasoning level',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final level in model.reasoningLevels)
+                            ChoiceChip(
+                              label: Text(level),
+                              selected: level == currentLevel,
+                              showCheckmark: false,
+                              labelStyle: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: level == currentLevel
+                                    ? colors.surface
+                                    : colors.onSurface,
+                              ),
+                              selectedColor: colors.onSurface,
+                              backgroundColor: colors.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                              side: BorderSide(
+                                color: level == currentLevel
+                                    ? colors.onSurface
+                                    : colors.outlineVariant
+                                        .withValues(alpha: 0.35),
+                              ),
+                              shape: const StadiumBorder(),
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) {
+                                HapticFeedback.selectionClick();
+                                setState(() => _activeReasoning = level);
+                                widget.onReasoningLevelSelected?.call(level);
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -599,20 +734,79 @@ class _SelectionDot extends StatelessWidget {
 
 class _SectionLabel extends StatelessWidget {
   final String text;
-  const _SectionLabel(this.text);
+  final bool leavesDevice;
+  final bool isChatGptPlan;
+  final VoidCallback? onManageUsage;
+
+  const _SectionLabel(
+    this.text, {
+    this.leavesDevice = false,
+    this.isChatGptPlan = false,
+    this.onManageUsage,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-        ),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+          if (leavesDevice) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                'Leaves this phone',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+          if (isChatGptPlan && onManageUsage != null) ...[
+            const Spacer(),
+            TextButton(
+              onPressed: onManageUsage,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                'Manage usage',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../services/tool_calling_service.dart';
 import '../services/generation_pipeline.dart';
 import '../services/storage_rolling_summary_repository.dart';
 import '../services/remote_provider_registry.dart';
+import '../services/chatgpt_auth_service.dart';
 import '../services/openai_server_service.dart';
 import '../services/openai_compatible_inference_service.dart';
 import '../services/app_secret_service.dart';
@@ -141,6 +142,13 @@ final remoteProviderRegistryProvider = Provider<RemoteProviderRegistry>((ref) {
   return const RemoteProviderRegistry();
 });
 
+final chatGptAuthServiceProvider = Provider<ChatGptAuthService>((ref) {
+  return ChatGptAuthService(
+    secrets: ref.watch(appSecretServiceProvider),
+    storage: ref.watch(storageServiceProvider),
+  );
+});
+
 final inferenceServiceFactoryProvider = Provider<InferenceServiceFactory>((
   ref,
 ) {
@@ -148,6 +156,7 @@ final inferenceServiceFactoryProvider = Provider<InferenceServiceFactory>((
     ollamaService: ref.watch(ollamaServiceProvider),
     errorLogService: ref.watch(errorLogServiceProvider),
     remoteProviderRegistry: ref.watch(remoteProviderRegistryProvider),
+    chatGptAuthService: ref.watch(chatGptAuthServiceProvider),
   );
 });
 

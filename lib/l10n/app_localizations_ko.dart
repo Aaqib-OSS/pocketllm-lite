@@ -725,4 +725,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get skillInstructions => '스킬 지침';
+
+  @override
+  String get cloudAgentEngineTitle => '코딩 엔진';
+
+  @override
+  String get cloudAgentLeavesPhone => '기기 외부로 전송';
+
+  @override
+  String get cloudAgentLocalTitle => '로컬 (온디바이스)';
+
+  @override
+  String get cloudAgentBridgeUpdateTitle => '브릿지를 v1.1.0+로 업데이트';
+
+  @override
+  String get cloudAgentEgressFilterTitle => '최선형 이그레스 필터';
+
+  @override
+  String get cloudAgentConsentConfirm => '이해했습니다';
+
+  @override
+  String get cloudAgentKeepLocal => '로컬만 유지';
+
+  @override
+  String get chatGptContinueButton => 'ChatGPT로 계속하기';
+
+  @override
+  String get chatGptUsingPlanBadge => 'ChatGPT 플랜 사용 중';
+
+  @override
+  String get chatGptManageUsage => '사용량 관리';
+
+  @override
+  String get chatGptSignOut => '로그아웃';
 }

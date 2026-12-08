@@ -177,6 +177,63 @@ func TestSymlinkEscapeBlocked(t *testing.T) {
 	}
 }
 
+func TestCredentialPathsAndSymlinksBlocked(t *testing.T) {
+	home := t.TempDir()
+	workspace := t.TempDir()
+
+	credDirs := []string{
+		".codex",
+		".claude",
+		".gemini",
+		".pi",
+		".ssh",
+		filepath.Join(".config", "blorple-bridge"),
+	}
+	for _, rel := range credDirs {
+		dir := filepath.Join(home, rel)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		secretFile := filepath.Join(dir, "auth.json")
+		if err := os.WriteFile(secretFile, []byte(`{"token":"secret"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		// Direct absolute path blocked even with allowBroad=true
+		if _, err := ResolveSafePath(workspace, secretFile, true); err != ErrSensitiveCredentialPath {
+			t.Fatalf("expected ErrSensitiveCredentialPath for %s (allowBroad=true), got %v", secretFile, err)
+		}
+
+		// Symlink inside workspace pointing to credential file blocked in both modes
+		linkName := "link_" + strings.ReplaceAll(rel, string(filepath.Separator), "_")
+		linkPath := filepath.Join(workspace, linkName)
+		if err := os.Symlink(secretFile, linkPath); err != nil {
+			t.Skip("symlinks unavailable on this OS")
+		}
+		if _, err := ResolveSafePath(workspace, linkName, false); err != ErrSensitiveCredentialPath {
+			t.Fatalf("expected ErrSensitiveCredentialPath for symlink %s (strict), got %v", linkName, err)
+		}
+		if _, err := ResolveSafePath(workspace, linkName, true); err != ErrSensitiveCredentialPath {
+			t.Fatalf("expected ErrSensitiveCredentialPath for symlink %s (allowBroad), got %v", linkName, err)
+		}
+	}
+
+	// Verify HTTP file read returns 403 for symlink to credential file
+	token := "blrp_cred_test_token_0123456789abcdef0123456789abcdef"
+	bridge := NewBridgeServer(token, workspace, "termux", true, true, 8, 12)
+	ts := httptest.NewServer(bridge.Handler())
+	defer ts.Close()
+	defer bridge.Close()
+
+	resp := doAuthReq(t, http.MethodPost, ts.URL+"/v1/files/read", token, map[string]any{
+		"path": filepath.Join(home, ".codex", "auth.json"),
+	})
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 reading ~/.codex/auth.json, got %d", resp.StatusCode)
+	}
+	_ = resp.Body.Close()
+}
+
 func TestExecAndBackgroundJobLifecycle(t *testing.T) {
 	ts, _, token := newTestServer(t)
 

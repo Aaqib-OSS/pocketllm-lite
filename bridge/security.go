@@ -11,9 +11,33 @@ import (
 )
 
 var (
-	ErrPathEscape   = errors.New("path escapes workspace boundary")
-	ErrUnauthorized = errors.New("unauthorized")
+	ErrPathEscape              = errors.New("path escapes workspace boundary")
+	ErrSensitiveCredentialPath = errors.New("access to credential path is forbidden")
+	ErrUnauthorized            = errors.New("unauthorized")
 )
+
+// IsSensitiveCredentialPath reports whether path targets a protected CLI
+// credential directory (~/.codex, ~/.claude, ~/.gemini, ~/.pi, ~/.ssh, or
+// ~/.config/blorple-bridge) anywhere in its normalized segment list.
+func IsSensitiveCredentialPath(path string) bool {
+	if strings.TrimSpace(path) == "" {
+		return false
+	}
+	cleaned := filepath.ToSlash(filepath.Clean(path))
+	lower := strings.ToLower(cleaned)
+	segments := strings.Split(lower, "/")
+	for i, seg := range segments {
+		switch seg {
+		case ".codex", ".claude", ".gemini", ".pi", ".ssh":
+			return true
+		case ".config":
+			if i+1 < len(segments) && segments[i+1] == "blorple-bridge" {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // AuthMiddleware enforces Bearer authentication and strict loopback Host/Origin
 // checks to prevent DNS rebinding and cross-origin attacks.
@@ -100,6 +124,10 @@ func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, er
 		realRoot = absRoot
 	}
 
+	if IsSensitiveCredentialPath(relPath) {
+		return "", ErrSensitiveCredentialPath
+	}
+
 	var candidate string
 	if filepath.IsAbs(relPath) {
 		if !allowBroad {
@@ -110,7 +138,32 @@ func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, er
 		candidate = filepath.Clean(filepath.Join(realRoot, relPath))
 	}
 
+	if IsSensitiveCredentialPath(candidate) {
+		return "", ErrSensitiveCredentialPath
+	}
+
 	if allowBroad {
+		if resolved, err := filepath.EvalSymlinks(candidate); err == nil {
+			if IsSensitiveCredentialPath(resolved) {
+				return "", ErrSensitiveCredentialPath
+			}
+			return resolved, nil
+		}
+		// Target may not exist yet: check deepest existing ancestor symlink.
+		cur := filepath.Dir(candidate)
+		for {
+			if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+				if IsSensitiveCredentialPath(resolved) {
+					return "", ErrSensitiveCredentialPath
+				}
+				break
+			}
+			parent := filepath.Dir(cur)
+			if parent == cur {
+				break
+			}
+			cur = parent
+		}
 		return candidate, nil
 	}
 
@@ -121,6 +174,9 @@ func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, er
 
 	// Verify symlink containment on the deepest existing ancestor (and target if it exists).
 	if resolved, err := filepath.EvalSymlinks(candidate); err == nil {
+		if IsSensitiveCredentialPath(resolved) {
+			return "", ErrSensitiveCredentialPath
+		}
 		if !isWithinBase(realRoot, resolved) {
 			return "", ErrPathEscape
 		}
@@ -131,6 +187,9 @@ func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, er
 	cur := filepath.Dir(candidate)
 	for {
 		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			if IsSensitiveCredentialPath(resolved) {
+				return "", ErrSensitiveCredentialPath
+			}
 			if !isWithinBase(realRoot, resolved) {
 				return "", ErrPathEscape
 			}
@@ -139,6 +198,9 @@ func ResolveSafePath(workspaceRoot, relPath string, allowBroad bool) (string, er
 				return "", ErrPathEscape
 			}
 			finalPath := filepath.Clean(filepath.Join(resolved, relFromCur))
+			if IsSensitiveCredentialPath(finalPath) {
+				return "", ErrSensitiveCredentialPath
+			}
 			if !isWithinBase(realRoot, finalPath) {
 				return "", ErrPathEscape
 			}

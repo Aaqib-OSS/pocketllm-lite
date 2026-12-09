@@ -68,7 +68,7 @@ const fontVariables = [
   .map((font) => font.variable)
   .join(" ");
 
-const rawGaId = (process.env.NEXT_PUBLIC_GA_ID ?? "G-GNXL7J1SBN").trim();
+const rawGaId = (process.env.NEXT_PUBLIC_GA_ID ?? "G-ZPF8FCZX7D").trim();
 const GA_MEASUREMENT_ID =
   rawGaId && rawGaId.toLowerCase() !== "off" ? rawGaId : "";
 
@@ -183,7 +183,7 @@ export default function RootLayout({
         </ThemeProvider>
         <JsonLd data={siteGraph()} />
         {/* Google Analytics 4 (gtag.js) + Vercel Web Analytics + Speed Insights.
-            Allows GA4 measurement (G-GNXL7J1SBN) alongside first-party Vercel
+            Allows GA4 measurement (G-ZPF8FCZX7D) alongside first-party Vercel
             beacons (/_vercel/...). */}
         {GA_MEASUREMENT_ID ? (
           <>

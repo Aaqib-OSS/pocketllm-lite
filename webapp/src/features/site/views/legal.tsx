@@ -514,7 +514,7 @@ export function PrivacyPage() {
             <ul>
               <li>
                 <strong>Site analytics:</strong> the Site uses Google Analytics
-                4 (<code>G-GNXL7J1SBN</code>) alongside Vercel Web Analytics and
+                4 (<code>G-ZPF8FCZX7D</code>) alongside Vercel Web Analytics and
                 Speed Insights to count page views, search referrals, and
                 loading speed. It loads no advertising scripts, and the Blorple
                 Android app itself contains zero analytics or ad SDKs.

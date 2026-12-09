@@ -4,7 +4,7 @@ const isDev = process.env.NODE_ENV === "development";
 
 /**
  * Content Security Policy for the website. Static assets, fonts, and video are
- * served from this origin; Google Analytics 4 (G-GNXL7J1SBN) is permitted via
+ * served from this origin; Google Analytics 4 (G-ZPF8FCZX7D) is permitted via
  * googletagmanager.com and google-analytics.com, and /api/hf calls Hugging Face
  * server-side. 'unsafe-inline' is needed for Next's inline bootstrap, GA4
  * config, and the theme script; 'unsafe-eval' only in development.

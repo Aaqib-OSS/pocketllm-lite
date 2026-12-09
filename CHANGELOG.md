@@ -29,6 +29,7 @@ We use a specific versioning pattern:
 
 - **Model download notification** now shows on Android 13 and newer: Blorple asks for notification permission before the first download. The download starts whatever you answer.
 - **Website:** the changelog page's headings no longer skip a level.
+- **Website:** Google Analytics now reports to Blorple's own property instead of another project's.
 
 ### Changed
 

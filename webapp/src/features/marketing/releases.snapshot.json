@@ -1,6 +1,65 @@
 {
-  "fetchedAt": "2026-12-08T21:06:25.726Z",
+  "fetchedAt": "2026-12-10T17:57:05.343Z",
   "releases": [
+    {
+      "tag_name": "v1.0.67",
+      "name": "Blorple v1.0.67: ChatGPT, coding agents in chat, MCP",
+      "prerelease": false,
+      "draft": false,
+      "published_at": "2026-12-10T17:56:50Z",
+      "html_url": "https://github.com/blorpleapp/blorple/releases/tag/v1.0.67",
+      "body": "# Blorple v1.0.67: ChatGPT, coding agents in chat, MCP\n\n## Highlights\n\n### Chat with your coding agents\n- **Pick an agent model right in chat.** The model sheet lists models on this device first, then **From providers**: ChatGPT, your own servers, and every coding agent signed in on the bridge (OpenCode, Claude Agent, Codex and others). Cloud groups say **Leaves this phone**, and Strict Offline greys them out.\n- **Live replies and tool steps.** Answers stream as they are written. OpenCode's reasoning shows in a collapsible **Thought it through** block you can open. Claude Code does not share its thinking in this mode, so Claude shows its replies and tool steps.\n- **Agents know where they run.** Each chat and Code session starts with a short note: the phone, Termux, the working folder and the agent's own tools. Ask \"which folder are you in?\" and it runs `pwd` and answers.\n- **Blorple's tools and connectors** are available to the agent, the same as to on-device models.\n- **Reasoning pill** next to the input sets how hard the agent thinks (Low to Max, as the model offers).\n\n### Get more models\n- **Use cloud providers** replaces the old *Continue with ChatGPT* shortcut and lists ChatGPT and every coding agent, with which ones are signed in.\n- **Claude Agent** shows the Claude logo and lists its models by full name: Default (Opus 5.5), Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5.\n- **OpenCode** models drop the repeated `OpenCode/` prefix: Big Pickle, DeepSeek V4.1 Flash Free and the rest.\n\n### Sign in with ChatGPT\n- Use your ChatGPT plan for chat: **Settings › Providers › Continue with ChatGPT**. Tokens stay in the phone's secure storage and are left out of backups.\n\n### MCP servers and Decide\n- **Connect an MCP server from chat:** tap **+ › MCP server** and paste a URL ending in `/mcp` or `/sse`. Blorple lists its tools, and every tool call asks before it runs.\n- **Decide:** tap **+ › Decide** for a yes/no, pick-one or 1–10 answer with a confidence and a one-line reason.\n\n### New models and personas\n- **MiniCPM-V 4.7 1B** reads images (about 1.7 GB with its vision projector).\n- **MedGemma 2 E4B** is listed for phones with 12 GB of RAM or more; it needs a Hugging Face token and its terms accepted.\n- **Health Explainer** persona explains health topics in plain language and points to a clinician when needed. It is not a doctor.\n\n### Code mode\n- Claude Agent (your Claude subscription or an API key), Codex, Antigravity and pi run through `blorple-bridge` v1.2.3, each with its own sign-in. **Bypass all** is available for cloud agents when you choose it.\n- Chat and Code share one reasoning picker, Providers sets each agent's default effort with a segmented control, and a spinner shows while the agent list loads.\n\n### Design\n- Icon badges are flat everywhere: no gloss, sheen or glow.\n- The model sheet is title-only, and **Image Studio** is marked Beta in the sidebar.\n\n## Fixes\n- A message you sent no longer comes back as a draft in every new chat.\n- Picking an agent model in chat sticks after the consent sheet.\n- Cloud models no longer show \"No model loaded\" or \"Ollama not connected\".\n- Coding agent models load in Providers when the working folder is relative.\n- Bridge v1.2.3 closes the agent session that has been idle longest when the limit of 6 is reached, so sessions left over from an app restart no longer block every agent. Claude streams token by token.\n- ChatGPT sign-in no longer fails with `invalid_grant`, and a brief OpenAI outage no longer signs you out.\n- Cancelling sign-in shows a readable message, Model Store sizes include the vision projector, download errors read cleanly, and the download notification shows on Android 13 and newer.\n\n## Install notes\n- APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.\n- Most phones need `arm64-v8a`.\n- **Update the bridge to v1.2.3** for live Claude streaming and automatic cleanup of idle agent sessions. In Termux:\n  ```\n  curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh\n  bash ~/blorple-setup.sh\n  ```\n  Bridge binaries and `SHA256SUMS.bridge` are attached below. v1.2.2 still works.\n- Sign in with ChatGPT needs a ChatGPT plan or workspace that OpenAI allows for third-party apps.\n\n## Media\n\nRecorded on a Pixel 10.\n\n- [Models: on this device, then From providers](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-from-providers.png)\n- [OpenCode models](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-opencode-models.png)\n- [Agent reasoning in chat](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-agent-thinking.png)\n- [Claude Sonnet 5.5 in chat](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-claude-chat.png)\n- [Use cloud providers](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-cloud-providers.png)\n- [Decide](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-decide.png)\n- [Connect an MCP server](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-mcp-connect.png)\n- [Confirming an MCP tool call](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-mcp-confirm.png)\n- [MiniCPM-V reading an image](https://github.com/blorpleapp/blorple/blob/v1.0.67/docs/screenshots/android/v1-0-67-vision.png)\n",
+      "assets": [
+        {
+          "name": "blorple-bridge-linux-amd64",
+          "size": 6840482,
+          "digest": "sha256:b33ea8a6356b51812b9c9946718fa761e3b778058725a4267db2e380b58c3211",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/blorple-bridge-linux-amd64"
+        },
+        {
+          "name": "blorple-bridge-linux-arm",
+          "size": 6684834,
+          "digest": "sha256:d31f0925d380bd5e036fa4aa8ee5c72e3c588ad206a683edecb8a3e24c6aff19",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/blorple-bridge-linux-arm"
+        },
+        {
+          "name": "blorple-bridge-linux-arm64",
+          "size": 6357154,
+          "digest": "sha256:57625517433d8224c74f864b427970c4ca69e1b02b136363bc19af75b375bb1f",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/blorple-bridge-linux-arm64"
+        },
+        {
+          "name": "Blorple-v1.0.67-arm64-v8a.apk",
+          "size": 210839034,
+          "digest": "sha256:25dd82bc676867cd119a83718e508ded244abd800775bfde87a53e4c89ee57ce",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/Blorple-v1.0.67-arm64-v8a.apk"
+        },
+        {
+          "name": "Blorple-v1.0.67-armeabi-v7a.apk",
+          "size": 60794080,
+          "digest": "sha256:9256fda2792b6ee25e9d4885031aaad0fb34a546d5a82b9c75fce59d4936ec1a",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/Blorple-v1.0.67-armeabi-v7a.apk"
+        },
+        {
+          "name": "Blorple-v1.0.67-x86_64.apk",
+          "size": 164953139,
+          "digest": "sha256:b4dc1897a39145e9e5f274c9babd1fbfb4cfabd1e68f57427eac7c188cae7770",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/Blorple-v1.0.67-x86_64.apk"
+        },
+        {
+          "name": "SHA256SUMS.bridge",
+          "size": 277,
+          "digest": "sha256:03f04b8b4b99669a8a418408d991065b9891358663f14d028d9f3f81dbcbf5c2",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/SHA256SUMS.bridge"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "size": 287,
+          "digest": "sha256:1465e403022af9fad143a9db0dccba5ad683abbe6274e67c85f1cd626fbd738d",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.67/SHA256SUMS.txt"
+        }
+      ]
+    },
     {
       "tag_name": "v1.0.66",
       "name": "Blorple v1.0.66: Code Mode on your phone",

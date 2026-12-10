@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-BRIDGE_VERSION="1.2.1"
+BRIDGE_VERSION="1.2.2"
 PRIMARY_BASE="https://www.blorple.app/bridge"
 RELEASE_BASE="https://github.com/blorpleapp/blorple/releases/download/v${BRIDGE_VERSION}"
 INSTALL_DIR="${HOME}/.local/bin"
@@ -152,7 +152,7 @@ agent_detail() {
     qwen) echo "Qwen sign-in" ;;
     pi) echo "any provider" ;;
     codex) echo "ChatGPT sign-in" ;;
-    claude) echo "Anthropic API key" ;;
+    claude) echo "Claude sign-in" ;;
   esac
 }
 
@@ -445,8 +445,26 @@ sign_in_agent() {
         note "Claude Agent already has an Anthropic API key."
         return 0
       fi
+      if claude_cmd "claude auth status >/dev/null 2>&1"; then
+        note "Claude Agent is already signed in."
+        return 0
+      fi
       [ "${HAS_TTY}" -eq 1 ] || return 0
-      printf '      Paste your Anthropic API key (hidden, Enter to skip): '
+      if ask "      Sign in with your Claude subscription now?" y; then
+        note "Open the link below, sign in, then paste the code here."
+        # On Termux the container has no browser opener; Termux's own one
+        # opens the sign-in page in the phone's browser.
+        local open_url=""
+        if [ -x "${PREFIX:-}/bin/termux-open-url" ]; then
+          open_url="BROWSER='${PREFIX}/bin/termux-open-url' "
+        fi
+        claude_cmd "${open_url}claude auth login" || true
+        if claude_cmd "claude auth status >/dev/null 2>&1"; then
+          note "Signed in."
+          return 0
+        fi
+      fi
+      printf '      Or paste an Anthropic API key instead (hidden, Enter to skip): '
       read -rs key <&3 || key=""
       printf '\n'
       if [ -n "${key}" ]; then
@@ -467,6 +485,16 @@ sign_in_agent() {
       fi
       ;;
   esac
+}
+
+# claude_cmd CMD: run a Claude Code command where Claude Agent is installed
+# (the Debian container on Termux).
+claude_cmd() {
+  if [ "$(agent_runtime claude)" = "container" ]; then
+    in_container "$1"
+  else
+    PATH="${HOME}/.local/bin:${PATH}" bash -c "$1"
+  fi
 }
 
 sign_in_hint() {

@@ -122,11 +122,11 @@ class BridgeDevice {
 
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
-  /// True when the connected bridge predates v1.2.1 (missing expanded ACP
-  /// agents, dynamic PATH/custom-path detection, and uninstall endpoints).
+  /// True when the connected bridge predates v1.2.2 (missing Termux agent
+  /// detection fixes and Claude sign-in detection).
   bool get needsBridgeUpdate =>
       isConnected &&
-      (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 1));
+      (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 2));
 
   static bool _meetsMinVersion(
       String? raw, int reqMaj, int reqMin, int reqPatch) {

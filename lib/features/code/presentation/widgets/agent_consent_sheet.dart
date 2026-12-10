@@ -34,7 +34,8 @@ class _AgentConsentSheet extends StatelessWidget {
         CodeEngineKind.qwen => 'Qwen or your configured provider in Qwen Code',
         CodeEngineKind.pi => 'the model provider you configured in pi',
         CodeEngineKind.codex => 'OpenAI (Codex)',
-        CodeEngineKind.claude => 'Anthropic (via your ANTHROPIC_API_KEY)',
+        CodeEngineKind.claude =>
+          'Anthropic (via your Claude sign-in or ANTHROPIC_API_KEY)',
         CodeEngineKind.local => 'this phone only',
       };
 

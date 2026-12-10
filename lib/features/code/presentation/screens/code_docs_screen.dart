@@ -112,7 +112,7 @@ class CodeDocsScreen extends ConsumerWidget {
             icon: LucideIcons.cloud,
             title: 'Cloud Coding Agents (Bridge v1.1.0+)',
             bullets: const [
-              'Optionally drive unmodified vendor CLIs over official protocols: Google Antigravity (ACP), pi (RPC + mandatory permission gate extension), OpenAI Codex (app-server), and Claude Agent (API key only — never Claude.ai plan login).',
+              'Optionally drive unmodified vendor CLIs over official protocols: Google Antigravity (ACP), pi (RPC + mandatory permission gate extension), OpenAI Codex (app-server), and Claude Agent (your Claude sign-in or an Anthropic API key).',
               'Blorple never reads, copies, or stores any CLI login credentials — you sign in directly in Termux or Android Linux Terminal.',
               'Every cloud agent is opt-in per vendor, labeled "Leaves this phone", and immediately blocked/stopped whenever Strict Offline Mode is enabled.',
               'Models, reasoning levels, diffs, and approval options are discovered dynamically from each agent protocol with zero hardcoded model lists.',

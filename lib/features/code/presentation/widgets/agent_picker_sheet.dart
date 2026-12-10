@@ -556,7 +556,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Update blorple-bridge to v1.2.1',
+                            'Update blorple-bridge to v1.2.2',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),

@@ -5,12 +5,13 @@ import '../../domain/code_models.dart';
 import '../bridge_client.dart';
 import 'agent_engine.dart';
 
-/// Claude Agent (API key only — never Claude.ai plan login) adapter driving
+/// Claude Agent adapter driving
 /// the unmodified CLI in streaming JSON mode over the bridge's stdio relay.
 ///
 /// Legal rules:
 /// - Always displayed as "Claude Agent", never "Claude Code".
-/// - Uses the user's own `ANTHROPIC_API_KEY` inside the shell environment.
+/// - Uses the user's own sign-in (`claude auth login`, kept by the CLI) or
+///   `ANTHROPIC_API_KEY`; Blorple never reads or stores the sign-in.
 /// - Never passes `--dangerously-skip-permissions`.
 class ClaudeAgentEngine implements AgentEngine {
   ClaudeAgentEngine({
@@ -37,6 +38,18 @@ class ClaudeAgentEngine implements AgentEngine {
   String? _bridgeSessionId;
   String? _claudeSessionId;
   String? _activeModel;
+
+  /// Models the CLI reports in its `initialize` reply (what this sign-in or
+  /// API key can use). Empty until the reply arrives, or on CLIs without it.
+  List<AgentModelOption> _discoveredModels = const [];
+
+  /// `resolvedModel` -> picker id, so the concrete model the CLI reports in
+  /// its `system` message maps back to the entry the user sees.
+  Map<String, String> _resolvedToModelId = const {};
+
+  /// Picker id -> `resolvedModel`, the reverse of [_resolvedToModelId].
+  Map<String, String> _modelIdToResolved = const {};
+  String? _initRequestId;
 
   /// Built-in CLI `--model` aliases documented by Anthropic's CLI.
   static const List<AgentModelOption> cliAliases = [
@@ -128,6 +141,15 @@ class ClaudeAgentEngine implements AgentEngine {
     _transport = transport;
     _transportSub = transport.frames.listen(_handleRelayFrame);
     await transport.connect(afterSeq: 0);
+
+    // Ask the CLI which models this sign-in can use (stream-json handshake).
+    final initId = 'init_${DateTime.now().microsecondsSinceEpoch}';
+    _initRequestId = initId;
+    transport.sendLine(jsonEncode({
+      'type': 'control_request',
+      'request_id': initId,
+      'request': {'subtype': 'initialize'},
+    }));
 
     return AgentSessionHandle(
       bridgeSessionId: bridgeSid,
@@ -226,8 +248,11 @@ class ClaudeAgentEngine implements AgentEngine {
   }
 
   List<AgentModelOption> _buildModelOptions(String? reportedModel) {
-    final out = <AgentModelOption>[...cliAliases];
+    final out = <AgentModelOption>[
+      ...(_discoveredModels.isNotEmpty ? _discoveredModels : cliAliases),
+    ];
     if (reportedModel != null &&
+        !_resolvedToModelId.containsKey(reportedModel) &&
         reportedModel.isNotEmpty &&
         !out.any((m) => m.id == reportedModel)) {
       out.insert(
@@ -348,11 +373,25 @@ class ClaudeAgentEngine implements AgentEngine {
           _claudeSessionId = rec['session_id'] as String;
         }
         if (rec['model'] is String) {
-          _activeModel = rec['model'] as String;
+          final reported = rec['model'] as String;
+          // Keep the user's pick (for example "default") when the CLI
+          // reports the concrete model that pick resolves to.
+          if (_modelIdToResolved[_activeModel] != reported) {
+            _activeModel = _resolvedToModelId[reported] ?? reported;
+          }
           _emit(AgentConfigUpdated(
             models: _buildModelOptions(_activeModel),
             currentModelId: _activeModel,
           ));
+        }
+
+      case 'control_response':
+        final resp = rec['response'] is Map
+            ? Map<String, dynamic>.from(rec['response'] as Map)
+            : const <String, dynamic>{};
+        if (resp['request_id'] == _initRequestId &&
+            resp['subtype'] == 'success') {
+          _applyInitializeResponse(resp['response']);
         }
 
       case 'assistant':
@@ -474,6 +513,46 @@ class ClaudeAgentEngine implements AgentEngine {
       default:
         break;
     }
+  }
+
+  void _applyInitializeResponse(Object? body) {
+    if (body is! Map || body['models'] is! List) return;
+    final models = <AgentModelOption>[];
+    final resolved = <String, String>{};
+    final byId = <String, String>{};
+    for (final m in body['models'] as List) {
+      if (m is! Map) continue;
+      final id = (m['value'] as String?)?.trim() ?? '';
+      if (id.isEmpty || models.any((o) => o.id == id)) continue;
+      final name = (m['displayName'] as String?)?.trim();
+      final description = (m['description'] as String?)?.trim();
+      models.add(AgentModelOption(
+        id: id,
+        name: (name == null || name.isEmpty) ? id : name,
+        providerId: 'agent:claude',
+        providerLabel: 'Claude Agent',
+        engine: CodeEngineKind.claude,
+        description:
+            (description == null || description.isEmpty) ? null : description,
+      ));
+      final concrete = (m['resolvedModel'] as String?)?.trim() ?? '';
+      if (concrete.isNotEmpty) {
+        resolved.putIfAbsent(concrete, () => id);
+        byId[id] = concrete;
+      }
+    }
+    if (models.isEmpty) return;
+    _discoveredModels = models;
+    _resolvedToModelId = resolved;
+    _modelIdToResolved = byId;
+    final current = _activeModel;
+    if (current == null || !models.any((o) => o.id == current)) {
+      _activeModel = resolved[current] ?? models.first.id;
+    }
+    _emit(AgentConfigUpdated(
+      models: _buildModelOptions(_activeModel),
+      currentModelId: _activeModel,
+    ));
   }
 
   void _denyAllPendingControls() {

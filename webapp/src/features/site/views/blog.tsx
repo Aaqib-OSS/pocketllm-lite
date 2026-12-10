@@ -3374,9 +3374,9 @@ const CLOUD_AGENTS_FAQ = [
       'No. Blorple never opens, reads, copies, or transmits credential files belonging to any CLI. Readiness badges in the picker use os.Stat file-existence checks only. You sign in directly in Termux or Android Linux Terminal using each vendor’s official command.',
   },
   {
-    question: 'Why does Blorple support Claude Agent with an API key only?',
+    question: 'Can Claude Agent use my Claude subscription?',
     answer:
-      'Anthropic prohibits driving Claude.ai consumer subscription logins through third-party harnesses. Blorple respects those terms strictly: Claude Agent requires your own ANTHROPIC_API_KEY in the shell environment and is always labeled "Claude Agent".',
+      'Yes. Sign in once with your Claude account (the Blorple setup runs claude auth login for you), or use your own ANTHROPIC_API_KEY instead. The sign-in stays with the Claude CLI on your device; Blorple only checks that it exists and never reads or stores it.',
   },
   {
     question: 'Can I still use Blorple completely offline without any cloud agents?',
@@ -3486,11 +3486,10 @@ export function CloudCodingAgentsPost() {
             fail-closed command/file approval callbacks.
           </li>
           <li>
-            <strong>Claude Agent (API key only):</strong> runs the unmodified
-            CLI in streaming JSON mode using your own{' '}
-            <code>ANTHROPIC_API_KEY</code>. Claude.ai consumer plan logins are
-            intentionally not supported, and <code>--dangerously-skip-permissions</code>{' '}
-            is never passed.
+            <strong>Claude Agent:</strong> runs the unmodified CLI in
+            streaming JSON mode with your own Claude sign-in or{' '}
+            <code>ANTHROPIC_API_KEY</code>.{' '}
+            <code>--dangerously-skip-permissions</code> is never passed.
           </li>
         </ul>
 
@@ -4171,8 +4170,8 @@ export function MobileCodingAgentsSetupPost() {
           <strong>Gemini CLI</strong> (ACP), <strong>Qwen Code</strong> (ACP),{' '}
           <strong>pi</strong> (JSONL RPC + mandatory permission gate),{' '}
           <strong>Codex</strong> (app-server JSON-RPC), and{' '}
-          <strong>Claude Agent</strong> (streaming JSON with your{' '}
-          <code>ANTHROPIC_API_KEY</code>).
+          <strong>Claude Agent</strong> (streaming JSON with your Claude
+          sign-in or <code>ANTHROPIC_API_KEY</code>).
         </p>
         <p>
           Every provider card in Blorple&apos;s <strong>Coding engine</strong>{' '}
@@ -4249,9 +4248,9 @@ export function MobileCodingAgentsSetupPost() {
             <tr>
               <th scope="row"><a href="#claude">Claude Agent</a></th>
               <td>Streaming JSON CLI relay</td>
-              <td><code>ANTHROPIC_API_KEY</code> only (no plan login)</td>
+              <td>Claude sign-in or <code>ANTHROPIC_API_KEY</code></td>
               <td>64-bit Linux / AVF / Termux proot Debian</td>
-              <td className="muted">Leaves phone (Anthropic API)</td>
+              <td className="muted">Leaves phone (Anthropic)</td>
             </tr>
           </tbody>
         </table>
@@ -4393,20 +4392,19 @@ export function MobileCodingAgentsSetupPost() {
       />
 
       <Prose>
-        <h2 id="claude">8. Claude Agent (Anthropic API key only)</h2>
+        <h2 id="claude">8. Claude Agent</h2>
         <p>
           <strong>Claude Agent</strong> runs the unmodified Anthropic CLI in
-          streaming JSON mode using your own <code>ANTHROPIC_API_KEY</code>{' '}
-          environment variable. Consumer Claude.ai plan logins are intentionally
-          not used, and <code>--dangerously-skip-permissions</code> is never
-          passed. After exporting <code>ANTHROPIC_API_KEY</code> in{' '}
-          <code>~/.bashrc</code>, restart <code>blorple-bridge</code> so the
-          bridge process picks up the environment variable.
+          streaming JSON mode. Sign in with your Claude account, or use your
+          own <code>ANTHROPIC_API_KEY</code>. The setup command below installs
+          it (in a Debian container on Termux), opens the sign-in page in your
+          browser, and lets you paste an API key instead.{' '}
+          <code>--dangerously-skip-permissions</code> is never passed.
         </p>
       </Prose>
       <CopyCommandBox
-        command='npm install -g @anthropic-ai/claude-code && export ANTHROPIC_API_KEY="sk-ant-..."'
-        title="Install Claude Agent & export API key"
+        command="curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh --agents-only --agents claude"
+        title="Install Claude Agent & sign in"
       />
 
       <Prose>

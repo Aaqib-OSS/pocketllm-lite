@@ -19,7 +19,8 @@ We use a specific versioning pattern:
 
 ### Added
 
-- **Cloud Coding Agents in Code Mode (`blorple-bridge` v1.1.0):** drive unmodified user-installed coding CLIs over their official protocols — **Antigravity** (`agy acp` over ACP v1), **pi** (`pi --mode rpc` with a mandatory SHA-256 verified permission gate extension), **Codex** (`codex app-server`), and **Claude Agent** (API key only, never Claude.ai plan login). Models, reasoning levels, diffs, task plans, and approval options are discovered dynamically from each agent with zero hardcoded model lists.
+- **Cloud Coding Agents in Code Mode (`blorple-bridge` v1.1.0):** drive unmodified user-installed coding CLIs over their official protocols — **Antigravity** (`agy acp` over ACP v1), **pi** (`pi --mode rpc` with a mandatory SHA-256 verified permission gate extension), **Codex** (`codex app-server`), and **Claude Agent** (your Claude sign-in or an Anthropic API key). Models, reasoning levels, diffs, task plans, and approval options are discovered dynamically from each agent with zero hardcoded model lists.
+- **Claude Agent works with your Claude subscription (`blorple-bridge` v1.2.2):** sign in with your Claude account instead of an API key. Tap **Sign in** on Claude Agent in Code mode, or run `bash ~/blorple-setup.sh --agents-only --agents claude`. On Termux the sign-in page opens in your phone's browser. Claude keeps the sign-in itself; Blorple only checks `claude auth status` and never reads or stores it. An Anthropic API key still works.
 - **Sign in with ChatGPT (Chat):** optional OAuth 2.0 PKCE + dynamic client registration flow (`Continue with ChatGPT`) calling the OpenAI Responses API (`store: false`, `stream: true`) with tokens stored exclusively in platform secure storage and excluded from backups.
 - **Unified Model Picker:** models are grouped dynamically by provider with clear **"Leaves this phone"** badges on cloud groups, inline reasoning-level selectors, and `"Using ChatGPT plan"` / `"Manage usage"` controls.
 - **Bridge v1.1.0 agent relay & optional best-effort egress filter:** fixed allow-list of agent IDs, strict LF-only stdio line relay (`U+2028`/`U+2029` safe, up to 16 MiB lines), bounded sequence-numbered reconnect replay buffer with gap detection, process-group cleanup, `os.Stat`-only auth checks, and an opt-in local HTTP/HTTPS CONNECT allow-list proxy.
@@ -41,7 +42,7 @@ We use a specific versioning pattern:
 - **The setup command asks which coding agents to install.** Pick any of Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent (or `a` for all). Setup installs what each one needs: Node.js 20 or newer, and on Termux a Debian container for OpenCode, Codex and Claude Agent. It then offers to sign in. Run `bash ~/blorple-setup.sh --agents-only` later to add more, or pass `--agents gemini,codex` or `--no-agents`.
 - **Install buttons in Code mode run the same setup command** (`--agents-only --agents <id>`) instead of separate per-agent commands. Antigravity signs in with `agy login`, and Codex with `codex login --device-auth`.
 - **API keys for agents** (for example `ANTHROPIC_API_KEY` for Claude Agent) are saved to `~/.config/blorple-bridge/agent.env` (readable only by you). The bridge reads them from there, and passes them to container agents through a one-time file instead of the command line.
-- **The app asks to update the bridge** when it is older than v1.2.1.
+- **The app asks to update the bridge** when it is older than v1.2.2.
 - **Edge-to-edge on Android:** the app draws behind the status and navigation bars, with bar icons that follow the light or dark theme.
 
 ### Security

@@ -422,8 +422,8 @@ export function PrivacyPage() {
                     <th scope="row">Cloud coding agents (Code Mode, opt-in)</th>
                     <td>
                       Google (Antigravity via ACP), OpenAI (Codex via
-                      app-server), Anthropic API (Claude Agent via{' '}
-                      <code>ANTHROPIC_API_KEY</code>), or the provider you
+                      app-server), Anthropic (Claude Agent via your Claude
+                      sign-in or <code>ANTHROPIC_API_KEY</code>), or the provider you
                       configured inside <code>pi</code>
                     </td>
                     <td>

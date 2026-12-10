@@ -238,7 +238,7 @@ class _FakeLineTransport implements AgentLineTransport {
   }
 }
 
-BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.1'}) =>
+BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.2'}) =>
     BridgeDevice(
       id: 'dev_1',
       name: 'Termux',
@@ -299,7 +299,11 @@ void main() {
       final prevPatch = _testDevice(version: '1.2.0');
       expect(prevPatch.needsBridgeUpdate, isTrue);
 
-      final newBridge = _testDevice(version: '1.2.1');
+      // 1.2.1 could not detect a Claude sign-in.
+      final prevClaude = _testDevice(version: '1.2.1');
+      expect(prevClaude.needsBridgeUpdate, isTrue);
+
+      final newBridge = _testDevice(version: '1.2.2');
       expect(newBridge.needsBridgeUpdate, isFalse);
 
       final arm32 = _testDevice(arch: 'arm');
@@ -762,6 +766,69 @@ void main() {
           'Hello from Claude Agent');
       // No thinking blocks emitted -> zero AgentThoughtDelta events (no empty thinking box)
       expect(events.whereType<AgentThoughtDelta>(), isEmpty);
+
+      await sub.cancel();
+      await engine.dispose();
+    });
+
+    test('ClaudeAgentEngine lists the models its initialize reply reports',
+        () async {
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = ClaudeAgentEngine(
+        client: bridge,
+        transportFactory: (_, __, ___) => transport,
+      );
+      final events = <AgentTurnEvent>[];
+      final sub = engine.events.listen(events.add);
+
+      await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+
+      final init = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['type'] == 'control_request');
+      expect(init['request']['subtype'], 'initialize');
+
+      transport.pushJson({
+        'type': 'control_response',
+        'response': {
+          'subtype': 'success',
+          'request_id': init['request_id'],
+          'response': {
+            'models': [
+              {
+                'value': 'default',
+                'resolvedModel': 'claude-opus-5-5',
+                'displayName': 'Default (recommended)',
+                'description': 'Use the default model',
+              },
+              {
+                'value': 'sonnet',
+                'resolvedModel': 'claude-sonnet-5-5',
+                'displayName': 'Sonnet',
+              },
+            ],
+          },
+        },
+      });
+      // The CLI then reports the concrete model "default" resolves to.
+      transport.pushJson({
+        'type': 'system',
+        'subtype': 'init',
+        'session_id': 'claude_s2',
+        'model': 'claude-opus-5-5',
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final config = events.whereType<AgentConfigUpdated>().last;
+      expect(config.models.map((m) => m.id), ['default', 'sonnet']);
+      expect(config.models.first.name, 'Default (recommended)');
+      expect(config.currentModelId, 'default');
 
       await sub.cancel();
       await engine.dispose();

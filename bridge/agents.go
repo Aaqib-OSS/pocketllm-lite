@@ -53,7 +53,7 @@ type agentAllowSpec struct {
 	versionArgs    []string
 	requires64Bit  bool
 	requiresGlibc  bool
-	requiresAPIKey string   // e.g., ANTHROPIC_API_KEY for Claude Agent
+	requiresAPIKey string   // e.g., ANTHROPIC_API_KEY for Claude Agent; a sign-in (statusArgs / credDirRel) also counts
 	credDirRel     string   // checked ONLY with os.Stat (never opened/read)
 	credMinBytes   int64    // credDirRel must be a file larger than this (an empty "{}" is not a sign-in)
 	statusArgs     []string // optional native command that exits 0 only when signed in
@@ -215,6 +215,11 @@ var allowedAgentSpecs = []agentAllowSpec{
 		requires64Bit:  true,
 		requiresGlibc:  true,
 		requiresAPIKey: "ANTHROPIC_API_KEY",
+		// Or the user's own Claude Code sign-in (`claude auth login`), which
+		// the official binary keeps and uses itself; the bridge only asks
+		// `claude auth status` and never reads the credentials.
+		statusArgs: []string{"auth", "status"},
+		credDirRel: filepath.Join(".claude", ".credentials.json"),
 		forcedEnv: []string{
 			"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 			"CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1",
@@ -222,11 +227,14 @@ var allowedAgentSpecs = []agentAllowSpec{
 		},
 		installCommand: "npm install -g @anthropic-ai/claude-code",
 		signInCommand:  "bash ~/blorple-setup.sh --agents-only --agents claude",
-		telemetryNote:  "Claude Agent uses your Anthropic API key only (no Claude.ai plan login), read from the environment or ~/.config/blorple-bridge/agent.env. Non-essential traffic env switches are set; prompts go to Anthropic.",
+		telemetryNote:  "Claude Agent uses your own Claude Code sign-in (claude auth login) or an Anthropic API key from the environment or ~/.config/blorple-bridge/agent.env. Non-essential traffic env switches are set; prompts go to Anthropic.",
 		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#claude",
 		privacyURL:     "https://code.claude.com/docs/en/legal-and-compliance",
 		allowedHosts: []string{
 			"api.anthropic.com",
+			"console.anthropic.com",
+			"platform.claude.com",
+			"claude.ai",
 		},
 	},
 }
@@ -1094,13 +1102,17 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 		return desc
 	}
 
-	// API key check for Claude Agent (API key only — never Claude.ai plan login)
+	// Claude Agent: an API key, or the user's own Claude Code sign-in.
 	if spec.requiresAPIKey != "" {
-		if m.lookupAgentEnv(spec.requiresAPIKey) == "" {
-			desc.State = "api_key_required"
+		if m.lookupAgentEnv(spec.requiresAPIKey) != "" || agentSignedIn(spec, resolved) {
+			desc.State = "ready"
 			return desc
 		}
-		desc.State = "ready"
+		if len(spec.statusArgs) > 0 || spec.credDirRel != "" {
+			desc.State = "sign_in_required"
+		} else {
+			desc.State = "api_key_required"
+		}
 		return desc
 	}
 
@@ -1114,11 +1126,7 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 	// Credential check: the agent's own status command when it has one,
 	// otherwise file existence via os.Stat only (never read/open/log contents!)
 	if spec.credDirRel != "" || len(spec.altCredRels) > 0 || len(spec.authEnvVars) > 0 || len(spec.statusArgs) > 0 {
-		signedIn, known := probeSignInStatus(spec, resolved)
-		if !known {
-			signedIn = credentialFilePresent(spec, resolved)
-		}
-		if signedIn {
+		if agentSignedIn(spec, resolved) {
 			desc.State = "ready"
 			return desc
 		}
@@ -1140,25 +1148,55 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 // signed in). known is false when there is no such command or it could not
 // give an answer, so the caller falls back to the credential file check.
 func probeSignInStatus(spec agentAllowSpec, resolved resolvedAgentBinary) (signedIn, known bool) {
-	if len(spec.statusArgs) == 0 || resolved.prootDistro != "" {
+	if len(spec.statusArgs) == 0 {
 		return false, false
 	}
 	env := mergePathEnv(os.Environ(), resolved.extraDirs...)
-	bin, prefixArgs := scriptCommand(resolved.execBinary, env)
-	ctx, cancel := context.WithTimeout(context.Background(), nativeProbeTimeout)
+	timeout := nativeProbeTimeout
+	var bin string
+	var args []string
+	if resolved.prootDistro != "" {
+		// Container agents: ask inside the container. API keys are not passed,
+		// so this reports the agent's own sign-in only.
+		timeout = prootProbeTimeout
+		quoted := make([]string, 0, len(spec.statusArgs)+1)
+		quoted = append(quoted, shellSingleQuote(resolved.execBinary))
+		for _, a := range spec.statusArgs {
+			quoted = append(quoted, shellSingleQuote(a))
+		}
+		bin = "proot-distro"
+		args = []string{"login", resolved.prootDistro, "--", "bash", "-lc",
+			fmt.Sprintf(`export PATH="%s:$PATH"; exec %s >/dev/null 2>&1`, prootAgentPath, strings.Join(quoted, " "))}
+	} else {
+		var prefixArgs []string
+		bin, prefixArgs = scriptCommand(resolved.execBinary, env)
+		args = append(prefixArgs, spec.statusArgs...)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, append(prefixArgs, spec.statusArgs...)...)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = env
 	cmd.WaitDelay = time.Second
 	err := cmd.Run()
 	if err == nil {
 		return true, true
 	}
+	// Exit 1 is "not signed in"; anything else (127 not found, a container
+	// that failed to start, a timeout) leaves the answer unknown.
 	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && ctx.Err() == nil {
+	if errors.As(err, &exitErr) && ctx.Err() == nil && exitErr.ExitCode() == 1 {
 		return false, true
 	}
 	return false, false
+}
+
+// agentSignedIn reports the agent's own sign-in: its status command when it
+// has one and it answers, otherwise the credential file check.
+func agentSignedIn(spec agentAllowSpec, resolved resolvedAgentBinary) bool {
+	if signedIn, known := probeSignInStatus(spec, resolved); known {
+		return signedIn
+	}
+	return credentialFilePresent(spec, resolved)
 }
 
 // credentialFilePresent reports whether a sign-in file exists, using os.Stat
@@ -1342,9 +1380,6 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 	if spec.requires64Bit && !is64BitArch(runtime.GOARCH) {
 		return nil, fmt.Errorf("agent %q requires a 64-bit CPU architecture (current: %s)", agentID, runtime.GOARCH)
 	}
-	if spec.requiresAPIKey != "" && m.lookupAgentEnv(spec.requiresAPIKey) == "" {
-		return nil, fmt.Errorf("%s requires %s in your shell environment (API key only)", spec.name, spec.requiresAPIKey)
-	}
 
 	m.mu.RLock()
 	active := 0
@@ -1435,6 +1470,12 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 			_ = os.Remove(modeFilePath)
 		}
 		return nil, fmt.Errorf("%s cannot run: %s", spec.name, resolved.diagnostic)
+	}
+	if spec.requiresAPIKey != "" && m.lookupAgentEnv(spec.requiresAPIKey) == "" && !agentSignedIn(spec, resolved) {
+		if modeFilePath != "" {
+			_ = os.Remove(modeFilePath)
+		}
+		return nil, fmt.Errorf("%s needs a sign-in (run: %s) or %s", spec.name, spec.signInCommand, spec.requiresAPIKey)
 	}
 	execBinary := resolved.execBinary
 	execArgs := args

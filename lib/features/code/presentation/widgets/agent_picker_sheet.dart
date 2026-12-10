@@ -271,8 +271,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                     Navigator.pop(
                       dialogCtx,
                       _InstallOptions(
-                        customDir:
-                            (custom != null && custom.isNotEmpty) ? custom : null,
+                        customDir: (custom != null && custom.isNotEmpty)
+                            ? custom
+                            : null,
                         useProotDebian: useProot,
                       ),
                     );
@@ -444,7 +445,8 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
         devicesState.activeDevice;
     final liveAgents = devicesState.agentsFor(liveDevice?.id);
     final is32BitArm = liveDevice?.is32BitArm == true;
-    final needsBridgeUpdate = liveDevice != null && liveDevice.needsBridgeUpdate;
+    final needsBridgeUpdate =
+        liveDevice != null && liveDevice.needsBridgeUpdate;
     final bridgeConnected = liveDevice != null && liveDevice.isConnected;
     final isTermux = liveDevice?.backend == ShellBackendType.termux;
 
@@ -554,7 +556,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Update blorple-bridge to v1.2.0',
+                            'Update blorple-bridge to v1.2.1',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -576,8 +578,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                       onTap: () => _runInBridgeTerminal(
                         device: liveDevice,
                         kind: CodeEngineKind.local,
-                        command:
-                            'curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh',
+                        command: '$blorpleSetupCommand --no-agents',
                         actionLabel: 'Update',
                       ),
                     ),
@@ -848,15 +849,14 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                     isDark: isDark,
                     onTap: () => _selectEngine(kind),
                     onInfoTap: () => _openGuide(kind),
-                    onDeleteTap: (bridgeConnected &&
-                            desc != null &&
-                            desc.installed)
-                        ? () => _confirmUninstall(
-                              device: liveDevice,
-                              kind: kind,
-                              desc: desc,
-                            )
-                        : null,
+                    onDeleteTap:
+                        (bridgeConnected && desc != null && desc.installed)
+                            ? () => _confirmUninstall(
+                                  device: liveDevice,
+                                  kind: kind,
+                                  desc: desc,
+                                )
+                            : null,
                     actionRow: actionRow,
                   );
                 },
@@ -940,7 +940,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
       switch (kind) {
         CodeEngineKind.opencode => '~/.opencode/bin',
         CodeEngineKind.agy => '~/.local/bin',
-        _ => isTermux ? r'$PREFIX/bin (npm global)' : '/usr/local/bin (npm global)',
+        _ => isTermux
+            ? r'$PREFIX/bin (npm global)'
+            : '/usr/local/bin (npm global)',
       };
 
   static String _shellQuote(String s) {
@@ -949,8 +951,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
 
   /// Ensures Termux upgrades `libc++` before installing `nodejs` so `node`
   /// never fails with `CANNOT LINK EXECUTABLE "node": cannot locate symbol`.
-  static const String _termuxNodeSetup =
-      'pkg update -y && '
+  static const String _termuxNodeSetup = 'pkg update -y && '
       'pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" && '
       'pkg install -y libc++ nodejs git';
 
@@ -966,26 +967,14 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
     String? customDir,
     bool useProotDebian = false,
   }) {
-    if (useProotDebian && isTermux) {
-      final inner = switch (kind) {
-        CodeEngineKind.opencode =>
-          'apt-get update -qq && apt-get install -y -qq curl ca-certificates git && '
-              'curl -fsSL https://opencode.ai/install | bash && '
-              'export PATH="\$HOME/.opencode/bin:\$PATH" && opencode --version',
-        CodeEngineKind.codex =>
-          'apt-get update -qq && apt-get install -y -qq curl ca-certificates nodejs npm git && '
-              'npm install -g @openai/codex && codex login',
-        CodeEngineKind.claude =>
-          'apt-get update -qq && apt-get install -y -qq curl ca-certificates nodejs npm git && '
-              'npm install -g @anthropic-ai/claude-code && claude --version',
-        _ => 'echo "Installed"',
-      };
-      return 'pkg update -y && pkg install -y proot-distro && '
-          '(proot-distro list 2>&1 | grep -qi "debian.*installed" || proot-distro install debian) && '
-          'proot-distro login debian -- bash -lc ${_shellQuote(inner)}';
-    }
-
     final hasCustom = customDir != null && customDir.trim().isNotEmpty;
+    // Default installs go through setup.sh, which prepares Node.js or the
+    // Debian container as each agent needs and verifies it starts.
+    final nativeGlibcOnTermux =
+        isTermux && _needsGlibcOnTermux(kind) && !useProotDebian;
+    if (!hasCustom && !nativeGlibcOnTermux) {
+      return '$blorpleSetupCommand --agents-only --agents ${kind.wireId}';
+    }
     final expandedDir = hasCustom
         ? customDir
             .trim()
@@ -1009,9 +998,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
       CodeEngineKind.agy => hasCustom
           ? 'mkdir -p "$expandedDir" && '
               'curl -fsSL https://antigravity.google/cli/install.sh | bash && '
-              '${_pathExportSnippet("\$HOME/.local/bin", "agy")} && agy acp --login'
+              '${_pathExportSnippet("\$HOME/.local/bin", "agy")} && agy login'
           : 'curl -fsSL https://antigravity.google/cli/install.sh | bash && '
-              '${_pathExportSnippet("\$HOME/.local/bin", "agy")} && agy acp --login',
+              '${_pathExportSnippet("\$HOME/.local/bin", "agy")} && agy login',
       CodeEngineKind.opencode => hasCustom
           ? 'mkdir -p "$expandedDir" && '
               'OPENCODE_INSTALL_DIR="$expandedDir" curl -fsSL https://opencode.ai/install | bash && '
@@ -1065,12 +1054,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
     BridgeAgentDescriptor? desc,
   ) {
     if (kind == CodeEngineKind.claude) {
-      return 'printf "Paste ANTHROPIC_API_KEY (hidden): " && read -s k && echo "" && '
-          'grep -v "^export ANTHROPIC_API_KEY=" ~/.bashrc > ~/.bashrc.tmp 2>/dev/null || true; '
-          'mv ~/.bashrc.tmp ~/.bashrc 2>/dev/null || true; '
-          'printf "export ANTHROPIC_API_KEY=%q\\n" "\$k" >> ~/.bashrc && '
-          'export ANTHROPIC_API_KEY="\$k" && '
-          'echo "Saved to ~/.bashrc. Restart blorple-bridge to apply."';
+      // setup.sh asks for the key (hidden) and saves it where the bridge
+      // reads it, so no bridge restart is needed.
+      return '$blorpleSetupCommand --agents-only --agents claude';
     }
     final isProot = desc?.runtime.startsWith('proot_') == true;
     final distro =
@@ -1078,13 +1064,14 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
     final raw = (desc != null && desc.signInCommand.isNotEmpty)
         ? desc.signInCommand
         : switch (kind) {
-            CodeEngineKind.agy => 'agy acp --login',
+            CodeEngineKind.agy => 'agy login',
             CodeEngineKind.opencode => 'opencode auth login',
             CodeEngineKind.gemini => 'gemini',
             CodeEngineKind.qwen => 'qwen',
             CodeEngineKind.pi => 'pi',
-            CodeEngineKind.codex => 'codex login',
-            CodeEngineKind.claude => 'export ANTHROPIC_API_KEY="sk-ant-..."',
+            CodeEngineKind.codex => 'codex login --device-auth',
+            CodeEngineKind.claude =>
+              '$blorpleSetupCommand --agents-only --agents claude',
             CodeEngineKind.local => '',
           };
     if (isProot) {
@@ -1104,11 +1091,8 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
         status == BridgeAgentAvailability.unsupportedArch) {
       return null;
     }
-    if (status == BridgeAgentAvailability.apiKeyRequired &&
-        kind == CodeEngineKind.claude) {
-      return 'export ANTHROPIC_API_KEY="sk-ant-..."';
-    }
-    if (status == BridgeAgentAvailability.signInRequired) {
+    if (status == BridgeAgentAvailability.signInRequired ||
+        status == BridgeAgentAvailability.apiKeyRequired) {
       return _signInTerminalCommand(kind, desc);
     }
     return _buildInstallCommand(

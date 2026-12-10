@@ -55,6 +55,8 @@ type agentAllowSpec struct {
 	requiresGlibc  bool
 	requiresAPIKey string   // e.g., ANTHROPIC_API_KEY for Claude Agent
 	credDirRel     string   // checked ONLY with os.Stat (never opened/read)
+	credMinBytes   int64    // credDirRel must be a file larger than this (an empty "{}" is not a sign-in)
+	statusArgs     []string // optional native command that exits 0 only when signed in
 	altCredRels    []string // optional additional paths checked ONLY with os.Stat
 	authEnvVars    []string // optional env vars whose non-empty presence indicates auth
 	forcedEnv      []string
@@ -72,18 +74,21 @@ var validAgentModelArg = regexp.MustCompile(`^[a-zA-Z0-9._:/-]{1,120}$`)
 // command line — and NO skip-permissions flags are ever passed.
 var allowedAgentSpecs = []agentAllowSpec{
 	{
-		id:             "agy",
-		name:           "Antigravity",
-		protocol:       "acp",
-		binary:         "agy",
-		args:           []string{"acp"},
-		versionArgs:    []string{"--version"},
-		requires64Bit:  true,
+		id:            "agy",
+		name:          "Antigravity",
+		protocol:      "acp",
+		binary:        "agy",
+		args:          []string{"acp", "--disable-telemetry"},
+		versionArgs:   []string{"--version"},
+		requires64Bit: true,
+		// agy creates ~/.gemini/antigravity-cli on first start, signed in or
+		// not, so its own status command is the source of truth.
 		credDirRel:     filepath.Join(".gemini", "antigravity-cli"),
+		statusArgs:     []string{"login", "--status"},
 		authEnvVars:    []string{"GEMINI_API_KEY"},
 		installCommand: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
-		signInCommand:  "agy acp --login",
-		telemetryNote:  "Antigravity telemetry is controlled in /config inside agy. Prompts and code are sent to Google under Antigravity terms.",
+		signInCommand:  "agy login",
+		telemetryNote:  "Blorple starts agy with --disable-telemetry. Prompts and code are sent to Google under Antigravity terms.",
 		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#agy",
 		privacyURL:     "https://antigravity.google/terms",
 		allowedHosts: []string{
@@ -156,14 +161,16 @@ var allowedAgentSpecs = []agentAllowSpec{
 		allowedHosts:   nil, // supports Qwen OAuth or custom OpenAI-compatible endpoints
 	},
 	{
-		id:             "pi",
-		name:           "pi",
-		protocol:       "pi_rpc",
-		binary:         "pi",
-		args:           []string{"--mode", "rpc"},
-		versionArgs:    []string{"--version"},
-		requires64Bit:  false,
-		credDirRel:     filepath.Join(".pi", "agent"),
+		id:            "pi",
+		name:          "pi",
+		protocol:      "pi_rpc",
+		binary:        "pi",
+		args:          []string{"--mode", "rpc"},
+		versionArgs:   []string{"--version"},
+		requires64Bit: false,
+		// pi writes "{}" to auth.json on first start; a real login is larger.
+		credDirRel:     filepath.Join(".pi", "agent", "auth.json"),
+		credMinBytes:   2,
 		authEnvVars:    []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"},
 		forcedEnv:      []string{"PI_OFFLINE=1"},
 		installCommand: "pkg install -y nodejs git && npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
@@ -182,13 +189,13 @@ var allowedAgentSpecs = []agentAllowSpec{
 		versionArgs:   []string{"--version"},
 		requires64Bit: true,
 		requiresGlibc: true,
-		credDirRel:    ".codex",
+		credDirRel:    filepath.Join(".codex", "auth.json"),
 		authEnvVars:   []string{"OPENAI_API_KEY"},
 		forcedEnv: []string{
 			"CODEX_DISABLE_TELEMETRY=1",
 		},
 		installCommand: "npm install -g @openai/codex",
-		signInCommand:  "codex login",
+		signInCommand:  "codex login --device-auth",
 		telemetryNote:  "Set analytics.enabled = false, feedback.enabled = false, check_for_update_on_startup = false in ~/.codex/config.toml. Prompts go to OpenAI.",
 		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#codex",
 		privacyURL:     "https://openai.com/policies/privacy-policy",
@@ -214,8 +221,8 @@ var allowedAgentSpecs = []agentAllowSpec{
 			"ENABLE_CLAUDEAI_MCP_SERVERS=false",
 		},
 		installCommand: "npm install -g @anthropic-ai/claude-code",
-		signInCommand:  "export ANTHROPIC_API_KEY=your_key_here",
-		telemetryNote:  "Claude Agent uses your Anthropic API key only (no Claude.ai plan login). Non-essential traffic env switches are set; prompts go to Anthropic.",
+		signInCommand:  "bash ~/blorple-setup.sh --agents-only --agents claude",
+		telemetryNote:  "Claude Agent uses your Anthropic API key only (no Claude.ai plan login), read from the environment or ~/.config/blorple-bridge/agent.env. Non-essential traffic env switches are set; prompts go to Anthropic.",
 		docsURL:        "https://www.blorple.app/blog/mobile-coding-agents-setup#claude",
 		privacyURL:     "https://code.claude.com/docs/en/legal-and-compliance",
 		allowedHosts: []string{
@@ -445,6 +452,10 @@ type AgentManager struct {
 	// Test-only override for starting a mock process without exposing command
 	// execution over HTTP.
 	testSpecOverride map[string]agentAllowSpec
+
+	// versionCache remembers successful native --version probes by file
+	// identity: a Node CLI can take seconds to print its version on a phone.
+	versionCache map[string]string
 }
 
 func NewAgentManager(workspaceRoot, configDir, backend string, allowBroad bool, maxSessions int) *AgentManager {
@@ -744,43 +755,124 @@ func (m *AgentManager) UninstallAgent(agentID string) (AgentDescriptor, error) {
 	return m.probeAgent(spec), nil
 }
 
-func (m *AgentManager) detectProotDistro() string {
+// prootRootfsCandidates lists where proot-distro keeps a container's root
+// filesystem: v5+ uses containers/<name>/rootfs, v4 used installed-rootfs/<name>.
+func prootRootfsCandidates(prefix, distro string) []string {
+	if prefix == "" {
+		return nil
+	}
+	base := filepath.Join(prefix, "var", "lib", "proot-distro")
+	return []string{
+		filepath.Join(base, "containers", distro, "rootfs"),
+		filepath.Join(base, "installed-rootfs", distro),
+	}
+}
+
+// detectProotDistro returns the first installed Debian or Ubuntu proot-distro
+// container and its root filesystem path.
+func (m *AgentManager) detectProotDistro() (distro, rootfs string) {
 	if m.backend != "termux" {
-		return ""
+		return "", ""
 	}
 	if _, err := exec.LookPath("proot-distro"); err != nil {
-		return ""
+		return "", ""
 	}
-	home, _ := os.UserHomeDir()
 	prefix := os.Getenv("PREFIX")
-	for _, distro := range []string{"debian", "ubuntu"} {
-		for _, p := range []string{
-			filepath.Join(prefix, "var", "lib", "proot-distro", "installed-rootfs", distro),
-			filepath.Join(home, ".proot-distro", distro),
-		} {
-			if p != "" {
-				if st, err := os.Stat(p); err == nil && st.IsDir() {
-					return distro
-				}
+	for _, d := range []string{"debian", "ubuntu"} {
+		for _, p := range prootRootfsCandidates(prefix, d) {
+			if st, err := os.Stat(filepath.Join(p, "etc")); err == nil && st.IsDir() {
+				return d, p
 			}
 		}
 	}
-	return ""
+	return "", ""
 }
 
-func (m *AgentManager) hasProotDebian() bool {
-	return m.detectProotDistro() != ""
-}
+// prootAgentPath is the PATH used inside the container: the agents' own
+// install folders and the distro's bin folders come before Termux's, so a
+// glibc agent never resolves to a Termux (Bionic) build by accident.
+const prootAgentPath = `$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`
+
+const (
+	nativeProbeTimeout = 30 * time.Second
+	prootProbeTimeout  = 30 * time.Second
+)
 
 type resolvedAgentBinary struct {
 	execBinary  string
 	installPath string
 	prootDistro string
+	prootRootfs string
 	extraDirs   []string
 	version     string
 	diagnostic  string
 	found       bool
 	runnable    bool
+}
+
+// scriptCommand returns how to start path: Go starts programs with a raw
+// execve, which on Android skips Termux's termux-exec shim, so a script whose
+// first line names /usr/bin/env or another FHS path (every npm CLI) fails
+// with "no such file or directory". The interpreter is resolved here instead.
+func scriptCommand(path string, env []string) (bin string, prefixArgs []string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return path, nil
+	}
+	defer f.Close()
+	head := make([]byte, 256)
+	n, _ := io.ReadFull(f, head)
+	head = head[:n]
+	if !bytes.HasPrefix(head, []byte("#!")) {
+		return path, nil
+	}
+	line := string(head[2:])
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	fields := strings.Fields(strings.TrimSpace(line))
+	if len(fields) == 0 {
+		return path, nil
+	}
+	interp, args := fields[0], fields[1:]
+	if filepath.Base(interp) == "env" {
+		// "#!/usr/bin/env [-S] node [args]"
+		for len(args) > 0 && strings.HasPrefix(args[0], "-") {
+			args = args[1:]
+		}
+		if len(args) == 0 {
+			return path, nil
+		}
+		interp, args = args[0], args[1:]
+	}
+	if _, err := os.Stat(interp); err != nil || !filepath.IsAbs(interp) {
+		resolved := lookPathIn(filepath.Base(interp), env)
+		if resolved == "" {
+			return path, nil
+		}
+		interp = resolved
+	}
+	return interp, append(append([]string(nil), args...), path)
+}
+
+// lookPathIn finds name in the PATH of env (falling back to the bridge's own).
+func lookPathIn(name string, env []string) string {
+	pathVal := os.Getenv("PATH")
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "PATH=") {
+			pathVal = strings.TrimPrefix(kv, "PATH=")
+		}
+	}
+	for _, dir := range filepath.SplitList(pathVal) {
+		if dir == "" {
+			continue
+		}
+		cand := filepath.Join(dir, name)
+		if isRegularExecutable(cand) {
+			return cand
+		}
+	}
+	return ""
 }
 
 func isRegularExecutable(p string) bool {
@@ -845,7 +937,7 @@ func (m *AgentManager) resolveAgentBinary(spec agentAllowSpec) resolvedAgentBina
 		if !isRegularExecutable(cand) {
 			continue
 		}
-		ver, stderrOut, ok := probeCommandVersionWithEnv(cand, probeEnv, spec.versionArgs...)
+		ver, stderrOut, ok := m.probeNativeVersion(cand, probeEnv, spec.versionArgs)
 		if ok {
 			return resolvedAgentBinary{
 				execBinary:  cand,
@@ -877,27 +969,78 @@ func (m *AgentManager) resolveAgentBinary(spec agentAllowSpec) resolvedAgentBina
 
 	// Fallback: check inside Termux proot-distro (debian / ubuntu) for glibc CLIs.
 	if spec.requiresGlibc {
-		if distro := m.detectProotDistro(); distro != "" {
+		if distro, rootfs := m.detectProotDistro(); distro != "" {
 			shellCmd := fmt.Sprintf(
-				`export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin:$HOME/bin:$PATH"; command -v %s >/dev/null 2>&1 && %s %s`,
-				spec.binary, spec.binary, strings.Join(spec.versionArgs, " "),
+				`export PATH="%s:$PATH"; p="$(command -v %s)" || exit 127; case "$p" in /data/*) exit 127;; esac; %s %s`,
+				prootAgentPath, spec.binary, spec.binary, strings.Join(spec.versionArgs, " "),
 			)
-			ver, _, ok := probeCommandVersionWithEnv("proot-distro", probeEnv, "login", distro, "--", "bash", "-lc", shellCmd)
+			ver, stderrOut, ok := probeCommandVersionWithEnv(prootProbeTimeout, "proot-distro", probeEnv, "login", distro, "--", "bash", "-lc", shellCmd)
 			if ok {
 				return resolvedAgentBinary{
 					execBinary:  spec.binary,
 					installPath: "proot:" + distro + ":" + spec.binary,
 					prootDistro: distro,
+					prootRootfs: rootfs,
 					extraDirs:   extraDirs,
 					version:     ver,
 					found:       true,
 					runnable:    true,
 				}
 			}
+			if !foundNotRunnable.found && stderrOut != "" {
+				// Present in the container but failing to start.
+				foundNotRunnable = resolvedAgentBinary{
+					execBinary:  spec.binary,
+					installPath: "proot:" + distro + ":" + spec.binary,
+					prootDistro: distro,
+					prootRootfs: rootfs,
+					diagnostic:  stderrOut,
+					found:       true,
+				}
+			}
 		}
 	}
 
 	return foundNotRunnable
+}
+
+// probeNativeVersion runs `binary --version` (through its script interpreter
+// when it is one), reusing an earlier answer while the file is unchanged.
+func (m *AgentManager) probeNativeVersion(binary string, env []string, versionArgs []string) (string, string, bool) {
+	key := ""
+	if st, err := os.Stat(binary); err == nil {
+		key = fmt.Sprintf("%s|%d|%d", binary, st.Size(), st.ModTime().UnixNano())
+		m.mu.RLock()
+		ver, ok := m.versionCache[key]
+		m.mu.RUnlock()
+		if ok {
+			return ver, "", true
+		}
+	}
+	bin, prefixArgs := scriptCommand(binary, env)
+	ver, stderrOut, ok := probeCommandVersionWithEnv(nativeProbeTimeout, bin, env, append(prefixArgs, versionArgs...)...)
+	if ok && key != "" {
+		m.mu.Lock()
+		if m.versionCache == nil {
+			m.versionCache = map[string]string{}
+		}
+		m.versionCache[key] = ver
+		m.mu.Unlock()
+	}
+	return ver, stderrOut, ok
+}
+
+// agentHomes returns the home folders an agent's sign-in files can live in:
+// the container's /root for agents running in proot, else the user's home.
+func agentHomes(resolved resolvedAgentBinary) []string {
+	if resolved.prootRootfs != "" {
+		return []string{filepath.Join(resolved.prootRootfs, "root")}
+	}
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		return nil
+	}
+	return []string{home}
 }
 
 func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
@@ -928,8 +1071,10 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 	if !resolved.found {
 		desc.Installed = false
 		desc.State = "not_installed"
-		if spec.requiresGlibc && m.backend == "termux" && m.detectProotDistro() == "" {
-			desc.Runtime = "unavailable"
+		if spec.requiresGlibc && m.backend == "termux" {
+			if distro, _ := m.detectProotDistro(); distro == "" {
+				desc.Runtime = "unavailable"
+			}
 		}
 		return desc
 	}
@@ -951,7 +1096,7 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 
 	// API key check for Claude Agent (API key only — never Claude.ai plan login)
 	if spec.requiresAPIKey != "" {
-		if strings.TrimSpace(os.Getenv(spec.requiresAPIKey)) == "" {
+		if m.lookupAgentEnv(spec.requiresAPIKey) == "" {
 			desc.State = "api_key_required"
 			return desc
 		}
@@ -966,27 +1111,19 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 		return desc
 	}
 
-	// Credential directory existence check ONLY via os.Stat (never read/open/log contents!)
-	if spec.credDirRel != "" || len(spec.altCredRels) > 0 || len(spec.authEnvVars) > 0 {
-		home, _ := os.UserHomeDir()
-		if home != "" {
-			if spec.credDirRel != "" {
-				if _, statErr := os.Stat(filepath.Join(home, spec.credDirRel)); statErr == nil {
-					desc.State = "ready"
-					return desc
-				}
-			}
-			for _, alt := range spec.altCredRels {
-				if alt != "" {
-					if _, statErr := os.Stat(filepath.Join(home, alt)); statErr == nil {
-						desc.State = "ready"
-						return desc
-					}
-				}
-			}
+	// Credential check: the agent's own status command when it has one,
+	// otherwise file existence via os.Stat only (never read/open/log contents!)
+	if spec.credDirRel != "" || len(spec.altCredRels) > 0 || len(spec.authEnvVars) > 0 || len(spec.statusArgs) > 0 {
+		signedIn, known := probeSignInStatus(spec, resolved)
+		if !known {
+			signedIn = credentialFilePresent(spec, resolved)
+		}
+		if signedIn {
+			desc.State = "ready"
+			return desc
 		}
 		for _, envKey := range spec.authEnvVars {
-			if strings.TrimSpace(os.Getenv(envKey)) != "" {
+			if m.lookupAgentEnv(envKey) != "" {
 				desc.State = "ready"
 				return desc
 			}
@@ -999,13 +1136,63 @@ func (m *AgentManager) probeAgent(spec agentAllowSpec) AgentDescriptor {
 	return desc
 }
 
-func probeCommandVersionWithEnv(binary string, env []string, args ...string) (string, string, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+// probeSignInStatus runs a native agent's own status command (exit 0 means
+// signed in). known is false when there is no such command or it could not
+// give an answer, so the caller falls back to the credential file check.
+func probeSignInStatus(spec agentAllowSpec, resolved resolvedAgentBinary) (signedIn, known bool) {
+	if len(spec.statusArgs) == 0 || resolved.prootDistro != "" {
+		return false, false
+	}
+	env := mergePathEnv(os.Environ(), resolved.extraDirs...)
+	bin, prefixArgs := scriptCommand(resolved.execBinary, env)
+	ctx, cancel := context.WithTimeout(context.Background(), nativeProbeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, append(prefixArgs, spec.statusArgs...)...)
+	cmd.Env = env
+	cmd.WaitDelay = time.Second
+	err := cmd.Run()
+	if err == nil {
+		return true, true
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && ctx.Err() == nil {
+		return false, true
+	}
+	return false, false
+}
+
+// credentialFilePresent reports whether a sign-in file exists, using os.Stat
+// only; the file is never opened.
+func credentialFilePresent(spec agentAllowSpec, resolved resolvedAgentBinary) bool {
+	for _, home := range agentHomes(resolved) {
+		if spec.credDirRel != "" {
+			if st, err := os.Stat(filepath.Join(home, spec.credDirRel)); err == nil {
+				if spec.credMinBytes == 0 || (!st.IsDir() && st.Size() > spec.credMinBytes) {
+					return true
+				}
+			}
+		}
+		for _, alt := range spec.altCredRels {
+			if alt == "" {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(home, alt)); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func probeCommandVersionWithEnv(timeout time.Duration, binary string, env []string, args ...string) (string, string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
 	if len(env) > 0 {
 		cmd.Env = env
 	}
+	// Node CLIs keep child processes alive; never wait for them past the kill.
+	cmd.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -1014,6 +1201,9 @@ func probeCommandVersionWithEnv(binary string, env []string, args ...string) (st
 		errLine := strings.TrimSpace(stderr.String())
 		if idx := strings.IndexByte(errLine, '\n'); idx >= 0 {
 			errLine = strings.TrimSpace(errLine[:idx])
+		}
+		if errLine == "" && ctx.Err() != nil {
+			errLine = fmt.Sprintf("%s did not answer --version within %s", filepath.Base(binary), timeout)
 		}
 		if len(errLine) > 160 {
 			errLine = errLine[:160]
@@ -1033,13 +1223,115 @@ func probeCommandVersionWithEnv(binary string, env []string, args ...string) (st
 	return line, "", true
 }
 
+// ListAgents probes every allow-listed agent concurrently: each probe can take
+// seconds (Node start-up, proot container start), so a serial scan would run
+// past the app's request timeout.
 func (m *AgentManager) ListAgents() []AgentDescriptor {
 	specs := m.specs()
-	out := make([]AgentDescriptor, 0, len(specs))
-	for _, s := range specs {
-		out = append(out, m.probeAgent(s))
+	out := make([]AgentDescriptor, len(specs))
+	var wg sync.WaitGroup
+	for i, s := range specs {
+		wg.Add(1)
+		go func(i int, s agentAllowSpec) {
+			defer wg.Done()
+			out[i] = m.probeAgent(s)
+		}(i, s)
+	}
+	wg.Wait()
+	return out
+}
+
+// agentEnvFile holds agent API keys saved by setup.sh or the app (KEY=value
+// lines, mode 0600), so a key works without restarting the bridge.
+func (m *AgentManager) agentEnvFile() string {
+	return filepath.Join(m.configDir, "agent.env")
+}
+
+// agentEnvKeys are the only variables read from the agent env file.
+func agentEnvKeys() map[string]struct{} {
+	keys := map[string]struct{}{}
+	for _, s := range allowedAgentSpecs {
+		if s.requiresAPIKey != "" {
+			keys[s.requiresAPIKey] = struct{}{}
+		}
+		for _, k := range s.authEnvVars {
+			keys[k] = struct{}{}
+		}
+	}
+	return keys
+}
+
+func (m *AgentManager) loadAgentEnvFile() map[string]string {
+	out := map[string]string{}
+	data, err := os.ReadFile(m.agentEnvFile())
+	if err != nil {
+		return out
+	}
+	allowed := agentEnvKeys()
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		if _, ok := allowed[key]; !ok {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+			value = value[1 : len(value)-1]
+		}
+		if value != "" {
+			out[key] = value
+		}
 	}
 	return out
+}
+
+// lookupAgentEnv reads an agent key from the bridge's environment, then from
+// the agent env file.
+func (m *AgentManager) lookupAgentEnv(key string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return m.loadAgentEnvFile()[key]
+}
+
+// specEnvKeys are the API key variables an agent may read.
+func specEnvKeys(spec agentAllowSpec) []string {
+	keys := append([]string(nil), spec.authEnvVars...)
+	if spec.requiresAPIKey != "" {
+		keys = append(keys, spec.requiresAPIKey)
+	}
+	return keys
+}
+
+// writeProotEnvFile writes the variables a container agent needs to a 0600
+// file the container shell sources and deletes: proot-distro login starts
+// with a clean environment, and passing keys as -e arguments would put them
+// on the process command line.
+func writeProotEnvFile(dir, sid string, env []string) (string, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, kv := range env {
+		key, value, ok := strings.Cut(kv, "=")
+		if !ok || key == "" || strings.ContainsAny(key, " \t\n'\"$`;") {
+			continue
+		}
+		b.WriteString("export " + key + "=" + shellSingleQuote(value) + "\n")
+	}
+	path := filepath.Join(dir, sid+".env")
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func shellSingleQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest) (*AgentSession, error) {
@@ -1050,7 +1342,7 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 	if spec.requires64Bit && !is64BitArch(runtime.GOARCH) {
 		return nil, fmt.Errorf("agent %q requires a 64-bit CPU architecture (current: %s)", agentID, runtime.GOARCH)
 	}
-	if spec.requiresAPIKey != "" && strings.TrimSpace(os.Getenv(spec.requiresAPIKey)) == "" {
+	if spec.requiresAPIKey != "" && m.lookupAgentEnv(spec.requiresAPIKey) == "" {
 		return nil, fmt.Errorf("%s requires %s in your shell environment (API key only)", spec.name, spec.requiresAPIKey)
 	}
 
@@ -1097,6 +1389,14 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 		}
 	}
 	extraEnv := append([]string(nil), spec.forcedEnv...)
+	// API keys saved in the agent env file (the bridge's own environment
+	// already reaches native agents through os.Environ).
+	savedKeys := m.loadAgentEnvFile()
+	for _, key := range specEnvKeys(spec) {
+		if value := savedKeys[key]; value != "" && strings.TrimSpace(os.Getenv(key)) == "" {
+			extraEnv = append(extraEnv, key+"="+value)
+		}
+	}
 	var modeFilePath string
 
 	// Mandatory permission gate extension for pi: refuse to start if it cannot
@@ -1138,14 +1438,10 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 	}
 	execBinary := resolved.execBinary
 	execArgs := args
-	if resolved.prootDistro != "" {
-		execBinary = "proot-distro"
-		prootCmd := strings.Join(append([]string{spec.binary}, args...), " ")
-		execArgs = []string{
-			"login", resolved.prootDistro, "--shared-tmp", "--",
-			"bash", "-lc",
-			`export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin:$HOME/bin:$PATH"; exec ` + prootCmd,
-		}
+	if resolved.prootDistro == "" {
+		bin, prefixArgs := scriptCommand(resolved.execBinary, mergePathEnv(os.Environ(), resolved.extraDirs...))
+		execBinary = bin
+		execArgs = append(prefixArgs, args...)
 	}
 
 	sess := &AgentSession{
@@ -1187,13 +1483,43 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 		}
 	}
 
-	cmd := exec.Command(execBinary, execArgs...)
-	cmd.Dir = cwd
-	cmd.Env = mergePathEnv(append(os.Environ(), extraEnv...), resolved.extraDirs...)
-	cmd.Env = append(cmd.Env,
+	extraEnv = append(extraEnv,
 		"BLORPLE_AGENT_SESSION_ID="+sid,
 		"BLORPLE_WORKSPACE="+cwd,
 	)
+
+	prootEnvPath := ""
+	if resolved.prootDistro != "" {
+		// The container starts with a clean environment: hand it the telemetry
+		// switches, proxy, session variables and this agent's API keys.
+		containerEnv := append([]string(nil), extraEnv...)
+		for _, key := range specEnvKeys(spec) {
+			if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+				containerEnv = append(containerEnv, key+"="+v)
+			}
+		}
+		envPath, envErr := writeProotEnvFile(filepath.Join(m.configDir, "agent-env"), sid, containerEnv)
+		if envErr != nil {
+			_ = sess.Close()
+			return nil, fmt.Errorf("prepare %s container environment: %w", spec.name, envErr)
+		}
+		prootEnvPath = envPath
+		quoted := make([]string, 0, len(args)+1)
+		for _, a := range append([]string{spec.binary}, args...) {
+			quoted = append(quoted, shellSingleQuote(a))
+		}
+		execBinary = "proot-distro"
+		execArgs = []string{
+			"login", resolved.prootDistro, "--shared-tmp", "--work-dir", cwd, "--",
+			"bash", "-lc",
+			fmt.Sprintf(`. %[1]s; rm -f %[1]s; export PATH="%[2]s:$PATH"; exec %[3]s`,
+				shellSingleQuote(envPath), prootAgentPath, strings.Join(quoted, " ")),
+		}
+	}
+
+	cmd := exec.Command(execBinary, execArgs...)
+	cmd.Dir = cwd
+	cmd.Env = mergePathEnv(append(os.Environ(), extraEnv...), resolved.extraDirs...)
 	configureExecProcessGroup(cmd)
 
 	stdinPipe, err := cmd.StdinPipe()
@@ -1216,6 +1542,9 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 	}
 
 	if err := cmd.Start(); err != nil {
+		if prootEnvPath != "" {
+			_ = os.Remove(prootEnvPath)
+		}
 		_ = stdinPipe.Close()
 		_ = stdoutPipe.Close()
 		_ = stderrPipe.Close()

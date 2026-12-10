@@ -238,7 +238,7 @@ class _FakeLineTransport implements AgentLineTransport {
   }
 }
 
-BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.0'}) =>
+BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.1'}) =>
     BridgeDevice(
       id: 'dev_1',
       name: 'Termux',
@@ -250,7 +250,8 @@ BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.0'}) =>
       arch: arch,
       workspaceRoot: '/tmp/ws',
       bridgeVersion: version,
-      supportsAgentRelay: version.startsWith('1.1') || version.startsWith('1.2'),
+      supportsAgentRelay:
+          version.startsWith('1.1') || version.startsWith('1.2'),
     );
 
 void main() {
@@ -294,7 +295,11 @@ void main() {
       final prevBridge = _testDevice(version: '1.1.0');
       expect(prevBridge.needsBridgeUpdate, isTrue);
 
-      final newBridge = _testDevice(version: '1.2.0');
+      // 1.2.0 could not find proot-distro 5 containers.
+      final prevPatch = _testDevice(version: '1.2.0');
+      expect(prevPatch.needsBridgeUpdate, isTrue);
+
+      final newBridge = _testDevice(version: '1.2.1');
       expect(newBridge.needsBridgeUpdate, isFalse);
 
       final arm32 = _testDevice(arch: 'arm');

@@ -30,9 +30,18 @@ We use a specific versioning pattern:
 - **Model download notification** now shows on Android 13 and newer: Blorple asks for notification permission before the first download. The download starts whatever you answer.
 - **Website:** the changelog page's headings no longer skip a level.
 - **Website:** Google Analytics now reports to Blorple's own property instead of another project's.
+- **Coding agents are detected on Termux (`blorple-bridge` v1.2.1):** Gemini CLI, Qwen Code and pi no longer show "failed to execute". The bridge now starts npm CLIs through their `node` interpreter, which Android needs because it ignores Termux's `/usr/bin/env` shim.
+- **OpenCode, Codex and Claude Agent work in the Debian container:** the bridge finds proot-distro containers in both the new `containers/<name>/rootfs` layout and the old `installed-rootfs/<name>` one, and starts these agents inside the container with the session folder as their working directory.
+- **Sign-in status is accurate:** Antigravity is checked with `agy login --status`, pi only counts as signed in when its `auth.json` holds a login, and Codex only after `auth.json` exists. Before, starting an agent once was enough to show "Signed in".
+- **The agent list loads faster** because the bridge checks all agents at the same time and remembers version numbers until a binary changes. The app waits up to 45 seconds for the list, so slow phones no longer time out.
+- **Updating the bridge from Termux keeps it running:** the setup script restarts the bridge in its own session, so the restart no longer stops the new bridge too.
 
 ### Changed
 
+- **The setup command asks which coding agents to install.** Pick any of Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent (or `a` for all). Setup installs what each one needs: Node.js 20 or newer, and on Termux a Debian container for OpenCode, Codex and Claude Agent. It then offers to sign in. Run `bash ~/blorple-setup.sh --agents-only` later to add more, or pass `--agents gemini,codex` or `--no-agents`.
+- **Install buttons in Code mode run the same setup command** (`--agents-only --agents <id>`) instead of separate per-agent commands. Antigravity signs in with `agy login`, and Codex with `codex login --device-auth`.
+- **API keys for agents** (for example `ANTHROPIC_API_KEY` for Claude Agent) are saved to `~/.config/blorple-bridge/agent.env` (readable only by you). The bridge reads them from there, and passes them to container agents through a one-time file instead of the command line.
+- **The app asks to update the bridge** when it is older than v1.2.1.
 - **Edge-to-edge on Android:** the app draws behind the status and navigation bars, with bar icons that follow the light or dark theme.
 
 ### Security

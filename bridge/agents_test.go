@@ -659,3 +659,46 @@ func TestAgentCustomPathDiscoveryAndUninstall(t *testing.T) {
 		t.Fatalf("expected custom binary %q to be deleted, stat err=%v", binPath, err)
 	}
 }
+
+func TestCredentialFilePresentIgnoresEmptyAuthFile(t *testing.T) {
+	rootfs := t.TempDir()
+	authDir := filepath.Join(rootfs, "root", ".pi", "agent")
+	if err := os.MkdirAll(authDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	spec := agentAllowSpec{credDirRel: filepath.Join(".pi", "agent", "auth.json"), credMinBytes: 2}
+	resolved := resolvedAgentBinary{prootRootfs: rootfs}
+	authFile := filepath.Join(authDir, "auth.json")
+
+	if credentialFilePresent(spec, resolved) {
+		t.Fatal("missing auth.json reported as signed in")
+	}
+	if err := os.WriteFile(authFile, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if credentialFilePresent(spec, resolved) {
+		t.Fatal(`auth.json holding "{}" reported as signed in`)
+	}
+	if err := os.WriteFile(authFile, []byte(`{"anthropic":{"type":"api"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !credentialFilePresent(spec, resolved) {
+		t.Fatal("non-empty auth.json not reported as signed in")
+	}
+}
+
+func TestScriptCommandResolvesEnvShebang(t *testing.T) {
+	dir := t.TempDir()
+	interp := filepath.Join(dir, "node")
+	if err := os.WriteFile(interp, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "cli.js")
+	if err := os.WriteFile(script, []byte("#!/usr/bin/env node\nconsole.log(1)\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin, args := scriptCommand(script, []string{"PATH=" + dir})
+	if bin != interp || len(args) != 1 || args[0] != script {
+		t.Fatalf("scriptCommand = %q %q, want %q [%q]", bin, args, interp, script)
+	}
+}

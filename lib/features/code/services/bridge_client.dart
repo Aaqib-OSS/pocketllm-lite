@@ -459,7 +459,9 @@ class LocalBridgeClient {
           _uri(device.host, device.port, '/v1/agents'),
           headers: _headers(token),
         )
-        .timeout(const Duration(seconds: 12));
+        // Agents are probed in parallel, but a Debian container agent can take
+        // several seconds to answer on a cold start.
+        .timeout(const Duration(seconds: 45));
     final map = _decodeJson(resp);
     final raw = map['agents'] as List? ?? const [];
     return [

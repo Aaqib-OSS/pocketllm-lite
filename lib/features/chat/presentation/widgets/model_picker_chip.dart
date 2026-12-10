@@ -204,54 +204,58 @@ class ModelPickerChip extends StatelessWidget {
           HapticFeedback.selectionClick();
           _openSheet(context);
         },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                chatTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w600,
-                  height: 1.12,
+        // Keep a 48 dp touch target even though the two text lines are shorter.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  chatTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                    height: 1.12,
+                  ),
                 ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      subLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10.5,
-                        height: 1.12,
-                        color: colors.onSurfaceVariant,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        subLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10.5,
+                          height: 1.12,
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                  if (loaded) ...[
-                    const SizedBox(width: 3),
+                    if (loaded) ...[
+                      const SizedBox(width: 3),
+                      AppIcon(
+                        AppIcons.boltRounded,
+                        size: 12,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ],
                     AppIcon(
-                      AppIcons.boltRounded,
-                      size: 12,
+                      AppIcons.expandMoreRounded,
+                      size: 14,
                       color: colors.onSurfaceVariant,
                     ),
                   ],
-                  AppIcon(
-                    AppIcons.expandMoreRounded,
-                    size: 14,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

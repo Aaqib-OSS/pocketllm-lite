@@ -596,7 +596,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                       sessionsState.blockedEgressHosts,
                                     ),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,

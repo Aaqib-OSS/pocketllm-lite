@@ -116,7 +116,8 @@ void main() {
 
     expect(find.text('Models'), findsOneWidget);
     expect(find.text('On this device'), findsOneWidget);
-    expect(find.text('Connected server'), findsOneWidget);
+    // Remote models are grouped by provider; an Ollama server is "Ollama".
+    expect(find.text('Ollama'), findsOneWidget);
     expect(find.text('Loaded'), findsOneWidget);
     expect(find.text('Get more models'), findsOneWidget);
 

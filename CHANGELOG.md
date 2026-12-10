@@ -72,6 +72,8 @@ We use a specific versioning pattern:
 - **Icon badges are flat everywhere** (Get more models, Model Store, Image Studio, Translator, settings): no gloss, sheen or glow.
 - **The model sheet is title-only**: its explanatory subtitle is gone; cloud groups still say **Leaves this phone**.
 - **Coding agent cards in Providers all say Connected** (OpenCode said Ready).
+- **OpenCode model titles drop the repeated `OpenCode/` prefix** (Big Pickle, DeepSeek V4.1 Flash Free), including lists remembered from earlier builds.
+- **A sent message no longer comes back as a draft in every new chat.** Sending into a new chat saved the composer text as the new-chat draft before clearing it.
 - **Claude Agent shows the Claude logo** and full model names everywhere (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2, Default (Opus 5.5)), including models remembered from earlier builds.
 - **Sign in with ChatGPT moved into Providers** (Privacy & Network Centre), as the first provider row. Sign-out now also asks OpenAI to revoke the refresh token.
 - **Strict Offline greys out models that leave the phone** in the model picker; tapping one says to turn Strict Offline off. Models on this device, including Ollama on `127.0.0.1`, stay usable.

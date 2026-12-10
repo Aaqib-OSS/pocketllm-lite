@@ -374,24 +374,30 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     final draftKey = sessionId ?? 'new_chat';
     await storage.deleteDraft(draftKey);
 
+    // Clear the composer before sending: sending into a new chat creates a
+    // session, and the session listener below saves whatever the composer
+    // still holds as the "new_chat" draft, so the sent text came back in
+    // every new chat.
+    _debounceTimer?.cancel();
+    _controller.clear();
+
     final editingMessage = ref.read(editingMessageProvider);
 
     if (editingMessage != null) {
       await ref.read(chatProvider.notifier).editMessage(
             editingMessage,
-            _controller.text,
+            text,
             attachments: _selectedFiles.isNotEmpty ? _selectedFiles : null,
           );
       ref.read(editingMessageProvider.notifier).clearEditingMessage();
     } else {
       ref.read(chatProvider.notifier).sendMessage(
-            _controller.text,
+            text,
             images: imagesToSend.isNotEmpty ? imagesToSend : null,
             attachments: _selectedFiles.isNotEmpty ? _selectedFiles : null,
           );
     }
 
-    _controller.clear();
     setState(() {
       _selectedImages.clear();
       _selectedFiles.clear();

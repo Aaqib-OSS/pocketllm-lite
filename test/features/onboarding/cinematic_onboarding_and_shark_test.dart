@@ -257,7 +257,7 @@ void main() {
   });
 
   group('4-Option Liquid Glass Model Setup Sheet', () {
-    testWidgets('renders all 4 setup paths and saves Local Ollama URL',
+    testWidgets('renders all 5 setup paths and saves Local Ollama URL',
         (tester) async {
       final storage = _MemoryStorage();
       const profile = DeviceHardwareProfile(
@@ -301,12 +301,13 @@ void main() {
       expect(find.text('Download On-Device Model'), findsOneWidget);
       expect(find.text('Connect Local Ollama'), findsOneWidget);
       expect(find.text('OpenAI-Compatible Server'), findsOneWidget);
+      expect(find.text('Continue with ChatGPT'), findsOneWidget);
       expect(find.text('Import Local .gguf File'), findsOneWidget);
 
       expect(find.byType(GlassPanel), findsOneWidget);
       expect(find.byType(GlassCloseCircleButton), findsOneWidget);
-      expect(find.byType(LiquidGlassIconBadge), findsNWidgets(4));
-      expect(find.byType(LiquidGlassSheetTile), findsNWidgets(4));
+      expect(find.byType(LiquidGlassIconBadge), findsNWidgets(5));
+      expect(find.byType(LiquidGlassSheetTile), findsNWidgets(5));
 
       // Drill into Starter Models and back
       await tester.tap(find.text('Download On-Device Model'));

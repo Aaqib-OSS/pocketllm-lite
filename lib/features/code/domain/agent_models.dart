@@ -242,10 +242,8 @@ class BridgeAgentDescriptor {
       version: (json['version'] as String?)?.trim().isNotEmpty == true
           ? (json['version'] as String).trim()
           : null,
-      installPath:
-          rawPath != null && rawPath.isNotEmpty ? rawPath : null,
-      diagnostic:
-          rawDiag != null && rawDiag.isNotEmpty ? rawDiag : null,
+      installPath: rawPath != null && rawPath.isNotEmpty ? rawPath : null,
+      diagnostic: rawDiag != null && rawDiag.isNotEmpty ? rawDiag : null,
       availability: BridgeAgentAvailability.fromWire(json['state'] as String?),
       runtime: json['runtime'] as String? ?? 'native',
       arch: json['arch'] as String? ?? '',

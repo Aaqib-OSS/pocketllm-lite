@@ -180,12 +180,11 @@ class ChatGptAuthService {
   /// the authorization URL to launch in the system browser, along with a
   /// future that resolves once the loopback callback exchanges the code.
   Future<
-          ({
-            Uri authorizeUri,
-            Future<ChatGptAccountState> completion,
-            Future<void> Function() cancel
-          })>
-      beginLoopbackSignIn({
+      ({
+        Uri authorizeUri,
+        Future<ChatGptAccountState> completion,
+        Future<void> Function() cancel
+      })> beginLoopbackSignIn({
     Duration timeout = const Duration(minutes: 5),
     Future<void> Function()? waitForForeground,
   }) async {
@@ -302,8 +301,7 @@ class ChatGptAuthService {
             ..headers.contentType = ContentType.html
             ..write(_callbackHtml(
               title: 'Returning to Blorple…',
-              body:
-                  'Tap below if Blorple does not open automatically.',
+              body: 'Tap below if Blorple does not open automatically.',
               returnUrl: 'blorple://oauth-return',
             ));
           await request.response.close();

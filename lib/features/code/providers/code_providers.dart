@@ -984,7 +984,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     if (session == null || !session.isCloudAgent) return const [];
     if (_isStrictOffline()) return const [];
-    if (!ref.read(cloudAgentConsentsProvider.notifier).hasConsent(session.engine)) {
+    if (!ref
+        .read(cloudAgentConsentsProvider.notifier)
+        .hasConsent(session.engine)) {
       return const [];
     }
 

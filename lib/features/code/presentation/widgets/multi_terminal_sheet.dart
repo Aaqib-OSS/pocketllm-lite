@@ -97,8 +97,8 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
         .read(codeDevicesProvider.notifier)
         .refreshDevice(widget.device.id);
     if (!mounted) return;
-    final hasInitialCmd =
-        widget.initialCommand != null && widget.initialCommand!.trim().isNotEmpty;
+    final hasInitialCmd = widget.initialCommand != null &&
+        widget.initialCommand!.trim().isNotEmpty;
     if (hasInitialCmd) {
       await _createNewUserShell(label: widget.initialTabLabel);
       return;

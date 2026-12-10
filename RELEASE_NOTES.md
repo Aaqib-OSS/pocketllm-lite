@@ -4,7 +4,7 @@
 
 - **Sign in with ChatGPT:** use your ChatGPT plan for chat. Tap **Continue with ChatGPT** in Settings › Providers. Tokens stay in the phone's secure storage and are left out of backups.
 - **One model picker:** models on this device come first, then **From providers**: ChatGPT, your servers and the coding agents signed in on the bridge. Cloud groups say **Leaves this phone**, and Strict Offline greys them out.
-- **Chat with your coding agents:** pick an OpenCode, Claude Agent or Codex model in chat. Replies and reasoning stream live, and the agent gets Blorple's tools and connectors and knows it runs in Termux on your phone. A reasoning pill next to the input sets how hard it thinks.
+- **Chat with your coding agents:** pick an OpenCode, Claude Agent or Codex model in chat. Replies and tool steps stream live, OpenCode's reasoning shows in a collapsible block (Claude Code keeps its thinking to itself in this mode), and the agent gets Blorple's tools and connectors and knows it runs in Termux on your phone. A reasoning pill next to the input sets how hard it thinks.
 - **Use cloud providers:** **Get more models** now lists ChatGPT and every coding agent, with which ones are signed in.
 - **Connect an MCP server from chat:** tap **+ › MCP server** and paste a URL ending in `/mcp` or `/sse`. Blorple lists its tools, and every tool call asks before it runs.
 - **Decide:** tap **+ › Decide** for a yes/no, pick-one or 1–10 answer with a confidence and a one-line reason.
@@ -23,7 +23,7 @@
 
 ## Media
 
-Screenshots from a Pixel 10: `docs/screenshots/android/v1-0-67-from-providers.png`, `v1-0-67-cloud-providers.png`, `v1-0-67-decide.png`, `v1-0-67-mcp-connect.png`, `v1-0-67-mcp-confirm.png`, `v1-0-67-vision.png`.
+Screenshots from a Pixel 10: `docs/screenshots/android/v1-0-67-from-providers.png`, `v1-0-67-opencode-models.png`, `v1-0-67-agent-thinking.png`, `v1-0-67-claude-chat.png`, `v1-0-67-cloud-providers.png`, `v1-0-67-decide.png`, `v1-0-67-mcp-connect.png`, `v1-0-67-mcp-confirm.png`, `v1-0-67-vision.png`.
 
 ---
 

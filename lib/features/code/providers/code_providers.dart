@@ -181,7 +181,16 @@ class CachedAgentModelsNotifier
             final models = [
               for (final item in list)
                 if (item is Map)
-                  AgentModelOption.fromJson(Map<String, dynamic>.from(item)),
+                  // Lists cached by older builds keep the agent's own prefix
+                  // ("OpenCode/…"); drop it the same way the engine now does.
+                  () {
+                    final json = Map<String, dynamic>.from(item);
+                    final model = AgentModelOption.fromJson(json);
+                    final title = model.engine.modelTitle(model.name);
+                    return title == model.name
+                        ? model
+                        : AgentModelOption.fromJson({...json, 'name': title});
+                  }(),
             ];
             out[entry.key.toString()] =
                 entry.key.toString() == CodeEngineKind.claude.wireId

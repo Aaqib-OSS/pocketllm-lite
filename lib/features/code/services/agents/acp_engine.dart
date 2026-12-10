@@ -741,7 +741,7 @@ class AcpEngine implements AgentEngine {
           for (final opt in flatOpts) {
             discoveredModels.add(AgentModelOption(
               id: opt.value,
-              name: opt.name,
+              name: kind.modelTitle(opt.name),
               providerId: 'agent:${kind.wireId}',
               providerLabel: kind.displayName,
               engine: kind,

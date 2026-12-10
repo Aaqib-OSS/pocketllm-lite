@@ -36,6 +36,21 @@ enum CodeEngineKind {
         CodeEngineKind.claude => 'Claude Agent',
       };
 
+  /// A model title without the agent's own name in front: OpenCode reports
+  /// "OpenCode/Big Pickle", and the list is already grouped under OpenCode.
+  /// Other providers' prefixes ("Anthropic/…") stay, since they say where the
+  /// model runs.
+  String modelTitle(String name) {
+    for (final prefix in {displayName, shortLabel}) {
+      final head = '$prefix/';
+      if (name.length > head.length &&
+          name.toLowerCase().startsWith(head.toLowerCase())) {
+        return name.substring(head.length).trim();
+      }
+    }
+    return name;
+  }
+
   String get shortLabel => switch (this) {
         CodeEngineKind.local => 'Local',
         CodeEngineKind.agy => 'Antigravity',

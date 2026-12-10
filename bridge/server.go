@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const bridgeVersion = "1.2.0"
+const bridgeVersion = "1.2.1"
 
 type BridgeServer struct {
 	token          string

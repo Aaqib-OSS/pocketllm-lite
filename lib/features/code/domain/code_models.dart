@@ -122,13 +122,14 @@ class BridgeDevice {
 
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
-  /// True when the connected bridge predates v1.2.0 (missing expanded ACP
+  /// True when the connected bridge predates v1.2.1 (missing expanded ACP
   /// agents, dynamic PATH/custom-path detection, and uninstall endpoints).
   bool get needsBridgeUpdate =>
       isConnected &&
-      (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 0));
+      (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 1));
 
-  static bool _meetsMinVersion(String? raw, int reqMaj, int reqMin, int reqPatch) {
+  static bool _meetsMinVersion(
+      String? raw, int reqMaj, int reqMin, int reqPatch) {
     if (raw == null || raw.trim().isEmpty) return false;
     final clean = raw.trim().replaceFirst(RegExp(r'^v'), '').split('-').first;
     final parts = clean.split('.');

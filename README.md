@@ -144,6 +144,8 @@ one switch. On-device inference never sends prompts or completions anywhere.
 | `r.jina.ai` or your own page reader | Reading a web page you approve | that page address |
 | MCP servers | Only servers you add | tool requests and the optional token you set |
 | Ollama / OpenAI-compatible servers | Only servers you configure | the prompt and context needed for a reply |
+| OpenAI (`auth.openai.com`, `api.openai.com`) | Only after you choose **Sign in with ChatGPT** in Chat | your prompts and the reply; tokens stay in Android secure storage and are left out of backups |
+| Cloud coding agents (Anthropic, OpenAI, Google, or the provider you set in `pi`) | Only when you start a Code mode session with an agent you installed in Termux and approved | the prompt, files the agent reads and tool output, sent by the agent's own CLI |
 | `raw.githubusercontent.com` | Skill import from a GitHub URL you give | the file request |
 | Translator language packs (Google ML Kit) | Only when you download a pack; blocked in Strict Offline | pack download |
 | Google Play services (ML Kit) | Background removal in Image Studio | none from the app |
@@ -177,6 +179,12 @@ All runtime permissions are requested on demand, when you first use the feature.
   (with SSE) and `/v1/embeddings`, bound to loopback by default and protected
   by a key. A LAN mode shows an in-app warning, and a browser chat page is
   served at `/ui`.
+- **Cloud coding agents in Code mode:** drive unmodified CLIs you install in
+  Termux or the Android Linux Terminal through `blorple-bridge`: Antigravity
+  (ACP), pi (RPC with a permission gate), Codex (app-server) and Claude Agent
+  (your own Claude sign-in or an Anthropic API key). Models are read from each
+  agent, every tool call goes through Blorple's approval cards, and the setup
+  script installs and signs in the ones you pick.
 - **Network audit log, activity log and error log**, all stored on the device.
 - Prompt Lab, A/B comparison and the benchmark described above.
 

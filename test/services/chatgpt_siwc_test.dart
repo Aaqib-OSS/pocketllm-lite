@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -57,6 +58,7 @@ ChatGptAuthService _authWith(
   http.Client client, {
   _MemStorage? storage,
   _MemSecrets? secrets,
+  Duration revokeTimeout = const Duration(seconds: 8),
 }) {
   final store = storage ?? _MemStorage();
   final policy = NetworkPolicyService.test()..init(store);
@@ -66,6 +68,7 @@ ChatGptAuthService _authWith(
     policy: policy,
     network: NetworkGateway(policy: policy, client: client),
     awaitDns: _noDns,
+    revokeTimeout: revokeTimeout,
   );
 }
 
@@ -254,6 +257,42 @@ void main() {
             clientId: 'app_1', nonce: 'n1'),
         isNotNull,
       );
+      expect(
+        ChatGptAuthService.idTokenProblem(null, clientId: 'app_1', nonce: 'n1'),
+        isNotNull,
+      );
+      expect(
+        ChatGptAuthService.idTokenProblem('', clientId: 'app_1', nonce: 'n1'),
+        isNotNull,
+      );
+    });
+
+    test('a sign-in response without an ID token is refused', () async {
+      final secrets = _MemSecrets();
+      final auth = _authWith(
+        MockClient((request) async => http.Response(
+              jsonEncode({
+                'access_token': 'tok',
+                'refresh_token': 'ref',
+                'scope': 'openid chatgpt.tokens.use.direct',
+                'expires_in': 3600,
+              }),
+              200,
+            )),
+        secrets: secrets,
+      );
+      await expectLater(
+        auth.exchangeAuthorizationCode(
+          code: 'c',
+          codeVerifier: 'v',
+          redirectUri: 'http://127.0.0.1:1/callback',
+          clientId: 'app_1',
+          hostId: 'urn:uuid:x',
+          expectedNonce: 'n1',
+        ),
+        throwsA(isA<ChatGptSignInException>()),
+      );
+      expect(await secrets.readChatGptTokensJson(), isNull);
     });
 
     test('a token response without plan scope is refused', () async {
@@ -334,6 +373,20 @@ void main() {
         secrets: secrets,
       );
       await auth.signOut();
+      expect(await secrets.readChatGptTokensJson(), isNull);
+    });
+
+    test('a stalled discovery request does not block sign-out', () async {
+      final secrets = _MemSecrets();
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      ));
+      final auth = _authWith(
+        MockClient((request) => Completer<http.Response>().future),
+        secrets: secrets,
+        revokeTimeout: const Duration(milliseconds: 50),
+      );
+      await auth.signOut().timeout(const Duration(seconds: 5));
       expect(await secrets.readChatGptTokensJson(), isNull);
     });
 

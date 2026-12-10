@@ -158,9 +158,11 @@ class ChatGptAuthService {
     NetworkGateway? network,
     NetworkPolicyService? policy,
     @visibleForTesting Future<void> Function(String host)? awaitDns,
+    @visibleForTesting Duration revokeTimeout = const Duration(seconds: 8),
   })  : _secrets = secrets,
         _storage = storage,
         _awaitDnsFor = awaitDns ?? _awaitDns,
+        _revokeTimeout = revokeTimeout,
         _policy = policy ?? NetworkPolicyService(),
         _network = network ?? NetworkGateway(policy: policy);
 
@@ -169,6 +171,10 @@ class ChatGptAuthService {
   final NetworkGateway _network;
   final NetworkPolicyService _policy;
   final Future<void> Function(String host) _awaitDnsFor;
+
+  /// Upper bound on the whole best-effort revocation (discovery + revoke), so
+  /// a stalled request never keeps sign-out from deleting local tokens.
+  final Duration _revokeTimeout;
   static const _uuid = Uuid();
 
   static bool isAllowedOpenAiHost(Uri uri) {
@@ -737,7 +743,7 @@ class ChatGptAuthService {
   Future<void> signOut({bool revoke = true}) async {
     if (revoke) {
       try {
-        await _revokeRefreshToken();
+        await _revokeRefreshToken().timeout(_revokeTimeout);
       } catch (e) {
         debugPrint('[ChatGptAuth] revocation skipped: $e');
       }
@@ -787,7 +793,7 @@ class ChatGptAuthService {
         'token_type_hint': 'refresh_token',
         'client_id': bundle.clientId,
       },
-    ).timeout(const Duration(seconds: 8));
+    );
   }
 
   /// Refresh-token error codes that mean the session is over and the user
@@ -811,14 +817,16 @@ class ChatGptAuthService {
 
   /// Checks the ID token's claims before its identity is trusted: issuer,
   /// audience, nonce and expiry. Returns a short problem, or null when it
-  /// passes. (The token arrives over TLS straight from auth.openai.com.)
+  /// passes. A missing ID token is a problem: sign-in requests `openid`, so
+  /// a code-flow response must carry one. (The token arrives over TLS
+  /// straight from auth.openai.com.)
   @visibleForTesting
   static String? idTokenProblem(
     String? idToken, {
     required String clientId,
     required String nonce,
   }) {
-    if (idToken == null || idToken.isEmpty) return null;
+    if (idToken == null || idToken.isEmpty) return 'no ID token.';
     final claims = _jwtClaims(idToken);
     if (claims == null) return 'unreadable ID token.';
     if (claims['iss'] != 'https://auth.openai.com') return 'wrong issuer.';

@@ -183,7 +183,8 @@ All runtime permissions are requested on demand, when you first use the feature.
   Termux or the Android Linux Terminal through `blorple-bridge`: Antigravity
   (ACP), pi (RPC with a permission gate), Codex (app-server) and Claude Agent
   (your own Claude sign-in or an Anthropic API key). Models are read from each
-  agent, every tool call goes through Blorple's approval cards, and the setup
+  agent, tool calls follow your Code mode permission mode (Manual asks before
+  each one; Accept edits and Build run some automatically), and the setup
   script installs and signs in the ones you pick.
 - **Network audit log, activity log and error log**, all stored on the device.
 - Prompt Lab, A/B comparison and the benchmark described above.

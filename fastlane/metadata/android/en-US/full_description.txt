@@ -30,6 +30,8 @@ CONNECT OLLAMA, LM STUDIO, VLLM & TOOLS
 • 20+ native tools (Calculator, Notes, Reminders, Calendar, Contacts, Timers/Alarms, Clipboard, optional Web Search) with Auto-run, Ask first, or Disabled policies.
 • Connect remote MCP tool servers (Streamable HTTP / SSE) and custom SKILL.md slash-command workflows.
 • Code Mode pairs with Termux or Android's Linux Terminal over 127.0.0.1 with 5 approval modes.
+• Optional cloud coding agents you install yourself (Codex, Claude Agent, Antigravity, pi). Manual mode asks before every tool call.
+• Optional Sign in with ChatGPT in Chat to use your own ChatGPT plan.
 
 HONEST NOTES
 • On-device inference requires an arm64-v8a Android 7.0+ phone with enough free RAM for the quantized model.

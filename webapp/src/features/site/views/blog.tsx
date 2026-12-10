@@ -76,7 +76,7 @@ function pickContinuePosts(currentPath: string, preferredPaths?: string[]) {
   return picked.slice(0, 4);
 }
 
-function BlogArticle({
+export function BlogArticle({
   path,
   kicker,
   muted,

@@ -395,7 +395,7 @@ export function FeaturesPage() {
               {
                 label: 'Code mode',
                 value:
-                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token, multi-terminal switcher, background tasks and 5 permission modes.',
+                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token, multi-terminal switcher, background tasks and 5 permission modes. Optional cloud coding agents you install yourself: Codex, Claude Agent, Antigravity and pi.',
               },
               {
                 label: 'Local API',

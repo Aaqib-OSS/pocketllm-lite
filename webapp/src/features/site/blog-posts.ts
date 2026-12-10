@@ -57,4 +57,7 @@ export const BLOG_POSTS: Record<string, BlogPostMeta> = {
   '/blog/debug-signed-apks': post('privacy', 5, 'verification'),
   '/blog/strict-offline-is-not-airplane-mode': post('privacy', 6, 'offline', 'verification'),
   '/blog/millie-2-177b-iphone-local-llm': post('news', 7, 'models', 'servers'),
+  '/blog/minicpm-v-4-7-android': post('guides', 8, 'models', 'offline'),
+  '/blog/medgemma-2-android': post('guides', 8, 'models', 'offline'),
+  '/blog/on-device-decision-model': post('engineering', 8, 'models'),
 };

@@ -29,7 +29,8 @@ class _AgentConsentSheet extends StatelessWidget {
 
   String get _vendorRecipient => switch (engine) {
         CodeEngineKind.agy => 'Google (Antigravity)',
-        CodeEngineKind.opencode => 'the model provider you configured in OpenCode',
+        CodeEngineKind.opencode =>
+          'the model provider you configured in OpenCode',
         CodeEngineKind.gemini => 'Google (Gemini CLI)',
         CodeEngineKind.qwen => 'Qwen or your configured provider in Qwen Code',
         CodeEngineKind.pi => 'the model provider you configured in pi',

@@ -231,7 +231,8 @@ void main() {
   });
 
   group('ChatGptResponsesInferenceService', () {
-    test('listModels parses OpenAI SIWC models[].slug and filters visibility=list',
+    test(
+        'listModels parses OpenAI SIWC models[].slug and filters visibility=list',
         () async {
       final storage = _MemStorage();
       final secrets = _MemSecrets();

@@ -10,7 +10,7 @@
 - **Decide:** tap **+ › Decide** for a yes/no, pick-one or 1–10 answer with a confidence and a one-line reason.
 - **New models:** MiniCPM-V 4.7 1B reads images (about 1.7 GB with its vision projector). MedGemma 2 E4B is listed for phones with 12 GB of RAM or more; it needs a Hugging Face token and its terms accepted.
 - **Health Explainer persona:** explains health topics in plain language and points to a clinician when needed. It is not a doctor.
-- **Cloud coding agents in Code mode:** Claude Agent (with your Claude subscription or an API key), Codex, Antigravity and pi run through `blorple-bridge` v1.2.2. Each keeps its own sign-in. Claude lists its real models with reasoning levels, and **Bypass all** is available when you choose it.
+- **Cloud coding agents in Code mode:** Claude Agent (with your Claude subscription or an API key), Codex, Antigravity and pi run through `blorple-bridge` v1.2.3. Each keeps its own sign-in. Claude shows its own logo and lists its real models by full name (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2) with reasoning levels, and **Bypass all** is available when you choose it.
 - **Image Studio** is marked Beta in the sidebar.
 - **Fixes:** ChatGPT sign-in no longer fails with `invalid_grant` and a brief OpenAI outage no longer signs you out. Cancelling sign-in shows a readable message, Model Store sizes include the vision projector, download errors read cleanly, and the download notification shows on Android 13 and newer.
 
@@ -23,7 +23,7 @@
 
 ## Media
 
-Screenshots from a Pixel 10: `docs/screenshots/android/v1-0-67-decide.png`, `v1-0-67-mcp-connect.png`, `v1-0-67-mcp-confirm.png`, `v1-0-67-vision.png`.
+Screenshots from a Pixel 10: `docs/screenshots/android/v1-0-67-from-providers.png`, `v1-0-67-cloud-providers.png`, `v1-0-67-decide.png`, `v1-0-67-mcp-connect.png`, `v1-0-67-mcp-confirm.png`, `v1-0-67-vision.png`.
 
 ---
 

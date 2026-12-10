@@ -31,6 +31,25 @@ class HuggingFaceService {
     return {};
   }
 
+  /// True when Hugging Face rejects access because the model repository is
+  /// gated or requires authentication.
+  static bool isGatedAccessStatusCode(int? statusCode) =>
+      statusCode == 401 || statusCode == 403;
+
+  /// Clear guidance when a gated Hugging Face repository returns 401/403.
+  static String gatedAccessErrorMessage(
+    String modelId, {
+    bool hasToken = false,
+  }) {
+    final repoUrl = 'https://huggingface.co/$modelId';
+    if (hasToken) {
+      return 'Access denied for this gated model. Accept the model\'s terms on '
+          'Hugging Face ($repoUrl) and check your Hugging Face token in Settings.';
+    }
+    return 'This model is gated. Accept the model\'s terms on Hugging Face '
+        '($repoUrl) and add a Hugging Face token in Settings.';
+  }
+
   Future<List<HFModel>> searchModels({
     String query = '',
     int limit = 40,
@@ -126,6 +145,13 @@ class HuggingFaceService {
         description: description,
         license: baseModel.license,
         licenseUrl: baseModel.licenseUrl,
+      );
+    } else if (isGatedAccessStatusCode(response.statusCode)) {
+      throw Exception(
+        gatedAccessErrorMessage(
+          modelId,
+          hasToken: token != null && token.isNotEmpty,
+        ),
       );
     } else {
       throw Exception('Failed to get model details: ${response.statusCode}');
@@ -287,6 +313,13 @@ class HuggingFaceService {
         return a.sizeBytes.compareTo(b.sizeBytes);
       });
       return files;
+    } else if (isGatedAccessStatusCode(response.statusCode)) {
+      throw Exception(
+        gatedAccessErrorMessage(
+          modelId,
+          hasToken: token != null && token.isNotEmpty,
+        ),
+      );
     } else {
       throw Exception('Failed to get model files: ${response.statusCode}');
     }

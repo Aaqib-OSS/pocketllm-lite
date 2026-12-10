@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
 import '../../../../models/network_audit_log.dart';
+import '../../../../services/chatgpt_auth_service.dart';
 import '../../../../services/network_policy_service.dart';
 import '../../../../core/utils/url_validator.dart';
 import '../../../../services/openai_compatible_inference_service.dart';
@@ -532,12 +533,6 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
           ),
           const SizedBox(height: 16),
 
-          // ── Sign in with ChatGPT (ChatGPT Plan in Chat) ──
-          _ChatGptSignInCard(
-            strictOffline: strictOffline,
-          ),
-          const SizedBox(height: 16),
-
           // ── Ollama Server Endpoint ──
           Card(
             child: Padding(
@@ -611,7 +606,7 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'OpenAI-compatible providers',
+                          'Providers',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -621,11 +616,14 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                         onPressed: strictOffline
                             ? null
                             : () => _showRemoteProviderDialog(),
-                        tooltip: 'Add provider',
+                        tooltip: 'Add OpenAI-compatible provider',
                         icon: const AppIcon(AppIcons.addRounded),
                       ),
                     ],
                   ),
+                  // ── Sign in with ChatGPT (ChatGPT plan in Chat) ──
+                  _ChatGptProviderTile(strictOffline: strictOffline),
+                  const SizedBox(height: 8),
                   Text(
                     'Optional endpoints such as LM Studio, llama.cpp, vLLM, '
                     'SGLang, LocalAI, Groq, or private gateways. Credentials '
@@ -997,16 +995,17 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
   }
 }
 
-class _ChatGptSignInCard extends ConsumerStatefulWidget {
-  const _ChatGptSignInCard({required this.strictOffline});
+class _ChatGptProviderTile extends ConsumerStatefulWidget {
+  const _ChatGptProviderTile({required this.strictOffline});
 
   final bool strictOffline;
 
   @override
-  ConsumerState<_ChatGptSignInCard> createState() => _ChatGptSignInCardState();
+  ConsumerState<_ChatGptProviderTile> createState() =>
+      _ChatGptProviderTileState();
 }
 
-class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard>
+class _ChatGptProviderTileState extends ConsumerState<_ChatGptProviderTile>
     with WidgetsBindingObserver {
   bool _busy = false;
   Future<void> Function()? _cancelPending;
@@ -1133,90 +1132,89 @@ class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard>
     final account = accountAsync.value;
     final signedIn = account?.signedIn == true;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(LucideIcons.cloud, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
+    // A provider row: title-only, with the account as short metadata and
+    // the actions on the right.
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.cloud, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ChatGPT',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (signedIn && account?.accountLabel != null)
+                      Text(
+                        account!.accountLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (!signedIn)
+                FilledButton.icon(
+                  onPressed: (widget.strictOffline || _busy) ? null : _signIn,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.onSurface,
+                    foregroundColor: colors.surface,
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: _busy
+                      ? SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.surface,
+                          ),
+                        )
+                      : const Icon(LucideIcons.logIn, size: 16),
+                  label: Text(
+                    widget.strictOffline ? 'Offline' : 'Continue with ChatGPT',
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: colors.onSurface.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                   child: Text(
-                    'Sign in with ChatGPT',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    'Signed in',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
                     ),
                   ),
                 ),
-                if (signedIn)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: colors.onSurface.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      'Using ChatGPT plan',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              signedIn
-                  ? 'Connected${account?.accountLabel != null ? ' as ${account!.accountLabel}' : ''}. '
-                      'Chat prompts sent to ChatGPT plan models leave this phone '
-                      'to api.openai.com (store: false). Tokens stay in platform '
-                      'secure storage and are excluded from backups.'
-                  : 'Optional: use your ChatGPT subscription directly in Blorple '
-                      'Chat via OpenAI OAuth 2.0 PKCE. Prompts leave this phone '
-                      'when a ChatGPT plan model is selected.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (!signedIn)
-                  FilledButton.icon(
-                    onPressed: (widget.strictOffline || _busy) ? null : _signIn,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.onSurface,
-                      foregroundColor: colors.surface,
-                      shape: const StadiumBorder(),
-                    ),
-                    icon: _busy
-                        ? SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: colors.surface,
-                            ),
-                          )
-                        : const Icon(LucideIcons.logIn, size: 16),
-                    label: Text(
-                      widget.strictOffline
-                          ? 'Blocked (Strict Offline)'
-                          : 'Continue with ChatGPT',
-                    ),
-                  )
-                else ...[
-                  OutlinedButton.icon(
+            ],
+          ),
+          if (signedIn)
+            Padding(
+              padding: const EdgeInsets.only(left: 28),
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  TextButton.icon(
                     onPressed: () {
                       ref.read(externalNavigationServiceProvider).openHttpUrl(
-                            Uri.parse('https://chatgpt.com/#settings'),
+                            Uri.parse(ChatGptAuthService.manageUsageUrl),
                             trigger: 'chatgpt_manage_usage',
                           );
                     },
@@ -1236,10 +1234,9 @@ class _ChatGptSignInCardState extends ConsumerState<_ChatGptSignInCard>
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

@@ -96,6 +96,11 @@ class StorageService {
     await _migrateChatSystemPromptIds();
 
     // Seed personas if empty
+    final healthPersonaAlreadySeeded = _settingsBox.get(
+          AppConstants.healthPersonaSeededKey,
+          defaultValue: false,
+        ) ==
+        true;
     if (_personaBox.isEmpty) {
       final initialPersonas = [
         ChatPersona(
@@ -126,11 +131,16 @@ class StorageService {
               'You are an award-winning creative writer and storyteller. Use rich metaphors, vivid descriptions, and captivating narrative structures.',
           avatarIcon: '✍️',
         ),
+        if (!healthPersonaAlreadySeeded) buildHealthExplainerPersona(),
       ];
       await _personaBox.putAll({
         for (final p in initialPersonas) p.id: _avatars.ensureSeed(p),
       });
+      if (!healthPersonaAlreadySeeded) {
+        await _settingsBox.put(AppConstants.healthPersonaSeededKey, true);
+      }
     }
+    await _seedHealthPersonaOnce();
     await _backfillPersonaAvatarSeeds();
 
     // Update cache when chat box changes
@@ -138,6 +148,37 @@ class StorageService {
   }
 
   static const AvatarIdentityService _avatars = AvatarIdentityService();
+
+  static const String healthExplainerPersonaId = 'health_explainer';
+
+  static ChatPersona buildHealthExplainerPersona() {
+    return ChatPersona(
+      id: healthExplainerPersonaId,
+      name: 'Health Explainer',
+      systemPrompt:
+          'You explain health and medical topics in plain language for general information only. You are not a doctor, and you do not diagnose conditions or prescribe treatments. For symptoms, medications, or treatment decisions, tell the user to talk to a qualified clinician. For emergencies—such as chest pain, trouble breathing, stroke signs, or thoughts of self-harm—tell them to call local emergency services right away. Say clearly when you are unsure.',
+      temperature: 0.3,
+      avatarIcon: '🩺',
+    );
+  }
+
+  /// Seeds the built-in Health Explainer persona once for existing installs
+  /// without ever re-adding it if the user later deletes it.
+  Future<void> _seedHealthPersonaOnce() async {
+    final alreadySeeded = _settingsBox.get(
+          AppConstants.healthPersonaSeededKey,
+          defaultValue: false,
+        ) ==
+        true;
+    if (alreadySeeded) return;
+    if (!_personaBox.containsKey(healthExplainerPersonaId)) {
+      await _personaBox.put(
+        healthExplainerPersonaId,
+        _avatars.ensureSeed(buildHealthExplainerPersona()),
+      );
+    }
+    await _settingsBox.put(AppConstants.healthPersonaSeededKey, true);
+  }
 
   /// Gives every persona that predates avatars a stable seed and saves it, so
   /// its look never changes afterwards. Safe to run on every start: personas

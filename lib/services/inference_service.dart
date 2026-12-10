@@ -105,6 +105,12 @@ class ChatRequest {
   /// for the first step of a request that clearly needs a tool.
   final bool requireToolCall;
 
+  /// Optional OpenAI-style structured output constraint (for example
+  /// `{'type': 'json_schema', 'json_schema': {'name': ..., 'schema': ..., 'strict': true}}`).
+  /// Enforced via grammar-constrained decoding on llama.cpp GGUF models when
+  /// [tools] is empty; ignored by runtimes that do not support it.
+  final Map<String, dynamic>? responseFormat;
+
   const ChatRequest({
     required this.modelId,
     required this.messages,
@@ -119,6 +125,7 @@ class ChatRequest {
     this.enableThinking = true,
     this.thinkingBudgetTokens,
     this.requireToolCall = false,
+    this.responseFormat,
   });
 
   /// This request with [requireToolCall] set to [value].
@@ -136,6 +143,7 @@ class ChatRequest {
         enableThinking: enableThinking,
         thinkingBudgetTokens: thinkingBudgetTokens,
         requireToolCall: value,
+        responseFormat: responseFormat,
       );
 }
 

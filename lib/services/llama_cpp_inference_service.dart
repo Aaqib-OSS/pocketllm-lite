@@ -1062,6 +1062,11 @@ class LlamaCppInferenceService implements InferenceService {
       var useNativeBudget = thinkingOn && !hasImages;
       final thinkGuardTokens = budget + 48;
 
+      final effectiveResponseFormat =
+          !_loadedIsLiteRtLm && request.tools.isEmpty
+              ? request.responseFormat
+              : null;
+
       Stream<LlamaCompletionChunk> openStream(
         List<LlamaChatMessage> msgs,
         List<ToolDefinition>? tools,
@@ -1092,6 +1097,7 @@ class LlamaCppInferenceService implements InferenceService {
                 ? ToolChoice.required
                 : null,
             enableThinking: thinkingOn,
+            responseFormat: tools == null ? effectiveResponseFormat : null,
           );
 
       final thinkWrapper = ThinkTagWrapper();

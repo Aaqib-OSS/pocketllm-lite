@@ -25,8 +25,18 @@ We use a specific versioning pattern:
 - **Unified Model Picker:** models are grouped dynamically by provider with clear **"Leaves this phone"** badges on cloud groups, inline reasoning-level selectors, and `"Using ChatGPT plan"` / `"Manage usage"` controls.
 - **Bridge v1.1.0 agent relay & optional best-effort egress filter:** fixed allow-list of agent IDs, strict LF-only stdio line relay (`U+2028`/`U+2029` safe, up to 16 MiB lines), bounded sequence-numbered reconnect replay buffer with gap detection, process-group cleanup, `os.Stat`-only auth checks, and an opt-in local HTTP/HTTPS CONNECT allow-list proxy.
 - **Website:** added the dedicated `/agents` page, new `/blog/cloud-coding-agents-on-android` article, updated `/code` with cloud agent options, and updated the Privacy Policy and Security page.
+- **MiniCPM-V 4.7 1B in the Model Store:** a small image-reading model (672 MB) with its 1.11 GB vision projector, both checked by SHA-256.
+- **MedGemma 2 E4B (LiteRT-LM) in the Model Store:** Google's 4.69 GB health model. It is gated: accept its terms on Hugging Face and add a Hugging Face token in Settings. Google suggests a phone with 12 GB of RAM or more.
+- **Connect an MCP server from chat:** tap **+ › MCP server**, or paste a server URL ending in `/mcp` or `/sse` and tap **Connect as MCP server**. Blorple lists the server's tools, saves it only after it connects, and turns Tools on; every tool call still asks first. Strict Offline allows only servers on this device.
+- **Quick decisions (+ › Decide):** ask the loaded model a yes/no, pick-one (2 to 6 options) or 1–10 score question and get one answer with a confidence and a one-line reason. GGUF models are held to a JSON schema with llama.cpp grammar decoding; other models are checked and asked once more if the answer is malformed.
+- **Health Explainer persona:** explains health topics in plain language, is not a doctor, and points to a clinician or emergency services when needed. Added once to existing installs; it stays deleted if you delete it.
 
 ### Fixed
+
+- **Sign in with ChatGPT no longer fails with `invalid_grant`:** the one-time sign-in code is never sent twice after a dropped connection, Blorple waits for the network after returning from the browser, and the issued app ID is saved before the code exchange. This follows OpenAI's Sign in with ChatGPT documentation.
+- **A temporary ChatGPT error (502 Bad Gateway, 503, 429) no longer signs you out.** Only a refresh token OpenAI reports as unusable ends the session, and parallel requests share one token refresh, because OpenAI's refresh tokens work only once.
+- **ChatGPT errors are readable:** usage limits, outages and sign-in problems show a short message instead of a raw HTTP page; a 502/503 is retried before the answer starts, and an answer that stops early is reported.
+- **Gated Hugging Face models explain what to do:** a 401/403 download says to accept the model's terms and add a token, and the Hub's `auto` and `manual` gating is recognised.
 
 - **Model download notification** now shows on Android 13 and newer: Blorple asks for notification permission before the first download. The download starts whatever you answer.
 - **Website:** the changelog page's headings no longer skip a level.
@@ -38,6 +48,9 @@ We use a specific versioning pattern:
 - **Updating the bridge from Termux keeps it running:** the setup script restarts the bridge in its own session, so the restart no longer stops the new bridge too.
 
 ### Changed
+
+- **Sign in with ChatGPT moved into Providers** (Privacy & Network Centre), as the first provider row. Sign-out now also asks OpenAI to revoke the refresh token.
+- **Strict Offline greys out models that leave the phone** in the model picker; tapping one says to turn Strict Offline off. Models on this device, including Ollama on `127.0.0.1`, stay usable.
 
 - **The setup command asks which coding agents to install.** Pick any of Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent (or `a` for all). Setup installs what each one needs: Node.js 20 or newer, and on Termux a Debian container for OpenCode, Codex and Claude Agent. It then offers to sign in. Run `bash ~/blorple-setup.sh --agents-only` later to add more, or pass `--agents gemini,codex` or `--no-agents`.
 - **Install buttons in Code mode run the same setup command** (`--agents-only --agents <id>`) instead of separate per-agent commands. Antigravity signs in with `agy login`, and Codex with `codex login --device-auth`.

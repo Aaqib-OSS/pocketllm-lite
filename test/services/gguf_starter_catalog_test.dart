@@ -67,4 +67,29 @@ void main() {
       expect(store.companionUrl, endsWith(companion.filename));
     }
   });
+
+  test('MiniCPM-V 4.7 1B entry carries exact verified Hub metadata', () {
+    final minicpm = ggufStarterCatalog.firstWhere(
+      (m) => m.id == 'minicpm-v-4_7-1b-q4_k_m',
+    );
+    expect(minicpm.name, 'MiniCPM-V 4.7 1B (images)');
+    expect(minicpm.repo, 'openbmb/MiniCPM-V-4.7-1B-gguf');
+    expect(minicpm.filename, 'MiniCPM-V-4_7-1B-Q4_K_M.gguf');
+    expect(minicpm.sizeBytes, 672003680);
+    expect(
+      minicpm.sha256,
+      'f18f594747e5317ab490cff9c06339c9cfb89acbe2f02ebc48a4e167bc23576d',
+    );
+    expect(minicpm.license, 'Apache-2.0');
+    expect(minicpm.featured, isFalse);
+    expect(minicpm.verifiedOnDevice, isFalse);
+
+    final companion = minicpm.companion!;
+    expect(companion.filename, 'mmproj-model-f16.gguf');
+    expect(companion.sizeBytes, 1110117984);
+    expect(
+      companion.sha256,
+      'fb9cc047a3cdad5317fd8433a4aeda2d22f00f02ca4bd93b34ad84165b25a900',
+    );
+  });
 }

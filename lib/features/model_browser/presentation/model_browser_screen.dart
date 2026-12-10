@@ -186,10 +186,14 @@ class _ModelBrowserScreenState extends ConsumerState<ModelBrowserScreen> {
                     ),
                   ),
                   if (model.isGated)
-                    AppIcon(
-                      AppIcons.lock,
-                      size: 16,
-                      color: theme.colorScheme.tertiary,
+                    Tooltip(
+                      message:
+                          'Gated model · accept terms on Hugging Face and add a token in Settings',
+                      child: AppIcon(
+                        AppIcons.lock,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),

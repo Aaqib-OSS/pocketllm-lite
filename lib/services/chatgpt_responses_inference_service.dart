@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import 'chatgpt_auth_service.dart';
@@ -84,9 +85,7 @@ class ChatGptResponsesInferenceService implements InferenceService {
         )
         .timeout(const Duration(seconds: 20));
     if (resp.statusCode != 200) {
-      throw InferenceError(
-        'ChatGPT plan models request returned HTTP ${resp.statusCode}.',
-      );
+      throw InferenceError(describeHttpError(resp.statusCode, resp.body));
     }
     final decoded = jsonDecode(resp.body);
     if (decoded is! Map) return const [];
@@ -197,25 +196,38 @@ class ChatGptResponsesInferenceService implements InferenceService {
     var completionChars = 0;
     var insideThink = false;
 
-    final req = http.Request('POST', _responsesUri)
-      ..headers.addAll(headers)
-      ..body = jsonEncode(body);
+    Future<http.StreamedResponse> open() {
+      final req = http.Request('POST', _responsesUri)
+        ..headers.addAll(headers)
+        ..body = jsonEncode(body);
+      return _network
+          .send(
+            req,
+            purpose: ConnectionPurpose.remoteInference,
+            trigger: 'chatgpt_plan_responses_stream',
+            infoSent: 'Model ID and conversation messages (Using ChatGPT plan)',
+          )
+          .timeout(const Duration(seconds: 30));
+    }
 
-    final response = await _network
-        .send(
-          req,
-          purpose: ConnectionPurpose.remoteInference,
-          trigger: 'chatgpt_plan_responses_stream',
-          infoSent: 'Model ID and conversation messages (Using ChatGPT plan)',
-        )
-        .timeout(const Duration(seconds: 30));
+    // Nothing has been streamed yet, so a gateway or availability error may
+    // be retried; OpenAI's SIWC docs ask for bounded backoff on 503s.
+    var response = await open();
+    for (final delay in _retryDelays) {
+      if (!_isRetryableStatus(response.statusCode)) break;
+      final errBody = await response.stream.bytesToString();
+      if (_errorCode(errBody) == 'subscription_sharing_usage_limit_exceeded') {
+        throw InferenceError(describeHttpError(response.statusCode, errBody));
+      }
+      await Future<void>.delayed(delay);
+      response = await open();
+    }
 
     if (response.statusCode != 200) {
       final errBody = await response.stream.bytesToString();
-      throw InferenceError(
-        'ChatGPT Responses API returned HTTP ${response.statusCode}: ${errBody.trim()}',
-      );
+      throw InferenceError(describeHttpError(response.statusCode, errBody));
     }
+    var completed = false;
 
     await for (final line in response.stream
         .timeout(const Duration(minutes: 3))
@@ -252,7 +264,17 @@ class ChatGptResponsesInferenceService implements InferenceService {
           completionChars += delta.length;
           yield ChatToken(text: delta);
         }
+      } else if (type == 'response.failed' || type == 'response.incomplete') {
+        final respObj = decoded['response'];
+        final err = respObj is Map ? respObj['error'] : null;
+        throw InferenceError(
+          describeStreamError(
+            err is Map ? err['code'] as String? : null,
+            err is Map ? err['message'] as String? : null,
+          ),
+        );
       } else if (type == 'response.completed') {
+        completed = true;
         if (insideThink) {
           insideThink = false;
           yield const ChatToken(text: '</think>');
@@ -267,8 +289,20 @@ class ChatGptResponsesInferenceService implements InferenceService {
       } else if (type == 'error') {
         final err = decoded['error'];
         final msg = err is Map ? (err['message'] as String?) : err?.toString();
-        throw InferenceError(msg ?? 'ChatGPT Responses stream failed.');
+        throw InferenceError(
+          describeStreamError(
+            err is Map ? err['code'] as String? : null,
+            msg,
+          ),
+        );
       }
+    }
+
+    // A stream that ends without response.completed is incomplete.
+    if (!completed) {
+      throw const InferenceError(
+        'ChatGPT stopped before finishing the answer. Try again.',
+      );
     }
 
     if (insideThink) {
@@ -290,6 +324,80 @@ class ChatGptResponsesInferenceService implements InferenceService {
       tokenCountsEstimated: estimated,
     );
   }
+
+  static const List<Duration> _retryDelays = [
+    Duration(milliseconds: 800),
+    Duration(milliseconds: 2000),
+  ];
+
+  static bool _isRetryableStatus(int status) =>
+      status == 502 || status == 503 || status == 504;
+
+  static String? _errorCode(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) return null;
+      final err = decoded['error'];
+      if (err is Map && err['code'] is String) return err['code'] as String;
+    } catch (_) {}
+    return null;
+  }
+
+  /// Plain-language text for a failed ChatGPT plan request, following the
+  /// error codes in OpenAI's Sign in with ChatGPT docs. Never shows raw HTML.
+  @visibleForTesting
+  static String describeHttpError(int status, String body) {
+    final code = _errorCode(body);
+    final known = _describeCode(code);
+    if (known != null) return known;
+    if (status == 401) {
+      return 'ChatGPT did not accept your sign-in. '
+          'Sign out and sign in with ChatGPT again.';
+    }
+    if (status == 429) {
+      return 'ChatGPT plan limit reached. Check chatgpt.com/settings/usage.';
+    }
+    if (status >= 500) {
+      return 'ChatGPT is temporarily unavailable (HTTP $status). '
+          'Try again in a moment.';
+    }
+    String? message;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map) {
+        final err = decoded['error'];
+        message = err is Map
+            ? err['message'] as String?
+            : decoded['detail'] as String?;
+      }
+    } catch (_) {}
+    return message != null && message.trim().isNotEmpty
+        ? 'ChatGPT request failed (HTTP $status): ${message.trim()}'
+        : 'ChatGPT request failed (HTTP $status).';
+  }
+
+  @visibleForTesting
+  static String describeStreamError(String? code, String? message) =>
+      _describeCode(code) ??
+      (message != null && message.trim().isNotEmpty
+          ? message.trim()
+          : 'ChatGPT stopped before finishing the answer. Try again.');
+
+  static String? _describeCode(String? code) => switch (code) {
+        'subscription_sharing_usage_limit_exceeded' =>
+          'ChatGPT plan limit reached. Check chatgpt.com/settings/usage.',
+        'subscription_sharing_usage_unavailable' ||
+        'subscription_sharing_user_unavailable' =>
+          'ChatGPT plan usage is temporarily unavailable. Try again later.',
+        'subscription_sharing_user_not_eligible' =>
+          'This ChatGPT plan cannot be used in other apps.',
+        'subscription_sharing_invalid_user' =>
+          'ChatGPT did not accept your sign-in. '
+              'Sign out and sign in with ChatGPT again.',
+        'subscription_sharing_unsupported_capability' =>
+          'This ChatGPT model does not support part of the request.',
+        _ => null,
+      };
 
   @override
   Future<List<double>> generateEmbeddings(String text, String modelId) async {

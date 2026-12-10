@@ -12,11 +12,164 @@ import '../../../../services/network_policy_service.dart';
 import '../../../../services/tool_calling_service.dart';
 import 'web_search_connectors.dart' show glassFieldDecoration;
 
-ToolCallingService? _tryToolService(WidgetRef ref) {
+ToolCallingService? tryReadToolCallingService(WidgetRef ref) {
   try {
     return ref.read(toolCallingServiceProvider);
   } catch (_) {
     return null;
+  }
+}
+
+/// Validates an MCP server URL with [McpToolServerConfig.validateUrl] and,
+/// when [checkStrictOffline] is true, blocks non-loopback addresses whenever
+/// Strict Offline Mode is enabled.
+String? validateMcpServerUrl(
+  String rawUrl, {
+  bool checkStrictOffline = false,
+  NetworkPolicyService? policy,
+}) {
+  final urlError = McpToolServerConfig.validateUrl(rawUrl);
+  if (urlError != null) return urlError;
+  if (checkStrictOffline) {
+    final effectivePolicy = policy ?? NetworkPolicyService();
+    final uri = Uri.parse(rawUrl.trim());
+    if (effectivePolicy.isStrictOfflineMode &&
+        !effectivePolicy.isLoopback(uri)) {
+      return 'Strict Offline is on.';
+    }
+  }
+  return null;
+}
+
+/// Builds a [McpToolServerConfig] from form values, falling back to the URL
+/// host (or [fallbackName]) when [rawName] is empty.
+McpToolServerConfig buildMcpServerDraftConfig({
+  required String rawUrl,
+  required String rawName,
+  McpToolServerConfig? existing,
+  String? fallbackName,
+  McpTransportMode? transport,
+  String? rawAuthHeader,
+  bool? enabled,
+  List<McpToolDescriptor>? cachedTools,
+}) {
+  final url = rawUrl.trim();
+  final trimmedName = rawName.trim();
+  final parsedHost = Uri.tryParse(url)?.host ?? '';
+  final defaultName = (fallbackName != null && fallbackName.trim().isNotEmpty)
+      ? fallbackName.trim()
+      : (parsedHost.isEmpty ? 'MCP Server' : parsedHost);
+  final trimmedHeader = rawAuthHeader?.trim() ?? '';
+  return McpToolServerConfig(
+    id: existing?.id ?? const Uuid().v4().substring(0, 8),
+    name: trimmedName.isEmpty ? defaultName : trimmedName,
+    url: url,
+    transport: transport ?? existing?.transport ?? McpTransportMode.auto,
+    authHeader: trimmedHeader.isEmpty
+        ? (existing?.authHeader ?? 'Authorization')
+        : trimmedHeader,
+    enabled: enabled ?? existing?.enabled ?? true,
+    cachedTools: cachedTools ?? existing?.cachedTools ?? const [],
+  );
+}
+
+/// Shared MCP connection inputs (URL, optional name, obscured bearer token)
+/// reused by both Settings and the in-chat quick-connect sheet.
+class McpServerConnectionFields extends StatelessWidget {
+  const McpServerConnectionFields({
+    super.key,
+    required this.urlController,
+    required this.nameController,
+    required this.tokenController,
+    this.urlFirst = true,
+    this.enabled = true,
+    this.urlLabel = 'Server URL',
+    this.urlHint = 'https://mcp.example.com/mcp',
+    this.nameLabel = 'Name (optional)',
+    this.nameHint = 'GitHub MCP',
+    this.tokenLabel = 'Bearer token (optional)',
+    this.tokenHint = 'Bearer token',
+    this.betweenPrimaryAndToken,
+    this.afterToken,
+    this.onSubmitted,
+  });
+
+  final TextEditingController urlController;
+  final TextEditingController nameController;
+  final TextEditingController tokenController;
+  final bool urlFirst;
+  final bool enabled;
+  final String urlLabel;
+  final String urlHint;
+  final String nameLabel;
+  final String nameHint;
+  final String tokenLabel;
+  final String tokenHint;
+  final Widget? betweenPrimaryAndToken;
+  final Widget? afterToken;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final nameField = TextField(
+      controller: nameController,
+      enabled: enabled,
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.next,
+      decoration: glassFieldDecoration(
+        context,
+        label: nameLabel,
+        hint: nameHint,
+      ),
+    );
+    final urlField = TextField(
+      controller: urlController,
+      enabled: enabled,
+      keyboardType: TextInputType.url,
+      autocorrect: false,
+      textInputAction: TextInputAction.next,
+      decoration: glassFieldDecoration(
+        context,
+        label: urlLabel,
+        hint: urlHint,
+      ),
+    );
+    final tokenField = TextField(
+      controller: tokenController,
+      enabled: enabled,
+      obscureText: true,
+      autocorrect: false,
+      textInputAction:
+          onSubmitted != null ? TextInputAction.done : TextInputAction.next,
+      onSubmitted: onSubmitted,
+      decoration: glassFieldDecoration(
+        context,
+        label: tokenLabel,
+        hint: tokenHint,
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (urlFirst) ...[
+          urlField,
+          const SizedBox(height: 12),
+          nameField,
+        ] else ...[
+          nameField,
+          const SizedBox(height: 12),
+          urlField,
+        ],
+        if (betweenPrimaryAndToken != null)
+          betweenPrimaryAndToken!
+        else
+          const SizedBox(height: 12),
+        tokenField,
+        if (afterToken != null) afterToken!,
+      ],
+    );
   }
 }
 
@@ -132,7 +285,7 @@ class _McpToolServersSectionState extends ConsumerState<McpToolServersSection> {
                           HapticFeedback.selectionClick();
                           await registry.upsertServer(
                             server.copyWith(enabled: val),
-                            toolService: _tryToolService(ref),
+                            toolService: tryReadToolCallingService(ref),
                           );
                           if (mounted) {
                             setState(() {});
@@ -239,25 +392,18 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
     super.dispose();
   }
 
-  McpToolServerConfig _draftConfig() {
-    final url = _urlCtrl.text.trim();
-    final rawName = _nameCtrl.text.trim();
-    final fallbackName = Uri.tryParse(url)?.host ?? 'MCP Server';
-    return McpToolServerConfig(
-      id: widget.existing?.id ?? const Uuid().v4().substring(0, 8),
-      name: rawName.isEmpty ? fallbackName : rawName,
-      url: url,
-      transport: _transport,
-      authHeader: _headerCtrl.text.trim().isEmpty
-          ? 'Authorization'
-          : _headerCtrl.text.trim(),
-      enabled: widget.existing?.enabled ?? true,
-      cachedTools: _tools,
-    );
-  }
+  McpToolServerConfig _draftConfig() => buildMcpServerDraftConfig(
+        rawUrl: _urlCtrl.text,
+        rawName: _nameCtrl.text,
+        existing: widget.existing,
+        transport: _transport,
+        rawAuthHeader: _headerCtrl.text,
+        enabled: widget.existing?.enabled ?? true,
+        cachedTools: _tools,
+      );
 
   Future<void> _discoverTools() async {
-    final urlError = McpToolServerConfig.validateUrl(_urlCtrl.text);
+    final urlError = validateMcpServerUrl(_urlCtrl.text);
     if (urlError != null) {
       setState(() {
         _statusMessage = urlError;
@@ -297,7 +443,7 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
   }
 
   Future<void> _save() async {
-    final urlError = McpToolServerConfig.validateUrl(_urlCtrl.text);
+    final urlError = validateMcpServerUrl(_urlCtrl.text);
     if (urlError != null) {
       setState(() {
         _statusMessage = urlError;
@@ -309,7 +455,7 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
     await registry.upsertServer(
       _draftConfig(),
       authToken: _tokenCtrl.text.trim(),
-      toolService: _tryToolService(ref),
+      toolService: tryReadToolCallingService(ref),
     );
     if (mounted) Navigator.of(context).pop(true);
   }
@@ -318,7 +464,10 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
     final existing = widget.existing;
     if (existing == null) return;
     final registry = ref.read(mcpToolRegistryProvider);
-    await registry.deleteServer(existing.id, toolService: _tryToolService(ref));
+    await registry.deleteServer(
+      existing.id,
+      toolService: tryReadToolCallingService(ref),
+    );
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -353,79 +502,71 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
         ],
       ),
       children: [
-        TextField(
-          controller: _nameCtrl,
-          textCapitalization: TextCapitalization.words,
-          decoration: glassFieldDecoration(
-            context,
-            label: 'Server name',
-            hint: 'Home Assistant, GitHub MCP…',
+        McpServerConnectionFields(
+          urlController: _urlCtrl,
+          nameController: _nameCtrl,
+          tokenController: _tokenCtrl,
+          urlFirst: false,
+          nameLabel: 'Server name',
+          nameHint: 'Home Assistant, GitHub MCP…',
+          urlLabel: 'Server URL (HTTPS or LAN)',
+          urlHint: 'https://mcp.example.com/mcp',
+          tokenLabel: 'Auth token (optional, stored securely)',
+          tokenHint: 'Bearer token or API key',
+          betweenPrimaryAndToken: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'TRANSPORT',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.textMuted,
+                  ),
+                ),
+              ),
+              PocketGlassSegmentedControl<McpTransportMode>(
+                selected: _transport,
+                height: 42,
+                options: const [
+                  PocketSegmentOption(
+                    value: McpTransportMode.auto,
+                    label: 'Auto',
+                  ),
+                  PocketSegmentOption(
+                    value: McpTransportMode.streamableHttp,
+                    label: 'HTTP',
+                  ),
+                  PocketSegmentOption(
+                    value: McpTransportMode.sse,
+                    label: 'SSE',
+                  ),
+                ],
+                onChanged: (mode) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _transport = mode);
+                },
+              ),
+              const SizedBox(height: 14),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _urlCtrl,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          decoration: glassFieldDecoration(
-            context,
-            label: 'Server URL (HTTPS or LAN)',
-            hint: 'https://mcp.example.com/mcp',
-          ),
-        ),
-        const SizedBox(height: 14),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            'TRANSPORT',
-            style: theme.textTheme.labelSmall?.copyWith(
-              letterSpacing: 0.6,
-              fontWeight: FontWeight.w700,
-              color: tokens.textMuted,
-            ),
-          ),
-        ),
-        PocketGlassSegmentedControl<McpTransportMode>(
-          selected: _transport,
-          height: 42,
-          options: const [
-            PocketSegmentOption(
-              value: McpTransportMode.auto,
-              label: 'Auto',
-            ),
-            PocketSegmentOption(
-              value: McpTransportMode.streamableHttp,
-              label: 'HTTP',
-            ),
-            PocketSegmentOption(
-              value: McpTransportMode.sse,
-              label: 'SSE',
-            ),
-          ],
-          onChanged: (mode) {
-            HapticFeedback.selectionClick();
-            setState(() => _transport = mode);
-          },
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _tokenCtrl,
-          obscureText: true,
-          autocorrect: false,
-          decoration: glassFieldDecoration(
-            context,
-            label: 'Auth token (optional, stored securely)',
-            hint: 'Bearer token or API key',
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _headerCtrl,
-          autocorrect: false,
-          decoration: glassFieldDecoration(
-            context,
-            label: 'Auth header',
-            hint: 'Authorization',
+          afterToken: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 10),
+              TextField(
+                controller: _headerCtrl,
+                autocorrect: false,
+                decoration: glassFieldDecoration(
+                  context,
+                  label: 'Auth header',
+                  hint: 'Authorization',
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),

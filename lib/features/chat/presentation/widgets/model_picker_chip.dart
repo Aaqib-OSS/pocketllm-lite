@@ -489,19 +489,21 @@ class _ModelSheetState extends State<_ModelSheet>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final isSelected = model.id == widget.selectedId;
+    final isStrictOffline = model.availabilityState == 'strict_offline';
+    final isSelected = !isStrictOffline && model.id == widget.selectedId;
     final loaded = model.id == widget.activeLoadedId;
     final statusBadge = switch (model.availabilityState) {
       'sign_in' => 'Sign in',
       'not_installed' => 'Not installed',
       'bridge_offline' => 'Open Termux',
+      'strict_offline' => 'Offline mode',
       _ => null,
     };
     final details = <String>[
       if (model.size > 0) _formatSize(model.size),
       if (model.isChatGptPlan) 'Using ChatGPT plan' else model.backend,
       if (model.supportsVision) 'Vision',
-      if (statusBadge != null) statusBadge,
+      if (statusBadge != null && !isStrictOffline) statusBadge,
     ].join(' · ');
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
@@ -519,8 +521,9 @@ class _ModelSheetState extends State<_ModelSheet>
       child: Semantics(
         selected: isSelected,
         button: true,
+        enabled: !isStrictOffline,
         label:
-            '${model.name}${loaded ? ', loaded' : ''}${model.leavesDevice ? ', leaves this phone' : ''}',
+            '${model.name}${loaded ? ', loaded' : ''}${model.leavesDevice ? ', leaves this phone' : ''}${isStrictOffline ? ', offline mode' : ''}',
         excludeSemantics: true,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -558,72 +561,112 @@ class _ModelSheetState extends State<_ModelSheet>
                 child: InkWell(
                   onTap: () {
                     HapticFeedback.selectionClick();
+                    if (isStrictOffline) {
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      messenger?.hideCurrentSnackBar();
+                      messenger?.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Turn off Strict Offline to use this model.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
                     widget.onSelected(model.id);
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-                    child: Row(
-                      children: [
-                        CompanyLogoBadge(
-                          modelName: model.name,
-                          modelId: model.id,
-                          source: model.backend,
-                          size: 44,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                model.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.onSurface,
+                  child: Opacity(
+                    opacity: isStrictOffline ? 0.52 : 1.0,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+                      child: Row(
+                        children: [
+                          CompanyLogoBadge(
+                            modelName: model.name,
+                            modelId: model.id,
+                            source: model.backend,
+                            size: 44,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  model.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    if (loaded) ...[
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: colors.tertiary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Loaded',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: colors.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if (details.isNotEmpty)
+                                        Text('  ·  ', style: muted),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        details,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          if (isStrictOffline)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHighest
+                                    .withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: colors.outlineVariant
+                                      .withValues(alpha: 0.35),
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Row(
-                                children: [
-                                  if (loaded) ...[
-                                    Container(
-                                      width: 7,
-                                      height: 7,
-                                      decoration: BoxDecoration(
-                                        color: colors.tertiary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      'Loaded',
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: colors.onSurface,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    if (details.isNotEmpty)
-                                      Text('  ·  ', style: muted),
-                                  ],
-                                  Expanded(
-                                    child: Text(
-                                      details,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: muted,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                statusBadge!,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        _SelectionDot(selected: isSelected),
-                      ],
+                            )
+                          else
+                            _SelectionDot(selected: isSelected),
+                        ],
+                      ),
                     ),
                   ),
                 ),

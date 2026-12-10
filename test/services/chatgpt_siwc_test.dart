@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -50,7 +51,435 @@ class _MemSecrets extends AppSecretService {
   }
 }
 
+Future<void> _noDns(String host) async {}
+
+ChatGptAuthService _authWith(
+  http.Client client, {
+  _MemStorage? storage,
+  _MemSecrets? secrets,
+}) {
+  final store = storage ?? _MemStorage();
+  final policy = NetworkPolicyService.test()..init(store);
+  return ChatGptAuthService(
+    storage: store,
+    secrets: secrets ?? _MemSecrets(),
+    policy: policy,
+    network: NetworkGateway(policy: policy, client: client),
+    awaitDns: _noDns,
+  );
+}
+
+String _bundleJson({required DateTime expiresAt}) => jsonEncode({
+      'access_token': 'tok_old',
+      'refresh_token': 'ref_old',
+      'client_id': 'oaiapp_issued_1',
+      'expires_at': expiresAt.toIso8601String(),
+    });
+
 void main() {
+  group('Sign in with ChatGPT: single-use codes and refresh', () {
+    test('only retries errors that happen before the request is sent', () {
+      bool retry(String m) =>
+          ChatGptAuthService.isRetryBeforeSendError(Exception(m));
+      expect(retry("Failed host lookup: 'auth.openai.com' errno = 7"), isTrue);
+      expect(retry('Connection refused'), isTrue);
+      expect(
+          retry('Connection closed before full header was received'), isFalse);
+      expect(retry('Connection reset by peer'), isFalse);
+      expect(retry('HTTP 502'), isFalse);
+    });
+
+    test('does not resend the code when the connection drops mid-request',
+        () async {
+      var attempts = 0;
+      final auth = _authWith(MockClient((request) async {
+        attempts++;
+        throw http.ClientException(
+          'Connection closed before full header was received',
+          request.url,
+        );
+      }));
+      await expectLater(
+        auth.exchangeAuthorizationCode(
+          code: 'code_once',
+          codeVerifier: 'v',
+          redirectUri: 'http://127.0.0.1:1/callback',
+          clientId: 'oaiapp_issued_1',
+          hostId: 'urn:uuid:x',
+        ),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(attempts, 1);
+    });
+
+    test('explains an expired or reused code in plain words', () async {
+      final auth = _authWith(MockClient((request) async => http.Response(
+            jsonEncode({'error': 'invalid_grant'}),
+            400,
+          )));
+      await expectLater(
+        auth.exchangeAuthorizationCode(
+          code: 'used',
+          codeVerifier: 'v',
+          redirectUri: 'http://127.0.0.1:1/callback',
+          clientId: 'oaiapp_issued_1',
+          hostId: 'urn:uuid:x',
+        ),
+        throwsA(isA<ChatGptSignInException>().having(
+          (e) => e.message,
+          'message',
+          contains('expired or was already used'),
+        )),
+      );
+      expect(exchangeFailureMessage(502, null), contains('temporarily'));
+    });
+
+    test('a 502 during refresh keeps the sign-in and the valid token',
+        () async {
+      final secrets = _MemSecrets();
+      // Inside the 60 s refresh window but not yet expired.
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().add(const Duration(seconds: 30)),
+      ));
+      final auth = _authWith(
+        MockClient((request) async => http.Response('Bad Gateway', 502)),
+        secrets: secrets,
+      );
+      expect(await auth.getValidAccessToken(), 'tok_old');
+      expect(await secrets.readChatGptTokensJson(), isNotNull);
+    });
+
+    test('a 502 with an expired token reports a temporary error, keeps tokens',
+        () async {
+      final secrets = _MemSecrets();
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      ));
+      final auth = _authWith(
+        MockClient((request) async => http.Response('Bad Gateway', 502)),
+        secrets: secrets,
+      );
+      await expectLater(
+        auth.getValidAccessToken(),
+        throwsA(isA<ChatGptSignInException>().having(
+          (e) => e.message,
+          'message',
+          contains('temporarily unavailable'),
+        )),
+      );
+      expect(await secrets.readChatGptTokensJson(), isNotNull);
+    });
+
+    test('a rejected refresh token signs out', () async {
+      final secrets = _MemSecrets();
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      ));
+      final auth = _authWith(
+        MockClient((request) async =>
+            http.Response(jsonEncode({'error': 'invalid_grant'}), 400)),
+        secrets: secrets,
+      );
+      await expectLater(
+        auth.getValidAccessToken(),
+        throwsA(isA<ChatGptSignInException>()),
+      );
+      expect(await secrets.readChatGptTokensJson(), isNull);
+    });
+
+    test('parallel callers share one refresh request', () async {
+      final secrets = _MemSecrets();
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      ));
+      var posts = 0;
+      final auth = _authWith(
+        MockClient((request) async {
+          posts++;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return http.Response(
+            jsonEncode({
+              'access_token': 'tok_new',
+              'refresh_token': 'ref_new',
+              'expires_in': 3600,
+            }),
+            200,
+          );
+        }),
+        secrets: secrets,
+      );
+      final tokens = await Future.wait([
+        auth.getValidAccessToken(),
+        auth.getValidAccessToken(),
+        auth.getValidAccessToken(),
+      ]);
+      expect(posts, 1);
+      expect(tokens, everyElement('tok_new'));
+    });
+  });
+
+  group('Sign in with ChatGPT: rules from OpenAI SIWC docs', () {
+    String jwt(Map<String, dynamic> claims) =>
+        '${base64Url.encode(utf8.encode('{"alg":"none"}'))}.'
+        '${base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll('=', '')}.sig';
+    final future = DateTime.now()
+            .toUtc()
+            .add(const Duration(hours: 1))
+            .millisecondsSinceEpoch ~/
+        1000;
+
+    test('ID token claims are checked: issuer, audience, nonce, expiry', () {
+      final good = {
+        'iss': 'https://auth.openai.com',
+        'aud': 'app_1',
+        'nonce': 'n1',
+        'exp': future,
+      };
+      String? check(Map<String, dynamic> c) =>
+          ChatGptAuthService.idTokenProblem(jwt(c),
+              clientId: 'app_1', nonce: 'n1');
+      expect(check(good), isNull);
+      expect(
+          check({
+            ...good,
+            'aud': ['x', 'app_1']
+          }),
+          isNull);
+      expect(check({...good, 'iss': 'https://evil.example'}), isNotNull);
+      expect(check({...good, 'aud': 'other_app'}), isNotNull);
+      expect(check({...good, 'nonce': 'replayed'}), isNotNull);
+      expect(check({...good, 'exp': 1000}), isNotNull);
+      expect(
+        ChatGptAuthService.idTokenProblem('garbage',
+            clientId: 'app_1', nonce: 'n1'),
+        isNotNull,
+      );
+    });
+
+    test('a token response without plan scope is refused', () async {
+      final secrets = _MemSecrets();
+      final auth = _authWith(
+        MockClient((request) async => http.Response(
+              jsonEncode({
+                'access_token': 'tok',
+                'refresh_token': 'ref',
+                'scope': 'openid profile email',
+                'expires_in': 3600,
+              }),
+              200,
+            )),
+        secrets: secrets,
+      );
+      await expectLater(
+        auth.exchangeAuthorizationCode(
+          code: 'c',
+          codeVerifier: 'v',
+          redirectUri: 'http://127.0.0.1:1/callback',
+          clientId: 'app_1',
+          hostId: 'urn:uuid:x',
+        ),
+        throwsA(isA<ChatGptSignInException>()),
+      );
+      expect(await secrets.readChatGptTokensJson(), isNull);
+    });
+
+    test('only documented refresh codes end the session', () {
+      for (final code in ChatGptAuthService.terminalRefreshErrorCodes) {
+        expect(ChatGptAuthService.isTerminalRefreshError(400, code), isTrue);
+      }
+      expect(ChatGptAuthService.isTerminalRefreshError(400, 'invalid_client'),
+          isFalse);
+      expect(ChatGptAuthService.isTerminalRefreshError(502, null), isFalse);
+      expect(ChatGptAuthService.isTerminalRefreshError(429, null), isFalse);
+      expect(ChatGptAuthService.isTerminalRefreshError(401, null), isTrue);
+    });
+
+    test('sign-out revokes the refresh token, then deletes local tokens',
+        () async {
+      final secrets = _MemSecrets();
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      ));
+      Map<String, String>? revoked;
+      final auth = _authWith(
+        MockClient((request) async {
+          if (request.url.path.endsWith('openid-configuration')) {
+            return http.Response(
+              jsonEncode({
+                'revocation_endpoint': 'https://auth.openai.com/oauth/revoke',
+              }),
+              200,
+            );
+          }
+          revoked = request.bodyFields;
+          return http.Response('', 200);
+        }),
+        secrets: secrets,
+      );
+      await auth.signOut();
+      expect(revoked?['token'], 'ref_old');
+      expect(revoked?['token_type_hint'], 'refresh_token');
+      expect(revoked?['client_id'], 'oaiapp_issued_1');
+      expect(await secrets.readChatGptTokensJson(), isNull);
+    });
+
+    test('sign-out still clears tokens when revocation fails', () async {
+      final secrets = _MemSecrets();
+      await secrets.writeChatGptTokensJson(_bundleJson(
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      ));
+      final auth = _authWith(
+        MockClient((request) async =>
+            throw http.ClientException('offline', request.url)),
+        secrets: secrets,
+      );
+      await auth.signOut();
+      expect(await secrets.readChatGptTokensJson(), isNull);
+    });
+
+    Future<void> hitCallback(Uri authorize, {String? clientId}) async {
+      final redirect = Uri.parse(authorize.queryParameters['redirect_uri']!);
+      final callback = redirect.replace(queryParameters: {
+        'code': 'code_1',
+        'state': authorize.queryParameters['state']!,
+        if (clientId != null) 'client_id': clientId,
+      });
+      final client = HttpClient();
+      final req = await client.getUrl(callback);
+      final res = await req.close();
+      await res.drain<void>();
+      client.close();
+    }
+
+    test('saves the issued client ID before the exchange, even if it fails',
+        () async {
+      final storage = _MemStorage();
+      final auth = _authWith(
+        MockClient((request) async =>
+            http.Response(jsonEncode({'error': 'invalid_grant'}), 400)),
+        storage: storage,
+      );
+      final flow = await auth.beginLoopbackSignIn();
+      expect(flow.authorizeUri.queryParameters['client_id'],
+          'dynamic_agent_client');
+      await hitCallback(flow.authorizeUri, clientId: 'app_issued_7');
+      await expectLater(
+          flow.completion, throwsA(isA<ChatGptSignInException>()));
+      final meta = storage.getSetting(AppConstants.chatGptAccountMetaKey);
+      expect((meta as Map)['clientId'], 'app_issued_7');
+
+      // The next attempt reauthorizes with the saved ID instead of
+      // registering another app.
+      final retry = await auth.beginLoopbackSignIn();
+      expect(retry.authorizeUri.queryParameters['client_id'], 'app_issued_7');
+      expect(retry.authorizeUri.queryParameters.containsKey('agent_name_hint'),
+          isFalse);
+      await retry.cancel();
+      await expectLater(retry.completion, throwsA(isA<StateError>()));
+    });
+
+    test('rejects a callback whose client ID differs from the saved one',
+        () async {
+      final storage = _MemStorage();
+      await storage.saveSetting(
+          AppConstants.chatGptAccountMetaKey, {'clientId': 'app_saved'});
+      var tokenCalls = 0;
+      final auth = _authWith(
+        MockClient((request) async {
+          tokenCalls++;
+          return http.Response('{}', 500);
+        }),
+        storage: storage,
+      );
+      final flow = await auth.beginLoopbackSignIn();
+      await hitCallback(flow.authorizeUri, clientId: 'app_someone_else');
+      await expectLater(
+          flow.completion, throwsA(isA<ChatGptSignInException>()));
+      expect(tokenCalls, 0);
+    });
+  });
+
+  group('ChatGPT plan request errors', () {
+    test('describes gateway, limit and sign-in errors in plain words', () {
+      final d = ChatGptResponsesInferenceService.describeHttpError;
+      expect(d(502, '<html>Bad Gateway</html>'), contains('temporarily'));
+      expect(d(502, '<html>Bad Gateway</html>'), isNot(contains('<html>')));
+      expect(
+        d(429,
+            '{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}'),
+        contains('settings/usage'),
+      );
+      expect(d(401, '{}'), contains('sign in'));
+      expect(
+          d(403, '{"error":{"code":"subscription_sharing_user_not_eligible"}}'),
+          contains('cannot be used'));
+    });
+
+    ChatGptResponsesInferenceService serviceWith(http.Client client) {
+      final storage = _MemStorage();
+      final secrets = _MemSecrets()
+        .._chatGptJson = _bundleJson(
+          expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+        );
+      final policy = NetworkPolicyService.test()..init(storage);
+      final gateway = NetworkGateway(policy: policy, client: client);
+      return ChatGptResponsesInferenceService(
+        authService: ChatGptAuthService(
+          storage: storage,
+          secrets: secrets,
+          policy: policy,
+          network: gateway,
+          awaitDns: _noDns,
+        ),
+        network: gateway,
+      );
+    }
+
+    const request = ChatRequest(
+      modelId: 'chatgpt_plan::gpt-5.2',
+      messages: [ChatRequestMessage(role: 'user', content: 'Hi')],
+    );
+
+    http.StreamedResponse sse(String body, [int status = 200]) =>
+        http.StreamedResponse(Stream.value(utf8.encode(body)), status);
+
+    test('retries a 502 before streaming starts', () async {
+      var calls = 0;
+      final service = serviceWith(MockClient.streaming((req, body) async {
+        calls++;
+        if (calls == 1) return sse('<html>Bad Gateway</html>', 502);
+        return sse(
+            'data: {"type":"response.output_text.delta","delta":"ok"}\n\n'
+            'data: {"type":"response.completed","response":{}}\n\n');
+      }));
+      final text = (await service.chatStream(request).toList())
+          .map((c) => c.text)
+          .join();
+      expect(text, 'ok');
+      expect(calls, 2);
+    });
+
+    test('response.failed with a usage-limit code becomes a clear error',
+        () async {
+      final service = serviceWith(MockClient.streaming((req, body) async => sse(
+          'data: {"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"x"}}}\n\n')));
+      await expectLater(
+        service.chatStream(request).toList(),
+        throwsA(isA<InferenceError>()
+            .having((e) => e.toString(), 'message', contains('limit'))),
+      );
+    });
+
+    test('a stream that ends without response.completed fails', () async {
+      final service = serviceWith(MockClient.streaming((req, body) async => sse(
+          'data: {"type":"response.output_text.delta","delta":"half"}\n\n')));
+      await expectLater(
+        service.chatStream(request).toList(),
+        throwsA(isA<InferenceError>()),
+      );
+    });
+  });
+
   group('ChatGptAuthService (Sign in with ChatGPT)', () {
     test(
         'persists stable urn:uuid ext_agent_host_id across calls and never puts tokens in Hive',
@@ -130,6 +559,7 @@ void main() {
         secrets: secrets,
         policy: policy,
         network: gateway,
+        awaitDns: _noDns,
       );
 
       final hostId = await auth.ensureHostId();
@@ -191,6 +621,7 @@ void main() {
         secrets: secrets,
         policy: policy,
         network: gateway,
+        awaitDns: _noDns,
       );
 
       final hostId = await auth.ensureHostId();
@@ -206,7 +637,8 @@ void main() {
       );
 
       expect(attempts, 2);
-      expect(foregroundWaits, 1);
+      // Once before sending, once after the DNS failure.
+      expect(foregroundWaits, 2);
       expect(account.signedIn, isTrue);
       expect(account.clientId, 'oaiapp_retry_1');
     });
@@ -231,7 +663,8 @@ void main() {
   });
 
   group('ChatGptResponsesInferenceService', () {
-    test('listModels parses OpenAI SIWC models[].slug and filters visibility=list',
+    test(
+        'listModels parses OpenAI SIWC models[].slug and filters visibility=list',
         () async {
       final storage = _MemStorage();
       final secrets = _MemSecrets();
@@ -273,6 +706,7 @@ void main() {
         secrets: secrets,
         policy: policy,
         network: gateway,
+        awaitDns: _noDns,
       );
       final service = ChatGptResponsesInferenceService(
         authService: auth,
@@ -330,6 +764,7 @@ void main() {
         secrets: secrets,
         policy: policy,
         network: gateway,
+        awaitDns: _noDns,
       );
       final service = ChatGptResponsesInferenceService(
         authService: auth,
@@ -386,6 +821,7 @@ void main() {
         secrets: secrets,
         policy: policy,
         network: gateway,
+        awaitDns: _noDns,
       );
       final service = ChatGptResponsesInferenceService(
         authService: auth,

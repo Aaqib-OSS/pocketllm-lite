@@ -32,7 +32,7 @@ class UnifiedModel {
   final List<String> reasoningLevels;
   final String? defaultReasoning;
 
-  /// `'ready'` | `'sign_in'` | `'not_installed'` | `'bridge_offline'`
+  /// `'ready'` | `'sign_in'` | `'not_installed'` | `'bridge_offline'` | `'strict_offline'`
   final String availabilityState;
 
   UnifiedModel({
@@ -60,6 +60,41 @@ class UnifiedModel {
   bool get isChatGptPlan =>
       engine == 'chatgpt_plan' ||
       ChatGptResponsesInferenceService.isChatGptPlanModel(id);
+
+  UnifiedModel copyWith({String? availabilityState}) {
+    return UnifiedModel(
+      id: id,
+      name: name,
+      isLocal: isLocal,
+      size: size,
+      backend: backend,
+      supportsVision: supportsVision,
+      providerId: providerId,
+      providerLabel: providerLabel,
+      engine: engine,
+      leavesDevice: leavesDevice,
+      reasoningLevels: reasoningLevels,
+      defaultReasoning: defaultReasoning,
+      availabilityState: availabilityState ?? this.availabilityState,
+    );
+  }
+}
+
+/// Marks every model whose requests leave this device as `'strict_offline'`
+/// when Strict Offline mode is active, while leaving local and loopback models
+/// unchanged.
+List<UnifiedModel> applyStrictOfflineAvailability(
+  List<UnifiedModel> models, {
+  required bool strictOffline,
+}) {
+  if (!strictOffline) return models;
+  return [
+    for (final model in models)
+      if (model.leavesDevice)
+        model.copyWith(availabilityState: 'strict_offline')
+      else
+        model,
+  ];
 }
 
 final chatGptAccountProvider = FutureProvider<ChatGptAccountState>((ref) async {
@@ -165,9 +200,17 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
   // Network discovery is best-effort and concurrent so one unreachable
   // endpoint cannot hold the model selector open indefinitely.
   final discoveries = <Future<List<UnifiedModel>>>[
-    _discoverOllamaModels(ollama, discoveryTimeout),
+    _discoverOllamaModels(
+      ollama,
+      discoveryTimeout,
+      strictOffline: strictOffline,
+    ),
     for (final config in remoteConfigs)
-      _discoverRemoteModels(config, discoveryTimeout),
+      _discoverRemoteModels(
+        config,
+        discoveryTimeout,
+        strictOffline: strictOffline,
+      ),
     if (!strictOffline)
       _discoverChatGptPlanModels(
         ref.watch(inferenceServiceFactoryProvider).chatGptPlan(),
@@ -182,13 +225,14 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
     }
   }
 
-  return list;
+  return applyStrictOfflineAvailability(list, strictOffline: strictOffline);
 });
 
 Future<List<UnifiedModel>> _discoverOllamaModels(
   OllamaService ollama,
-  Duration timeout,
-) async {
+  Duration timeout, {
+  required bool strictOffline,
+}) async {
   try {
     final connected = await ollama.checkConnection().timeout(
           timeout,
@@ -199,6 +243,7 @@ Future<List<UnifiedModel>> _discoverOllamaModels(
         await ollama.listModels().timeout(timeout);
     final uri = Uri.tryParse(ollama.baseUrl);
     final isLoopback = uri != null && NetworkPolicyService().isLoopback(uri);
+    final leavesDevice = !isLoopback;
     return [
       for (final model in ollamaModels)
         UnifiedModel(
@@ -210,10 +255,12 @@ Future<List<UnifiedModel>> _discoverOllamaModels(
           providerId: 'ollama',
           providerLabel: isLoopback ? 'Ollama (this device)' : 'Ollama server',
           engine: 'remote',
-          leavesDevice: !isLoopback,
+          leavesDevice: leavesDevice,
           // The Ollama tags response does not declare input capabilities.
           // Keep image input unavailable until the runtime confirms it.
           supportsVision: false,
+          availabilityState:
+              strictOffline && leavesDevice ? 'strict_offline' : 'ready',
         ),
     ];
   } catch (_) {
@@ -223,14 +270,33 @@ Future<List<UnifiedModel>> _discoverOllamaModels(
 
 Future<List<UnifiedModel>> _discoverRemoteModels(
   RemoteProviderConfig config,
-  Duration timeout,
-) async {
+  Duration timeout, {
+  required bool strictOffline,
+}) async {
+  final uri = Uri.tryParse(config.baseUrl);
+  final isLoopback = uri != null && NetworkPolicyService().isLoopback(uri);
+  final leavesDevice = !isLoopback;
+  if (strictOffline && leavesDevice) {
+    return [
+      UnifiedModel(
+        id: config.selectionId,
+        name: '${config.name} · ${config.modelId}',
+        isLocal: false,
+        size: 0,
+        backend: 'remote',
+        providerId: 'remote:${config.id}',
+        providerLabel: config.name,
+        engine: 'remote',
+        leavesDevice: true,
+        supportsVision: config.supportsVision,
+        availabilityState: 'strict_offline',
+      ),
+    ];
+  }
   try {
     final remoteModels = await OpenAiCompatibleInferenceService(config)
         .listModels()
         .timeout(timeout);
-    final uri = Uri.tryParse(config.baseUrl);
-    final isLoopback = uri != null && NetworkPolicyService().isLoopback(uri);
     return [
       for (final model in remoteModels)
         if (model.id.endsWith(Uri.encodeComponent(config.modelId)))
@@ -243,7 +309,7 @@ Future<List<UnifiedModel>> _discoverRemoteModels(
             providerId: 'remote:${config.id}',
             providerLabel: config.name,
             engine: 'remote',
-            leavesDevice: !isLoopback,
+            leavesDevice: leavesDevice,
             supportsVision: config.supportsVision,
           ),
     ];

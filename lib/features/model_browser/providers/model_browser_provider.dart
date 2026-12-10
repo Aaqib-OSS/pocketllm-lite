@@ -108,6 +108,18 @@ final List<HFModel> curatedLiteRtLmHfModels = [
     isGated: false,
     license: 'mit',
   ),
+  HFModel(
+    id: 'litert-community/medgemma-2-e4b-it-litert-lm',
+    author: 'litert-community',
+    name: 'medgemma-2-e4b-it-litert-lm',
+    downloads: 0,
+    likes: 0,
+    tags: const ['litert-lm', 'medical', 'text-generation'],
+    lastModified: DateTime.utc(2026, 12, 8),
+    pipelineTag: 'text-generation',
+    isGated: true,
+    license: 'other',
+  ),
 ];
 
 final List<HFModel> curatedTtsHfModels = [

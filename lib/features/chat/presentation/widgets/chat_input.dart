@@ -21,6 +21,8 @@ import '../providers/models_provider.dart';
 import '../../domain/models/text_file_attachment.dart';
 import '../../domain/models/chat_message.dart';
 import 'composer_plus_sheet.dart';
+import 'connect_mcp_sheet.dart';
+import 'quick_decision_sheet.dart';
 import 'dictation_dune.dart';
 import '../../domain/models/skill.dart';
 import 'templates_sheet.dart';
@@ -594,6 +596,21 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     }
   }
 
+  /// Connects an MCP server from chat. On success the field is cleared when
+  /// it held the server URL, and Tools is turned on so the model can use the
+  /// new tools in this chat (each call still asks for approval).
+  Future<void> _connectMcpServer({String? initialUrl}) async {
+    final connected =
+        await showConnectMcpServerSheet(context, initialUrl: initialUrl);
+    if (!mounted || !connected) return;
+    if (initialUrl != null && _controller.text.trim() == initialUrl) {
+      _controller.clear();
+    }
+    if (!ref.read(chatProvider).useTools) {
+      ref.read(chatProvider.notifier).toggleTools();
+    }
+  }
+
   Future<void> _showPlusSheet({
     required bool supportsImageInput,
     required bool isGenerating,
@@ -632,6 +649,10 @@ class _ChatInputState extends ConsumerState<ChatInput> {
             await _chooseWebSearch();
           case PlusAction.tools:
             ref.read(chatProvider.notifier).toggleTools();
+          case PlusAction.connectMcp:
+            await _connectMcpServer();
+          case PlusAction.quickDecision:
+            await showQuickDecisionSheet(context);
           case PlusAction.managePersonas:
             context.push('/settings/personas');
         }
@@ -1027,6 +1048,32 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                   inputChild: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // A pasted MCP server URL offers a one-tap connect
+                      // instead of being sent as a message.
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _controller,
+                        builder: (context, value, _) {
+                          if (!looksLikeMcpServerUrl(value.text)) {
+                            return const SizedBox.shrink();
+                          }
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                              child: ActionChip(
+                                avatar: const AppIcon(
+                                  AppIcons.hubOutlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Connect as MCP server'),
+                                onPressed: () => _connectMcpServer(
+                                  initialUrl: value.text.trim(),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 280),
                         switchInCurve: Curves.easeOutCubic,

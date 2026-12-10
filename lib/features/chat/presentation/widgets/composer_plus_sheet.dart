@@ -31,6 +31,8 @@ enum PlusAction {
   webSearch,
   chooseWebSearch,
   tools,
+  connectMcp,
+  quickDecision,
   managePersonas
 }
 
@@ -172,6 +174,32 @@ class _PlusSheet extends StatelessWidget {
             enabled: !isGenerating,
             on: useTools,
             onTap: () => _pick(context, PlusAction.tools),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _ActionTile(
+                  icon: AppIcons.hubOutlined,
+                  label: 'MCP server',
+                  enabled: !isGenerating,
+                  onTap: () => _pick(context, PlusAction.connectMcp),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ActionTile(
+                  icon: AppIcons.helpOutlineRounded,
+                  label: 'Decide',
+                  enabled: !isGenerating,
+                  onTap: () => _pick(context, PlusAction.quickDecision),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(child: SizedBox.shrink()),
+              const SizedBox(width: 8),
+              const Expanded(child: SizedBox.shrink()),
+            ],
           ),
           const SizedBox(height: 18),
           Row(

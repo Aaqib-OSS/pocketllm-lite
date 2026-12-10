@@ -107,6 +107,23 @@ const ggufStarterCatalog = <GgufStarterModel>[
     ),
   ),
   GgufStarterModel(
+    id: 'minicpm-v-4_7-1b-q4_k_m',
+    name: 'MiniCPM-V 4.7 1B (images)',
+    repo: 'openbmb/MiniCPM-V-4.7-1B-gguf',
+    filename: 'MiniCPM-V-4_7-1B-Q4_K_M.gguf',
+    sizeBytes: 672003680,
+    sha256: 'f18f594747e5317ab490cff9c06339c9cfb89acbe2f02ebc48a4e167bc23576d',
+    license: 'Apache-2.0',
+    description:
+        'Reads photos, screenshots, and documents with stronger vision. Needs 4 GB or more.',
+    companion: GgufCompanionFile(
+      filename: 'mmproj-model-f16.gguf',
+      sizeBytes: 1110117984,
+      sha256:
+          'fb9cc047a3cdad5317fd8433a4aeda2d22f00f02ca4bd93b34ad84165b25a900',
+    ),
+  ),
+  GgufStarterModel(
     id: 'smollm2-360m-instruct-q4_k_m',
     name: 'SmolLM2 360M Instruct',
     repo: 'unsloth/SmolLM2-360M-Instruct-GGUF',

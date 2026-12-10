@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
@@ -98,6 +98,31 @@ class ChatGptTokenBundle {
   }
 }
 
+/// A Sign in with ChatGPT failure with a message meant for the user.
+class ChatGptSignInException implements Exception {
+  const ChatGptSignInException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// User-facing text for a failed authorization-code exchange.
+@visibleForTesting
+String exchangeFailureMessage(int statusCode, String? detail) {
+  if (detail == 'invalid_grant') {
+    return 'That sign-in link expired or was already used. '
+        'Tap Continue with ChatGPT to try again.';
+  }
+  if (statusCode >= 500 || statusCode == 429) {
+    return 'OpenAI sign-in is temporarily unavailable (HTTP $statusCode). '
+        'Try again in a moment.';
+  }
+  return detail != null
+      ? 'OpenAI sign-in failed (HTTP $statusCode: $detail).'
+      : 'OpenAI sign-in failed (HTTP $statusCode).';
+}
+
 /// Implements OpenAI's "Sign in with ChatGPT" OAuth 2.0 PKCE flow for
 /// open-source local apps (`client_id=dynamic_agent_client`, stable opaque
 /// `ext_agent_host_id`, loopback callback on `127.0.0.1`).
@@ -110,12 +135,14 @@ class ChatGptTokenBundle {
 class ChatGptAuthService {
   static const String dynamicRegistrationClientId = 'dynamic_agent_client';
   static const String appDisplayName = 'Blorple';
-  static const String manageUsageUrl = 'https://chatgpt.com/#settings';
+  static const String manageUsageUrl = 'https://chatgpt.com/settings/usage';
   static const String apiResource = 'https://api.openai.com/v1';
   static const String authorizeEndpoint =
       'https://auth.openai.com/api/accounts/authorize';
   static const String tokenEndpoint =
       'https://auth.openai.com/api/accounts/oauth/token';
+  static const String discoveryEndpoint =
+      'https://auth.openai.com/.well-known/openid-configuration';
   static const String scopes =
       'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 
@@ -130,8 +157,10 @@ class ChatGptAuthService {
     required StorageService storage,
     NetworkGateway? network,
     NetworkPolicyService? policy,
+    @visibleForTesting Future<void> Function(String host)? awaitDns,
   })  : _secrets = secrets,
         _storage = storage,
+        _awaitDnsFor = awaitDns ?? _awaitDns,
         _policy = policy ?? NetworkPolicyService(),
         _network = network ?? NetworkGateway(policy: policy);
 
@@ -139,6 +168,7 @@ class ChatGptAuthService {
   final StorageService _storage;
   final NetworkGateway _network;
   final NetworkPolicyService _policy;
+  final Future<void> Function(String host) _awaitDnsFor;
   static const _uuid = Uuid();
 
   static bool isAllowedOpenAiHost(Uri uri) {
@@ -180,12 +210,11 @@ class ChatGptAuthService {
   /// the authorization URL to launch in the system browser, along with a
   /// future that resolves once the loopback callback exchanges the code.
   Future<
-          ({
-            Uri authorizeUri,
-            Future<ChatGptAccountState> completion,
-            Future<void> Function() cancel
-          })>
-      beginLoopbackSignIn({
+      ({
+        Uri authorizeUri,
+        Future<ChatGptAccountState> completion,
+        Future<void> Function() cancel
+      })> beginLoopbackSignIn({
     Duration timeout = const Duration(minutes: 5),
     Future<void> Function()? waitForForeground,
   }) async {
@@ -279,10 +308,11 @@ class ChatGptAuthService {
           final returnedState = q['state'];
           final code = q['code'];
           final callbackClientId = q['client_id']?.trim();
-          final issuedClientId =
-              (callbackClientId != null && callbackClientId.isNotEmpty)
-                  ? callbackClientId
-                  : (savedClientId ?? dynamicRegistrationClientId);
+          final hasCallbackClientId =
+              callbackClientId != null && callbackClientId.isNotEmpty;
+          final issuedClientId = hasCallbackClientId
+              ? callbackClientId
+              : (savedClientId ?? dynamicRegistrationClientId);
           debugPrint(
             '[ChatGptAuth] callback keys=${q.keys.toList()} '
             'hasCallbackClientId=${callbackClientId != null && callbackClientId.isNotEmpty} '
@@ -302,8 +332,7 @@ class ChatGptAuthService {
             ..headers.contentType = ContentType.html
             ..write(_callbackHtml(
               title: 'Returning to Blorple…',
-              body:
-                  'Tap below if Blorple does not open automatically.',
+              body: 'Tap below if Blorple does not open automatically.',
               returnUrl: 'blorple://oauth-return',
             ));
           await request.response.close();
@@ -317,10 +346,22 @@ class ChatGptAuthService {
           }
 
           if (issuedClientId == dynamicRegistrationClientId) {
-            throw StateError(
-              'OpenAI did not return an issued client_id for dynamic registration.',
+            throw const ChatGptSignInException(
+              'OpenAI did not finish registering Blorple. Try again.',
             );
           }
+          // On reauthorization the callback may omit client_id; if it is
+          // present it must be the one we saved (OpenAI SIWC spec).
+          if (savedClientId != null &&
+              hasCallbackClientId &&
+              callbackClientId != savedClientId) {
+            throw const ChatGptSignInException(
+              'OpenAI returned a different app registration. Try again.',
+            );
+          }
+          // Keep the issued client ID before exchanging the code, so a failed
+          // exchange never makes the next attempt register another app.
+          await _saveClientId(issuedClientId);
 
           final account = await exchangeAuthorizationCode(
             code: code,
@@ -328,6 +369,7 @@ class ChatGptAuthService {
             redirectUri: redirectUri,
             clientId: issuedClientId,
             hostId: hostId,
+            expectedNonce: nonce,
             waitForForeground: waitForForeground,
           );
           if (!completer.isCompleted) {
@@ -381,16 +423,43 @@ class ChatGptAuthService {
     );
   }
 
-  static bool _isTransientNetworkError(Object error) {
+  /// True only for failures that happen before the request reaches OpenAI
+  /// (DNS blocked while Android restores network access, connection refused,
+  /// TLS handshake). Those are safe to retry.
+  ///
+  /// A dropped connection ("connection reset", "connection closed") is NOT
+  /// retried: OpenAI may already have received the request, and an
+  /// authorization code or rotated refresh token works only once, so a resend
+  /// fails with `invalid_grant` even though the first attempt succeeded.
+  @visibleForTesting
+  static bool isRetryBeforeSendError(Object error) {
     if (error is NetworkPolicyError) return false;
-    if (error is SocketException || error is HandshakeException) return true;
+    if (error is HandshakeException) return true;
     final msg = error.toString().toLowerCase();
+    if (msg.contains('connection reset') || msg.contains('connection closed')) {
+      return false;
+    }
     return msg.contains('failed host lookup') ||
-        msg.contains('socketexception') ||
         msg.contains('errno = 7') ||
         msg.contains('temporary failure in name resolution') ||
-        msg.contains('connection reset') ||
-        msg.contains('connection closed');
+        msg.contains('no address associated with hostname') ||
+        msg.contains('connection refused') ||
+        msg.contains('network is unreachable');
+  }
+
+  /// Waits (briefly) until [host] resolves, so a single-use OAuth request is
+  /// not sent while Android still blocks DNS for an app that has just come
+  /// back from the browser.
+  static Future<void> _awaitDns(String host) async {
+    const delaysMs = [0, 250, 500, 750, 1000, 1500, 2000];
+    for (final delay in delaysMs) {
+      if (delay > 0) await Future<void>.delayed(Duration(milliseconds: delay));
+      try {
+        final found = await InternetAddress.lookup(host)
+            .timeout(const Duration(seconds: 2));
+        if (found.isNotEmpty) return;
+      } catch (_) {}
+    }
   }
 
   Future<http.Response> _postWithTransientRetry(
@@ -420,7 +489,7 @@ class ChatGptAuthService {
         );
       } catch (e) {
         lastError = e;
-        if (!_isTransientNetworkError(e) || attempt >= backoffMs.length) {
+        if (!isRetryBeforeSendError(e) || attempt >= backoffMs.length) {
           rethrow;
         }
         if (waitForForeground != null) {
@@ -444,12 +513,15 @@ class ChatGptAuthService {
     required String redirectUri,
     required String clientId,
     required String hostId,
+    String? expectedNonce,
     Future<void> Function()? waitForForeground,
   }) async {
     final uri = Uri.parse(tokenEndpoint);
     if (!isAllowedOpenAiHost(uri)) {
       throw const NetworkPolicyError('Refused non-OpenAI token endpoint.');
     }
+    if (waitForForeground != null) await waitForForeground();
+    await _awaitDnsFor(uri.host);
     // Per OpenAI SIWC open-source spec: POST form-encoded authorization_code
     // grant with issued client_id, code, code_verifier, redirect_uri, resource
     // (no client_secret and no ext_agent_host_id on the token endpoint).
@@ -475,17 +547,23 @@ class ChatGptAuthService {
       debugPrint(
         '[ChatGptAuth] token exchange HTTP ${resp.statusCode}: ${resp.body}',
       );
-      final detail = _extractSafeOAuthError(resp.body);
-      if (detail == 'invalid_client') {
+      final code = _extractOAuthErrorCode(resp.body);
+      if (code == 'invalid_client') {
         await _storage.deleteSetting(AppConstants.chatGptAccountMetaKey);
       }
-      throw StateError(
-        detail != null
-            ? 'OpenAI token exchange failed (HTTP ${resp.statusCode}: $detail).'
-            : 'OpenAI token exchange failed (HTTP ${resp.statusCode}).',
+      throw ChatGptSignInException(
+        exchangeFailureMessage(
+          resp.statusCode,
+          code ?? _extractSafeOAuthError(resp.body),
+        ),
       );
     }
-    return _persistTokenResponse(resp.body, clientId: clientId, hostId: hostId);
+    return _persistTokenResponse(
+      resp.body,
+      clientId: clientId,
+      hostId: hostId,
+      expectedNonce: expectedNonce,
+    );
   }
 
   /// Returns a valid OAuth access token, refreshing automatically when near
@@ -505,6 +583,23 @@ class ChatGptAuthService {
       return bundle.accessToken;
     }
 
+    // One refresh at a time: OpenAI rotates refresh tokens, so two parallel
+    // refreshes with the same token make the second fail with invalid_grant
+    // (for example the model list and a chat request starting together).
+    final inFlight = _refreshInFlight;
+    if (inFlight != null) return inFlight;
+    final refresh = _refresh(bundle);
+    _refreshInFlight = refresh;
+    try {
+      return await refresh;
+    } finally {
+      if (identical(_refreshInFlight, refresh)) _refreshInFlight = null;
+    }
+  }
+
+  Future<String?>? _refreshInFlight;
+
+  Future<String?> _refresh(ChatGptTokenBundle bundle) async {
     final hostId = await ensureHostId();
     final uri = Uri.parse(tokenEndpoint);
     if (!isAllowedOpenAiHost(uri)) {
@@ -526,12 +621,30 @@ class ChatGptAuthService {
       },
     );
     if (resp.statusCode != 200) {
-      await signOut();
       final detail = _extractSafeOAuthError(resp.body);
-      throw StateError(
-        detail != null
-            ? 'ChatGPT session expired (HTTP ${resp.statusCode}: $detail). Sign in again.'
-            : 'ChatGPT session expired (HTTP ${resp.statusCode}). Sign in again.',
+      // Only a refresh token OpenAI reports as unusable ends the session.
+      // A network or server failure (502 Bad Gateway, 503, 429) is temporary
+      // and must never erase the sign-in (OpenAI SIWC errors-and-recovery).
+      if (isTerminalRefreshError(
+        resp.statusCode,
+        _extractOAuthErrorCode(resp.body),
+      )) {
+        await signOut(revoke: false);
+        throw ChatGptSignInException(
+          'Your ChatGPT sign-in expired. Sign in again.',
+        );
+      }
+      final expiresAt = bundle.expiresAt;
+      if (expiresAt != null && DateTime.now().toUtc().isBefore(expiresAt)) {
+        return bundle.accessToken;
+      }
+      final temporary = resp.statusCode >= 500 || resp.statusCode == 429;
+      throw ChatGptSignInException(
+        temporary
+            ? 'ChatGPT is temporarily unavailable (HTTP ${resp.statusCode}). '
+                'Try again in a moment.'
+            : 'Could not refresh your ChatGPT sign-in (HTTP ${resp.statusCode}'
+                '${detail != null ? ': $detail' : ''}). Try again.',
       );
     }
     await _persistTokenResponse(
@@ -551,6 +664,7 @@ class ChatGptAuthService {
     required String clientId,
     required String hostId,
     String? fallbackRefreshToken,
+    String? expectedNonce,
   }) async {
     final decoded = jsonDecode(responseBody);
     if (decoded is! Map) {
@@ -559,6 +673,24 @@ class ChatGptAuthService {
     final accessToken = decoded['access_token'] as String? ?? '';
     if (accessToken.isEmpty) {
       throw StateError('OpenAI token response contained no access_token.');
+    }
+    final grantedScope = decoded['scope'];
+    if (grantedScope is String &&
+        !grantedScope.split(' ').contains('chatgpt.tokens.use.direct')) {
+      throw const ChatGptSignInException(
+        'ChatGPT did not allow plan usage for Blorple. '
+        'Sign in again and allow access.',
+      );
+    }
+    if (expectedNonce != null) {
+      final problem = idTokenProblem(
+        decoded['id_token'] as String?,
+        clientId: (decoded['client_id'] as String?) ?? clientId,
+        nonce: expectedNonce,
+      );
+      if (problem != null) {
+        throw ChatGptSignInException('Sign-in check failed: $problem');
+      }
     }
     final refreshToken =
         (decoded['refresh_token'] as String?) ?? fallbackRefreshToken;
@@ -599,10 +731,137 @@ class ChatGptAuthService {
     );
   }
 
-  Future<void> signOut() async {
+  /// Signs out. With [revoke], first asks OpenAI to revoke the refresh token
+  /// (best effort, as the SIWC docs recommend); local tokens are always
+  /// deleted, even when revocation fails or the phone is offline.
+  Future<void> signOut({bool revoke = true}) async {
+    if (revoke) {
+      try {
+        await _revokeRefreshToken();
+      } catch (e) {
+        debugPrint('[ChatGptAuth] revocation skipped: $e');
+      }
+    }
     await _secrets.deleteChatGptTokens();
     await _storage.deleteSetting(AppConstants.chatGptAccountMetaKey);
     await _storage.saveSetting(AppConstants.chatGptEnabledKey, false);
+  }
+
+  Future<void> _saveClientId(String clientId) async {
+    final meta = _storage.getSetting(AppConstants.chatGptAccountMetaKey);
+    await _storage.saveSetting(AppConstants.chatGptAccountMetaKey, {
+      if (meta is Map) ...Map<String, dynamic>.from(meta),
+      'clientId': clientId,
+    });
+  }
+
+  Future<void> _revokeRefreshToken() async {
+    if (_policy.isStrictOfflineMode) return;
+    final bundle = ChatGptTokenBundle.tryFromJson(
+      await _secrets.readChatGptTokensJson(),
+    );
+    final refreshToken = bundle?.refreshToken;
+    if (bundle == null || refreshToken == null || refreshToken.isEmpty) return;
+    final discovery = await _network.get(
+      Uri.parse(discoveryEndpoint),
+      purpose: ConnectionPurpose.remoteInference,
+      trigger: 'chatgpt_siwc_discovery',
+      infoSent: 'None (public OpenID configuration)',
+    );
+    if (discovery.statusCode != 200) return;
+    final config = jsonDecode(discovery.body);
+    final endpoint = config is Map ? config['revocation_endpoint'] : null;
+    if (endpoint is! String) return;
+    final uri = Uri.parse(endpoint);
+    if (!isAllowedOpenAiHost(uri)) return;
+    await _network.post(
+      uri,
+      purpose: ConnectionPurpose.remoteInference,
+      trigger: 'chatgpt_siwc_revoke',
+      infoSent: 'OAuth refresh token and client ID (to revoke it)',
+      headers: const {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: {
+        'token': refreshToken,
+        'token_type_hint': 'refresh_token',
+        'client_id': bundle.clientId,
+      },
+    ).timeout(const Duration(seconds: 8));
+  }
+
+  /// Refresh-token error codes that mean the session is over and the user
+  /// must sign in again (OpenAI SIWC errors-and-recovery). Anything else is
+  /// treated as temporary and keeps the saved tokens.
+  static const Set<String> terminalRefreshErrorCodes = {
+    'invalid_grant',
+    'invalid_refresh_token',
+    'token_expired',
+    'refresh_token_expired',
+    'refresh_token_invalidated',
+    'refresh_token_reused',
+  };
+
+  @visibleForTesting
+  static bool isTerminalRefreshError(int statusCode, String? errorCode) {
+    if (errorCode != null) return terminalRefreshErrorCodes.contains(errorCode);
+    // No code: a plain 401 means the token was not accepted.
+    return statusCode == 401;
+  }
+
+  /// Checks the ID token's claims before its identity is trusted: issuer,
+  /// audience, nonce and expiry. Returns a short problem, or null when it
+  /// passes. (The token arrives over TLS straight from auth.openai.com.)
+  @visibleForTesting
+  static String? idTokenProblem(
+    String? idToken, {
+    required String clientId,
+    required String nonce,
+  }) {
+    if (idToken == null || idToken.isEmpty) return null;
+    final claims = _jwtClaims(idToken);
+    if (claims == null) return 'unreadable ID token.';
+    if (claims['iss'] != 'https://auth.openai.com') return 'wrong issuer.';
+    final aud = claims['aud'];
+    final audOk =
+        aud is String ? aud == clientId : aud is List && aud.contains(clientId);
+    if (!audOk) return 'ID token is for another app.';
+    if (claims['nonce'] != nonce) return 'nonce mismatch.';
+    final exp = claims['exp'];
+    if (exp is num &&
+        DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000, isUtc: true)
+            .isBefore(
+                DateTime.now().toUtc().subtract(const Duration(minutes: 5)))) {
+      return 'ID token expired.';
+    }
+    return null;
+  }
+
+  static Map<String, dynamic>? _jwtClaims(String jwt) {
+    final parts = jwt.split('.');
+    if (parts.length < 2) return null;
+    try {
+      final map = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      return map is Map ? Map<String, dynamic>.from(map) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _extractOAuthErrorCode(String responseBody) {
+    try {
+      final decoded = jsonDecode(responseBody);
+      if (decoded is! Map) return null;
+      final err = decoded['error'];
+      if (err is String && err.trim().isNotEmpty) return err.trim();
+      if (err is Map) {
+        final code = err['code'];
+        if (code is String && code.trim().isNotEmpty) return code.trim();
+      }
+    } catch (_) {}
+    return null;
   }
 
   static String _callbackHtml({

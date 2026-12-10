@@ -15,6 +15,7 @@ import 'background_task_service.dart';
 import 'background_download_platform.dart';
 import '../features/model_browser/domain/model_store_model.dart';
 import 'keep_alive_service.dart';
+import 'huggingface_service.dart';
 
 class ModelDownloadProgress {
   final double progress;
@@ -823,10 +824,40 @@ class ModelDownloadService {
           details: error.toString(),
         );
       }
+      final gated = gatedDownloadMessage(error, url, hasToken: headers != null);
+      if (gated != null) throw Exception(gated);
       rethrow;
     } finally {
       await lease.release();
     }
+  }
+
+  /// A Hugging Face download refused with 401/403 means a gated repository
+  /// whose terms were not accepted, or a missing/invalid token. Returns plain
+  /// guidance for that case, otherwise null.
+  @visibleForTesting
+  static String? gatedDownloadMessage(
+    Object error,
+    String url, {
+    required bool hasToken,
+  }) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host != 'huggingface.co') return null;
+    final status = error is DioException ? error.response?.statusCode : null;
+    final text = error.toString();
+    final denied = status == 401 ||
+        status == 403 ||
+        RegExp(r'HTTP (401|403)(?![0-9])').hasMatch(text) ||
+        RegExp(r'status: (401|403)(?![0-9])').hasMatch(text);
+    if (!denied) return null;
+    final segments = uri.pathSegments;
+    final repo = segments.length >= 2
+        ? HuggingFaceService.gatedAccessErrorMessage(
+            '${segments[0]}/${segments[1]}',
+            hasToken: hasToken,
+          )
+        : null;
+    return repo;
   }
 
   /// Downloads a starter-library model and, when it has one, its companion

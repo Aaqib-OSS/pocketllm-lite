@@ -27,6 +27,17 @@ class HFModel {
     this.licenseUrl,
   });
 
+  /// Parses the Hugging Face Hub `gated` field, which may be `false`, `null`,
+  /// `'false'`, `true`, `'true'`, `'auto'`, or `'manual'`.
+  static bool parseGated(Object? value) {
+    if (value == null || value == false) return false;
+    if (value is String) {
+      final normalized = value.trim().toLowerCase();
+      return normalized.isNotEmpty && normalized != 'false';
+    }
+    return true;
+  }
+
   factory HFModel.fromJson(Map<String, dynamic> json) {
     final fullId = json['id'] as String;
     final parts = fullId.split('/');
@@ -54,7 +65,7 @@ class HFModel {
         json['lastModified'] ?? DateTime.now().toIso8601String(),
       ),
       pipelineTag: json['pipeline_tag'],
-      isGated: json['gated'] == 'true' || json['gated'] == true,
+      isGated: parseGated(json['gated']),
       license: license,
       licenseUrl: license == null
           ? null

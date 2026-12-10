@@ -28,7 +28,8 @@ const AGY_LOGIN_CMD = 'agy acp --login';
 
 const CODEX_INSTALL_CMD = 'npm install -g @openai/codex && codex login';
 
-const CLAUDE_ENV_CMD = 'export ANTHROPIC_API_KEY="sk-ant-..."';
+const CLAUDE_SETUP_CMD =
+  'curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh --agents-only --agents claude';
 
 export function AgentsPage() {
   return (
@@ -155,11 +156,11 @@ export function AgentsPage() {
                   <th scope="row">Claude Agent</th>
                   <td>Streaming JSON CLI relay</td>
                   <td>
-                    Your own <code>ANTHROPIC_API_KEY</code> only (never
-                    Claude.ai plan login)
+                    Your Claude sign-in or your own{' '}
+                    <code>ANTHROPIC_API_KEY</code>
                   </td>
                   <td>64-bit Linux / Android 15+ Linux Terminal (AVF)</td>
-                  <td className="muted">Leaves this phone (Anthropic API)</td>
+                  <td className="muted">Leaves this phone (Anthropic)</td>
                 </tr>
               </tbody>
             </table>
@@ -217,8 +218,8 @@ export function AgentsPage() {
           </div>
           <div style={{ marginTop: 14 }}>
             <CopyCommandBox
-              command={CLAUDE_ENV_CMD}
-              title="Claude Agent (API key only)"
+              command={CLAUDE_SETUP_CMD}
+              title="Claude Agent"
             />
           </div>
         </div>

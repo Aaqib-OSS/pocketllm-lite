@@ -120,7 +120,7 @@ enum CodeEngineKind {
         CodeEngineKind.codex =>
           'Prompts, workspace files Codex reads, and command outputs leave this phone to OpenAI under your OpenAI/ChatGPT data settings. Blorple never reads your Codex login files.',
         CodeEngineKind.claude =>
-          'Claude Agent uses your own Anthropic API key (never a Claude.ai subscription login). Prompts, files, and tool outputs leave this phone to Anthropic under API terms. Non-essential traffic switches are set, but prompts still go to Anthropic.',
+          'Claude Agent uses your own Claude sign-in or Anthropic API key. Prompts, files, and tool outputs leave this phone to Anthropic. Non-essential traffic switches are set, but prompts still go to Anthropic.',
       };
 
   static CodeEngineKind fromWire(String? raw) {

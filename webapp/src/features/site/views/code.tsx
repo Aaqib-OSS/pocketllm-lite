@@ -170,7 +170,7 @@ export function CodePage() {
               {
                 label: 'Claude Agent',
                 value:
-                  'Streaming JSON relay using your own ANTHROPIC_API_KEY only (never Claude.ai plan login).',
+                  'Streaming JSON relay using your own Claude sign-in or ANTHROPIC_API_KEY.',
               },
             ]}
           />

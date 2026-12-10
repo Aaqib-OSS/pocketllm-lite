@@ -147,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chat settings'), findsOneWidget);
     expect(find.text('Media in this chat'), findsOneWidget);
-    expect(find.text('App settings'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Unload model from memory'), findsNothing);
     await tester.tap(find.text('Chat settings'));
     await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
@@ -64,6 +65,70 @@ Future<PlusSheetResult?> showComposerPlusSheet({
       personas: personas,
       activePersonaId: activePersonaId,
     ),
+  );
+}
+
+/// Compact glass sheet to choose where an image comes from: compact title plus
+/// two side-by-side tiles in the exact style of the plus sheet.
+Future<ImageSource?> showImageSourceSheet({
+  required BuildContext context,
+  required String title,
+  required String cameraLabel,
+  required String galleryLabel,
+}) {
+  return showGlassSheet<ImageSource>(
+    context: context,
+    builder: (sheetContext) {
+      final theme = Theme.of(sheetContext);
+      void pick(ImageSource source) {
+        HapticFeedback.selectionClick();
+        Navigator.pop(sheetContext, source);
+      }
+
+      return Semantics(
+        container: true,
+        label: title,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ActionTile(
+                      icon: AppIcons.cameraAltRounded,
+                      label: cameraLabel,
+                      enabled: true,
+                      onTap: () => pick(ImageSource.camera),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ActionTile(
+                      icon: AppIcons.photoLibraryRounded,
+                      label: galleryLabel,
+                      enabled: true,
+                      onTap: () => pick(ImageSource.gallery),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }
 

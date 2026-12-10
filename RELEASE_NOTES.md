@@ -1,3 +1,32 @@
+# Blorple v1.0.67: ChatGPT, coding agents in chat, MCP
+
+## Highlights
+
+- **Sign in with ChatGPT:** use your ChatGPT plan for chat. Tap **Continue with ChatGPT** in Settings › Providers. Tokens stay in the phone's secure storage and are left out of backups.
+- **One model picker:** models on this device come first, then **From providers**: ChatGPT, your servers and the coding agents signed in on the bridge. Cloud groups say **Leaves this phone**, and Strict Offline greys them out.
+- **Chat with your coding agents:** pick an OpenCode, Claude Agent or Codex model in chat. Replies and reasoning stream live, and the agent gets Blorple's tools and connectors and knows it runs in Termux on your phone. A reasoning pill next to the input sets how hard it thinks.
+- **Use cloud providers:** **Get more models** now lists ChatGPT and every coding agent, with which ones are signed in.
+- **Connect an MCP server from chat:** tap **+ › MCP server** and paste a URL ending in `/mcp` or `/sse`. Blorple lists its tools, and every tool call asks before it runs.
+- **Decide:** tap **+ › Decide** for a yes/no, pick-one or 1–10 answer with a confidence and a one-line reason.
+- **New models:** MiniCPM-V 4.7 1B reads images (about 1.7 GB with its vision projector). MedGemma 2 E4B is listed for phones with 12 GB of RAM or more; it needs a Hugging Face token and its terms accepted.
+- **Health Explainer persona:** explains health topics in plain language and points to a clinician when needed. It is not a doctor.
+- **Cloud coding agents in Code mode:** Claude Agent (with your Claude subscription or an API key), Codex, Antigravity and pi run through `blorple-bridge` v1.2.3. Each keeps its own sign-in. Claude shows its own logo and lists its real models by full name (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2) with reasoning levels, and **Bypass all** is available when you choose it.
+- **Image Studio** is marked Beta in the sidebar.
+- **Fixes:** ChatGPT sign-in no longer fails with `invalid_grant` and a brief OpenAI outage no longer signs you out. Cancelling sign-in shows a readable message, Model Store sizes include the vision projector, download errors read cleanly, and the download notification shows on Android 13 and newer.
+
+## Install notes
+
+- APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.
+- Most phones need `arm64-v8a`.
+- Sign in with ChatGPT needs a ChatGPT plan or workspace that OpenAI allows for third-party apps.
+- Update the bridge to v1.2.3 for live Claude streaming and automatic cleanup of stale agent sessions: run `bash ~/blorple-setup.sh --agents-only` in Termux. v1.2.2 still works.
+
+## Media
+
+Screenshots from a Pixel 10: `docs/screenshots/android/v1-0-67-from-providers.png`, `v1-0-67-cloud-providers.png`, `v1-0-67-decide.png`, `v1-0-67-mcp-connect.png`, `v1-0-67-mcp-confirm.png`, `v1-0-67-vision.png`.
+
+---
+
 # Blorple v1.0.66: Code Mode on your phone
 
 ## Highlights

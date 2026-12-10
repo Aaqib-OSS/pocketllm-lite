@@ -634,8 +634,8 @@ Color _resolveToneColor(ColorScheme colors, GlassIconTone tone) {
   };
 }
 
-/// Dimensional frosted squircle icon container with subtle specular top sheen
-/// and theme-derived accent tint.
+/// Flat squircle icon container: one soft fill, no gradient, gloss, border
+/// or shadow. Glossy badges are banned (design.md, "No glossy badges").
 class LiquidGlassIconBadge extends StatelessWidget {
   const LiquidGlassIconBadge({
     super.key,
@@ -646,76 +646,28 @@ class LiquidGlassIconBadge extends StatelessWidget {
   });
 
   final IconData icon;
+
+  /// Only [GlassIconTone.destructive] changes the colour; every other tone
+  /// renders neutral, so badges never add accent chrome.
   final GlassIconTone tone;
   final double size;
   final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final accent = _resolveToneColor(colors, tone);
-    final fgColor = tone == GlassIconTone.neutral ? colors.onSurface : accent;
-    final radius = BorderRadius.circular(size * 0.34);
-
+    final colors = Theme.of(context).colorScheme;
+    final fg = tone == GlassIconTone.destructive
+        ? _resolveToneColor(colors, tone)
+        : colors.onSurface;
     return Container(
       width: size,
       height: size,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            accent.withValues(alpha: isDark ? 0.24 : 0.17),
-            accent.withValues(alpha: isDark ? 0.10 : 0.07),
-          ],
-        ),
-        border: Border.all(
-          color: accent.withValues(alpha: isDark ? 0.34 : 0.24),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: fg.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(size * 0.34),
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: size * 0.48,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      (isDark ? colors.onSurface : colors.surfaceBright)
-                          .withValues(alpha: isDark ? 0.16 : 0.55),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Icon(
-              icon,
-              size: iconSize ?? size * 0.48,
-              color: fgColor,
-            ),
-          ],
-        ),
-      ),
+      child: Icon(icon, size: iconSize ?? size * 0.48, color: fg),
     );
   }
 }

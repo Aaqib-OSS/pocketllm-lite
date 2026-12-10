@@ -88,7 +88,8 @@ Kept in `lib/design_system/pages/app_pages.dart`. `test/design_system/design_sys
 | Audio transcription | `/settings/audio-transcription` | Knowledge | Record or upload audio, transcribe on-device. |
 | Settings | `/settings` | Settings | Top-level settings list. |
 | Customization | `/settings/customization` | Settings | Bubble colours, text size, icons, background. |
-| Privacy and network | `/settings/privacy-network` | Settings | Strict Offline Mode, audit log, providers, server. |
+| Privacy and network | `/settings/privacy-network` | Settings | Strict Offline Mode and network permissions. |
+| Network audit log | `/settings/network-audit` | Settings | Every request that left the phone. |
 | Profile | `/settings/profile` | Settings | Name, bio and avatar. |
 | Personas | `/settings/personas` | Settings | Manage personas. |
 | Prompts | `/settings/prompts` | Settings | Saved prompts. |

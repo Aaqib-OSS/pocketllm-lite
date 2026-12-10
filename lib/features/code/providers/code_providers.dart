@@ -25,6 +25,8 @@ import '../services/agents/pi_engine.dart';
 import '../services/bridge_client.dart';
 import '../services/bridge_pairing_service.dart';
 import '../services/code_bridge_tools.dart';
+import '../domain/agent_environment_brief.dart';
+import '../services/agent_chat_inference_service.dart';
 import '../services/command_safety_guard.dart';
 
 typedef AgentEngineFactory = AgentEngine Function(
@@ -45,6 +47,68 @@ final agentEngineFactoryProvider = Provider<AgentEngineFactory>((ref) {
         CodeEngineKind.local =>
           throw StateError('Local engine does not use AgentEngine'),
       };
+});
+
+/// Chat backend for signed-in coding agents (model ids `agent:<engine>:<id>`).
+final agentChatInferenceServiceProvider =
+    Provider<AgentChatInferenceService>((ref) {
+  final service = AgentChatInferenceService(
+    resolveTarget: (kind) async {
+      final strictOffline = ref.read(storageServiceProvider).getSetting(
+                AppConstants.strictOfflineModeKey,
+                defaultValue: false,
+              ) ==
+          true;
+      if (strictOffline) {
+        throw InferenceError(
+          'Strict Offline is on. Turn it off to use ${kind.displayName}.',
+        );
+      }
+      if (!ref.read(cloudAgentConsentsProvider.notifier).hasConsent(kind)) {
+        throw InferenceError(
+          'Allow ${kind.displayName} first: pick it again in the model list.',
+        );
+      }
+      final device = ref.read(codeDevicesProvider).activeDevice;
+      if (device == null) {
+        throw const InferenceError(
+          'No Termux bridge is paired. Pair one in Code mode first.',
+        );
+      }
+      if (!device.isConnected) {
+        throw const InferenceError(
+          'The Termux bridge is not reachable. Open Termux and try again.',
+        );
+      }
+      final token = await ref
+          .read(codeDevicesProvider.notifier)
+          .tokenForDevice(device.id);
+      if (token == null || token.isEmpty) {
+        throw const InferenceError(
+          'The bridge token is missing. Pair the bridge again.',
+        );
+      }
+      final defaults =
+          ref.read(agentDefaultsProvider.notifier).defaultsFor(kind);
+      final folder = defaults.workingFolder;
+      final cwd = (folder != null && folder.isNotEmpty)
+          ? folder
+          : ((device.workspaceRoot ?? '').isNotEmpty
+              ? device.workspaceRoot!
+              : '.');
+      return (device: device, token: token, cwd: cwd);
+    },
+    createEngine: (kind) => ref.read(agentEngineFactoryProvider)(
+      kind,
+      ref.read(localBridgeClientProvider),
+    ),
+    reasoningLevelFor: (kind) => ref
+        .read(agentDefaultsProvider.notifier)
+        .defaultsFor(kind)
+        .reasoningLevel,
+  );
+  ref.onDispose(() => service.unloadModel(''));
+  return service;
 });
 
 final localBridgeClientProvider = Provider<LocalBridgeClient>((ref) {
@@ -114,11 +178,15 @@ class CachedAgentModelsNotifier
         for (final entry in raw.entries) {
           final list = entry.value;
           if (list is List) {
-            out[entry.key.toString()] = [
+            final models = [
               for (final item in list)
                 if (item is Map)
                   AgentModelOption.fromJson(Map<String, dynamic>.from(item)),
             ];
+            out[entry.key.toString()] =
+                entry.key.toString() == CodeEngineKind.claude.wireId
+                    ? relabelClaudeModels(models)
+                    : models;
           }
         }
         return out;
@@ -173,6 +241,119 @@ class CachedAgentModelsNotifier
 final cachedAgentModelsProvider = NotifierProvider<CachedAgentModelsNotifier,
     Map<String, List<AgentModelOption>>>(
   CachedAgentModelsNotifier.new,
+);
+
+/// Per-agent defaults configured in Settings › Providers (working folder,
+/// preferred model ID, preferred reasoning effort, and last backend-reported
+/// reasoning levels).
+class AgentProviderDefaults {
+  final String? workingFolder;
+  final String? modelId;
+  final String? reasoningLevel;
+  final List<String> reasoningLevels;
+
+  const AgentProviderDefaults({
+    this.workingFolder,
+    this.modelId,
+    this.reasoningLevel,
+    this.reasoningLevels = const [],
+  });
+
+  AgentProviderDefaults copyWith({
+    String? workingFolder,
+    bool clearWorkingFolder = false,
+    String? modelId,
+    bool clearModelId = false,
+    String? reasoningLevel,
+    bool clearReasoningLevel = false,
+    List<String>? reasoningLevels,
+  }) {
+    return AgentProviderDefaults(
+      workingFolder:
+          clearWorkingFolder ? null : (workingFolder ?? this.workingFolder),
+      modelId: clearModelId ? null : (modelId ?? this.modelId),
+      reasoningLevel:
+          clearReasoningLevel ? null : (reasoningLevel ?? this.reasoningLevel),
+      reasoningLevels: reasoningLevels ?? this.reasoningLevels,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        if (workingFolder != null && workingFolder!.isNotEmpty)
+          'workingFolder': workingFolder,
+        if (modelId != null && modelId!.isNotEmpty) 'modelId': modelId,
+        if (reasoningLevel != null && reasoningLevel!.isNotEmpty)
+          'reasoningLevel': reasoningLevel,
+        if (reasoningLevels.isNotEmpty) 'reasoningLevels': reasoningLevels,
+      };
+
+  factory AgentProviderDefaults.fromJson(Map<String, dynamic> json) {
+    final folder = (json['workingFolder'] as String?)?.trim();
+    final model = (json['modelId'] as String?)?.trim();
+    final reasoning = (json['reasoningLevel'] as String?)?.trim();
+    return AgentProviderDefaults(
+      workingFolder: (folder != null && folder.isNotEmpty) ? folder : null,
+      modelId: (model != null && model.isNotEmpty) ? model : null,
+      reasoningLevel:
+          (reasoning != null && reasoning.isNotEmpty) ? reasoning : null,
+      reasoningLevels: (json['reasoningLevels'] as List?)
+              ?.whereType<String>()
+              .toList(growable: false) ??
+          const [],
+    );
+  }
+}
+
+class AgentDefaultsNotifier
+    extends Notifier<Map<String, AgentProviderDefaults>> {
+  @override
+  Map<String, AgentProviderDefaults> build() {
+    try {
+      final raw = ref
+          .read(storageServiceProvider)
+          .getSetting(AppConstants.cloudAgentDefaultsKey);
+      if (raw is Map) {
+        final out = <String, AgentProviderDefaults>{};
+        raw.forEach((key, value) {
+          if (key is String && value is Map) {
+            out[key] = AgentProviderDefaults.fromJson(
+              Map<String, dynamic>.from(value),
+            );
+          }
+        });
+        return out;
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  AgentProviderDefaults defaultsFor(CodeEngineKind kind) =>
+      state[kind.wireId] ?? const AgentProviderDefaults();
+
+  Future<void> updateDefaults(
+    CodeEngineKind kind,
+    AgentProviderDefaults Function(AgentProviderDefaults current) transform,
+  ) async {
+    if (!kind.isCloud) return;
+    final current = defaultsFor(kind);
+    final updated = transform(current);
+    final next = Map<String, AgentProviderDefaults>.from(state)
+      ..[kind.wireId] = updated;
+    state = next;
+    try {
+      final serialized = <String, dynamic>{
+        for (final entry in next.entries) entry.key: entry.value.toJson(),
+      };
+      await ref
+          .read(storageServiceProvider)
+          .saveSetting(AppConstants.cloudAgentDefaultsKey, serialized);
+    } catch (_) {}
+  }
+}
+
+final agentDefaultsProvider =
+    NotifierProvider<AgentDefaultsNotifier, Map<String, AgentProviderDefaults>>(
+  AgentDefaultsNotifier.new,
 );
 
 /// Holds the active Code Mode execution context for the currently running turn.
@@ -789,6 +970,9 @@ class _ActiveCloudAgent {
   final StringBuffer textBuffer = StringBuffer();
   final StringBuffer thoughtBuffer = StringBuffer();
   String? lastTurnError;
+
+  /// Where-you-are context sent with the first prompt of a bridge session.
+  String? pendingBrief;
 }
 
 class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
@@ -869,8 +1053,11 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     final id = _uuid.v4().substring(0, 12);
     final selectedDeviceId =
         deviceId ?? ref.read(codeDevicesProvider).activeDevice?.id;
+    final agentDefaults = engine.isCloud
+        ? ref.read(agentDefaultsProvider.notifier).defaultsFor(engine)
+        : null;
     final selectedModel = engine.isCloud
-        ? (model ?? '')
+        ? (model ?? agentDefaults?.modelId ?? '')
         : (model ?? ref.read(chatProvider).selectedModel);
     final savedModeRaw = ref
         .read(storageServiceProvider)
@@ -885,6 +1072,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       deviceId: selectedDeviceId,
       terminalSessionId: 'agent_$id',
       model: selectedModel,
+      reasoningLevel: engine.isCloud ? agentDefaults?.reasoningLevel : null,
       permissionMode: initialMode,
       engine: engine,
       createdAt: now,
@@ -939,24 +1127,29 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     }
 
     await _disposeCloudAgent(sessionId, killRemoteSession: true);
-    var safeMode = target.permissionMode;
-    if (engine.isCloud && safeMode == CodePermissionMode.bypassAll) {
-      safeMode = CodePermissionMode.manual;
-    }
+    final safeMode = target.permissionMode;
     final cachedModels = engine.isCloud
         ? ref.read(cachedAgentModelsProvider.notifier).modelsFor(engine)
         : const <AgentModelOption>[];
+    final agentDefaults = engine.isCloud
+        ? ref.read(agentDefaultsProvider.notifier).defaultsFor(engine)
+        : null;
     final next = [
       for (final s in state.sessions)
         if (s.id == sessionId)
           s.copyWith(
             engine: engine,
             model: engine.isCloud
-                ? (cachedModels.isNotEmpty ? cachedModels.first.id : '')
+                ? ((agentDefaults?.modelId?.isNotEmpty == true)
+                    ? agentDefaults!.modelId!
+                    : (cachedModels.isNotEmpty ? cachedModels.first.id : ''))
                 : ref.read(chatProvider).selectedModel,
             permissionMode: safeMode,
             clearAgentSessionId: true,
-            clearReasoningLevel: true,
+            reasoningLevel:
+                engine.isCloud ? agentDefaults?.reasoningLevel : null,
+            clearReasoningLevel:
+                !engine.isCloud || agentDefaults?.reasoningLevel == null,
             updatedAt: DateTime.now().toUtc(),
           )
         else
@@ -1025,18 +1218,31 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       onError: (_) {},
     );
 
+    final agentDefaults =
+        ref.read(agentDefaultsProvider.notifier).defaultsFor(session.engine);
+    final resolvedCwd = (agentDefaults.workingFolder != null &&
+            agentDefaults.workingFolder!.isNotEmpty)
+        ? agentDefaults.workingFolder!
+        : ((device.workspaceRoot != null && device.workspaceRoot!.isNotEmpty)
+            ? device.workspaceRoot!
+            : '.');
+
     try {
       final handle = await engine.startOrResume(
         device: device,
         token: token,
-        cwd: (device.workspaceRoot != null && device.workspaceRoot!.isNotEmpty)
-            ? device.workspaceRoot!
-            : '.',
+        cwd: resolvedCwd,
         existingProtocolSessionId: session.agentSessionId,
         permissionMode: session.permissionMode,
         enableEgressFilter: session.egressFilterEnabled,
         preferredModelId: session.model.isNotEmpty ? session.model : null,
         preferredReasoningLevel: session.reasoningLevel,
+      );
+      active.pendingBrief = agentEnvironmentBrief(
+        kind: engine.kind,
+        device: device,
+        cwd: handle.cwd,
+        mode: session.permissionMode,
       );
 
       if (_isStrictOffline() || !identical(_cloudAgents[sessionId], active)) {
@@ -1069,6 +1275,14 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
               .cacheModels(session.engine, handle.models),
         );
       }
+      if (handle.reasoningLevels.isNotEmpty) {
+        unawaited(
+          ref.read(agentDefaultsProvider.notifier).updateDefaults(
+                session.engine,
+                (cur) => cur.copyWith(reasoningLevels: handle.reasoningLevels),
+              ),
+        );
+      }
       final latest =
           state.sessions.where((s) => s.id == sessionId).firstOrNull ?? session;
       final resolvedModel = handle.currentModelId ??
@@ -1098,6 +1312,126 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         await _disposeCloudAgent(sessionId, killRemoteSession: true);
       }
       return const [];
+    }
+  }
+
+  /// Probes a connected cloud coding agent directly over the active bridge
+  /// (without creating a chat session) so Settings › Providers displays the
+  /// exact live models and reasoning efforts reported by the agent backend.
+  Future<
+      ({
+        List<AgentModelOption> models,
+        List<String> reasoningLevels,
+        String? error
+      })> probeCloudAgentBackend(CodeEngineKind kind) async {
+    if (!kind.isCloud || _isStrictOffline()) {
+      return (
+        models: const <AgentModelOption>[],
+        reasoningLevels: const <String>[],
+        error: kind.isCloud ? 'Strict Offline is on.' : 'Not a coding agent.',
+      );
+    }
+    final devicesState = ref.read(codeDevicesProvider);
+    final device = devicesState.activeDevice;
+    if (device == null || !device.isConnected || device.needsBridgeUpdate) {
+      return (
+        models: const <AgentModelOption>[],
+        reasoningLevels: const <String>[],
+        error: device == null
+            ? 'No bridge is paired. Open Code mode to connect one.'
+            : (device.needsBridgeUpdate
+                ? 'Update the bridge first.'
+                : 'The bridge is not reachable. Is Termux running?'),
+      );
+    }
+    final desc = devicesState
+        .agentsFor(device.id)
+        .where((a) => a.engine == kind)
+        .firstOrNull;
+    if (desc != null && desc.availability != BridgeAgentAvailability.ready) {
+      return (
+        models: const <AgentModelOption>[],
+        reasoningLevels: const <String>[],
+        error:
+            '${kind.displayName} is not ready: ${desc.availability.badgeLabel}.',
+      );
+    }
+    final token =
+        await ref.read(codeDevicesProvider.notifier).tokenForDevice(device.id);
+    if (token == null || token.isEmpty) {
+      return (
+        models: const <AgentModelOption>[],
+        reasoningLevels: const <String>[],
+        error: 'The bridge token is missing. Pair the bridge again.',
+      );
+    }
+
+    final defaults = ref.read(agentDefaultsProvider.notifier).defaultsFor(kind);
+    final cwd = (defaults.workingFolder != null &&
+            defaults.workingFolder!.isNotEmpty)
+        ? defaults.workingFolder!
+        : ((device.workspaceRoot != null && device.workspaceRoot!.isNotEmpty)
+            ? device.workspaceRoot!
+            : '.');
+
+    final client = ref.read(localBridgeClientProvider);
+    final engine = _createAgentEngine(kind, client);
+    String remoteSid = '';
+    try {
+      final handle = await engine.startOrResume(
+        device: device,
+        token: token,
+        cwd: cwd,
+        permissionMode: CodePermissionMode.plan,
+        enableEgressFilter: false,
+        preferredModelId: defaults.modelId,
+        preferredReasoningLevel: defaults.reasoningLevel,
+      );
+      remoteSid = handle.bridgeSessionId.isNotEmpty
+          ? handle.bridgeSessionId
+          : (engine.bridgeSessionId ?? '');
+      if (handle.models.isNotEmpty) {
+        await ref
+            .read(cachedAgentModelsProvider.notifier)
+            .cacheModels(kind, handle.models);
+      }
+      await ref.read(agentDefaultsProvider.notifier).updateDefaults(
+            kind,
+            (cur) => cur.copyWith(
+              modelId: cur.modelId ?? handle.currentModelId,
+              reasoningLevel:
+                  cur.reasoningLevel ?? handle.currentReasoningLevel,
+              reasoningLevels: handle.reasoningLevels.isNotEmpty
+                  ? handle.reasoningLevels
+                  : cur.reasoningLevels,
+            ),
+          );
+      return (
+        models: handle.models,
+        reasoningLevels: handle.reasoningLevels,
+        error: handle.models.isEmpty
+            ? '${kind.displayName} started but listed no models.'
+            : null,
+      );
+    } catch (e) {
+      return (
+        models: ref.read(cachedAgentModelsProvider.notifier).modelsFor(kind),
+        reasoningLevels: defaults.reasoningLevels,
+        error: '${kind.displayName} could not start: $e',
+      );
+    } finally {
+      try {
+        await engine.dispose(killRemoteSession: remoteSid.isEmpty);
+      } catch (_) {}
+      if (remoteSid.isNotEmpty) {
+        try {
+          await client.deleteAgentSession(
+            device: device,
+            token: token,
+            agentSessionId: remoteSid,
+          );
+        } catch (_) {}
+      }
     }
   }
 
@@ -1209,11 +1543,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     String sessionId,
     CodePermissionMode mode,
   ) async {
-    final target = state.sessions.where((s) => s.id == sessionId).firstOrNull;
-    final effectiveMode =
-        (target?.isCloudAgent == true && mode == CodePermissionMode.bypassAll)
-            ? CodePermissionMode.manual
-            : mode;
+    // Cloud agents keep asking over the bridge; in Bypass all Blorple answers
+    // their requests itself (see [_autoApproveInBypassAll]).
+    final effectiveMode = mode;
     final next = [
       for (final s in state.sessions)
         if (s.id == sessionId)
@@ -1951,19 +2283,33 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           },
         );
 
+        final agentDefaults = ref
+            .read(agentDefaultsProvider.notifier)
+            .defaultsFor(updatedSession.engine);
+        final resolvedCwd = (agentDefaults.workingFolder != null &&
+                agentDefaults.workingFolder!.isNotEmpty)
+            ? agentDefaults.workingFolder!
+            : ((device.workspaceRoot != null &&
+                    device.workspaceRoot!.isNotEmpty)
+                ? device.workspaceRoot!
+                : '.');
+
         final handle = await engine.startOrResume(
           device: device,
           token: token,
-          cwd:
-              (device.workspaceRoot != null && device.workspaceRoot!.isNotEmpty)
-                  ? device.workspaceRoot!
-                  : '.',
+          cwd: resolvedCwd,
           existingProtocolSessionId: updatedSession.agentSessionId,
           permissionMode: updatedSession.permissionMode,
           enableEgressFilter: updatedSession.egressFilterEnabled,
           preferredModelId:
               updatedSession.model.isNotEmpty ? updatedSession.model : null,
           preferredReasoningLevel: updatedSession.reasoningLevel,
+        );
+        active.pendingBrief = agentEnvironmentBrief(
+          kind: engine.kind,
+          device: device,
+          cwd: handle.cwd,
+          mode: updatedSession.permissionMode,
         );
 
         // Recheck Strict Offline and agent ownership after awaiting startup:
@@ -2068,7 +2414,12 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       final turnDone = Completer<void>();
       active.activeTurnCompleter = turnDone;
 
-      await active.engine.prompt(trimmed, images: images);
+      final brief = active.pendingBrief;
+      active.pendingBrief = null;
+      await active.engine.prompt(
+        brief == null ? trimmed : '$brief\n\n$trimmed',
+        images: images,
+      );
       await turnDone.future;
 
       final mainText = active.textBuffer.toString().trim();
@@ -2173,6 +2524,47 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     }
   }
 
+  /// In Bypass all, approves a cloud agent's request without a card, unless
+  /// it runs a command that is catastrophic, reads credentials or touches
+  /// sensitive device APIs: those still wait for the user.
+  bool _autoApproveInBypassAll(
+    String sessionId,
+    _ActiveCloudAgent active,
+    AgentPermissionRequest request,
+    String callId,
+  ) {
+    final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (session?.permissionMode != CodePermissionMode.bypassAll) return false;
+    final command = request.command?.trim() ?? '';
+    if (command.isNotEmpty) {
+      final risk = _safetyGuard.classifyCommand(command);
+      if (risk == CommandRiskClass.catastrophicDestructive ||
+          risk == CommandRiskClass.credentialAccess ||
+          risk == CommandRiskClass.sensitiveTermuxApi) {
+        return false;
+      }
+    }
+    final allow = request.options
+            .where((o) => o.kind == 'allow_once')
+            .firstOrNull ??
+        request.options.where((o) => o.kind.startsWith('allow')).firstOrNull;
+    unawaited(
+      active.engine.answerPermission(
+        request.requestId,
+        selectedOptionId: allow?.optionId,
+        approved: true,
+        cancelled: false,
+      ),
+    );
+    if (state.activeSessionId == sessionId) {
+      state = state.copyWith(activeToolCalls: [
+        for (final r in state.activeToolCalls)
+          if (r.id == callId) r.copyWith(status: ToolCallStatus.running) else r,
+      ]);
+    }
+    return true;
+  }
+
   void _handleAgentEvent(
     String sessionId,
     _ActiveCloudAgent active,
@@ -2246,6 +2638,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         final callId = request.toolCallId.isNotEmpty
             ? request.toolCallId
             : request.requestId;
+        if (_autoApproveInBypassAll(sessionId, active, request, callId)) {
+          return;
+        }
         _pendingAgentPermissions[callId] = (
           sessionId: sessionId,
           requestId: request.requestId,

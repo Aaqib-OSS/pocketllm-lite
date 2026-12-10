@@ -15,6 +15,9 @@ class InferenceServiceFactory {
   final ErrorLogService errorLogService;
   final RemoteProviderRegistry remoteProviderRegistry;
   final ChatGptAuthService? chatGptAuthService;
+
+  /// Serves `agent:<engine>:<model>` ids through a coding agent on the bridge.
+  final InferenceService? agentChat;
   LocalInferenceService? _localService;
   LlamaCppInferenceService? _llamaService;
   LocalRuntimeRouter? _localRouter;
@@ -27,6 +30,7 @@ class InferenceServiceFactory {
     required this.errorLogService,
     RemoteProviderRegistry? remoteProviderRegistry,
     this.chatGptAuthService,
+    this.agentChat,
   }) : remoteProviderRegistry =
             remoteProviderRegistry ?? const RemoteProviderRegistry();
 
@@ -63,7 +67,24 @@ class InferenceServiceFactory {
         ChatGptResponsesInferenceService(authService: auth);
   }
 
+  /// True for model ids served by a cloud backend (a remote server, the
+  /// ChatGPT plan or a coding agent), which never go through Ollama, so the
+  /// Ollama connection state must not gate them.
+  static bool isCloudSelection(String modelId) =>
+      modelId.startsWith('agent:') ||
+      ChatGptResponsesInferenceService.isChatGptPlanModel(modelId) ||
+      RemoteProviderConfig.decodeSelection(modelId) != null;
+
   Future<InferenceService> chooseForModel(String modelId) async {
+    if (modelId.startsWith('agent:')) {
+      final agent = agentChat;
+      if (agent == null) {
+        throw const InferenceError(
+          'Coding agents are not available in this session.',
+        );
+      }
+      return agent;
+    }
     if (ChatGptResponsesInferenceService.isChatGptPlanModel(modelId)) {
       final svc = chatGptPlan();
       if (svc == null) {

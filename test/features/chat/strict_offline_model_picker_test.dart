@@ -283,6 +283,8 @@ void main() {
 
       // Tapping the strict-offline remote model must not select it and must
       // show the SnackBar explanation.
+      await tester.ensureVisible(find.text('Remote Cloud Model'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Remote Cloud Model'));
       await tester.pump();
       expect(picked, isNull);

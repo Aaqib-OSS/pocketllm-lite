@@ -63,8 +63,7 @@ class PulsoIcon extends StatefulWidget {
   State<PulsoIcon> createState() => _PulsoIconState();
 }
 
-class _PulsoIconState extends State<PulsoIcon>
-    with SingleTickerProviderStateMixin {
+class _PulsoIconState extends State<PulsoIcon> with TickerProviderStateMixin {
   /// Created the first time the icon actually plays, so the many icons that
   /// never animate do not each hold a ticker.
   AnimationController? _controller;
@@ -84,13 +83,15 @@ class _PulsoIconState extends State<PulsoIcon>
     _icon = _PreparedIcon.of(widget.name);
   }
 
+  Duration _iconDuration() => Duration(
+        milliseconds:
+            (((_icon?.totalSeconds ?? 0.01) * 1000).ceil()).clamp(10, 4000),
+      );
+
   AnimationController _ensureController() {
     return _controller ??= AnimationController(
       vsync: this,
-      duration: Duration(
-        milliseconds:
-            (((_icon?.totalSeconds ?? 0.01) * 1000).ceil()).clamp(10, 4000),
-      ),
+      duration: _iconDuration(),
     );
   }
 
@@ -102,9 +103,13 @@ class _PulsoIconState extends State<PulsoIcon>
       widget.controller?._state = this;
     }
     if (oldWidget.name != widget.name) {
-      _controller?.dispose();
-      _controller = null;
       _prepare();
+      final controller = _controller;
+      if (controller != null) {
+        controller.stop();
+        controller.duration = _iconDuration();
+        controller.value = 0;
+      }
     }
   }
 

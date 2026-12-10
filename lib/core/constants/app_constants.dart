@@ -109,6 +109,7 @@ class AppConstants {
   static const String cloudAgentConsentsKey = 'cloud_agent_consents_v1';
   static const String cloudAgentCatalogCacheKey =
       'cloud_agent_catalog_cache_v1';
+  static const String cloudAgentDefaultsKey = 'cloud_agent_defaults_v1';
   static const String selectedReasoningLevelKey = 'selected_reasoning_level_v1';
 
   // Sign in with ChatGPT (open-source local apps)

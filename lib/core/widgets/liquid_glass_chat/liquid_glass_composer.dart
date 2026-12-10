@@ -433,27 +433,39 @@ class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
                   // Bottom Toolbar: Existing Leading Actions + Enhance Pill + Trailing Send/Stop
                   Row(
                     children: [
-                      for (int i = 0;
-                          i < widget.leadingActions.length;
-                          i++) ...[
-                        widget.leadingActions[i],
-                        const SizedBox(width: 8),
-                      ],
-                      if (widget.showEnhanceButton)
-                        LiquidGlassEnhanceButton(
-                          key: widget.enhanceButtonKey,
-                          isEnhancing: widget.enhanceState ==
-                              PromptEnhanceState.enhancing,
-                          onTap: widget.canEnhance &&
-                                  widget.enhanceState !=
-                                      PromptEnhanceState.enhancing
-                              ? () {
-                                  HapticFeedback.selectionClick();
-                                  widget.onEnhanceTap?.call();
-                                }
-                              : null,
+                      // Scrolls sideways instead of overflowing when the
+                      // pills (permission, reasoning, enhance) are wide.
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (int i = 0;
+                                  i < widget.leadingActions.length;
+                                  i++) ...[
+                                widget.leadingActions[i],
+                                const SizedBox(width: 8),
+                              ],
+                              if (widget.showEnhanceButton)
+                                LiquidGlassEnhanceButton(
+                                  key: widget.enhanceButtonKey,
+                                  isEnhancing: widget.enhanceState ==
+                                      PromptEnhanceState.enhancing,
+                                  onTap: widget.canEnhance &&
+                                          widget.enhanceState !=
+                                              PromptEnhanceState.enhancing
+                                      ? () {
+                                          HapticFeedback.selectionClick();
+                                          widget.onEnhanceTap?.call();
+                                        }
+                                      : null,
+                                ),
+                            ],
+                          ),
                         ),
-                      const Spacer(),
+                      ),
+                      const SizedBox(width: 8),
                       widget.trailingAction,
                     ],
                   ),

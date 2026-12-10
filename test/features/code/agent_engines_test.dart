@@ -257,7 +257,7 @@ BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.2'}) =>
 void main() {
   group('Domain models & backwards compatibility', () {
     test(
-        'CodeSession defaults engine to local and downgrades bypassAll for cloud',
+        'CodeSession defaults engine to local and keeps the chosen mode for cloud',
         () {
       final legacy = CodeSession.fromJson({
         'id': 's1',
@@ -284,8 +284,8 @@ void main() {
       });
       expect(cloud.engine, CodeEngineKind.agy);
       expect(cloud.isCloudAgent, isTrue);
-      // Cloud agents must NEVER stay in bypassAll!
-      expect(cloud.permissionMode, CodePermissionMode.manual);
+      // Bypass all is the user's choice for cloud agents too.
+      expect(cloud.permissionMode, CodePermissionMode.bypassAll);
     });
 
     test('BridgeDevice detects outdated bridge and 32-bit ARM', () {
@@ -712,6 +712,7 @@ void main() {
       final bridge = _StubBridgeClient();
       final transport = _FakeLineTransport();
       final engine = ClaudeAgentEngine(
+        initializeWait: const Duration(milliseconds: 50),
         client: bridge,
         transportFactory: (_, __, ___) => transport,
         permissionTimeout: const Duration(milliseconds: 40),
@@ -776,6 +777,7 @@ void main() {
       final bridge = _StubBridgeClient();
       final transport = _FakeLineTransport();
       final engine = ClaudeAgentEngine(
+        initializeWait: const Duration(milliseconds: 50),
         client: bridge,
         transportFactory: (_, __, ___) => transport,
       );
@@ -829,6 +831,79 @@ void main() {
       expect(config.models.map((m) => m.id), ['default', 'sonnet']);
       expect(config.models.first.name, 'Default (recommended)');
       expect(config.currentModelId, 'default');
+
+      await sub.cancel();
+      await engine.dispose();
+    });
+  });
+
+  group('ClaudeAgentEngine live streaming', () {
+    test('streams thinking and text deltas once, and reads effort levels',
+        () async {
+      final transport = _FakeLineTransport();
+      final engine = ClaudeAgentEngine(
+        initializeWait: const Duration(milliseconds: 50),
+        client: _StubBridgeClient(),
+        transportFactory: (_, __, ___) => transport,
+      );
+      final events = <AgentTurnEvent>[];
+      final sub = engine.events.listen(events.add);
+      await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+      final init = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .firstWhere((m) => m['type'] == 'control_request');
+      transport.pushJson({
+        'type': 'control_response',
+        'response': {
+          'subtype': 'success',
+          'request_id': init['request_id'],
+          'response': {
+            'models': [
+              {
+                'value': 'opus',
+                'displayName': 'Opus',
+                'supportedEffortLevels': ['low', 'medium', 'high'],
+              },
+            ],
+          },
+        },
+      });
+      for (final delta in [
+        {'type': 'thinking_delta', 'thinking': 'Let me '},
+        {'type': 'thinking_delta', 'thinking': 'check.'},
+        {'type': 'text_delta', 'text': 'Done'},
+      ]) {
+        transport.pushJson({
+          'type': 'stream_event',
+          'event': {'type': 'content_block_delta', 'delta': delta},
+        });
+      }
+      transport.pushJson({
+        'type': 'assistant',
+        'message': {
+          'content': [
+            {'type': 'thinking', 'thinking': 'Let me check.'},
+            {'type': 'text', 'text': 'Done'},
+          ],
+        },
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(
+        events.whereType<AgentThoughtDelta>().map((e) => e.text).join(),
+        'Let me check.',
+      );
+      expect(
+        events.whereType<AgentTextDelta>().map((e) => e.text).join(),
+        'Done',
+      );
+      final config = events.whereType<AgentConfigUpdated>().last;
+      expect(config.models.single.reasoningLevels, ['low', 'medium', 'high']);
 
       await sub.cancel();
       await engine.dispose();

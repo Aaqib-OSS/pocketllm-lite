@@ -404,6 +404,34 @@ void main() {
       client.close();
     }
 
+    test('a denied consent ends with a readable message', () async {
+      final auth = _authWith(
+        MockClient((request) async => http.Response('unexpected', 500)),
+        storage: _MemStorage(),
+      );
+      final flow = await auth.beginLoopbackSignIn();
+      final redirect =
+          Uri.parse(flow.authorizeUri.queryParameters['redirect_uri']!);
+      final client = HttpClient();
+      final res = await (await client.getUrl(redirect.replace(queryParameters: {
+        'error': 'access_denied',
+        'error_description':
+            'The resource owner or authorization server denied the request.',
+        'state': flow.authorizeUri.queryParameters['state']!,
+      })))
+          .close();
+      await res.drain<void>();
+      client.close();
+      await expectLater(
+        flow.completion,
+        throwsA(isA<ChatGptSignInException>()
+            .having((e) => e.message, 'message', contains('cancelled'))
+            .having((e) => e.toString(), 'text', isNot(contains('Bad state')))),
+      );
+      expect(authorizationErrorMessage('server_error', null),
+          contains('server_error'));
+    });
+
     test('saves the issued client ID before the exchange, even if it fails',
         () async {
       final storage = _MemStorage();

@@ -1354,7 +1354,7 @@ class _StoreProductTile extends StatelessWidget {
           : '${m.sizeMb} MB';
       badgeText = m.isGguf ? 'GGUF' : 'Cactus';
       footerText =
-          '$company · Q${m.quantizationBits} · ${m.capabilities.firstOrNull ?? 'Local'}';
+          '$company · Q${m.quantizationBits} · ${m.capabilities.contains('Vision') ? 'Vision' : m.capabilities.firstOrNull ?? 'Local'}';
     } else {
       final hf = entry.hf!;
       primaryMetric =
@@ -1576,7 +1576,9 @@ class _ModelProductDetailPageState
   }
 
   Future<void> _downloadCatalogModel(ModelStoreModel model) async {
-    final sizeBytes = model.sizeBytes ?? model.sizeMb * 1024 * 1024;
+    final sizeBytes = model.sizeBytes != null
+        ? model.sizeBytes! + (model.companionSizeBytes ?? 0)
+        : model.sizeMb * 1024 * 1024;
     final allowed = await _guardDeviceFit(
       modelName: model.name,
       modelId: model.id,
@@ -1651,7 +1653,9 @@ class _ModelProductDetailPageState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              cancelled ? 'Download cancelled.' : 'Download stopped: $error',
+              cancelled
+                  ? 'Download cancelled.'
+                  : 'Download stopped: ${downloadErrorText(error)}',
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -1769,7 +1773,9 @@ class _ModelProductDetailPageState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              cancelled ? 'Download cancelled.' : 'Download stopped: $error',
+              cancelled
+                  ? 'Download cancelled.'
+                  : 'Download stopped: ${downloadErrorText(error)}',
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -2623,4 +2629,13 @@ class _ActiveDownloadBanner extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The reason a download stopped, without Dart's `Exception: ` prefix.
+@visibleForTesting
+String downloadErrorText(Object error) {
+  final text = error.toString();
+  return text.startsWith('Exception: ')
+      ? text.substring('Exception: '.length)
+      : text;
 }

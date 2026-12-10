@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/design_system/pocket_design_tokens.dart';
+import '../../../../core/widgets/attachment_tiles.dart';
 import '../../../../core/widgets/context_window_packer.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
 import '../../../../design_system/design_system.dart';
@@ -34,6 +35,7 @@ import '../widgets/background_tasks_sheet.dart';
 import '../widgets/device_setup_sheet.dart';
 import '../widgets/multi_terminal_sheet.dart';
 import '../widgets/permission_mode_sheet.dart';
+import '../widgets/reasoning_level_sheet.dart';
 
 /// Active Code Mode session screen (`/code/session/:id`).
 ///
@@ -172,6 +174,38 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     _scrollToBottom();
   }
 
+  /// Effort levels the agent offers for the selected model: the model's own
+  /// list when it reports one, otherwise the session-level options.
+  List<String> _agentReasoningLevels(
+    CodeSession session,
+    CodeSessionsState sessionsState,
+    String selectedModel,
+  ) {
+    final models = sessionsState.activeAgentModels.isNotEmpty
+        ? sessionsState.activeAgentModels
+        : (ref.read(cachedAgentModelsProvider)[session.engine.wireId] ??
+            const <AgentModelOption>[]);
+    final model = models.where((m) => m.id == selectedModel).firstOrNull;
+    if (model != null && model.reasoningLevels.isNotEmpty) {
+      return model.reasoningLevels;
+    }
+    return sessionsState.activeReasoningLevels;
+  }
+
+  static String _reasoningLabel(String level) => formatReasoningLevel(level);
+
+  Future<void> _pickReasoning(CodeSession session, List<String> levels) async {
+    final picked = await showReasoningLevelSheet(
+      context,
+      levels: levels,
+      current: session.reasoningLevel ?? levels.first,
+    );
+    if (picked == null || !mounted) return;
+    await ref
+        .read(codeSessionsProvider.notifier)
+        .setSessionReasoningLevel(session.id, picked);
+  }
+
   Future<void> _pickPermission(CodeSession session) async {
     final next = await showPermissionModeSheet(
       context,
@@ -269,6 +303,13 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     BridgeDevice? device,
   ) async {
     HapticFeedback.selectionClick();
+    final reasoningLevels = session.isCloudAgent
+        ? _agentReasoningLevels(
+            session,
+            ref.read(codeSessionsProvider),
+            session.model,
+          )
+        : const <String>[];
     final choice = await showGlassSheet<String>(
       context: context,
       builder: (sheetCtx) {
@@ -279,24 +320,34 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _PlusRow(
-                icon: LucideIcons.camera,
-                label: 'Camera',
-                onTap: () => Navigator.pop(sheetCtx, 'camera'),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PlusTile(
+                      icon: LucideIcons.camera,
+                      label: 'Camera',
+                      onTap: () => Navigator.pop(sheetCtx, 'camera'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PlusTile(
+                      icon: LucideIcons.image,
+                      label: 'Photos',
+                      onTap: () => Navigator.pop(sheetCtx, 'photos'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PlusTile(
+                      icon: LucideIcons.terminal,
+                      label: 'Terminals',
+                      onTap: () => Navigator.pop(sheetCtx, 'terminal'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              _PlusRow(
-                icon: LucideIcons.image,
-                label: 'Photos',
-                onTap: () => Navigator.pop(sheetCtx, 'photos'),
-              ),
-              const SizedBox(height: 6),
-              _PlusRow(
-                icon: LucideIcons.terminal,
-                label: 'Terminals',
-                onTap: () => Navigator.pop(sheetCtx, 'terminal'),
-              ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _PlusRow(
                 icon: permissionModeIcon(mode),
                 label: 'Permission',
@@ -305,6 +356,18 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                     mode.isDangerous ? colors.error : colors.onSurfaceVariant,
                 onTap: () => Navigator.pop(sheetCtx, 'permission'),
               ),
+              if (reasoningLevels.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                _PlusRow(
+                  icon: LucideIcons.brain,
+                  label: 'Reasoning',
+                  trailingText: _reasoningLabel(
+                    session.reasoningLevel ?? reasoningLevels.first,
+                  ),
+                  trailingColor: colors.onSurfaceVariant,
+                  onTap: () => Navigator.pop(sheetCtx, 'reasoning'),
+                ),
+              ],
             ],
           ),
         );
@@ -351,6 +414,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         }
       case 'permission':
         await _pickPermission(session);
+      case 'reasoning':
+        await _pickReasoning(session, reasoningLevels);
     }
   }
 
@@ -529,6 +594,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         : ref.watch(chatProvider.select((s) => s.selectedModel));
     final isGenerating = sessionsState.isGenerating;
     final permMode = session.permissionMode;
+    final reasoningLevels = session.isCloudAgent
+        ? _agentReasoningLevels(session, sessionsState, selectedModel)
+        : const <String>[];
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -683,12 +751,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                               ? selectedModel
                               : unified.first.id,
                           activeLoadedId: null,
-                          selectedReasoningLevel: session.reasoningLevel,
-                          onReasoningLevelSelected: (level) {
-                            ref
-                                .read(codeSessionsProvider.notifier)
-                                .setSessionReasoningLevel(session.id, level);
-                          },
                           onGetModels: () => _pickEngine(
                             session,
                             device,
@@ -1270,52 +1332,29 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                   ),
                                 if (_attachedImages.isNotEmpty)
                                   Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.only(bottom: 10),
                                     child: SizedBox(
-                                      height: 54,
+                                      height: 64,
                                       child: ListView.separated(
                                         scrollDirection: Axis.horizontal,
                                         itemCount: _attachedImages.length,
                                         separatorBuilder: (_, __) =>
                                             const SizedBox(width: 8),
-                                        itemBuilder: (_, idx) => Stack(
-                                          clipBehavior: Clip.none,
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              child: Image.memory(
-                                                _attachedImages[idx],
-                                                width: 52,
-                                                height: 52,
-                                                fit: BoxFit.cover,
-                                              ),
+                                        itemBuilder: (_, idx) {
+                                          final bytes = _attachedImages[idx];
+                                          return AttachmentImageTile(
+                                            bytes: bytes,
+                                            onTap: () =>
+                                                showAttachmentImageViewer(
+                                              context,
+                                              bytes,
                                             ),
-                                            Positioned(
-                                              right: -4,
-                                              top: -4,
-                                              child: GestureDetector(
-                                                onTap: () => setState(
-                                                  () => _attachedImages
-                                                      .removeAt(idx),
-                                                ),
-                                                child: Container(
-                                                  width: 18,
-                                                  height: 18,
-                                                  decoration: BoxDecoration(
-                                                    color: colors.error,
-                                                    shape: BoxShape.circle,
-                                                  ),
-                                                  child: Icon(
-                                                    Icons.close_rounded,
-                                                    size: 12,
-                                                    color: colors.onError,
-                                                  ),
-                                                ),
-                                              ),
+                                            onRemove: () => setState(
+                                              () =>
+                                                  _attachedImages.removeAt(idx),
                                             ),
-                                          ],
-                                        ),
+                                          );
+                                        },
                                       ),
                                     ),
                                   ),
@@ -1429,6 +1468,16 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                             ),
                           ),
                         ),
+                        if (reasoningLevels.isNotEmpty)
+                          _ComposerPill(
+                            icon: LucideIcons.brain,
+                            label: _reasoningLabel(
+                              session.reasoningLevel ?? reasoningLevels.first,
+                            ),
+                            tooltip: 'Reasoning',
+                            onTap: () =>
+                                _pickReasoning(session, reasoningLevels),
+                          ),
                       ],
                       trailingAction: Material(
                         color: isGenerating ? colors.error : colors.onSurface,
@@ -1826,6 +1875,60 @@ class _TerminalShortcutPill extends StatelessWidget {
   }
 }
 
+/// Square action tile at the top of the + sheet (icon over label).
+class _PlusTile extends StatelessWidget {
+  const _PlusTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surfaceBright.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.08 : 0.55,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.3)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: SizedBox(
+          height: 82,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 24, color: colors.onSurface),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PlusRow extends StatelessWidget {
   const _PlusRow({
     required this.icon,
@@ -1913,6 +2016,65 @@ class _ArtifactsStrip extends StatelessWidget {
               side: BorderSide(color: colors.outlineVariant),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Compact pill in the composer bar (icon, label, chevron).
+class _ComposerPill extends StatelessWidget {
+  const _ComposerPill({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: colors.onSurface.withValues(alpha: 0.08),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: colors.onSurface),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -387,14 +387,14 @@ class _ModelSheetState extends State<_ModelSheet>
             .compareTo(grouped[b]!.first.providerLabel);
       });
 
-    final hasCloud = widget.models.any((m) => m.leavesDevice);
-    final subtitle = hasCloud
-        ? 'On-device models stay private. Cloud sections leave this phone.'
-        : 'Local models never leave this phone.';
-
     var row = 0;
+    final firstCloudKey =
+        orderedKeys.where((k) => grouped[k]!.first.leavesDevice).firstOrNull;
+    final hasLocal = orderedKeys.any((k) => !grouped[k]!.first.leavesDevice);
     final children = <Widget>[
       for (final key in orderedKeys) ...[
+        if (key == firstCloudKey && hasLocal)
+          _staggered(row++, const _GroupHeading('From providers')),
         _staggered(
           row++,
           _SectionLabel(
@@ -434,13 +434,6 @@ class _ModelSheetState extends State<_ModelSheet>
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.3,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -505,7 +498,12 @@ class _ModelSheetState extends State<_ModelSheet>
     };
     final details = <String>[
       if (model.size > 0) _formatSize(model.size),
-      if (model.isChatGptPlan) 'Using ChatGPT plan' else model.backend,
+      if (model.isChatGptPlan)
+        'Using ChatGPT plan'
+      else if (model.engine == 'agent')
+        'Coding agent'
+      else
+        model.backend,
       if (model.supportsVision) 'Vision',
       if (statusBadge != null && !isStrictOffline) statusBadge,
     ].join(' · ');
@@ -773,6 +771,31 @@ class _SelectionDot extends StatelessWidget {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutBack,
         child: Icon(Icons.check_rounded, size: 15, color: colors.surface),
+      ),
+    );
+  }
+}
+
+/// Heading that separates on-device models from provider models.
+class _GroupHeading extends StatelessWidget {
+  const _GroupHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 18, 10, 0),
+        child: Text(
+          text,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
       ),
     );
   }

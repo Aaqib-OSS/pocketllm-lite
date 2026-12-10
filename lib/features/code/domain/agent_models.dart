@@ -67,7 +67,7 @@ enum CodeEngineKind {
         CodeEngineKind.qwen => 'assets/agent_logos/qwen.png',
         CodeEngineKind.pi => 'assets/agent_logos/pi.png',
         CodeEngineKind.codex => 'assets/agent_logos/openai.png',
-        CodeEngineKind.claude => 'assets/agent_logos/anthropic.png',
+        CodeEngineKind.claude => 'assets/agent_logos/claude.png',
       };
 
   /// Anchor link into the Blorple setup guide for this engine.

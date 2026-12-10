@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:waveform_flutter/waveform_flutter.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
+import '../../../../core/widgets/attachment_tiles.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
 import '../providers/chat_provider.dart';
 import '../providers/prompt_enhancer_provider.dart';
@@ -20,6 +21,8 @@ import '../providers/editing_message_provider.dart';
 import '../providers/models_provider.dart';
 import '../../domain/models/text_file_attachment.dart';
 import '../../domain/models/chat_message.dart';
+import '../../../../services/inference_service_factory.dart';
+import 'chat_reasoning_chip.dart';
 import 'composer_plus_sheet.dart';
 import 'connect_mcp_sheet.dart';
 import 'quick_decision_sheet.dart';
@@ -197,43 +200,12 @@ class _ChatInputState extends ConsumerState<ChatInput> {
       HapticFeedback.selectionClick();
     }
 
-    final source = await showGlassSheet<ImageSource>(
+    final l10n = AppLocalizations.of(context);
+    final source = await showImageSourceSheet(
       context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 16),
-              Text(
-                AppLocalizations.of(context).chatInputAttachImageTitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: AppIcon(
-                  AppIcons.cameraAltRounded,
-                  color: theme.colorScheme.primary,
-                ),
-                title: Text(AppLocalizations.of(context).chatInputCamera),
-                onTap: () => Navigator.pop(context, ImageSource.camera),
-              ),
-              ListTile(
-                leading: AppIcon(
-                  AppIcons.photoLibraryRounded,
-                  color: theme.colorScheme.primary,
-                ),
-                title: Text(AppLocalizations.of(context).chatInputGallery),
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
+      title: l10n.chatInputAttachImageTitle,
+      cameraLabel: l10n.chatInputCamera,
+      galleryLabel: l10n.chatInputGallery,
     );
 
     if (source != null) {
@@ -339,7 +311,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     final isLocalModel = localState.models.containsKey(selectedModel) &&
         localState.models[selectedModel]?.status == DownloadStatus.downloaded;
     final isRemoteModel =
-        RemoteProviderConfig.decodeSelection(selectedModel) != null;
+        InferenceServiceFactory.isCloudSelection(selectedModel);
 
     if (!isLocalModel && !isRemoteModel) {
       final connectionChecker = ref.read(autoConnectionStatusProvider.notifier);
@@ -847,201 +819,132 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                   topBanner: (editingMessage != null ||
                           _selectedImages.isNotEmpty ||
                           _selectedFiles.isNotEmpty)
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Editing banner — neutral Liquid Glass bar above input
-                              if (editingMessage != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.onSurface
-                                          .withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: colorScheme.outlineVariant
-                                            .withValues(alpha: 0.35),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        AppIcon(
-                                          AppIcons.editRounded,
-                                          size: 14,
-                                          color: colorScheme.onSurface,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            AppLocalizations.of(context)
-                                                .chatInputEditingMessage,
-                                            style: theme.textTheme.labelSmall
-                                                ?.copyWith(
-                                              color: colorScheme.onSurface,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(
-                                          width: 28,
-                                          height: 28,
-                                          child: IconButton(
-                                            onPressed: () {
-                                              ref
-                                                  .read(editingMessageProvider
-                                                      .notifier)
-                                                  .clearEditingMessage();
-                                              _controller.clear();
-                                              setState(() {
-                                                _selectedFiles.clear();
-                                              });
-                                            },
-                                            icon: AppIcon(
-                                              AppIcons.closeRounded,
-                                              size: 16,
-                                              color: colorScheme.onSurface,
-                                            ),
-                                            padding: EdgeInsets.zero,
-                                          ),
-                                        ),
-                                      ],
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Editing banner — neutral Liquid Glass bar above input
+                            if (editingMessage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.onSurface
+                                        .withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: 0.35),
                                     ),
                                   ),
+                                  child: Row(
+                                    children: [
+                                      AppIcon(
+                                        AppIcons.editRounded,
+                                        size: 14,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          AppLocalizations.of(context)
+                                              .chatInputEditingMessage,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colorScheme.onSurface,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: IconButton(
+                                          onPressed: () {
+                                            ref
+                                                .read(editingMessageProvider
+                                                    .notifier)
+                                                .clearEditingMessage();
+                                            _controller.clear();
+                                            setState(() {
+                                              _selectedFiles.clear();
+                                            });
+                                          },
+                                          icon: AppIcon(
+                                            AppIcons.closeRounded,
+                                            size: 16,
+                                            color: colorScheme.onSurface,
+                                          ),
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              // Attachment previews row — above input area
-                              if (_selectedImages.isNotEmpty ||
-                                  _selectedFiles.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: SizedBox(
-                                    height:
-                                        _selectedImages.isNotEmpty ? 64 : 36,
-                                    child: ListView(
-                                      scrollDirection: Axis.horizontal,
-                                      children: [
-                                        // Image previews
-                                        ..._selectedImages
-                                            .asMap()
-                                            .entries
-                                            .map((entry) {
-                                          final i = entry.key;
-                                          return Padding(
-                                            padding:
-                                                const EdgeInsets.only(right: 8),
-                                            child: Stack(
-                                              clipBehavior: Clip.none,
-                                              children: [
-                                                ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  child: Image.memory(
-                                                    entry.value,
-                                                    width: 56,
-                                                    height: 56,
-                                                    fit: BoxFit.cover,
-                                                    cacheWidth: 168,
-                                                  ),
-                                                ),
-                                                Positioned(
-                                                  right: -4,
-                                                  top: -4,
-                                                  child: GestureDetector(
-                                                    onTap: () => setState(
-                                                      () => _selectedImages
-                                                          .removeAt(i),
-                                                    ),
-                                                    child: Container(
-                                                      width: 20,
-                                                      height: 20,
-                                                      decoration: BoxDecoration(
-                                                        color:
-                                                            colorScheme.error,
-                                                        shape: BoxShape.circle,
-                                                        border: Border.all(
-                                                          color: colorScheme
-                                                              .surface,
-                                                          width: 1.5,
-                                                        ),
-                                                      ),
-                                                      child: AppIcon(
-                                                        AppIcons.closeRounded,
-                                                        color:
-                                                            colorScheme.onError,
-                                                        size: 12,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
+                              ),
+                            // Attachment tray: image thumbnails and file
+                            // cards above the text field.
+                            if (_selectedImages.isNotEmpty ||
+                                _selectedFiles.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: SizedBox(
+                                  height: 64,
+                                  child: ListView(
+                                    scrollDirection: Axis.horizontal,
+                                    children: [
+                                      for (final (i, bytes)
+                                          in _selectedImages.indexed)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 8),
+                                          child: AttachmentImageTile(
+                                            bytes: bytes,
+                                            onTap: () =>
+                                                showAttachmentImageViewer(
+                                              context,
+                                              bytes,
                                             ),
-                                          );
-                                        }),
-                                        // File chips
-                                        ..._selectedFiles
-                                            .asMap()
-                                            .entries
-                                            .map((entry) {
-                                          final i = entry.key;
-                                          final attachment = entry.value;
-                                          return Padding(
-                                            padding:
-                                                const EdgeInsets.only(right: 6),
-                                            child: Semantics(
-                                              label:
-                                                  AppLocalizations.of(context)
-                                                      .chatInputAttachedFile(
-                                                          attachment.name),
-                                              child: InputChip(
-                                                avatar: AppIcon(
-                                                  AppIcons.descriptionOutlined,
-                                                  size: 14,
-                                                  color: colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                                label: ConstrainedBox(
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                    maxWidth: 100,
-                                                  ),
-                                                  child: Text(
-                                                    attachment.name,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: theme
-                                                        .textTheme.labelSmall,
-                                                  ),
-                                                ),
-                                                onDeleted: () {
-                                                  setState(
-                                                    () => _selectedFiles
-                                                        .removeAt(i),
-                                                  );
-                                                },
-                                                deleteIconColor: colorScheme
-                                                    .onSurfaceVariant,
-                                                materialTapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
-                                                visualDensity:
-                                                    VisualDensity.compact,
+                                            onRemove: () => setState(
+                                              () => _selectedImages.removeAt(i),
+                                            ),
+                                          ),
+                                        ),
+                                      for (final (i, attachment)
+                                          in _selectedFiles.indexed)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 8),
+                                          child: Semantics(
+                                            label: AppLocalizations.of(context)
+                                                .chatInputAttachedFile(
+                                              attachment.name,
+                                            ),
+                                            child: AttachmentFileTile(
+                                              name: attachment.name,
+                                              sizeBytes: attachment.sizeBytes,
+                                              onTap: () =>
+                                                  showAttachmentTextViewer(
+                                                context,
+                                                title: attachment.name,
+                                                content: attachment.content,
+                                              ),
+                                              onRemove: () => setState(
+                                                () =>
+                                                    _selectedFiles.removeAt(i),
                                               ),
                                             ),
-                                          );
-                                        }),
-                                      ],
-                                    ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         )
                       : null,
                   // Direct input area with textfield and toolbar
@@ -1267,6 +1170,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       colorScheme: colorScheme,
                       iconColor: isListening ? colorScheme.error : null,
                     ),
+                    if (!isListening) const ChatReasoningChip(),
                     if (!isListening)
                       Consumer(
                         builder: (context, ref, child) {

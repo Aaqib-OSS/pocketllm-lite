@@ -172,6 +172,12 @@ class InferenceMetrics {
   });
 }
 
+/// A backend that knows its own context window (for example a coding agent
+/// behind the bridge), so the pipeline does not assume a small default.
+abstract interface class ContextWindowHint {
+  int get contextWindow;
+}
+
 abstract class InferenceService {
   Future<bool> isAvailable();
   Future<List<LLMModel>> listModels();

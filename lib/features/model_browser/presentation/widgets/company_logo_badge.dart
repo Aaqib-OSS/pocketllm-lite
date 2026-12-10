@@ -92,7 +92,14 @@ class CompanyLogoBadge extends StatelessWidget {
         color: Color(0xFF10A37F),
       );
     }
-    if (hay.contains('claude') || hay.contains('anthropic')) {
+    if (hay.contains('claude')) {
+      return const _BrandSpec(
+        company: 'Claude',
+        asset: 'assets/agent_logos/claude.png',
+        color: Color(0xFFD97757),
+      );
+    }
+    if (hay.contains('anthropic')) {
       return const _BrandSpec(
         company: 'Anthropic',
         icon: SimpleIcons.anthropic,
@@ -125,6 +132,14 @@ class CompanyLogoBadge extends StatelessWidget {
         color: Color(0xFFFFB000),
       );
     }
+    // OpenCode's own models (Big Pickle and friends) carry no other brand.
+    if (hay.contains('opencode')) {
+      return const _BrandSpec(
+        company: 'OpenCode',
+        asset: 'assets/agent_logos/opencode.png',
+        color: Color(0xFF111111),
+      );
+    }
     return const _BrandSpec(
       company: 'On-Device AI',
       icon: LucideIcons.cpu,
@@ -142,6 +157,20 @@ class CompanyLogoBadge extends StatelessWidget {
     final spec = _resolve(modelName, modelId, source);
     final radius = size * 0.30;
     final iconColor = spec.adaptMonochrome ? colors.onSurface : spec.color;
+    final asset = spec.asset;
+    if (asset != null) {
+      // Bundled brand PNGs have opaque backgrounds: never tint them.
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.asset(
+          asset,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+        ),
+      );
+    }
 
     return Container(
       width: size,
@@ -172,6 +201,7 @@ class _BrandSpec {
     required this.color,
     this.icon,
     this.svg,
+    this.asset,
     this.adaptMonochrome = false,
   });
 
@@ -179,6 +209,7 @@ class _BrandSpec {
   final Color color;
   final IconData? icon;
   final String? svg;
+  final String? asset;
   final bool adaptMonochrome;
 }
 

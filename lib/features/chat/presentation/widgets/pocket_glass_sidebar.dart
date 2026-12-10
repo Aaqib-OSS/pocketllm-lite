@@ -364,6 +364,7 @@ class PocketGlassSidebarBody extends ConsumerWidget {
             LiquidGlassSidebarTile(
               leading: const Icon(LucideIcons.imagePlus),
               title: 'Image Studio',
+              trailing: const _BetaBadge(),
               onTap: () => _navigateAndClose(context, '/image-studio'),
             ),
             LiquidGlassSidebarTile(
@@ -484,6 +485,32 @@ class _SidebarSectionLabel extends StatelessWidget {
           color: theme.colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+}
+
+/// Small neutral "Beta" pill for sidebar entries still being shaped.
+class _BetaBadge extends StatelessWidget {
+  const _BetaBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.onSurface.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        'Beta',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

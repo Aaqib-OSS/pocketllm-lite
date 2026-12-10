@@ -9,7 +9,7 @@ import 'package:pocketllm_lite/features/code/presentation/widgets/permission_mod
 void main() {
   group('Cloud Agents & Unified Model Picker UI', () {
     testWidgets(
-      'PermissionModeSheet hides Bypass all and shows non-OS-sandbox disclosure for cloud agents',
+      'PermissionModeSheet offers Bypass all for cloud agents',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -36,11 +36,7 @@ void main() {
         expect(find.text('Manual'), findsOneWidget);
         expect(find.text('Plan'), findsOneWidget);
         expect(find.text('Build'), findsOneWidget);
-        expect(find.text('Bypass all'), findsNothing);
-        expect(
-          find.textContaining('not an OS sandbox'),
-          findsOneWidget,
-        );
+        expect(find.text('Bypass all'), findsOneWidget);
       },
     );
 

@@ -1,21 +1,16 @@
-import '../../../../core/build_config.dart';
-import '../../../../design_system/design_system.dart';
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../../core/build_config.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../core/providers.dart';
+import '../../../../design_system/design_system.dart';
 import '../../../../models/network_audit_log.dart';
-import '../../../../services/chatgpt_auth_service.dart';
 import '../../../../services/network_policy_service.dart';
-import '../../../../core/utils/url_validator.dart';
-import '../../../../services/openai_compatible_inference_service.dart';
-import '../../../../services/openai_server_service.dart';
-import '../../../../services/remote_provider_registry.dart';
 import '../../../chat/presentation/providers/models_provider.dart';
 import '../../../code/providers/code_providers.dart';
 
@@ -28,412 +23,18 @@ class PrivacyNetworkScreen extends ConsumerStatefulWidget {
 }
 
 class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
-  final TextEditingController _ollamaUrlController = TextEditingController();
-  final TextEditingController _serverPortController =
-      TextEditingController(text: '8080');
-  final TextEditingController _serverOriginsController =
-      TextEditingController();
-  List<RemoteProviderConfig> _remoteProviders = const [];
-  bool _serverLocalhostOnly = true;
-
-  @override
-  void initState() {
-    super.initState();
-    final storage = ref.read(storageServiceProvider);
-    final savedOrigins = storage.getSetting(
-      AppConstants.openAiServerAllowedOriginsKey,
-      defaultValue: '',
-    );
-    if (savedOrigins is String) _serverOriginsController.text = savedOrigins;
-    final urlVal = storage.getSetting(
-      AppConstants.ollamaBaseUrlKey,
-      defaultValue: AppConstants.defaultOllamaBaseUrl,
-    );
-    _ollamaUrlController.text =
-        urlVal is String ? urlVal : AppConstants.defaultOllamaBaseUrl;
-    _loadRemoteProviders();
-  }
-
-  Future<void> _loadRemoteProviders() async {
-    final providers = await ref.read(remoteProviderRegistryProvider).load();
-    if (mounted) setState(() => _remoteProviders = providers);
-  }
-
-  Future<void> _showRemoteProviderDialog(
-      {RemoteProviderConfig? existing}) async {
-    final name = TextEditingController(text: existing?.name ?? '');
-    final baseUrl = TextEditingController(text: existing?.baseUrl ?? '');
-    final apiKey = TextEditingController(text: existing?.apiKey ?? '');
-    final modelId = TextEditingController(text: existing?.modelId ?? '');
-    final headers = TextEditingController(
-      text: existing == null || existing.customHeaders.isEmpty
-          ? ''
-          : const JsonEncoder.withIndent('  ').convert(existing.customHeaders),
-    );
-    final contextLength = TextEditingController(
-      text: (existing?.contextLength ?? 8192).toString(),
-    );
-    var supportsVision = existing?.supportsVision ?? false;
-    var supportsTools = existing?.supportsTools ?? false;
-    var streaming = existing?.streaming ?? true;
-
-    try {
-      await showGlassDialog<void>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final border = OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
-            );
-            return GlassDialog.alert(
-              title: Text(existing == null
-                  ? 'Add OpenAI-compatible provider'
-                  : 'Edit remote provider'),
-              content: SizedBox(
-                width: 520,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: name,
-                        decoration: InputDecoration(
-                          labelText: 'Provider name',
-                          border: border,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: baseUrl,
-                        decoration: InputDecoration(
-                          labelText: 'Base URL',
-                          hintText: 'http://127.0.0.1:1234',
-                          border: border,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: apiKey,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: 'API key (optional)',
-                          border: border,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: modelId,
-                        decoration: InputDecoration(
-                          labelText: 'Model ID',
-                          border: border,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: contextLength,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'Context length',
-                          border: border,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: headers,
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          labelText: 'Custom headers (JSON, optional)',
-                          hintText: '{"X-Project": "local"}',
-                          border: border,
-                        ),
-                      ),
-                      LiquidGlassToggleListTile(
-                        title: const Text('Streaming'),
-                        value: streaming,
-                        onChanged: (value) =>
-                            setDialogState(() => streaming = value),
-                      ),
-                      LiquidGlassToggleListTile(
-                        title: const Text('Vision support'),
-                        value: supportsVision,
-                        onChanged: (value) =>
-                            setDialogState(() => supportsVision = value),
-                      ),
-                      LiquidGlassToggleListTile(
-                        title: const Text('Tool support'),
-                        value: supportsTools,
-                        onChanged: (value) =>
-                            setDialogState(() => supportsTools = value),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    try {
-                      final uri = Uri.tryParse(baseUrl.text.trim());
-                      if (name.text.trim().isEmpty ||
-                          modelId.text.trim().isEmpty ||
-                          uri == null ||
-                          !UrlValidator.isHttpUrlString(baseUrl.text.trim())) {
-                        throw const FormatException(
-                          'Name, HTTP(S) Base URL, and Model ID are required.',
-                        );
-                      }
-                      final parsedHeaders = headers.text.trim().isEmpty
-                          ? const <String, String>{}
-                          : Map<String, String>.from(
-                              jsonDecode(headers.text) as Map,
-                            );
-                      final parsedContext = int.tryParse(contextLength.text);
-                      if (parsedContext == null || parsedContext < 512) {
-                        throw const FormatException(
-                          'Context length must be at least 512.',
-                        );
-                      }
-                      if (!NetworkPolicyService().isLoopback(uri)) {
-                        final trusted = await showGlassDialog<bool>(
-                          context: dialogContext,
-                          builder: (context) => GlassDialog.alert(
-                            title: const Text('Confirm remote data transfer'),
-                            content: Text(
-                              'Prompts, attachments, and model parameters may '
-                              'be sent to ${uri.host}. Continue only if you '
-                              'trust this operator and its data policy.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Trust and test'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (trusted != true) return;
-                      }
-                      final id = existing?.id ??
-                          name.text
-                              .trim()
-                              .toLowerCase()
-                              .replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-                      final config = RemoteProviderConfig(
-                        id: id,
-                        name: name.text.trim(),
-                        baseUrl: baseUrl.text.trim(),
-                        apiKey: apiKey.text.trim(),
-                        modelId: modelId.text.trim(),
-                        customHeaders: parsedHeaders,
-                        contextLength: parsedContext,
-                        supportsVision: supportsVision,
-                        supportsTools: supportsTools,
-                        streaming: streaming,
-                      );
-                      final models = await OpenAiCompatibleInferenceService(
-                        config,
-                      ).listModels();
-                      if (!models.any(
-                        (model) => model.id == config.selectionId,
-                      )) {
-                        throw FormatException(
-                          'The endpoint did not report model ${config.modelId}.',
-                        );
-                      }
-                      await ref
-                          .read(remoteProviderRegistryProvider)
-                          .save(config);
-                      ref.invalidate(unifiedModelsProvider);
-                      await _loadRemoteProviders();
-                      if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    } catch (error) {
-                      if (!dialogContext.mounted) return;
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(
-                          content: Text('Provider validation failed: $error'),
-                          backgroundColor:
-                              Theme.of(dialogContext).colorScheme.error,
-                        ),
-                      );
-                    }
-                  },
-                  child: const Text('Test and save'),
-                ),
-              ],
-            );
-          },
-        ),
-      );
-    } finally {
-      name.dispose();
-      baseUrl.dispose();
-      apiKey.dispose();
-      modelId.dispose();
-      headers.dispose();
-      contextLength.dispose();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ollamaUrlController.dispose();
-    _serverPortController.dispose();
-    _serverOriginsController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _toggleLocalApiServer(bool enabled) async {
-    final server = ref.read(openAiServerServiceProvider);
-    if (!enabled) {
-      await server.stopServer();
-      if (mounted) setState(() {});
-      return;
-    }
-    final port = int.tryParse(_serverPortController.text);
-    if (port == null || port < 0 || port > 65535) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid TCP port (0–65535).')),
-      );
-      return;
-    }
-    final Set<String> allowedOrigins;
-    try {
-      allowedOrigins = parseAllowedOrigins(_serverOriginsController.text);
-    } on FormatException catch (error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
-      return;
-    }
-    if (!_serverLocalhostOnly) {
-      final confirmed = await showGlassDialog<bool>(
-        context: context,
-        builder: (context) => GlassDialog.alert(
-          title: const Text('Expose API on the local network?'),
-          content: const Text(
-            'Other devices on this network may reach Blorple on this port. '
-            'The API uses plain HTTP with no encryption, so the key and your '
-            'prompts are visible to anyone on that network. Use it only on a '
-            'network you trust, keep the API key private, and configure your '
-            'device firewall.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Expose with API key'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
-    }
-    try {
-      await server.startServer(
-        OpenAiServerConfig(
-          enabled: true,
-          port: port,
-          localhostOnly: _serverLocalhostOnly,
-          allowedOrigins: allowedOrigins,
-        ),
-      );
-      await ref.read(storageServiceProvider).saveSetting(
-            AppConstants.openAiServerAllowedOriginsKey,
-            allowedOrigins.join(','),
-          );
-      if (mounted) setState(() {});
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Local API server could not start: $error'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    }
-  }
-
-  Future<void> _updateOllamaEndpoint(String newUrl) async {
-    final storage = ref.read(storageServiceProvider);
-    final normalizedUrl = newUrl.trim();
-    if (!UrlValidator.isHttpUrlString(normalizedUrl)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid HTTP or HTTPS URL.')),
-      );
-      return;
-    }
-    final uri = Uri.parse(normalizedUrl);
-
-    final isLoopback = NetworkPolicyService().isLoopback(uri);
-
-    if (!isLoopback) {
-      final confirmed = await showGlassDialog<bool>(
-        context: context,
-        builder: (context) => GlassDialog.alert(
-          title: Row(
-            children: [
-              AppIcon(AppIcons.warningAmberRounded,
-                  color: Theme.of(context).colorScheme.error),
-              const SizedBox(width: 8),
-              const Text('Remote Endpoint Warning'),
-            ],
-          ),
-          content: Text(
-            'You are connecting to a remote Ollama server at:\n\n$newUrl\n\n'
-            'Chat messages and prompt content will be transmitted across your local network or the Internet to this host. '
-            'Ensure you trust this server operator.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('I Trust & Confirm'),
-            ),
-          ],
-        ),
-      );
-
-      if (confirmed != true) {
-        final urlVal = storage.getSetting(
-          AppConstants.ollamaBaseUrlKey,
-          defaultValue: AppConstants.defaultOllamaBaseUrl,
-        );
-        _ollamaUrlController.text =
-            urlVal is String ? urlVal : AppConstants.defaultOllamaBaseUrl;
-        return;
-      }
-    }
-
-    ref.read(ollamaServiceProvider).updateBaseUrl(normalizedUrl);
-    await storage.saveSetting(AppConstants.ollamaBaseUrlKey, normalizedUrl);
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Updated Ollama endpoint to $normalizedUrl')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final storage = ref.watch(storageServiceProvider);
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = PocketDesignTokens.of(context);
     final networkService = NetworkPolicyService();
-    final localApiServer = ref.watch(openAiServerServiceProvider);
+    final toggleStyle = LiquidGlassToggleStyle.compact.copyWith(
+      activeColor: colors.onSurface,
+      thumbColor: colors.surface,
+      glyphOnColor: colors.surface,
+    );
 
     final strictOfflineVal = storage.getSetting(
       AppConstants.strictOfflineModeKey,
@@ -466,308 +67,100 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
     final githubSkillsEnabled =
         githubSkillsVal is bool ? githubSkillsVal : true;
 
-    final ollamaUrlVal = storage.getSetting(
-      AppConstants.ollamaBaseUrlKey,
-      defaultValue: AppConstants.defaultOllamaBaseUrl,
-    );
-    final currentOllamaUrl = ollamaUrlVal is String
-        ? ollamaUrlVal
-        : AppConstants.defaultOllamaBaseUrl;
-
-    final ollamaUri = Uri.tryParse(currentOllamaUrl) ??
-        Uri.parse(AppConstants.defaultOllamaBaseUrl);
-    final isOllamaLocal = networkService.isLoopback(ollamaUri);
-
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: const LiquidGlassDetachedAppBar(
+      appBar: LiquidGlassDetachedAppBar(
         title: 'Privacy & Network Centre',
+        onBack: () => Navigator.pop(context),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
-          LiquidGlassDetachedAppBar.bodyInset(context) + 16,
+          LiquidGlassDetachedAppBar.bodyInset(context) + 12,
           16,
-          16,
+          32,
         ),
         children: [
           // ── Status Banner ──
-          Card(
-            color: strictOffline
-                ? theme.colorScheme.primaryContainer
-                : theme.colorScheme.surfaceContainerHigh,
+          GlassPanel(
+            radius: 26,
+            density: GlassDensity.regular,
+            shadow: true,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: fieldDecoration(theme),
+              child: Row(
+                children: [
+                  Icon(
+                    strictOffline
+                        ? LucideIcons.shieldCheck
+                        : LucideIcons.shield,
+                    size: 26,
+                    color: strictOffline ? tokens.success : colors.onSurface,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      strictOffline
+                          ? 'Strict Offline Mode Active'
+                          : 'Local-First Inference Active',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
           // ── Strict Offline Mode ──
-          Card(
-            child: LiquidGlassToggleListTile(
-              secondary: AppIcon(
-                AppIcons.cloudOffRounded,
-                color: strictOffline
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outline,
-              ),
-              title: const Text('Strict Offline Mode',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text(
-                'Blocks all external network requests, cloud coding agents, and ChatGPT plan calls.',
-              ),
-              value: strictOffline,
-              onChanged: (val) async {
-                await storage.saveSetting(
-                    AppConstants.strictOfflineModeKey, val);
-                if (val) {
-                  await ref
-                      .read(codeSessionsProvider.notifier)
-                      .stopAllCloudAgents();
-                }
-                ref.invalidate(unifiedModelsProvider);
-                if (mounted) setState(() {});
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // ── Ollama Server Endpoint ──
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const AppIcon(AppIcons.dnsRounded),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Ollama destination',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          isOllamaLocal ? 'On device' : 'Network host',
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: isOllamaLocal
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.error,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _ollamaUrlController,
-                    decoration: InputDecoration(
-                      labelText: 'Ollama Base URL',
-                      suffixIcon: IconButton(
-                        icon: const AppIcon(AppIcons.checkCircleRounded),
-                        onPressed: () =>
-                            _updateOllamaEndpoint(_ollamaUrlController.text),
-                      ),
-                    ),
-                    onSubmitted: _updateOllamaEndpoint,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isOllamaLocal
-                        ? 'Local inference: Prompts stay on your machine.'
-                        : 'Remote inference: Prompts sent to $currentOllamaUrl',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+          GlassPanel(
+            radius: 26,
+            density: GlassDensity.regular,
+            shadow: true,
+            child: Material(
+              type: MaterialType.transparency,
+              child: LiquidGlassToggleListTile(
+                style: toggleStyle,
+                secondary: AppIcon(
+                  AppIcons.cloudOffRounded,
+                  color: colors.onSurface,
+                ),
+                title: const Text(
+                  'Strict Offline Mode',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                value: strictOffline,
+                onChanged: (val) async {
+                  await storage.saveSetting(
+                    AppConstants.strictOfflineModeKey,
+                    val,
+                  );
+                  if (val) {
+                    await ref
+                        .read(codeSessionsProvider.notifier)
+                        .stopAllCloudAgents();
+                  }
+                  ref.invalidate(unifiedModelsProvider);
+                  if (mounted) setState(() {});
+                },
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
-          // ── Generic OpenAI-compatible providers ──
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const AppIcon(AppIcons.hubOutlined),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Providers',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: strictOffline
-                            ? null
-                            : () => _showRemoteProviderDialog(),
-                        tooltip: 'Add OpenAI-compatible provider',
-                        icon: const AppIcon(AppIcons.addRounded),
-                      ),
-                    ],
-                  ),
-                  // ── Sign in with ChatGPT (ChatGPT plan in Chat) ──
-                  _ChatGptProviderTile(strictOffline: strictOffline),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Optional endpoints such as LM Studio, llama.cpp, vLLM, '
-                    'SGLang, LocalAI, Groq, or private gateways. Credentials '
-                    'and headers are stored in secure storage.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (_remoteProviders.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text('No remote providers configured.'),
-                    )
-                  else
-                    ..._remoteProviders.map(
-                      (provider) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const AppIcon(AppIcons.cloudOutlined),
-                        title: Text(provider.name),
-                        subtitle: Text(
-                          '${provider.modelId}\n${provider.baseUrl}',
-                        ),
-                        isThreeLine: true,
-                        onTap: strictOffline
-                            ? null
-                            : () => _showRemoteProviderDialog(
-                                  existing: provider,
-                                ),
-                        trailing: IconButton(
-                          tooltip: 'Delete provider',
-                          icon: AppIcon(
-                            AppIcons.deleteOutlineRounded,
-                            color: theme.colorScheme.error,
-                          ),
-                          onPressed: () async {
-                            await ref
-                                .read(remoteProviderRegistryProvider)
-                                .delete(provider.id);
-                            ref.invalidate(unifiedModelsProvider);
-                            await _loadRemoteProviders();
-                          },
-                        ),
-                      ),
-                    ),
-                ],
+          // ── External Connections & Services ──
+          Padding(
+            padding: const EdgeInsets.only(left: 6, bottom: 8),
+            child: Text(
+              'External Connections & Services',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurface,
               ),
             ),
           ),
-          const SizedBox(height: 16),
-
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LiquidGlassToggleListTile(
-                    contentPadding: EdgeInsets.zero,
-                    secondary: const AppIcon(AppIcons.apiRounded),
-                    title: const Text('OpenAI-compatible local API'),
-                    subtitle: localApiServer.isRunning
-                        ? Text(
-                            'Listening on ${_serverLocalhostOnly ? "127.0.0.1" : "0.0.0.0"}:${localApiServer.boundPort}',
-                          )
-                        : null,
-                    value: localApiServer.isRunning,
-                    onChanged: _toggleLocalApiServer,
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _serverPortController,
-                          enabled: !localApiServer.isRunning,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: 'Port',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(28),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LiquidGlassToggleListTile(
-                          title: const Text('Localhost only'),
-                          value: _serverLocalhostOnly,
-                          onChanged: localApiServer.isRunning
-                              ? null
-                              : (value) => setState(
-                                    () => _serverLocalhostOnly = value,
-                                  ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _serverOriginsController,
-                    enabled: !localApiServer.isRunning,
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: 'Allowed browser origins (optional)',
-                      helperText: 'Comma-separated, for example '
-                          'http://localhost:5173. Empty refuses all browsers; '
-                          'command-line and app clients are unaffected.',
-                      helperMaxLines: 3,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                  ),
-                  if (localApiServer.isRunning &&
-                      localApiServer.activeApiKey != null)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const AppIcon(AppIcons.keyRounded),
-                      title: const Text('Server API key'),
-                      trailing: IconButton(
-                        tooltip: 'Copy API key',
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(
-                              text: localApiServer.activeApiKey!,
-                            ),
-                          );
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('API key copied.')),
-                          );
-                        },
-                        icon: const AppIcon(AppIcons.copyRounded),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // ── Transparent Feature Permission Toggles ──
-          Text('External Connections & Services',
-              style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-
           GlassPanel(
             radius: 26,
             density: GlassDensity.regular,
@@ -780,7 +173,11 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                   children: [
                     if (BuildConfig.updaterAvailable)
                       LiquidGlassToggleListTile(
-                        secondary: const AppIcon(AppIcons.systemUpdateRounded),
+                        style: toggleStyle,
+                        secondary: AppIcon(
+                          AppIcons.systemUpdateRounded,
+                          color: colors.onSurface,
+                        ),
                         title: const Text('Automatic GitHub Update Check'),
                         value: autoUpdate,
                         onChanged: strictOffline
@@ -800,48 +197,72 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                                   if (!confirmed) return;
                                 }
                                 await storage.saveSetting(
-                                    AppConstants.autoUpdateCheckKey, val);
+                                  AppConstants.autoUpdateCheckKey,
+                                  val,
+                                );
                                 if (mounted) setState(() {});
                               },
                       ),
                     LiquidGlassToggleListTile(
-                      secondary: const AppIcon(AppIcons.exploreRounded),
+                      style: toggleStyle,
+                      secondary: AppIcon(
+                        AppIcons.exploreRounded,
+                        color: colors.onSurface,
+                      ),
                       title: const Text('Hugging Face Model Discovery'),
                       value: onlineModels,
                       onChanged: strictOffline
                           ? null
                           : (val) async {
                               await storage.saveSetting(
-                                  AppConstants.onlineModelBrowsingKey, val);
+                                AppConstants.onlineModelBrowsingKey,
+                                val,
+                              );
                               setState(() {});
                             },
                     ),
                     LiquidGlassToggleListTile(
-                      secondary: const AppIcon(AppIcons.searchRounded),
+                      style: toggleStyle,
+                      secondary: AppIcon(
+                        AppIcons.searchRounded,
+                        color: colors.onSurface,
+                      ),
                       title: const Text('Web Search'),
                       value: tavilyEnabled,
                       onChanged: strictOffline
                           ? null
                           : (val) async {
                               await storage.saveSetting(
-                                  AppConstants.tavilySearchEnabledKey, val);
+                                AppConstants.tavilySearchEnabledKey,
+                                val,
+                              );
                               setState(() {});
                             },
                     ),
                     LiquidGlassToggleListTile(
-                      secondary: const AppIcon(AppIcons.extensionRounded),
+                      style: toggleStyle,
+                      secondary: AppIcon(
+                        AppIcons.extensionRounded,
+                        color: colors.onSurface,
+                      ),
                       title: const Text('GitHub Skill Installation'),
                       value: githubSkillsEnabled,
                       onChanged: strictOffline
                           ? null
                           : (val) async {
                               await storage.saveSetting(
-                                  AppConstants.githubSkillsEnabledKey, val);
+                                AppConstants.githubSkillsEnabledKey,
+                                val,
+                              );
                               setState(() {});
                             },
                     ),
                     LiquidGlassToggleListTile(
-                      secondary: const AppIcon(AppIcons.extensionRounded),
+                      style: toggleStyle,
+                      secondary: AppIcon(
+                        AppIcons.extensionRounded,
+                        color: colors.onSurface,
+                      ),
                       title: const Text('Google ML Kit'),
                       value: networkService.isMlKitAllowed,
                       onChanged: (val) async {
@@ -850,7 +271,10 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                       },
                     ),
                     ListTile(
-                      leading: const AppIcon(AppIcons.fontDownloadOffRounded),
+                      leading: AppIcon(
+                        AppIcons.fontDownloadOffRounded,
+                        color: colors.onSurface,
+                      ),
                       title: const Text('Bundled Local Fonts'),
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(
@@ -858,14 +282,13 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.08),
+                          color: colors.onSurface.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           'Offline Only',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: colors.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -876,366 +299,71 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
 
-          // ── External Connection Audit History ──
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Network audit',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                icon: const AppIcon(AppIcons.refreshRounded, size: 16),
-                label: const Text('Refresh'),
-                onPressed: () => setState(() {}),
-              ),
-            ],
-          ),
-          Text(
-            'Allowed and blocked connection attempts only. General app actions are recorded separately in Activity History.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
+          // ── Separate Network Audit Log page link ──
           StreamBuilder<List<NetworkAuditEntry>>(
             stream: networkService.auditLogStream,
             initialData: networkService.auditLog,
             builder: (context, snapshot) {
-              final logs = snapshot.data ?? [];
-              if (logs.isEmpty) {
-                return const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                        'No external connections recorded in this session.'),
+              final count = snapshot.data?.length ?? 0;
+              return GlassPanel(
+                radius: 26,
+                density: GlassDensity.regular,
+                shadow: true,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: Icon(
+                      LucideIcons.scrollText,
+                      size: 20,
+                      color: colors.onSurface,
+                    ),
+                    title: const Text(
+                      'Network Audit Log',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (count > 0) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.onSurface.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurface,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        AppIcon(
+                          AppIcons.chevronRight,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      context.push('/settings/network-audit');
+                    },
                   ),
-                );
-              }
-              return Card(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: logs.length > 20 ? 20 : logs.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final log = logs[index];
-                    return ListTile(
-                      dense: true,
-                      leading: Icon(
-                        log.allowed
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.block_rounded,
-                        color: log.allowed
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.error,
-                        size: 20,
-                      ),
-                      title: Text('${log.domain} (${log.purpose})'),
-                      subtitle: Text(
-                          '${log.trigger} • Sent: ${log.infoSent}${log.blockReason != null ? " • ${log.blockReason}" : ""}'),
-                      trailing: Text(
-                        '${log.timestamp.hour.toString().padLeft(2, '0')}:${log.timestamp.minute.toString().padLeft(2, '0')}:${log.timestamp.second.toString().padLeft(2, '0')}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    );
-                  },
                 ),
               );
             },
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget fieldDecoration(ThemeData theme) {
-    final strictVal = ref.read(storageServiceProvider).getSetting(
-          AppConstants.strictOfflineModeKey,
-          defaultValue: false,
-        );
-    final strict = strictVal is bool ? strictVal : false;
-    return Row(
-      children: [
-        Icon(
-          strict ? Icons.shield_rounded : Icons.security_rounded,
-          size: 32,
-          color: strict
-              ? theme.colorScheme.primary
-              : theme.colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                strict
-                    ? 'Strict Offline Mode Active'
-                    : 'Local-First Inference Active',
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                strict
-                    ? 'All outbound non-loopback connections are blocked.'
-                    : 'Chats remain local when using on-device or local Ollama endpoints.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ChatGptProviderTile extends ConsumerStatefulWidget {
-  const _ChatGptProviderTile({required this.strictOffline});
-
-  final bool strictOffline;
-
-  @override
-  ConsumerState<_ChatGptProviderTile> createState() =>
-      _ChatGptProviderTileState();
-}
-
-class _ChatGptProviderTileState extends ConsumerState<_ChatGptProviderTile>
-    with WidgetsBindingObserver {
-  bool _busy = false;
-  Future<void> Function()? _cancelPending;
-  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
-  Completer<void>? _resumedCompleter;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _lifecycleState =
-        WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _lifecycleState = state;
-    if (state == AppLifecycleState.resumed) {
-      final pending = _resumedCompleter;
-      if (pending != null && !pending.isCompleted) {
-        pending.complete();
-      }
-    }
-  }
-
-  Future<void> _waitForForeground() async {
-    final current = WidgetsBinding.instance.lifecycleState ?? _lifecycleState;
-    if (current != AppLifecycleState.resumed) {
-      final completer = Completer<void>();
-      _resumedCompleter = completer;
-      try {
-        await completer.future.timeout(const Duration(seconds: 90));
-      } catch (_) {}
-      if (identical(_resumedCompleter, completer)) {
-        _resumedCompleter = null;
-      }
-      // Give Android's UID network policy a brief moment to lift background
-      // DNS restrictions after returning from Chrome Custom Tabs.
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    final pending = _resumedCompleter;
-    if (pending != null && !pending.isCompleted) {
-      pending.complete();
-    }
-    final cancel = _cancelPending;
-    if (cancel != null) {
-      cancel();
-    }
-    super.dispose();
-  }
-
-  Future<void> _signIn() async {
-    if (_busy || widget.strictOffline) return;
-    setState(() => _busy = true);
-    try {
-      final auth = ref.read(chatGptAuthServiceProvider);
-      final flow = await auth.beginLoopbackSignIn(
-        waitForForeground: _waitForForeground,
-      );
-      _cancelPending = flow.cancel;
-      try {
-        await ref.read(externalNavigationServiceProvider).openHttpUrl(
-              flow.authorizeUri,
-              trigger: 'chatgpt_oauth_sign_in',
-              preferInAppBrowser: true,
-            );
-      } catch (e) {
-        await flow.cancel();
-        rethrow;
-      }
-      await flow.completion;
-      _cancelPending = null;
-      ref.invalidate(chatGptAccountProvider);
-      ref.invalidate(unifiedModelsProvider);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Signed in — Using ChatGPT plan'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } catch (err) {
-      _cancelPending = null;
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('ChatGPT sign-in failed: $err'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _signOut() async {
-    setState(() => _busy = true);
-    try {
-      await ref.read(chatGptAuthServiceProvider).signOut();
-      ref.invalidate(chatGptAccountProvider);
-      ref.invalidate(unifiedModelsProvider);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Signed out of ChatGPT'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final accountAsync = ref.watch(chatGptAccountProvider);
-    final account = accountAsync.value;
-    final signedIn = account?.signedIn == true;
-
-    // A provider row: title-only, with the account as short metadata and
-    // the actions on the right.
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(LucideIcons.cloud, size: 20),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ChatGPT',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (signedIn && account?.accountLabel != null)
-                      Text(
-                        account!.accountLabel!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (!signedIn)
-                FilledButton.icon(
-                  onPressed: (widget.strictOffline || _busy) ? null : _signIn,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.onSurface,
-                    foregroundColor: colors.surface,
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: _busy
-                      ? SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colors.surface,
-                          ),
-                        )
-                      : const Icon(LucideIcons.logIn, size: 16),
-                  label: Text(
-                    widget.strictOffline ? 'Offline' : 'Continue with ChatGPT',
-                  ),
-                )
-              else
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colors.onSurface.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    'Signed in',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (signedIn)
-            Padding(
-              padding: const EdgeInsets.only(left: 28),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  TextButton.icon(
-                    onPressed: () {
-                      ref.read(externalNavigationServiceProvider).openHttpUrl(
-                            Uri.parse(ChatGptAuthService.manageUsageUrl),
-                            trigger: 'chatgpt_manage_usage',
-                          );
-                    },
-                    icon: const Icon(LucideIcons.externalLink, size: 15),
-                    label: const Text('Manage usage'),
-                  ),
-                  TextButton.icon(
-                    onPressed: _busy ? null : _signOut,
-                    icon: Icon(
-                      LucideIcons.logOut,
-                      size: 15,
-                      color: colors.error,
-                    ),
-                    label: Text(
-                      'Sign out',
-                      style: TextStyle(color: colors.error),
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );

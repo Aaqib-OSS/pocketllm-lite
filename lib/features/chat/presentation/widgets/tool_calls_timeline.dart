@@ -1354,7 +1354,8 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
         constraints: const BoxConstraints(maxWidth: 600),
         child: PocketToolJacketCard(
           tone: _toneForTool(record.toolName),
-          title: 'Confirm · ${record.appName ?? record.toolName}',
+          title:
+              'Confirm · ${record.appName ?? ToolCallRecord.readableToolName(record.toolName)}',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

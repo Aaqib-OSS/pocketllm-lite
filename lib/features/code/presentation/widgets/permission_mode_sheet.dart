@@ -14,7 +14,7 @@ IconData permissionModeIcon(CodePermissionMode mode) => switch (mode) {
     };
 
 /// Opens the Liquid Glass permission sheet (Manual, Accept edits, Plan,
-/// Build, and for local models only: red Bypass all with warning confirmation).
+/// Build, and red Bypass all behind a warning confirmation).
 Future<CodePermissionMode?> showPermissionModeSheet(
   BuildContext context, {
   required CodePermissionMode currentMode,
@@ -30,11 +30,6 @@ Future<CodePermissionMode?> showPermissionModeSheet(
   );
   if (picked == null || !context.mounted) return null;
 
-  // Never permit bypassAll for cloud coding agents.
-  if (isCloudAgent && picked == CodePermissionMode.bypassAll) {
-    return CodePermissionMode.manual;
-  }
-
   if (picked == CodePermissionMode.bypassAll &&
       currentMode != CodePermissionMode.bypassAll) {
     final confirmed = await showGlassDialog<bool>(
@@ -46,8 +41,10 @@ Future<CodePermissionMode?> showPermissionModeSheet(
           icon: LucideIcons.shieldAlert,
           iconTone: GlassIconTone.destructive,
           title: 'Enable Bypass all?',
-          content: const Text(
-            'This dangerously skips all permission prompts. The model can run shell commands and edit files automatically. Catastrophic OS/data-wiping commands remain held for your approval.',
+          content: Text(
+            isCloudAgent
+                ? 'Blorple approves every request from this agent for you: it can run commands and edit files in Termux without asking. Data-wiping commands, credential files and device APIs still ask.'
+                : 'This dangerously skips all permission prompts. The model can run shell commands and edit files automatically. Catastrophic OS/data-wiping commands remain held for your approval.',
           ),
           actions: [
             TextButton(
@@ -86,11 +83,7 @@ class _PermissionModeSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final availableModes = isCloudAgent
-        ? CodePermissionMode.values
-            .where((m) => m != CodePermissionMode.bypassAll)
-            .toList(growable: false)
-        : CodePermissionMode.values;
+    const availableModes = CodePermissionMode.values;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
@@ -132,28 +125,6 @@ class _PermissionModeSheet extends StatelessWidget {
               },
             ),
             if (mode != availableModes.last) const SizedBox(height: 8),
-          ],
-          if (isCloudAgent) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: colors.outlineVariant.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Text(
-                'Bypass all is disabled for cloud agents. Approval cards and '
-                'pattern checks are safety gates, not an OS sandbox — cloud '
-                'agents still run under your Termux or Linux Terminal user.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
-            ),
           ],
         ],
       ),

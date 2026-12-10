@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../domain/code_models.dart';
 import '../bridge_client.dart';
 import 'agent_engine.dart';
@@ -18,6 +20,7 @@ class ClaudeAgentEngine implements AgentEngine {
     required this.client,
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
+    this.initializeWait = const Duration(seconds: 20),
   });
 
   final LocalBridgeClient client;
@@ -51,25 +54,31 @@ class ClaudeAgentEngine implements AgentEngine {
   Map<String, String> _modelIdToResolved = const {};
   String? _initRequestId;
 
+  /// Completes when the CLI answers `initialize` (with or without models).
+  Completer<void>? _initReply;
+
+  /// How long [startOrResume] waits for the CLI's model list.
+  final Duration initializeWait;
+
   /// Built-in CLI `--model` aliases documented by Anthropic's CLI.
   static const List<AgentModelOption> cliAliases = [
     AgentModelOption(
       id: 'sonnet',
-      name: 'Claude Sonnet (alias)',
+      name: 'Sonnet (latest)',
       providerId: 'agent:claude',
       providerLabel: 'Claude Agent',
       engine: CodeEngineKind.claude,
     ),
     AgentModelOption(
       id: 'opus',
-      name: 'Claude Opus (alias)',
+      name: 'Opus (latest)',
       providerId: 'agent:claude',
       providerLabel: 'Claude Agent',
       engine: CodeEngineKind.claude,
     ),
     AgentModelOption(
       id: 'haiku',
-      name: 'Claude Haiku (alias)',
+      name: 'Haiku (latest)',
       providerId: 'agent:claude',
       providerLabel: 'Claude Agent',
       engine: CodeEngineKind.claude,
@@ -145,18 +154,31 @@ class ClaudeAgentEngine implements AgentEngine {
     // Ask the CLI which models this sign-in can use (stream-json handshake).
     final initId = 'init_${DateTime.now().microsecondsSinceEpoch}';
     _initRequestId = initId;
+    final initReply = _initReply = Completer<void>();
     transport.sendLine(jsonEncode({
       'type': 'control_request',
       'request_id': initId,
       'request': {'subtype': 'initialize'},
     }));
+    // Wait for the real model list; older CLIs never answer, so fall back to
+    // the documented aliases after [initializeWait].
+    await initReply.future.timeout(initializeWait, onTimeout: () {});
 
+    final models = _buildModelOptions(_activeModel);
+    final current = models.where((m) => m.id == _activeModel).firstOrNull;
+    if (preferredReasoningLevel != null &&
+        preferredReasoningLevel.isNotEmpty &&
+        (current?.reasoningLevels.contains(preferredReasoningLevel) ?? false)) {
+      await setReasoningLevel(preferredReasoningLevel);
+    }
     return AgentSessionHandle(
       bridgeSessionId: bridgeSid,
       protocolSessionId: _claudeSessionId ?? bridgeSid,
       cwd: resolvedCwd,
-      models: _buildModelOptions(_activeModel),
+      models: models,
       currentModelId: _activeModel ?? cliAliases.first.id,
+      reasoningLevels: current?.reasoningLevels ?? const [],
+      currentReasoningLevel: _activeEffort,
     );
   }
 
@@ -269,8 +291,29 @@ class ClaudeAgentEngine implements AgentEngine {
     return out;
   }
 
+  /// True once the CLI streams partial deltas, so the complete `assistant`
+  /// message that follows does not repeat its text and thinking.
+  bool _streamedText = false;
+
+  /// Effort level last applied with [setReasoningLevel].
+  String? _activeEffort;
+
+  /// Applies an effort level the current model reports in
+  /// `supportedEffortLevels`, through the CLI's flag-settings control request.
   @override
-  Future<void> setReasoningLevel(String level) async {}
+  Future<void> setReasoningLevel(String level) async {
+    final transport = _transport;
+    if (transport == null || !transport.isConnected || level.isEmpty) return;
+    transport.sendLine(jsonEncode({
+      'type': 'control_request',
+      'request_id': 'effort_${DateTime.now().microsecondsSinceEpoch}',
+      'request': {
+        'subtype': 'apply_flag_settings',
+        'settings': {'effortLevel': level},
+      },
+    }));
+    _activeEffort = level;
+  }
 
   @override
   Future<void> setPermissionMode(CodePermissionMode mode) async {
@@ -389,9 +432,27 @@ class ClaudeAgentEngine implements AgentEngine {
         final resp = rec['response'] is Map
             ? Map<String, dynamic>.from(rec['response'] as Map)
             : const <String, dynamic>{};
-        if (resp['request_id'] == _initRequestId &&
-            resp['subtype'] == 'success') {
-          _applyInitializeResponse(resp['response']);
+        if (resp['request_id'] == _initRequestId) {
+          if (resp['subtype'] == 'success') {
+            _applyInitializeResponse(resp['response']);
+          }
+          final reply = _initReply;
+          if (reply != null && !reply.isCompleted) reply.complete();
+        }
+
+      // Token-by-token deltas (CLI run with --include-partial-messages).
+      case 'stream_event':
+        final ev = rec['event'];
+        if (ev is! Map || ev['type'] != 'content_block_delta') return;
+        final delta = ev['delta'];
+        if (delta is! Map) return;
+        if (delta['type'] == 'text_delta' && delta['text'] is String) {
+          _streamedText = true;
+          _emit(AgentTextDelta(delta['text'] as String));
+        } else if (delta['type'] == 'thinking_delta' &&
+            delta['thinking'] is String) {
+          _streamedText = true;
+          _emit(AgentThoughtDelta(delta['thinking'] as String));
         }
 
       case 'assistant':
@@ -402,6 +463,10 @@ class ClaudeAgentEngine implements AgentEngine {
           for (final block in content) {
             if (block is! Map) continue;
             final bType = block['type'] as String? ?? '';
+            // Text and thinking already arrived as stream_event deltas.
+            if (_streamedText && (bType == 'text' || bType == 'thinking')) {
+              continue;
+            }
             if (bType == 'text' && block['text'] is String) {
               _emit(AgentTextDelta(block['text'] as String));
             } else if (bType == 'thinking' && block['thinking'] is String) {
@@ -524,16 +589,26 @@ class ClaudeAgentEngine implements AgentEngine {
       if (m is! Map) continue;
       final id = (m['value'] as String?)?.trim() ?? '';
       if (id.isEmpty || models.any((o) => o.id == id)) continue;
-      final name = (m['displayName'] as String?)?.trim();
-      final description = (m['description'] as String?)?.trim();
+      final label = claudeModelLabel(
+        (m['displayName'] as String?)?.trim() ?? '',
+        (m['description'] as String?)?.trim() ?? '',
+      );
+      final name = label.name;
+      final description = label.description;
+      final efforts = m['supportedEffortLevels'];
       models.add(AgentModelOption(
         id: id,
-        name: (name == null || name.isEmpty) ? id : name,
+        name: (name.isEmpty) ? id : name,
         providerId: 'agent:claude',
         providerLabel: 'Claude Agent',
         engine: CodeEngineKind.claude,
-        description:
-            (description == null || description.isEmpty) ? null : description,
+        description: description.isEmpty ? null : description,
+        reasoningLevels: efforts is List
+            ? [
+                for (final e in efforts)
+                  if (e is String && e.trim().isNotEmpty) e.trim(),
+              ]
+            : const [],
       ));
       final concrete = (m['resolvedModel'] as String?)?.trim() ?? '';
       if (concrete.isNotEmpty) {
@@ -566,3 +641,50 @@ class ClaudeAgentEngine implements AgentEngine {
     if (!_events.isClosed) _events.add(event);
   }
 }
+
+/// The CLI reports `displayName: "Fable"` and `description: "Fable 5.2 ·
+/// Most capable …"`. The title should carry the full model name and the
+/// subtitle the rest: ("Fable 5.2", "Most capable …"). "Default" keeps its
+/// word and names the model it resolves to: "Default (Opus 5.5)".
+@visibleForTesting
+({String name, String description}) claudeModelLabel(
+  String displayName,
+  String description,
+) {
+  final parts = description.split(' · ');
+  final head = parts.first.trim();
+  final rest = parts.skip(1).join(' · ').trim();
+  if (parts.length < 2 || head.isEmpty) {
+    return (name: displayName, description: description);
+  }
+  final lowerName = displayName.toLowerCase();
+  if (lowerName.startsWith('default')) {
+    return (name: 'Default ($head)', description: rest);
+  }
+  if (displayName.isEmpty || head.toLowerCase().startsWith(lowerName)) {
+    return (name: head, description: rest);
+  }
+  return (name: displayName, description: description);
+}
+
+/// Applies [claudeModelLabel] to models cached by an older build, which kept
+/// the CLI's short names ("Opus", "Default (recommended)"). Already-labelled
+/// entries pass through unchanged.
+List<AgentModelOption> relabelClaudeModels(List<AgentModelOption> models) => [
+      for (final m in models)
+        () {
+          final label = claudeModelLabel(m.name, m.description ?? '');
+          return AgentModelOption(
+            id: m.id,
+            name: label.name.isEmpty ? m.id : label.name,
+            providerId: m.providerId,
+            providerLabel: m.providerLabel,
+            engine: m.engine,
+            description: label.description.isEmpty ? null : label.description,
+            reasoningLevels: m.reasoningLevels,
+            defaultReasoning: m.defaultReasoning,
+            contextWindow: m.contextWindow,
+            supportsVision: m.supportsVision,
+          );
+        }(),
+    ];

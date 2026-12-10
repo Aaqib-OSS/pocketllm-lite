@@ -17,6 +17,14 @@ void main() {
     }
   });
 
+  test('the store size of an image model includes its projector', () {
+    final minicpm = ggufStarterCatalog
+        .firstWhere((m) => m.id == 'minicpm-v-4_7-1b-q4_k_m')
+        .toStoreModel();
+    expect(minicpm.sizeBytes, 672003680); // the model file, verified alone
+    expect(minicpm.sizeMb, ((672003680 + 1110117984) / (1024 * 1024)).ceil());
+  });
+
   test('the id matches the folder the downloader installs into', () {
     // ModelStorageService.targetPathFor() derives the folder from the file
     // name; the id must match it so installed models are recognised.

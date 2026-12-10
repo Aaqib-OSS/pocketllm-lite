@@ -1,4 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../code/domain/code_models.dart';
+import '../../../code/providers/code_providers.dart';
+import '../../../code/services/agent_chat_inference_service.dart';
 import '../../../../core/providers.dart';
 import '../../../../providers/model_manager_provider.dart';
 import '../../../../models/local_model.dart';
@@ -217,6 +221,19 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
         discoveryTimeout,
       ),
   ];
+  // Signed-in coding agents on the paired bridge, with the models they
+  // last reported (Settings › Providers refreshes them).
+  // Watch only what changes the list: the bridge poll rewrites the devices
+  // state every few seconds, and a full watch would reload this provider
+  // (and flash the picker) each time.
+  ref.watch(codeDevicesProvider.select(agentChatModelsKey));
+  list.addAll(
+    agentChatModels(
+      ref.read(codeDevicesProvider),
+      ref.watch(cachedAgentModelsProvider),
+    ),
+  );
+
   for (final discovered in await Future.wait(discoveries)) {
     for (final model in discovered) {
       if (!list.any((item) => item.id == model.id)) {
@@ -345,4 +362,52 @@ Future<List<UnifiedModel>> _discoverChatGptPlanModels(
   } catch (_) {
     return const [];
   }
+}
+
+/// What [agentChatModels] depends on in [CodeDevicesState].
+String agentChatModelsKey(CodeDevicesState devices) {
+  final device = devices.activeDevice;
+  if (device == null) return '';
+  final ready = [
+    for (final a in devices.agentsFor(device.id))
+      if (a.engine.isCloud && a.availability == BridgeAgentAvailability.ready)
+        a.engine.wireId,
+  ];
+  return '${device.id}|${device.isConnected}|${ready.join(',')}';
+}
+
+/// Chat entries for every coding agent that is ready on the active bridge.
+List<UnifiedModel> agentChatModels(
+  CodeDevicesState devices,
+  Map<String, List<AgentModelOption>> cachedModels,
+) {
+  final device = devices.activeDevice;
+  if (device == null) return const [];
+  final out = <UnifiedModel>[];
+  for (final agent in devices.agentsFor(device.id)) {
+    final kind = agent.engine;
+    if (!kind.isCloud || agent.availability != BridgeAgentAvailability.ready) {
+      continue;
+    }
+    for (final m in cachedModels[kind.wireId] ?? const <AgentModelOption>[]) {
+      out.add(
+        UnifiedModel(
+          id: AgentChatInferenceService.modelIdFor(kind, m.id),
+          name: m.name,
+          isLocal: false,
+          size: 0,
+          backend: kind.wireId,
+          providerId: 'agent:${kind.wireId}',
+          providerLabel: kind.displayName,
+          engine: 'agent',
+          leavesDevice: true,
+          supportsVision: m.supportsVision,
+          reasoningLevels: m.reasoningLevels,
+          defaultReasoning: m.defaultReasoning,
+          availabilityState: device.isConnected ? 'ready' : 'bridge_offline',
+        ),
+      );
+    }
+  }
+  return out;
 }

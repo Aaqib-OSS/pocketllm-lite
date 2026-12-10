@@ -33,6 +33,7 @@ import '../features/settings/presentation/screens/benchmark_screen.dart';
 import '../features/chat/presentation/screens/persona_management_screen.dart';
 import '../features/chat/presentation/screens/skill_management_screen.dart';
 import '../features/chat/presentation/screens/skill_details_screen.dart';
+import '../features/settings/presentation/screens/network_audit_log_screen.dart';
 import '../features/settings/presentation/screens/privacy_network_screen.dart';
 import '../features/chat/presentation/screens/model_comparison_screen.dart';
 import '../features/profile/presentation/screens/memory_inspector_screen.dart';
@@ -233,6 +234,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'privacy-network',
             builder: (context, state) => const PrivacyNetworkScreen(),
+          ),
+          GoRoute(
+            path: 'network-audit',
+            builder: (context, state) => const NetworkAuditLogScreen(),
           ),
           GoRoute(
             path: 'model-comparison',

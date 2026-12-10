@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../domain/code_models.dart';
@@ -525,7 +526,8 @@ class LocalBridgeClient {
           body: jsonEncode({
             if (sessionId != null && sessionId.isNotEmpty)
               'sessionId': sessionId,
-            if (cwd != null && cwd.isNotEmpty) 'cwd': cwd,
+            if (bridgeRelativeCwd(cwd, device.workspaceRoot) case final rel?)
+              'cwd': rel,
             'permissionMode': safeMode.name,
             'egressFilter': egressFilter,
             if (model != null && model.trim().isNotEmpty) 'model': model.trim(),
@@ -606,4 +608,20 @@ class LocalBridgeClient {
   }
 
   void close() => _client.close();
+}
+
+/// The bridge only accepts an agent folder relative to its workspace root:
+/// an absolute path is refused ("path escapes workspace boundary") unless the
+/// bridge runs with broad access. Folders inside the workspace are sent
+/// relative to it; anything else is sent unchanged so the bridge decides.
+@visibleForTesting
+String? bridgeRelativeCwd(String? cwd, String? workspaceRoot) {
+  final path = cwd?.trim() ?? '';
+  if (path.isEmpty) return null;
+  final root = (workspaceRoot ?? '').trim().replaceFirst(RegExp(r'/+$'), '');
+  if (!path.startsWith('/') || root.isEmpty) return path;
+  final clean = path.replaceFirst(RegExp(r'/+$'), '');
+  if (clean == root) return '.';
+  if (clean.startsWith('$root/')) return clean.substring(root.length + 1);
+  return path;
 }

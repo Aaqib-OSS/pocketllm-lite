@@ -15,13 +15,16 @@ import '../../../../services/device_spec_service.dart';
 import '../../../../services/gguf_starter_catalog.dart';
 import '../../../../services/model_recommendation_engine.dart';
 import '../../../../services/remote_provider_registry.dart';
+import '../../../code/domain/code_models.dart';
+import '../../../code/providers/code_providers.dart';
 import '../../../onboarding/domain/first_model_ranking.dart';
+import '../../../settings/presentation/screens/providers_settings_screen.dart';
 import '../providers/chat_provider.dart';
 import '../providers/connection_status_provider.dart';
 import '../providers/models_provider.dart';
 import '../providers/quick_model_download_provider.dart';
 
-enum _SetupSubPage { root, onDeviceStarter, ollamaHost, openAiServer }
+enum _SetupSubPage { root, onDeviceStarter, ollamaHost, openAiServer, cloud }
 
 /// Opens the floating Liquid Glass 4-option `"Set up a model"` bottom sheet.
 Future<void> showModelSetupSheet(BuildContext context) {
@@ -223,6 +226,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
                       _buildStarterOptions(context),
                     _SetupSubPage.ollamaHost => _buildOllamaForm(context),
                     _SetupSubPage.openAiServer => _buildOpenAiForm(context),
+                    _SetupSubPage.cloud => _buildCloudProviders(context),
                   },
                 ),
               ),
@@ -241,6 +245,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
       _SetupSubPage.onDeviceStarter => 'Download On-Device Model',
       _SetupSubPage.ollamaHost => 'Connect Local Ollama',
       _SetupSubPage.openAiServer => 'OpenAI-Compatible Server',
+      _SetupSubPage.cloud => 'Cloud providers',
     };
 
     return Padding(
@@ -297,44 +302,35 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LiquidGlassSheetTile(
-          icon: LucideIcons.sparkles,
-          iconTone: GlassIconTone.primary,
+          leading: const LiquidGlassIconBadge(icon: LucideIcons.sparkles),
           title: 'Download On-Device Model',
           badge: 'llama.cpp',
           badgeTone: GlassIconTone.tertiary,
           onTap: _openStarterList,
         ),
         LiquidGlassSheetTile(
-          icon: LucideIcons.server,
-          iconTone: GlassIconTone.secondary,
+          leading: const LiquidGlassIconBadge(icon: LucideIcons.server),
           title: 'Connect Local Ollama',
           onTap: () {
             setState(() => _page = _SetupSubPage.ollamaHost);
           },
         ),
         LiquidGlassSheetTile(
-          icon: LucideIcons.globe,
-          iconTone: GlassIconTone.tertiary,
+          leading: const LiquidGlassIconBadge(icon: LucideIcons.globe),
           title: 'OpenAI-Compatible Server',
           onTap: () {
             setState(() => _page = _SetupSubPage.openAiServer);
           },
         ),
         LiquidGlassSheetTile(
-          icon: LucideIcons.cloud,
-          iconTone: GlassIconTone.neutral,
-          title: 'Continue with ChatGPT',
-          badge: strictOffline ? 'Offline' : 'ChatGPT plan',
+          leading: const LiquidGlassIconBadge(icon: LucideIcons.cloud),
+          title: 'Use cloud providers',
+          badge: strictOffline ? 'Offline' : null,
           badgeTone: GlassIconTone.neutral,
-          onTap: () {
-            final router = GoRouter.of(context);
-            Navigator.of(context).pop();
-            router.push('/settings/privacy-network');
-          },
+          onTap: () => setState(() => _page = _SetupSubPage.cloud),
         ),
         LiquidGlassSheetTile(
-          icon: LucideIcons.folderOpen,
-          iconTone: GlassIconTone.neutral,
+          leading: const LiquidGlassIconBadge(icon: LucideIcons.folderOpen),
           title: 'Import Local .gguf File',
           onTap: () {
             final router = GoRouter.of(context);
@@ -342,6 +338,65 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
             router.push('/settings/local-models');
           },
         ),
+      ],
+    );
+  }
+
+  /// ChatGPT and every cloud coding agent, with whether it is ready to use.
+  /// Tapping one opens Providers, where sign-in, folder and model live.
+  Widget _buildCloudProviders(BuildContext context) {
+    final chatGptSignedIn =
+        ref.watch(chatGptAccountProvider).value?.signedIn == true;
+    final devices = ref.watch(codeDevicesProvider);
+    final device = devices.activeDevice;
+    final agents = devices.agentsFor(device?.id);
+    bool ready(CodeEngineKind kind) =>
+        device != null &&
+        device.isConnected &&
+        agents.any(
+          (a) =>
+              a.engine == kind &&
+              a.availability == BridgeAgentAvailability.ready,
+        );
+    void openProviders() {
+      final navigator = Navigator.of(context, rootNavigator: true);
+      Navigator.of(context).pop();
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ProvidersSettingsScreen(),
+        ),
+      );
+    }
+
+    final engines = [
+      for (final k in CodeEngineKind.values)
+        if (k.isCloud) k,
+    ]..sort((a, b) => (ready(a) ? 0 : 1).compareTo(ready(b) ? 0 : 1));
+    return Column(
+      key: const ValueKey('setup_cloud'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LiquidGlassSheetTile(
+          leading: const _BrandLogo(asset: 'assets/agent_logos/openai.png'),
+          title: 'ChatGPT',
+          trailing: _StatusPill(
+            ready: chatGptSignedIn,
+            label: chatGptSignedIn ? 'Signed in' : 'Not signed in',
+          ),
+          onTap: openProviders,
+        ),
+        for (final kind in engines)
+          LiquidGlassSheetTile(
+            leading: kind.logoAsset != null
+                ? _BrandLogo(asset: kind.logoAsset!)
+                : const LiquidGlassIconBadge(icon: LucideIcons.cpu),
+            title: kind.displayName,
+            trailing: _StatusPill(
+              ready: ready(kind),
+              label: ready(kind) ? 'Connected' : 'Not connected',
+            ),
+            onTap: openProviders,
+          ),
       ],
     );
   }
@@ -746,6 +801,55 @@ class _CompactSheetField extends StatelessWidget {
         color: colors.onSurface,
       ),
       decoration: decorationBuilder(context, label, hint),
+    );
+  }
+}
+
+/// Bundled brand PNG, untinted (they have opaque backgrounds).
+class _BrandLogo extends StatelessWidget {
+  const _BrandLogo({required this.asset});
+
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(13),
+      child: Image.asset(
+        asset,
+        width: 44,
+        height: 44,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.ready, required this.label});
+
+  final bool ready;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: ready ? colors.onSurface.withValues(alpha: 0.10) : null,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: ready ? colors.onSurface : colors.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }

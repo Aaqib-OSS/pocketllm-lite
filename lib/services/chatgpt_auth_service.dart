@@ -107,6 +107,20 @@ class ChatGptSignInException implements Exception {
   String toString() => message;
 }
 
+/// User-facing text for an `error` returned to the OAuth callback.
+@visibleForTesting
+String authorizationErrorMessage(String error, String? description) {
+  if (error == 'access_denied') {
+    return 'ChatGPT sign-in was cancelled. If OpenAI said a required '
+        'permission is unavailable, this ChatGPT plan or workspace '
+        'can\'t be used with Blorple.';
+  }
+  final detail = (description == null || description.trim().isEmpty)
+      ? error
+      : description.trim();
+  return 'OpenAI did not sign you in ($detail). Try again.';
+}
+
 /// User-facing text for a failed authorization-code exchange.
 @visibleForTesting
 String exchangeFailureMessage(int statusCode, String? detail) {
@@ -294,7 +308,6 @@ class ChatGptAuthService {
           final q = request.uri.queryParameters;
           final error = q['error'];
           if (error != null && error.isNotEmpty) {
-            final desc = q['error_description'] ?? error;
             request.response
               ..statusCode = HttpStatus.ok
               ..headers.contentType = ContentType.html
@@ -305,8 +318,9 @@ class ChatGptAuthService {
             await request.response.close();
             await cleanup();
             if (!completer.isCompleted) {
-              completer
-                  .completeError(StateError('ChatGPT sign-in failed: $desc'));
+              completer.completeError(ChatGptSignInException(
+                authorizationErrorMessage(error, q['error_description']),
+              ));
             }
             return;
           }

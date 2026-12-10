@@ -2,6 +2,8 @@ import '../../../../core/avatar/avatar_identity_service.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/avatar/pixel_orb_seed.dart';
+import '../../../../core/widgets/attachment_tiles.dart';
+import '../../../../core/widgets/glass_message_bubble.dart';
 import '../../../../core/widgets/liquid_glass_chat/user_message_focus_overlay.dart';
 import 'citation_chips.dart';
 import '../../../../design_system/design_system.dart';
@@ -19,6 +21,7 @@ import '../../../../core/utils/url_validator.dart';
 import '../../domain/models/chat_message.dart';
 import '../../domain/models/cited_answer_model.dart';
 import '../../domain/models/message_citation.dart';
+import '../../domain/models/text_file_attachment.dart';
 import '../../domain/models/tool_call_record.dart';
 import '../../../settings/presentation/providers/appearance_provider.dart';
 import '../providers/chat_provider.dart';
@@ -237,62 +240,11 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
   }
 
   void _showImageViewer(Uint8List bytes) {
-    showGlassDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: InteractiveViewer(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.memory(bytes, fit: BoxFit.contain),
-          ),
-        ),
-      ),
-    );
+    showAttachmentImageViewer(context, bytes);
   }
 
   void _showAttachmentViewer(String title, String content) {
-    final theme = Theme.of(context);
-    showGlassDialog(
-      context: context,
-      builder: (context) => GlassDialog.alert(
-        icon: AppIcon(
-          AppIcons.descriptionOutlined,
-          color: theme.colorScheme.onSurface,
-        ),
-        title: Text(title),
-        content: SingleChildScrollView(
-          child: SelectableText(
-            content,
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 13,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          FilledButton.tonal(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: content));
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('File content copied'),
-                  duration: Duration(seconds: 2),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            child: const Text('Copy'),
-          ),
-        ],
-      ),
-    );
+    showAttachmentTextViewer(context, title: title, content: content);
   }
 
   @override
@@ -331,9 +283,13 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
     );
 
     final scheme = Theme.of(context).colorScheme;
+    // Neutral glass by default; a colour picked in Appearance tints the glass.
+    final userBubbleTint = resolveBubbleColor(
+      appearance.userMsgColor,
+      scheme.surfaceContainerHigh,
+    );
     final userBubbleColor =
-        resolveBubbleColor(appearance.userMsgColor, scheme.primaryContainer)
-            .withValues(alpha: appearance.msgOpacity);
+        userBubbleTint.withValues(alpha: appearance.msgOpacity);
     final fontSize = appearance.fontSize;
     final bubblePad = EdgeInsets.symmetric(
       horizontal: appearance.chatPadding,
@@ -397,131 +353,117 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
       builder: (context, _, __) {
         final isStarred = storage.isMessageStarred(message);
 
-        // ── USER MESSAGE: Clean right-aligned tonal pill ──
+        // ── USER MESSAGE: images and files stand on their own above a
+        // right-aligned liquid-glass text bubble ──
         if (isUser) {
           final isEdited = message.isEdited == true;
+          final images = _decodedImages ?? const <Uint8List>[];
+          final files = message.attachments ?? const <TextFileAttachment>[];
+          final hasText = message.content.trim().isNotEmpty;
           return Padding(
             padding: const EdgeInsets.fromLTRB(48, 6, 16, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Semantics(
-                    container: true,
-                    hint: 'Tap for quick actions',
-                    child: GestureDetector(
-                      onTap: () => _showUserFocusOverlay(
-                        context,
-                        isStarred,
-                        userBubbleColor,
-                        textColor,
-                      ),
-                      child: Container(
-                        key: _bubbleKey,
-                        padding: bubblePad,
-                        decoration: BoxDecoration(
-                          color: userBubbleColor,
-                          borderRadius: bubbleRadius,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_decodedImages != null &&
-                                _decodedImages!.isNotEmpty)
-                              ..._decodedImages!.map(
-                                (bytes) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 8.0),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: InkWell(
-                                      onTap: () => _showImageViewer(bytes),
-                                      child: Image.memory(
-                                        bytes,
-                                        height: 150,
-                                        fit: BoxFit.cover,
-                                        cacheHeight: 450,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                if (images.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: files.isNotEmpty || hasText ? 6 : 0,
+                    ),
+                    child: _SentImages(
+                      images: images,
+                      onOpen: _showImageViewer,
+                    ),
+                  ),
+                if (files.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: hasText ? 6 : 0),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final file in files)
+                          Semantics(
+                            button: true,
+                            label: file.name,
+                            child: AttachmentFileTile(
+                              name: file.name,
+                              sizeBytes: file.sizeBytes,
+                              width: 204,
+                              height: 64,
+                              glass: true,
+                              onTap: () => _showAttachmentViewer(
+                                file.name,
+                                file.content,
                               ),
-                            Builder(
-                              builder: (context) {
-                                final skillIds = storage
-                                    .getSkills()
-                                    .map((s) => s.id)
-                                    .toList();
-                                final processed = _preprocessContent(
-                                    message.content, skillIds);
-                                if (processed != message.content) {
-                                  return MarkdownBody(
-                                    data: processed,
-                                    onTapLink: (text, href, title) {
-                                      if (href != null &&
-                                          href.startsWith('skill://')) {
-                                        final skillId =
-                                            href.replaceFirst('skill://', '');
-                                        context.push(
-                                          '/settings/skills/details/$skillId',
-                                        );
-                                      }
-                                    },
-                                    styleSheet: _getStyleSheet(
-                                      theme,
-                                      fontSize,
-                                      textColor,
-                                    ),
-                                  );
-                                }
-                                return Text(
-                                  message.content,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    color: textColor,
-                                    fontSize: fontSize,
-                                    height: 1.45,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (hasText)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Semantics(
+                      container: true,
+                      hint: 'Tap for quick actions',
+                      child: GestureDetector(
+                        onTap: () => _showUserFocusOverlay(
+                          context,
+                          isStarred,
+                          userBubbleTint,
+                          textColor,
+                          appearance.bubbleRadius,
+                        ),
+                        child: GlassMessageBubble(
+                          key: _bubbleKey,
+                          tint: userBubbleTint,
+                          opacity: appearance.msgOpacity,
+                          borderRadius: bubbleRadius,
+                          padding: bubblePad,
+                          elevated: appearance.bubbleElevation,
+                          child: Builder(
+                            builder: (context) {
+                              final skillIds =
+                                  storage.getSkills().map((s) => s.id).toList();
+                              final processed =
+                                  _preprocessContent(message.content, skillIds);
+                              if (processed != message.content) {
+                                return MarkdownBody(
+                                  data: processed,
+                                  onTapLink: (text, href, title) {
+                                    if (href != null &&
+                                        href.startsWith('skill://')) {
+                                      final skillId =
+                                          href.replaceFirst('skill://', '');
+                                      context.push(
+                                        '/settings/skills/details/$skillId',
+                                      );
+                                    }
+                                  },
+                                  styleSheet: _getStyleSheet(
+                                    theme,
+                                    fontSize,
+                                    textColor,
                                   ),
                                 );
-                              },
-                            ),
-                            if (message.attachments != null &&
-                                message.attachments!.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8.0),
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children:
-                                      message.attachments!.map((attachment) {
-                                    return ActionChip(
-                                      avatar: Icon(
-                                        LucideIcons.fileText,
-                                        size: 14,
-                                        color: textColor.withValues(alpha: 0.8),
-                                      ),
-                                      label: Text(
-                                        attachment.name,
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: fontSize * 0.82,
-                                        ),
-                                      ),
-                                      onPressed: () => _showAttachmentViewer(
-                                        attachment.name,
-                                        attachment.content,
-                                      ),
-                                    );
-                                  }).toList(),
+                              }
+                              return Text(
+                                message.content,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: textColor,
+                                  fontSize: fontSize,
+                                  height: 1.45,
                                 ),
-                              ),
-                          ],
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
                 if (isStarred || isEdited)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, right: 6),
@@ -1033,6 +975,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
     bool isStarred,
     Color bubbleColor,
     Color textColor,
+    double bubbleRadius,
   ) {
     final renderObj = _bubbleKey.currentContext?.findRenderObject();
     if (renderObj is! RenderBox || !renderObj.hasSize) return;
@@ -1050,6 +993,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
       formattedTime: TimestampFormatter.format(widget.message.timestamp),
       bubbleColor: bubbleColor,
       bubbleTextColor: textColor,
+      bubbleRadius: bubbleRadius,
       isStarred: isStarred,
       isEdited: widget.message.isEdited == true,
       onToggleStar: (_) async {
@@ -1174,6 +1118,99 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Images of a sent message, outside the text bubble: one image stays compact
+/// (up to 156 × 156) while keeping its aspect ratio; several sit as 92 × 92
+/// square thumbnails. Tap any image to view full screen.
+class _SentImages extends StatelessWidget {
+  const _SentImages({required this.images, required this.onOpen});
+
+  final List<Uint8List> images;
+  final void Function(Uint8List bytes) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (images.length > 1) {
+      return Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final bytes in images)
+            AttachmentImageTile(
+              bytes: bytes,
+              size: 92,
+              showMenu: true,
+              onTap: () => onOpen(bytes),
+            ),
+        ],
+      );
+    }
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(14);
+    final bytes = images.first;
+    final cacheWidth = (156 * MediaQuery.devicePixelRatioOf(context)).round();
+    return Semantics(
+      image: true,
+      button: true,
+      label: 'Attached image',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 72,
+          minHeight: 56,
+          maxWidth: 156,
+          maxHeight: 156,
+        ),
+        child: Stack(
+          children: [
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(
+                    alpha: isDark ? 0.45 : 0.55,
+                  ),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  children: [
+                    Image(
+                      image: ResizeImage(
+                        MemoryImage(bytes),
+                        width: cacheWidth,
+                        policy: ResizeImagePolicy.fit,
+                        allowUpscaling: false,
+                      ),
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                    ),
+                    Positioned.fill(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(onTap: () => onOpen(bytes)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: ImageOverflowMenuButton(bytes: bytes),
+            ),
+          ],
         ),
       ),
     );

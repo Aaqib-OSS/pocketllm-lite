@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../glass_message_bubble.dart';
+
 /// Displays a blurred backdrop focusing on a user-sent message bubble with
 /// timestamp + frosted glass Star, Copy, and inline Edit actions beneath it.
 class UserMessageFocusOverlay {
@@ -18,6 +20,7 @@ class UserMessageFocusOverlay {
     Color? bubbleColor,
     Gradient? bubbleGradient,
     Color? bubbleTextColor,
+    double bubbleRadius = 20.0,
     required ValueChanged<bool> onToggleStar,
     required VoidCallback onCopy,
     required ValueChanged<String> onSaveEdit,
@@ -42,6 +45,7 @@ class UserMessageFocusOverlay {
             bubbleColor: bubbleColor,
             bubbleGradient: bubbleGradient,
             bubbleTextColor: bubbleTextColor,
+            bubbleRadius: bubbleRadius,
             onToggleStar: onToggleStar,
             onCopy: onCopy,
             onSaveEdit: onSaveEdit,
@@ -64,6 +68,7 @@ class _UserMessageFocusPage extends StatefulWidget {
     required this.bubbleColor,
     required this.bubbleGradient,
     required this.bubbleTextColor,
+    required this.bubbleRadius,
     required this.onToggleStar,
     required this.onCopy,
     required this.onSaveEdit,
@@ -79,6 +84,7 @@ class _UserMessageFocusPage extends StatefulWidget {
   final Color? bubbleColor;
   final Gradient? bubbleGradient;
   final Color? bubbleTextColor;
+  final double bubbleRadius;
   final ValueChanged<bool> onToggleStar;
   final VoidCallback onCopy;
   final ValueChanged<String> onSaveEdit;
@@ -174,9 +180,10 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
         isDark ? const Color(0xC7EBE8F8) : const Color(0xB81E1D2C);
     final sepColor = isDark ? const Color(0x1AFFFFFF) : const Color(0x1A11101A);
 
-    final defaultBubbleGradient = isDark
-        ? const LinearGradient(colors: [Color(0xFF4E4274), Color(0xFF5C4C8A)])
-        : const LinearGradient(colors: [Color(0xFF634CE0), Color(0xFF765BF0)]);
+    final colors = Theme.of(context).colorScheme;
+    final effectiveBubbleTint =
+        widget.bubbleColor ?? colors.surfaceContainerHigh;
+    final effectiveBubbleText = widget.bubbleTextColor ?? colors.onSurface;
 
     return Material(
       type: MaterialType.transparency,
@@ -219,44 +226,28 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (!_editing) ...[
-                          // Crisp Elevated Bubble
+                          // Crisp Elevated Liquid-Glass Bubble
                           ConstrainedBox(
                             constraints: BoxConstraints(
                               maxWidth: mq.size.width * 0.82,
                             ),
-                            child: Container(
+                            child: GlassMessageBubble(
+                              tint: effectiveBubbleTint,
+                              borderRadius: BorderRadius.circular(
+                                widget.bubbleRadius,
+                              ),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 18,
                                 vertical: 11,
                               ),
-                              decoration: BoxDecoration(
-                                color: widget.bubbleGradient == null
-                                    ? widget.bubbleColor
-                                    : null,
-                                gradient: widget.bubbleColor == null
-                                    ? (widget.bubbleGradient ??
-                                        defaultBubbleGradient)
-                                    : null,
-                                borderRadius: BorderRadius.circular(22),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  width: 1.0,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x66000000),
-                                    blurRadius: 34,
-                                    offset: Offset(0, 14),
-                                  ),
-                                ],
-                              ),
+                              elevated: true,
                               child: Text(
                                 widget.initialText,
                                 style: TextStyle(
                                   fontSize: 15.2,
                                   height: 1.4,
                                   fontWeight: FontWeight.w400,
-                                  color: widget.bubbleTextColor ?? Colors.white,
+                                  color: effectiveBubbleText,
                                 ),
                               ),
                             ),

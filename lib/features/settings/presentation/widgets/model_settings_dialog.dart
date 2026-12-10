@@ -155,6 +155,9 @@ class _ModelSettingsDialogState extends ConsumerState<ModelSettingsDialog> {
                 ),
                 TextButton(
                   onPressed: _showPresetsDialog,
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurface,
+                  ),
                   child: const Text('Load Preset'),
                 ),
               ],
@@ -162,74 +165,81 @@ class _ModelSettingsDialogState extends ConsumerState<ModelSettingsDialog> {
             TextField(
               controller: _systemPromptController,
               maxLines: 4,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Enter system prompt...',
-                border: OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            const Divider(),
-            ExpansionTile(
-              title: const Text('Advanced Parameters'),
-              childrenPadding: const EdgeInsets.symmetric(
-                horizontal: 0,
-                vertical: 8,
-              ),
-              children: widget.modelName.startsWith('chatgpt_plan::')
-                  ? [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          'Using ChatGPT plan. Sampling sliders (Temperature, '
-                          'Top P, Top K) are managed automatically by the '
-                          'OpenAI Responses API for ChatGPT plan models.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(height: 12),
+            Theme(
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                title: const Text('Advanced Parameters'),
+                childrenPadding: const EdgeInsets.symmetric(
+                  horizontal: 0,
+                  vertical: 8,
+                ),
+                children: widget.modelName.startsWith('chatgpt_plan::')
+                    ? [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            'Using ChatGPT plan. Sampling sliders (Temperature, '
+                            'Top P, Top K) are managed automatically by the '
+                            'OpenAI Responses API for ChatGPT plan models.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
-                    ]
-                  : [
-                      PocketPrecisionBarSlider(
-                        label: 'Temperature',
-                        hint: 'Higher values make output more random/creative.',
-                        value: _temperature,
-                        min: 0.0,
-                        max: 1.0,
-                        step: 0.1,
-                        decimals: 1,
-                        onChanged: (val) => setState(() => _temperature = val),
-                      ),
-                      const SizedBox(height: 14),
-                      PocketPrecisionBarSlider(
-                        label: 'Top P',
-                        hint: 'Controls diversity via nucleus sampling.',
-                        value: _topP,
-                        min: 0.0,
-                        max: 1.0,
-                        step: 0.05,
-                        decimals: 2,
-                        onChanged: (val) => setState(() => _topP = val),
-                      ),
-                      const SizedBox(height: 14),
-                      PocketPrecisionBarSlider(
-                        label: 'Top K',
-                        hint:
-                            'Limits the next token selection to K most likely tokens.',
-                        value: _topK.toDouble(),
-                        min: 1,
-                        max: 100,
-                        step: 1,
-                        decimals: 0,
-                        onChanged: (val) => setState(() => _topK = val.round()),
-                      ),
-                    ],
+                      ]
+                    : [
+                        PocketPrecisionBarSlider(
+                          label: 'Temperature',
+                          hint:
+                              'Higher values make output more random/creative.',
+                          value: _temperature,
+                          min: 0.0,
+                          max: 1.0,
+                          step: 0.1,
+                          decimals: 1,
+                          onChanged: (val) =>
+                              setState(() => _temperature = val),
+                        ),
+                        const SizedBox(height: 14),
+                        PocketPrecisionBarSlider(
+                          label: 'Top P',
+                          hint: 'Controls diversity via nucleus sampling.',
+                          value: _topP,
+                          min: 0.0,
+                          max: 1.0,
+                          step: 0.05,
+                          decimals: 2,
+                          onChanged: (val) => setState(() => _topP = val),
+                        ),
+                        const SizedBox(height: 14),
+                        PocketPrecisionBarSlider(
+                          label: 'Top K',
+                          hint:
+                              'Limits the next token selection to K most likely tokens.',
+                          value: _topK.toDouble(),
+                          min: 1,
+                          max: 100,
+                          step: 1,
+                          decimals: 0,
+                          onChanged: (val) =>
+                              setState(() => _topK = val.round()),
+                        ),
+                      ],
+              ),
             ),
           ],
         ),

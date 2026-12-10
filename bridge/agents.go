@@ -210,7 +210,7 @@ var allowedAgentSpecs = []agentAllowSpec{
 		name:           "Claude Agent",
 		protocol:       "claude_stream_json",
 		binary:         "claude",
-		args:           []string{"-p", "--output-format", "stream-json", "--input-format", "stream-json", "--verbose"},
+		args:           []string{"-p", "--output-format", "stream-json", "--input-format", "stream-json", "--include-partial-messages", "--verbose"},
 		versionArgs:    []string{"--version"},
 		requires64Bit:  true,
 		requiresGlibc:  true,
@@ -280,6 +280,21 @@ type AgentSession struct {
 	lastSeq     uint64
 	subscribers map[chan AgentRelayFrame]struct{}
 	closed      bool
+	// detachedAt is when the last client stream left (or the session
+	// started); zero while a client is attached.
+	detachedAt time.Time
+}
+
+// idleSince reports how long the session has run with no client attached;
+// ok is false while a client is attached or the session is not running.
+func (s *AgentSession) idleSince(now time.Time) (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.info.Status != "running" || len(s.subscribers) > 0 ||
+		s.detachedAt.IsZero() {
+		return 0, false
+	}
+	return now.Sub(s.detachedAt), true
 }
 
 func (s *AgentSession) Snapshot() AgentSessionInfo {
@@ -360,11 +375,15 @@ func (s *AgentSession) Subscribe(after uint64) (gap *AgentRelayFrame, initial []
 		})
 	}
 	s.subscribers[ch] = struct{}{}
+	s.detachedAt = time.Time{}
 	s.mu.Unlock()
 
 	unsubscribe = func() {
 		s.mu.Lock()
 		delete(s.subscribers, ch)
+		if len(s.subscribers) == 0 {
+			s.detachedAt = time.Now()
+		}
 		s.mu.Unlock()
 	}
 	return gap, initial, ch, unsubscribe
@@ -1390,6 +1409,9 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 	}
 	maxSess := m.maxSessions
 	m.mu.RUnlock()
+	if active >= maxSess && m.evictIdleSession(time.Now()) {
+		active--
+	}
 	if active >= maxSess {
 		return nil, fmt.Errorf("maximum concurrent agent sessions (%d) reached", maxSess)
 	}
@@ -1500,6 +1522,7 @@ func (m *AgentManager) StartSession(agentID string, req StartAgentSessionRequest
 		maxFrames:    m.replayMaxFrames,
 		maxBytes:     m.replayMaxBytes,
 		subscribers:  make(map[chan AgentRelayFrame]struct{}),
+		detachedAt:   time.Now(),
 	}
 
 	if req.EgressFilter && len(spec.allowedHosts) > 0 {
@@ -1724,6 +1747,36 @@ func (m *AgentManager) Delete(id string) error {
 		return errors.New("agent session not found")
 	}
 	return sess.Close()
+}
+
+// agentIdleEvictAfter is how long a session must have had no client attached
+// before a new session may take its slot. A client that drops briefly (app in
+// the background) reconnects well within it.
+const agentIdleEvictAfter = 30 * time.Second
+
+// evictIdleSession closes the running session that has gone longest without a
+// client, if one has been detached for agentIdleEvictAfter. Clients that quit
+// without deleting their session (an app restart) would otherwise hold slots
+// until the bridge restarts.
+func (m *AgentManager) evictIdleSession(now time.Time) bool {
+	m.mu.Lock()
+	var victimID string
+	var longest time.Duration
+	for id, s := range m.sessions {
+		if idle, ok := s.idleSince(now); ok && idle >= agentIdleEvictAfter && idle > longest {
+			victimID, longest = id, idle
+		}
+	}
+	victim := m.sessions[victimID]
+	if victim != nil {
+		delete(m.sessions, victimID)
+	}
+	m.mu.Unlock()
+	if victim == nil {
+		return false
+	}
+	_ = victim.Close()
+	return true
 }
 
 func (m *AgentManager) ActiveCount() int {

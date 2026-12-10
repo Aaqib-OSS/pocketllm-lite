@@ -116,6 +116,41 @@ class ReleaseTourRegistry {
     VoidCallback? onCloseSidebar,
   }) {
     return {
+      '1.0.67': ReleaseTourDefinition(
+        version: '1.0.67',
+        badgeLabel: "What's New · v1.0.67",
+        presentationMode: ReleasePresentationMode.notification,
+        notificationTitle: 'Coding agents in chat',
+        notificationSummary:
+            'Chat with OpenCode, Claude Agent and Codex, sign in with ChatGPT, connect an MCP server from chat and get quick yes/no answers.',
+        steps: [
+          ReleaseTourStep(
+            targetKey: modelPickerKey ?? menuButtonKey,
+            title: 'Models from your providers',
+            description:
+                'Below the models on this device, "From providers" lists ChatGPT and the coding agents signed in on your bridge. Pick one to chat with it, with Blorple\'s tools and connectors.',
+            tip:
+                'Get more models › Use cloud providers shows which ones are signed in.',
+            spotlightRadius: 24,
+          ),
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'Reasoning, MCP and Decide',
+            description:
+                'With an agent model selected, the reasoning pill sets how hard it thinks. Tap + to connect an MCP server by URL, or to get one yes/no, pick-one or 1-10 answer with a reason.',
+            tip: 'Every MCP tool call asks before it runs.',
+            spotlightRadius: 28,
+          ),
+          ReleaseTourStep(
+            targetKey: sidebarToolsKey,
+            title: 'Cloud coding agents',
+            description:
+                'Code mode can now drive Claude Agent, Codex, Antigravity and pi through the bridge. Each one keeps its own sign-in.',
+            spotlightRadius: 16,
+            onBeforeEnter: onOpenSidebar,
+          ),
+        ],
+      ),
       '1.0.66': ReleaseTourDefinition(
         version: '1.0.66',
         badgeLabel: "What's New · v1.0.66",

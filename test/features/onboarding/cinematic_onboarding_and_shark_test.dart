@@ -301,7 +301,7 @@ void main() {
       expect(find.text('Download On-Device Model'), findsOneWidget);
       expect(find.text('Connect Local Ollama'), findsOneWidget);
       expect(find.text('OpenAI-Compatible Server'), findsOneWidget);
-      expect(find.text('Continue with ChatGPT'), findsOneWidget);
+      expect(find.text('Use cloud providers'), findsOneWidget);
       expect(find.text('Import Local .gguf File'), findsOneWidget);
 
       expect(find.byType(GlassPanel), findsOneWidget);

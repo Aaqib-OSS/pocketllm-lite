@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-BRIDGE_VERSION="1.2.2"
+BRIDGE_VERSION="1.2.3"
 PRIMARY_BASE="https://www.blorple.app/bridge"
 RELEASE_BASE="https://github.com/blorpleapp/blorple/releases/download/v${BRIDGE_VERSION}"
 INSTALL_DIR="${HOME}/.local/bin"

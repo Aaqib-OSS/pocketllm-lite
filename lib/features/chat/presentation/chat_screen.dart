@@ -32,6 +32,9 @@ import 'widgets/increase_context_sheet.dart';
 import 'widgets/model_picker_chip.dart';
 import 'widgets/model_setup_sheet.dart';
 import 'widgets/pocket_glass_sidebar.dart';
+import '../../code/presentation/widgets/agent_consent_sheet.dart';
+import '../../code/providers/code_providers.dart';
+import '../../code/services/agent_chat_inference_service.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
@@ -293,6 +296,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: modelsAsync.when(
+                                    skipLoadingOnReload: true,
                                     data: (models) {
                                       if (models.isNotEmpty &&
                                           !models.any(
@@ -321,9 +325,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                           activeLoadedId: activeLoadedId,
                                           onGetModels: () =>
                                               showModelSetupSheet(context),
-                                          onSelected: (newModel) {
+                                          onSelected: (newModel) async {
                                             if (newModel == selectedModel) {
                                               return;
+                                            }
+                                            final agent =
+                                                AgentChatInferenceService.parse(
+                                              newModel,
+                                            );
+                                            if (agent != null) {
+                                              final consents = ref.read(
+                                                cloudAgentConsentsProvider
+                                                    .notifier,
+                                              );
+                                              if (!consents
+                                                  .hasConsent(agent.kind)) {
+                                                // The picker may rebuild while
+                                                // the sheet is open; use the
+                                                // screen's own context.
+                                                final ok =
+                                                    await showAgentConsentSheet(
+                                                  this.context,
+                                                  engine: agent.kind,
+                                                );
+                                                if (!ok || !mounted) {
+                                                  return;
+                                                }
+                                                await consents.setConsent(
+                                                  agent.kind,
+                                                  true,
+                                                );
+                                              }
                                             }
                                             ref
                                                 .read(chatProvider.notifier)

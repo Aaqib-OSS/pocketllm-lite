@@ -50,7 +50,9 @@ class GgufStarterModel {
         id: id,
         name: name,
         runtime: ModelStoreRuntime.onDevice,
-        sizeMb: (sizeBytes / (1024 * 1024)).ceil(),
+        // What the user downloads and stores: the model plus its projector.
+        sizeMb:
+            ((sizeBytes + (companion?.sizeBytes ?? 0)) / (1024 * 1024)).ceil(),
         downloadUrl: downloadUrl,
         archiveFilename: filename,
         quantizationBits: 4,

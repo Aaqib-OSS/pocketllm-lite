@@ -157,6 +157,7 @@ final inferenceServiceFactoryProvider = Provider<InferenceServiceFactory>((
     errorLogService: ref.watch(errorLogServiceProvider),
     remoteProviderRegistry: ref.watch(remoteProviderRegistryProvider),
     chatGptAuthService: ref.watch(chatGptAuthServiceProvider),
+    agentChat: ref.watch(agentChatInferenceServiceProvider),
   );
 });
 

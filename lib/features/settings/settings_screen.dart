@@ -196,9 +196,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   _SettingsArrowTile(
                     icon: LucideIcons.cpu,
-                    title: 'Providers & Ollama',
-                    onTap: () =>
-                        _openScreen(const ModelsInferenceSettingsScreen()),
+                    title: 'Providers',
+                    onTap: () => _openScreen(const ProvidersSettingsScreen()),
                   ),
                   _SettingsArrowTile(
                     icon: LucideIcons.bookOpen,

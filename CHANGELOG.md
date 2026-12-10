@@ -15,9 +15,15 @@ We use a specific versioning pattern:
 - Similarly, 1.1.100 becomes 1.2.0.
 - The Android version code adds a fixed `4000` offset in `android/app/build.gradle.kts` (`flutter.versionCode + 4000`), so builds made before the offset (for example `4058` for v1.0.58) can be replaced without Android's `INSTALL_FAILED_VERSION_DOWNGRADE` error.
 
-## [Unreleased]
+## [1.0.67]
 
 ### Added
+
+- **Chat with your coding agents:** OpenCode, Claude Agent, Codex and the other agents signed in on the bridge appear in the chat model sheet under **From providers**, with their own models. Replies and reasoning stream live. The agent gets Blorple's tools and connectors and is told it runs in Termux on your phone. Safe tool requests are approved for you; data-wiping commands, credential files and device APIs are refused. Picking an agent the first time asks for consent, and Strict Offline blocks it.
+- **Reasoning chip in the composer:** Chat and Code mode show a reasoning pill next to the input when the selected agent model has reasoning levels. Tap it to pick a level.
+- **Get more models › Use cloud providers** lists ChatGPT and every coding agent with **Signed in** / **Connected** status and opens Providers.
+- **Coding agents know where they run:** each Code mode session starts with a note naming the phone, Termux, the working folder and the permission mode.
+- **Beta badge on Image Studio** in the sidebar.
 
 - **Cloud Coding Agents in Code Mode (`blorple-bridge` v1.1.0):** drive unmodified user-installed coding CLIs over their official protocols — **Antigravity** (`agy acp` over ACP v1), **pi** (`pi --mode rpc` with a mandatory SHA-256 verified permission gate extension), **Codex** (`codex app-server`), and **Claude Agent** (your Claude sign-in or an Anthropic API key). Models, reasoning levels, diffs, task plans, and approval options are discovered dynamically from each agent with zero hardcoded model lists.
 - **Claude Agent works with your Claude subscription (`blorple-bridge` v1.2.2):** sign in with your Claude account instead of an API key. Tap **Sign in** on Claude Agent in Code mode, or run `bash ~/blorple-setup.sh --agents-only --agents claude`. On Termux the sign-in page opens in your phone's browser. Claude keeps the sign-in itself; Blorple only checks `claude auth status` and never reads or stores it. An Anthropic API key still works.
@@ -33,10 +39,20 @@ We use a specific versioning pattern:
 
 ### Fixed
 
+- **Coding agent models load in Providers:** the app sends the working folder relative to the bridge workspace, so the bridge no longer rejects it with "path escapes workspace boundary".
+- **ChatGPT and agent models are no longer blocked by "Ollama not connected"** when you send a message.
+- **Agent sessions no longer pile up on the bridge (`blorple-bridge` v1.2.3):** when all 6 slots are taken, the bridge closes the session that has had no app attached the longest (at least 30 seconds), so sessions left behind by an app restart no longer block every agent with "maximum concurrent agent sessions reached".
+- **Picking a coding agent model in chat sticks** after the consent sheet; the bridge poll no longer reloads the model list every few seconds.
+- **Chatting with a cloud model no longer shows "No model loaded"** while Ollama is off.
+- **The Code mode composer no longer overflows** when the permission and reasoning pills are both shown.
 - **Sign in with ChatGPT no longer fails with `invalid_grant`:** the one-time sign-in code is never sent twice after a dropped connection, Blorple waits for the network after returning from the browser, and the issued app ID is saved before the code exchange. This follows OpenAI's Sign in with ChatGPT documentation.
 - **A temporary ChatGPT error (502 Bad Gateway, 503, 429) no longer signs you out.** Only a refresh token OpenAI reports as unusable ends the session, and parallel requests share one token refresh, because OpenAI's refresh tokens work only once.
 - **ChatGPT errors are readable:** usage limits, outages and sign-in problems show a short message instead of a raw HTTP page; a 502/503 is retried before the answer starts, and an answer that stops early is reported.
 - **Gated Hugging Face models explain what to do:** a 401/403 download says to accept the model's terms and add a token, and the Hub's `auto` and `manual` gating is recognised.
+- **Cancelling ChatGPT sign-in shows a readable message** instead of `Bad state: ChatGPT sign-in failed`, and says when a ChatGPT plan or workspace can't be used with Blorple.
+- **Model Store sizes include the vision projector:** MiniCPM-V shows about 1.7 GB instead of 641 MB, and the free-space check counts both files.
+- **Download errors no longer start with `Exception:`.**
+- **MCP tool cards show the tool's own name** (`ask_wiki_question`) instead of the internal `mcp__…__` name.
 
 - **Model download notification** now shows on Android 13 and newer: Blorple asks for notification permission before the first download. The download starts whatever you answer.
 - **Website:** the changelog page's headings no longer skip a level.
@@ -49,6 +65,14 @@ We use a specific versioning pattern:
 
 ### Changed
 
+- **Bypass all works for cloud agents** when you choose it: Blorple approves the agent's requests for you, but data-wiping commands, credential files and device APIs still ask.
+- **Claude Agent lists its real models** (Default, Opus, Fable, Sonnet, Haiku) with the full model name as the title and reasoning levels, and streams text and thinking as it writes (`blorple-bridge` v1.2.3 starts it with `--include-partial-messages`).
+- **One reasoning selector:** Providers uses the same segmented control for every agent, and the agent model sheet shows each agent's logo.
+- **Providers shows a spinner** while the coding agent list loads.
+- **Icon badges are flat everywhere** (Get more models, Model Store, Image Studio, Translator, settings): no gloss, sheen or glow.
+- **The model sheet is title-only**: its explanatory subtitle is gone; cloud groups still say **Leaves this phone**.
+- **Coding agent cards in Providers all say Connected** (OpenCode said Ready).
+- **Claude Agent shows the Claude logo** and full model names everywhere (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2, Default (Opus 5.5)), including models remembered from earlier builds.
 - **Sign in with ChatGPT moved into Providers** (Privacy & Network Centre), as the first provider row. Sign-out now also asks OpenAI to revoke the refresh token.
 - **Strict Offline greys out models that leave the phone** in the model picker; tapping one says to turn Strict Offline off. Models on this device, including Ollama on `127.0.0.1`, stay usable.
 
@@ -57,11 +81,13 @@ We use a specific versioning pattern:
 - **API keys for agents** (for example `ANTHROPIC_API_KEY` for Claude Agent) are saved to `~/.config/blorple-bridge/agent.env` (readable only by you). The bridge reads them from there, and passes them to container agents through a one-time file instead of the command line.
 - **The app asks to update the bridge** when it is older than v1.2.2.
 - **Edge-to-edge on Android:** the app draws behind the status and navigation bars, with bar icons that follow the light or dark theme.
+- **Chat attachments & liquid-glass user bubbles:** upgraded composer image thumbnails and file cards (type badge, file size, tap-to-preview, corner dismiss), replaced the Attach Image sheet with compact side-by-side glass tiles matching the `+` sheet, moved sent images and files outside the text bubble without heavy drop shadows, added a 3-dot Download/Copy menu on sent images, renamed the chat overflow item to **Settings**, and styled sent user messages and their focus overlay with liquid glass.
+- **Unified Providers screen & cleaner Privacy & Network Centre:** renamed **Providers & Ollama** (and its **Models & Inference** header) to **Providers**, moved ChatGPT (with OpenAI logo), Ollama destination URL, custom OpenAI-compatible endpoints, and the OpenAI-compatible local API server into **Providers**, added a **Connected / Not connected** pill slider with connected Coding Agents (working folder, dynamic backend model picker, and dynamic reasoning effort selector), and moved **Network Audit Log** to its own page.
 
 ### Security
 
 - **Code Mode Plan mode & credential guard:** pipes (`|`), command substitutions (`$(...)`, backticks), newlines, `&`, mutating `find` actions (`-delete`, `-exec`, etc.), and outside-workspace paths no longer count as read-only in Plan mode; CLI credential and bridge token directories (`~/.codex`, `~/.claude`, `~/.gemini`, `~/.pi`, `~/.ssh`, `~/.config/blorple-bridge`) are hard-blocked across every permission mode and through bridge file APIs including symlinks.
-- **Cloud agent safety gates:** **Bypass all** is disabled for cloud agents, unanswered/disconnected/cancelled approval prompts always fail closed (deny), per-vendor consent is off by default, and turning **Strict Offline Mode** on blocks and immediately stops all cloud coding agents and ChatGPT plan requests.
+- **Cloud agent safety gates:** unanswered/disconnected/cancelled approval prompts always fail closed (deny), per-vendor consent is off by default, and turning **Strict Offline Mode** on blocks and immediately stops all cloud coding agents and ChatGPT plan requests.
 
 ## [1.0.66]
 

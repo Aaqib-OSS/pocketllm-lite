@@ -158,7 +158,13 @@ const appPages = <AppPageInfo>[
     title: 'Privacy and network',
     route: '/settings/privacy-network',
     group: 'Settings',
-    summary: 'Strict Offline Mode, audit log, providers, server.',
+    summary: 'Strict Offline Mode and network permissions.',
+  ),
+  AppPageInfo(
+    title: 'Network audit log',
+    route: '/settings/network-audit',
+    group: 'Settings',
+    summary: 'Every request that left the phone.',
   ),
   AppPageInfo(
     title: 'Profile',

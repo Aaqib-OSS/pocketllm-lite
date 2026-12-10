@@ -12,7 +12,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../models/local_model.dart';
 import '../../../../providers/model_manager_provider.dart';
-import '../../../../services/remote_provider_registry.dart';
+import '../../../../services/inference_service_factory.dart';
 import '../../domain/models/chat_message.dart';
 import '../providers/chat_provider.dart';
 import '../providers/connection_status_provider.dart';
@@ -192,7 +192,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
     final isLocalModel = localState.models.containsKey(selectedModel) &&
         localState.models[selectedModel]?.status == DownloadStatus.downloaded;
     final isRemoteModel =
-        RemoteProviderConfig.decodeSelection(selectedModel) != null;
+        InferenceServiceFactory.isCloudSelection(selectedModel);
 
     return connectionStatusAsync.when(
       data: (isConnected) {

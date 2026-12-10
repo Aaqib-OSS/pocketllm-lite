@@ -267,6 +267,13 @@ class GenerationPipeline {
         usesNativeToolSchemas: false,
       );
     }
+    if (service is ContextWindowHint) {
+      return (
+        contextLength: options.contextLength ??
+            (service as ContextWindowHint).contextWindow,
+        usesNativeToolSchemas: false,
+      );
+    }
     return (
       contextLength: options.contextLength ?? 4096,
       usesNativeToolSchemas: false,

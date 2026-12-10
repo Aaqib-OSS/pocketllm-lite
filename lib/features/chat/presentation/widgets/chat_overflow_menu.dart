@@ -49,7 +49,7 @@ class ChatOverflowMenu extends StatelessWidget {
         ),
         GlassMenuItem(
           value: ChatMenuAction.appSettings,
-          label: l10n.chatMenuAppSettings,
+          label: l10n.settings,
           leading: const AppIcon(AppIcons.gear, size: 21),
         ),
         if (modelLoaded) ...[

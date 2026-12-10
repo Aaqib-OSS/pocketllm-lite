@@ -187,7 +187,15 @@ class ToolCallRecord {
     }
   }
 
+  /// The name to show for a tool: an MCP tool's own name, without the
+  /// internal `mcp__<server>__` prefix it is registered under.
+  static String readableToolName(String toolName) {
+    final mcp = RegExp(r'^mcp__[^_]+__(.+)$').firstMatch(toolName);
+    return mcp?.group(1) ?? toolName;
+  }
+
   static String defaultFamilyLabel(String toolName) {
+    if (toolName.startsWith('mcp__')) return 'MCP server';
     switch (toolName) {
       case 'device_telemetry':
       case 'system_info':
@@ -444,7 +452,8 @@ class ToolCallRecord {
         if (failed) return 'Could not load $p';
         return 'Attached $p';
       default:
-        return running ? 'Running $toolName...' : 'Used $toolName';
+        final name = readableToolName(toolName);
+        return running ? 'Running $name...' : 'Used $name';
     }
   }
 

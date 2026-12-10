@@ -460,11 +460,7 @@ class CodeSession {
   }) {
     final nextEngine = engine ?? this.engine;
     final rawMode = permissionMode ?? this.permissionMode;
-    // Cloud agents never permit Bypass all.
-    final safeMode =
-        nextEngine.isCloudAgent && rawMode == CodePermissionMode.bypassAll
-            ? CodePermissionMode.manual
-            : rawMode;
+    final safeMode = rawMode;
     return CodeSession(
       id: id,
       title: title ?? this.title,
@@ -544,10 +540,7 @@ class CodeSession {
         if (raw is Map) BridgeArtifact.fromJson(Map<String, dynamic>.from(raw)),
     ];
     final engine = CodeEngineKind.fromWire(json['engine'] as String?);
-    var mode = CodePermissionMode.fromName(json['permissionMode'] as String?);
-    if (engine.isCloudAgent && mode == CodePermissionMode.bypassAll) {
-      mode = CodePermissionMode.manual;
-    }
+    final mode = CodePermissionMode.fromName(json['permissionMode'] as String?);
     return CodeSession(
       id: json['id'] as String,
       title: json['title'] as String? ?? 'New session',
@@ -571,4 +564,16 @@ class CodeSession {
       status: json['status'] as String? ?? 'idle',
     );
   }
+}
+
+/// Display label for an agent reasoning level id ("xhigh" -> "X-High").
+String formatReasoningLevel(String raw) {
+  final id = raw.trim();
+  if (id.isEmpty) return id;
+  if (id.toLowerCase() == 'xhigh') return 'X-High';
+  return id
+      .split(RegExp(r'[_\-\s]+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) => w[0].toUpperCase() + w.substring(1))
+      .join(' ');
 }

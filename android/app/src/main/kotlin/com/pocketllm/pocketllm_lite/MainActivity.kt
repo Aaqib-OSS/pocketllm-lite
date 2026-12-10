@@ -1,14 +1,21 @@
 package com.pocketllm.pocketllm_lite
 
 import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
+import android.provider.MediaStore
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
+import java.io.File
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -173,17 +180,74 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, storageChannel).setMethodCallHandler { call, result ->
-            if (call.method == "getFreeDiskSpace") {
-                try {
-                    val path = filesDir.absolutePath
-                    val stat = StatFs(path)
-                    val bytesAvailable = stat.availableBlocksLong * stat.blockSizeLong
-                    result.success(bytesAvailable)
-                } catch (e: Exception) {
-                    result.error("STORAGE_ERROR", e.localizedMessage, null)
+            when (call.method) {
+                "getFreeDiskSpace" -> {
+                    try {
+                        val path = filesDir.absolutePath
+                        val stat = StatFs(path)
+                        val bytesAvailable = stat.availableBlocksLong * stat.blockSizeLong
+                        result.success(bytesAvailable)
+                    } catch (e: Exception) {
+                        result.error("STORAGE_ERROR", e.localizedMessage, null)
+                    }
                 }
-            } else {
-                result.notImplemented()
+                "saveImage" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName") ?: "blorple_${System.currentTimeMillis()}.png"
+                    val mimeType = call.argument<String>("mimeType") ?: "image/png"
+                    if (bytes == null || bytes.isEmpty()) {
+                        result.error("INVALID_IMAGE", "No image bytes provided", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val values = ContentValues().apply {
+                                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Blorple")
+                                put(MediaStore.Images.Media.IS_PENDING, 1)
+                            }
+                            val resolver = contentResolver
+                            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                ?: throw IllegalStateException("MediaStore insert returned null")
+                            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                                ?: throw IllegalStateException("Unable to open MediaStore output stream")
+                            values.clear()
+                            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                            resolver.update(uri, values, null, null)
+                            result.success("Pictures/Blorple/$fileName")
+                        } else {
+                            val dir = File(getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir, "Blorple")
+                            if (!dir.exists()) dir.mkdirs()
+                            val outFile = File(dir, fileName)
+                            outFile.writeBytes(bytes)
+                            result.success(outFile.absolutePath)
+                        }
+                    } catch (e: Exception) {
+                        result.error("SAVE_IMAGE_ERROR", e.localizedMessage, null)
+                    }
+                }
+                "copyImage" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName") ?: "blorple_copy_${System.currentTimeMillis()}.png"
+                    if (bytes == null || bytes.isEmpty()) {
+                        result.error("INVALID_IMAGE", "No image bytes provided", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val copyDir = File(cacheDir, "copied_images").apply { if (!exists()) mkdirs() }
+                        copyDir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(8)?.forEach { it.delete() }
+                        val outFile = File(copyDir, fileName)
+                        outFile.writeBytes(bytes)
+                        val uri = FileProvider.getUriForFile(this, "$packageName.fileProvider", outFile)
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newUri(contentResolver, "Image", uri))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("COPY_IMAGE_ERROR", e.localizedMessage, null)
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceChannel).setMethodCallHandler { call, result ->

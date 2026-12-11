@@ -26,7 +26,7 @@ const CORE_ROUTES: [string, RegExp][] = [
   ['/blog', /^Blorple blog/],
   ['/blog/run-gguf-models-on-android', /^GGUF model Android app/],
   ['/blog/ollama-on-android-termux', /^How to run Ollama on Android/],
-  ['/blog/local-openai-api-android', /^Run a local OpenAI-compatible API server on Android/],
+  ['/blog/local-openai-api-android', /^Turn your Android phone into a local OpenAI API server/],
   ['/blog/building-flutter-on-device-llm-app', /^How we built an on-device LLM app in Flutter/],
   ['/blog/how-we-benchmark-on-real-phones', /^How we benchmark local LLMs/],
   ['/blog/audit-network-traffic-netguard', /^Audit Blorple network traffic on Android/],

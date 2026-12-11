@@ -33,6 +33,7 @@ const post = (
 ): BlogPostMeta => ({ category, minutes, topics });
 
 export const BLOG_POSTS: Record<string, BlogPostMeta> = {
+  '/blog/best-offline-ai-chat-apps-android': post('guides', 8, 'models', 'offline'),
   '/blog/mobile-coding-agents-setup': post('guides', 9, 'code', 'models'),
   '/blog/cpu-gpu-npu-tpu-mobile-ai': post('engineering', 10, 'models', 'offline'),
   '/blog/cloud-coding-agents-on-android': post('engineering', 7, 'code', 'models', 'verification'),

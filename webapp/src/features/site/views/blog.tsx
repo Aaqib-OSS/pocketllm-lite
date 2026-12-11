@@ -1419,23 +1419,47 @@ export function GgufVsCactusPost() {
 /* Local RAG PDF on Android                                           */
 /* ================================================================== */
 
+const LOCAL_RAG_FAQ = [
+  {
+    question: 'Can I chat with a PDF offline on Android?',
+    answer:
+      'Yes. Blorple imports PDF, TXT, Markdown and CSV files into its private app storage, indexes them on the phone, and answers questions with a local model. Nothing is uploaded, and it works in airplane mode.',
+  },
+  {
+    question: 'Does PocketPal support chat with PDF?',
+    answer:
+      'Not yet. PocketPal has an open feature request for chat with documents (PDF and text attachments), issue #1010 on its GitHub.',
+  },
+  {
+    question: 'Do scanned PDFs work?',
+    answer:
+      'PDFs with selectable text work. Image-only, password-protected or damaged PDFs show an error instead of indexing empty pages. Blorple can read text from attached photos with on-device OCR, but we have not verified OCR for long scanned PDFs on real phones.',
+  },
+  {
+    question: 'Which model should I use for PDF chat on a phone?',
+    answer:
+      'A 1B to 4B instruct model is a good start. Retrieval sends only the matching passages to the model, so a small model with a 4K to 8K context can still answer from a long document.',
+  },
+];
+
 export function LocalRagPdfPost() {
   return (
     <BlogArticle
       path="/blog/local-rag-pdf-android"
       kicker="Documents"
-      muted="Chat with PDFs "
-      title="offline on Android."
-      breadcrumb="Chat with PDFs offline on Android"
-      lede="Import PDF, Markdown, TXT, and CSV files into your phone's app sandbox and search them offline with source citations."
+      muted="Chat with a PDF offline on Android: "
+      title="no upload, with citations."
+      breadcrumb="Chat with a PDF offline on Android"
+      lede="Want to chat with a PDF offline on Android without uploading it anywhere? Blorple reads PDF, TXT, Markdown and CSV files on the phone and answers with tappable citations to the exact passage it used."
       published="2026-11-30"
-      schemaTitle="Chat with a PDF offline on Android using local RAG"
-      schemaDescription="Import PDF, TXT, Markdown, and CSV files on Android and query them offline with BM25 keyword search, semantic vectors, hybrid re-ranking, and source citations."
+      modified="2026-12-11"
+      schemaTitle="Chat with a PDF Offline on Android: No Upload, With Citations"
+      schemaDescription="Chat with PDF, TXT, Markdown and CSV files offline on Android. Local keyword, semantic and hybrid search, source citations, setup steps and real limits."
       relatedPaths={[
+        '/blog/best-offline-ai-chat-apps-android',
         '/blog/airplane-mode-ai-android-2026',
-        '/blog/strict-offline-is-not-airplane-mode',
         '/blog/best-local-llm-8gb-android',
-        '/blog/no-analytics-policy',
+        '/blog/strict-offline-is-not-airplane-mode',
       ]}
       sources={[
         { label: 'Known limitations', href: KNOWN_LIMITATIONS_URL },
@@ -1443,55 +1467,119 @@ export function LocalRagPdfPost() {
           label: 'RAG service implementation',
           href: `${GITHUB_REPO}/blob/main/lib/services/rag_service.dart`,
         },
+        {
+          label: 'Document import implementation',
+          href: `${GITHUB_REPO}/blob/main/lib/services/document_ingestion_service.dart`,
+        },
+        {
+          label: 'PocketPal feature request #1010: chat with documents',
+          href: 'https://github.com/a-ghorbani/pocketpal-ai/issues/1010',
+        },
       ]}
       ctaTitle="Ask your own files offline."
-      ctaBody="Import PDFs, Markdown, or CSVs locally with zero cloud uploads and no account."
+      ctaBody="Import a PDF, ask a question, and tap the citation to see the exact passage. No upload and no account."
     >
+      <JsonLd data={faqPage(LOCAL_RAG_FAQ)} />
       <Prose>
         <p>
-          Every document answer in Blorple attaches tappable source-passage
-          chips. Tap a chip to inspect the exact retrieved chunk and page
-          context passed to the model, all stored inside the app&apos;s private
-          Android sandbox.
+          Most &quot;chat with PDF&quot; apps upload your file to a server
+          first. Blorple does it on the phone. It splits the file into passages,
+          finds the ones that match your question, and hands only those to a
+          local model. Every answer carries source chips: tap one to see the
+          exact passage and page the model read.
         </p>
 
-        <h2>Import files without broad storage permissions</h2>
-        <p>
-          Blorple never requests Android&apos;s{' '}
-          <code>MANAGE_EXTERNAL_STORAGE</code> permission. When you pick a file
-          in Knowledge Base, the Android system file picker grants one-file
-          access, and Blorple parses text PDFs, TXT, Markdown, and CSV files
-          locally.
-        </p>
-
-        <h2>Keyword, semantic, and hybrid search</h2>
-        <ul>
+        <h2>How to chat with a PDF offline in 4 steps</h2>
+        <ol>
           <li>
-            <strong>Keyword search (BM25):</strong> works immediately with zero
-            extra downloads. Best for exact names, clauses, part numbers, and
-            error codes.
+            Load a local model, for example a 1B to 4B instruct GGUF from the
+            Model Store.
           </li>
           <li>
-            <strong>Semantic and hybrid search:</strong> combines BM25 scores,
-            vector embeddings, and Maximal Marginal Relevance (MMR) re-ranking
-            once you install a local embedding bundle from the catalog.
+            Open <strong>Knowledge Base</strong> and import a PDF, TXT, Markdown
+            or CSV file with the Android file picker.
           </li>
-        </ul>
+          <li>
+            In the chat settings, turn on <strong>Knowledge Base (RAG)</strong>.
+          </li>
+          <li>
+            Ask your question. Tap a citation chip under the answer to check the
+            source.
+          </li>
+        </ol>
 
-        <h2>Limits with scanned or encrypted PDFs</h2>
+        <h2>Your file stays in the app</h2>
         <p>
-           PDFs with selectable text index cleanly. Password-protected,
-          corrupted, or image-only PDFs return a clear error instead of
-          pretending to index empty pages. Attached photos can run through
-          on-device Google ML Kit Latin OCR, while multi-page scanned-PDF OCR
-          remains unverified on physical phones.
+          Blorple never asks for Android&apos;s{' '}
+          <code>MANAGE_EXTERNAL_STORAGE</code> permission. The system file
+          picker gives it one file, which it copies into its private app storage
+          and indexes there. Turn on <strong>Strict Offline Mode</strong> and
+          nothing in the chat can reach the network.
         </p>
+
+        <h2>Keyword, semantic and hybrid search</h2>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">How it finds passages</th>
+                <th scope="col">Best for</th>
+                <th scope="col">Extra download</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Keyword</th>
+                <td>BM25 word matching</td>
+                <td>Names, clauses, part numbers, error codes</td>
+                <td>None</td>
+              </tr>
+              <tr>
+                <th scope="row">Semantic</th>
+                <td>Vector embeddings</td>
+                <td>Questions phrased differently from the text</td>
+                <td>A local embedding model</td>
+              </tr>
+              <tr>
+                <th scope="row">Hybrid (default)</th>
+                <td>BM25 plus embeddings, re-ranked with MMR</td>
+                <td>Most documents</td>
+                <td>A local embedding model</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Other offline apps and PDF chat</h2>
         <p>
-          Pair Knowledge Base with a 1B to 4B local model and{' '}
-          <strong>Strict Offline Mode</strong> when reading private contracts,
-          research papers, or travel confirmations. Your files never leave the
-          phone.
+          Among popular offline Android chat apps, document chat is still rare.
+          PocketPal&apos;s{' '}
+          <a
+            href="https://github.com/a-ghorbani/pocketpal-ai/issues/1010"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            request for PDF and text attachments
+          </a>{' '}
+          is open, SmolChat lists document question answering as a future plan,
+          and Google AI Edge Gallery has a fixed-question demo. See the full{' '}
+          <Link href="/blog/best-offline-ai-chat-apps-android">
+            comparison of offline AI chat apps for Android
+          </Link>
+          .
         </p>
+
+        <h2>Limits: scanned and locked PDFs</h2>
+        <p>
+          PDFs with selectable text index cleanly. Password-protected, damaged
+          or image-only PDFs show a clear error instead of indexing empty pages.
+          Attached photos can go through on-device ML Kit text recognition, but
+          we have not verified OCR for long scanned PDFs on real phones yet.
+        </p>
+
+        <h2>Questions people ask</h2>
+        <FaqList items={LOCAL_RAG_FAQ} />
       </Prose>
     </BlogArticle>
   );
@@ -1501,22 +1589,46 @@ export function LocalRagPdfPost() {
 /* Local OpenAI API on Android                                        */
 /* ================================================================== */
 
+const LOCAL_API_FAQ = [
+  {
+    question: 'Can an Android phone run a local OpenAI API server?',
+    answer:
+      'Yes. Blorple serves the model loaded on the phone over an OpenAI-compatible HTTP API on 127.0.0.1:8080 by default, with /v1/models, /v1/chat/completions (including streaming), /v1/embeddings and a /ui browser chat. No cloud key is involved.',
+  },
+  {
+    question: 'Is the Blorple local API server free?',
+    answer:
+      'Yes. It is part of the free MIT-licensed app. PocketPal offers a similar server as part of its optional one-time PocketPal Plus purchase in its store builds.',
+  },
+  {
+    question: 'Can other devices on my Wi-Fi use it?',
+    answer:
+      'Yes, if you turn off Localhost only before starting the server. The server speaks plain HTTP without TLS, so only do this on a network you trust. Every request still needs the server API key.',
+  },
+  {
+    question: 'Which apps can talk to it?',
+    answer:
+      'Anything that lets you set an OpenAI base URL and API key: scripts in Termux, coding tools, and chat front ends. Point them at http://127.0.0.1:8080/v1 and use the key Blorple shows.',
+  },
+];
+
 export function LocalOpenAiApiPost() {
   return (
     <BlogArticle
       path="/blog/local-openai-api-android"
       kicker="Developer"
-      muted="Run a local "
-      title="OpenAI API server on Android."
-      breadcrumb="Local OpenAI API on Android"
-      lede="Expose your loaded phone model over an authenticated loopback or LAN OpenAI API with streaming chat, embeddings, and a browser UI."
+      muted="Turn your phone into a "
+      title="local OpenAI API server."
+      breadcrumb="Local OpenAI API server on Android"
+      lede="Blorple turns an Android phone into a local OpenAI API server: any app that speaks the OpenAI format can use the model on your phone, with no cloud key and no request leaving the device."
       published="2026-11-30"
-      schemaTitle="Run a local OpenAI-compatible API server on Android"
-      schemaDescription="How Blorple's embedded OpenAI-compatible HTTP server serves /v1/models, /v1/chat/completions with SSE, /v1/embeddings, and a /ui web chat on Android."
+      modified="2026-12-11"
+      schemaTitle="Local OpenAI API Server on Android: /v1 Endpoints, No Cloud Key"
+      schemaDescription="Run an OpenAI-compatible API server on Android with Blorple: /v1/models, streaming /v1/chat/completions, /v1/embeddings and a /ui web chat, on 127.0.0.1 with an API key."
       relatedPaths={[
+        '/blog/best-offline-ai-chat-apps-android',
         '/blog/ollama-on-android-termux',
         '/blog/ai-coding-agent-on-android-termux',
-        '/blog/strict-offline-is-not-airplane-mode',
         '/blog/audit-network-traffic-netguard',
       ]}
       sources={[
@@ -1525,74 +1637,144 @@ export function LocalOpenAiApiPost() {
           href: `${GITHUB_REPO}/blob/main/lib/services/openai_server_service.dart`,
         },
         { label: 'Security policy (SECURITY.md)', href: SECURITY_URL },
+        {
+          label: 'PocketPal local API server docs',
+          href: 'https://github.com/a-ghorbani/pocketpal-ai/blob/main/docs/local-api-server.md',
+        },
       ]}
       ctaTitle="Run your own local endpoint."
-      ctaBody="Authenticated loopback API built into the Android app, with zero cloud dependency."
+      ctaBody="A free OpenAI-compatible server inside the Android app, with an API key and no cloud account."
     >
+      <JsonLd data={faqPage(LOCAL_API_FAQ)} />
       <Prose>
         <p>
-          Blorple includes an embedded HTTP server that binds to{' '}
-          <code>127.0.0.1</code> (and IPv6 loopback when available) on port{' '}
-          <code>8080</code> by default. It requires a bearer key stored in
-          Android secure storage and validates <code>Host</code> and{' '}
-          <code>Origin</code> headers. Because it speaks plain HTTP without TLS,
-          LAN mode should only be switched on inside a trusted private network.
+          Many tools already speak the OpenAI API. Blorple lets them use the
+          model on your phone instead of a cloud account. Turn on the server,
+          copy the key, and point the tool at{' '}
+          <code>http://127.0.0.1:8080/v1</code>. Requests stay on the phone.
         </p>
 
-        <h2>Available endpoints</h2>
-        <p>
-          Implemented in <code>lib/services/openai_server_service.dart</code>,
-          the server exposes three OpenAI-compatible routes plus a browser chat
-          interface at <code>/ui</code>:
-        </p>
-        <ul>
+        <h2>Turn the server on in 3 steps</h2>
+        <ol>
+          <li>Load a model in Blorple.</li>
           <li>
-            <code>GET /v1/models</code>: lists models currently configured in
-            Blorple.
+            Open <strong>Providers</strong> in the Privacy &amp; Network Centre
+            and switch on <strong>Local API server</strong>. Change the port
+            first if <code>8080</code> is taken.
           </li>
           <li>
-            <code>POST /v1/chat/completions</code>: returns JSON completions or
-            Server-Sent Events when <code>stream: true</code> is set.
+            Tap <strong>Copy</strong> next to <strong>Server API key</strong>.
+            Every request needs it.
           </li>
-          <li>
-            <code>POST /v1/embeddings</code>: generates vectors when a
-            compatible embedding model is installed.
-          </li>
-        </ul>
+        </ol>
 
-        <h2>Built-in request guards</h2>
-        <ul>
-          <li>
-            <strong>Mandatory bearer token:</strong> every API request must send
-            the generated bearer key in <code>Authorization</code>.
-          </li>
-          <li>
-            <strong>Loopback Host validation:</strong> when{' '}
-            <code>localhostOnly</code> is active, non-loopback <code>Host</code>{' '}
-            headers are rejected to block DNS-rebinding attacks from open tabs.
-          </li>
-          <li>
-            <strong>Strict Origin allowlist:</strong> browser requests carrying
-            an <code>Origin</code> header return HTTP <code>403</code> unless
-            that exact <code>scheme://host[:port]</code> is allow-listed.
-          </li>
-          <li>
-            <strong>Concurrency and timeout limits:</strong> caps active
-            requests at 2 with a 5-minute idle timeout and 30-second body read
-            timeout.
-          </li>
-        </ul>
+        <h2>The endpoints</h2>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Route</th>
+                <th scope="col">What it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <code>GET /v1/models</code>
+                </th>
+                <td>Lists the models configured in Blorple</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>POST /v1/chat/completions</code>
+                </th>
+                <td>
+                  Chat replies as JSON, or streamed as Server-Sent Events with{' '}
+                  <code>stream: true</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>POST /v1/embeddings</code>
+                </th>
+                <td>Vectors, when an embedding model is installed</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>/ui</code>
+                </th>
+                <td>A chat page you can open in the phone&apos;s browser</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-        <h2>Call the server from Termux</h2>
+        <h2>Call it from Termux</h2>
         <pre>
           <code>{`curl http://127.0.0.1:8080/v1/chat/completions \\
-  -H "Authorization: Bearer YOUR_APP_API_KEY" \\
+  -H "Authorization: Bearer YOUR_SERVER_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "model": "qwen3-0.6b",
     "messages": [{"role": "user", "content": "Summarize in one sentence."}]
   }'`}</code>
         </pre>
+        <p>
+          The same base URL and key work in any OpenAI SDK. In Python, set{' '}
+          <code>base_url=&quot;http://127.0.0.1:8080/v1&quot;</code> and{' '}
+          <code>api_key</code> to the copied key.
+        </p>
+
+        <h2>Safe by default</h2>
+        <ul>
+          <li>
+            <strong>Loopback only:</strong> the server binds to{' '}
+            <code>127.0.0.1</code> unless you turn off{' '}
+            <strong>Localhost only</strong>, and it rejects other{' '}
+            <code>Host</code> headers to block DNS-rebinding from open browser
+            tabs.
+          </li>
+          <li>
+            <strong>API key on every request:</strong> the key is generated by
+            the app and kept in Android secure storage.
+          </li>
+          <li>
+            <strong>Browser origins are blocked</strong> unless you add the exact{' '}
+            <code>scheme://host[:port]</code> under{' '}
+            <strong>Allowed browser origins</strong>.
+          </li>
+          <li>
+            <strong>Limits:</strong> 2 requests at a time, a 4 MB request body
+            cap, a 30-second body read timeout and a 5-minute idle timeout while
+            generating.
+          </li>
+        </ul>
+        <p>
+          LAN mode serves plain HTTP without TLS, so only use it on a network
+          you trust.
+        </p>
+
+        <h2>How this compares</h2>
+        <p>
+          PocketPal also has a{' '}
+          <a
+            href="https://github.com/a-ghorbani/pocketpal-ai/blob/main/docs/local-api-server.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            local API server
+          </a>{' '}
+          with <code>/v1/models</code> and <code>/v1/chat/completions</code>,
+          sold as part of its optional PocketPal Plus. Blorple&apos;s server is
+          free and adds embeddings and a browser chat. More in our{' '}
+          <Link href="/blog/best-offline-ai-chat-apps-android">
+            offline AI chat app comparison
+          </Link>
+          .
+        </p>
+
+        <h2>Questions people ask</h2>
+        <FaqList items={LOCAL_API_FAQ} />
       </Prose>
     </BlogArticle>
   );

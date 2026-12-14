@@ -284,6 +284,8 @@ class GenerationPipeline {
   ) async {
     int cap(int runtimeContext) =>
         options.effectiveContextLengthFor(runtimeContext);
+    // Lite mode saves this phone's RAM; a cloud model's window costs none.
+    int cloud(int window) => options.contextLength ?? window;
     if (service is LlamaCppInferenceService) {
       return (
         contextLength: cap(service.contextSize),
@@ -311,7 +313,7 @@ class GenerationPipeline {
     }
     if (service is OpenAiCompatibleInferenceService) {
       return (
-        contextLength: cap(service.config.contextLength),
+        contextLength: cloud(service.config.contextLength),
         usesNativeToolSchemas: false,
       );
     }
@@ -323,7 +325,7 @@ class GenerationPipeline {
     }
     if (service is ContextWindowHint) {
       return (
-        contextLength: cap((service as ContextWindowHint).contextWindow),
+        contextLength: cloud((service as ContextWindowHint).contextWindow),
         usesNativeToolSchemas: false,
       );
     }

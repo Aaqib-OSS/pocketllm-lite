@@ -25,12 +25,6 @@ class ModelPickerChip extends StatelessWidget {
   /// smaller line beneath it, on no background, instead of a filled chip.
   final String? title;
 
-  /// Optional active reasoning level for models that advertise reasoning levels.
-  final String? selectedReasoningLevel;
-
-  /// Called when the user selects a reasoning level directly inside the model sheet.
-  final ValueChanged<String>? onReasoningLevelSelected;
-
   /// Called when the user taps "Manage usage" for a ChatGPT plan model.
   final VoidCallback? onManageChatGptUsage;
 
@@ -42,8 +36,6 @@ class ModelPickerChip extends StatelessWidget {
     required this.onSelected,
     required this.onGetModels,
     this.title,
-    this.selectedReasoningLevel,
-    this.onReasoningLevelSelected,
     this.onManageChatGptUsage,
   });
 
@@ -270,13 +262,9 @@ class ModelPickerChip extends StatelessWidget {
         models: models,
         selectedId: _selected?.id,
         activeLoadedId: activeLoadedId,
-        selectedReasoningLevel: selectedReasoningLevel,
         onSelected: (id) {
           Navigator.pop(sheetContext);
           onSelected(id);
-        },
-        onReasoningLevelSelected: (level) {
-          onReasoningLevelSelected?.call(level);
         },
         onManageChatGptUsage: onManageChatGptUsage == null
             ? null
@@ -294,15 +282,13 @@ class ModelPickerChip extends StatelessWidget {
 }
 
 /// Model list inside the shared glass sheet. Grouped dynamically by provider,
-/// marking cloud sections clearly as "Leaves this phone" and showing an inline
-/// reasoning-level control beneath the selected model when supported.
+/// marking cloud sections clearly as "Leaves this phone". Reasoning level is
+/// chosen in the composer, not here.
 class _ModelSheet extends StatefulWidget {
   final List<UnifiedModel> models;
   final String? selectedId;
   final String? activeLoadedId;
-  final String? selectedReasoningLevel;
   final ValueChanged<String> onSelected;
-  final ValueChanged<String>? onReasoningLevelSelected;
   final VoidCallback? onManageChatGptUsage;
   final VoidCallback onGetModels;
 
@@ -310,9 +296,7 @@ class _ModelSheet extends StatefulWidget {
     required this.models,
     required this.selectedId,
     required this.activeLoadedId,
-    this.selectedReasoningLevel,
     required this.onSelected,
-    this.onReasoningLevelSelected,
     this.onManageChatGptUsage,
     required this.onGetModels,
   });
@@ -327,7 +311,6 @@ class _ModelSheetState extends State<_ModelSheet>
     vsync: this,
     duration: const Duration(milliseconds: 620),
   );
-  late String? _activeReasoning = widget.selectedReasoningLevel;
 
   @override
   void didChangeDependencies() {
@@ -511,13 +494,6 @@ class _ModelSheetState extends State<_ModelSheet>
       color: colors.onSurfaceVariant,
     );
 
-    final showReasoning = isSelected &&
-        model.reasoningLevels.isNotEmpty &&
-        widget.onReasoningLevelSelected != null;
-    final currentLevel = _activeReasoning ??
-        model.defaultReasoning ??
-        (model.reasoningLevels.isNotEmpty ? model.reasoningLevels.first : null);
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Semantics(
@@ -673,59 +649,6 @@ class _ModelSheetState extends State<_ModelSheet>
                   ),
                 ),
               ),
-              if (showReasoning)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Reasoning level',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final level in model.reasoningLevels)
-                            ChoiceChip(
-                              label: Text(level),
-                              selected: level == currentLevel,
-                              showCheckmark: false,
-                              labelStyle: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: level == currentLevel
-                                    ? colors.surface
-                                    : colors.onSurface,
-                              ),
-                              selectedColor: colors.onSurface,
-                              backgroundColor: colors.surfaceContainerHighest
-                                  .withValues(alpha: 0.45),
-                              side: BorderSide(
-                                color: level == currentLevel
-                                    ? colors.onSurface
-                                    : colors.outlineVariant
-                                        .withValues(alpha: 0.35),
-                              ),
-                              shape: const StadiumBorder(),
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              visualDensity: VisualDensity.compact,
-                              onSelected: (_) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _activeReasoning = level);
-                                widget.onReasoningLevelSelected?.call(level);
-                              },
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),

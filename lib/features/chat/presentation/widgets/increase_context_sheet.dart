@@ -15,6 +15,8 @@ import '../../../../services/llama_cpp_inference_service.dart';
 import '../../../../services/memory_estimator.dart';
 import '../providers/chat_provider.dart';
 import 'handoff_snapshot_card.dart';
+import '../../../../services/inference_service_factory.dart';
+import '../providers/reported_context_provider.dart';
 
 /// Opens the floating Liquid Glass Context Window & KV Cache bottom sheet.
 ///
@@ -26,7 +28,24 @@ Future<bool?> showIncreaseContextSheet(
   List<ContextBlockItem>? liveItems,
   String? modelIdOverride,
   int toolTokensSaved = 0,
+  bool? external,
+  ReportedContext? reported,
 }) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final chat = container.read(chatProvider);
+  final modelId = modelIdOverride ?? chat.selectedModel;
+  // An external model's window is not ours to pick: show what it reports.
+  if (external ?? InferenceServiceFactory.isCloudSelection(modelId)) {
+    final usage = reported ??
+        container.read(reportedContextProvider)[
+            ReportedContextNotifier.key(chat.currentSessionId, modelId)];
+    return showGlassSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      density: GlassDensity.thick,
+      builder: (sheetCtx) => _ReportedContextSheet(usage: usage),
+    );
+  }
   return showGlassSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -38,6 +57,55 @@ Future<bool?> showIncreaseContextSheet(
       toolTokensSaved: toolTokensSaved,
     ),
   );
+}
+
+/// Read-only context view for models that run somewhere else.
+class _ReportedContextSheet extends StatelessWidget {
+  const _ReportedContextSheet({required this.usage});
+
+  final ReportedContext? usage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final used = usage?.usedTokens ?? 0;
+    final window = usage?.contextWindow ?? 0;
+    return LiquidGlassSheetBody(
+      title: 'Context window',
+      footer: LiquidGlassPrimaryButton(
+        label: 'Close',
+        secondary: true,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      children: [
+        if (used > 0 && window > 0)
+          ContextWindowPacker(
+            measured: true,
+            showSimulatorControls: false,
+            initialItems: [
+              ContextBlockItem(
+                id: 1,
+                kind: ContextBlockKind.history,
+                tokens: used,
+                label: 'Used',
+              ),
+            ],
+            windows: [window],
+            selectedWindow: window,
+          )
+        else
+          Text(
+            used > 0
+                ? '$used tokens used. This model does not report its window size.'
+                : 'Not reported yet. It appears after a reply, if this model reports usage.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _IncreaseContextSheet extends ConsumerStatefulWidget {

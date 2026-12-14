@@ -53,7 +53,7 @@ Screenshots from a Pixel 10: `docs/screenshots/android/v1-0-67-from-providers.pn
 ## Highlights
 
 - **Code mode:** open **Code** from the sidebar and let a model write files and run commands in Termux, Android's Linux Terminal or your own bridge, over `127.0.0.1` only. One setup command pairs them.
-- **You approve each step:** Manual asks before every write and command. Accept edits, Plan, Build and Bypass all are one tap away, and destructive commands still ask.
+- **You approve each step:** Manual asks before every write and command. Accept edits, Plan, Build and Bypass all are one tap away. Bypass all approves everything without asking.
 - **Terminals and background tasks:** open your own shells beside the agent's, share output back into the chat, and watch or stop running jobs from the sidebar.
 - **Tool calls reach their tools:** when a small model such as Gemma 4 writes the call inside its reasoning, the approval card now appears.
 - **Fixes:** the terminal is readable in dark theme, Back from Code mode returns to the chat, tool cards show full titles, the tokens-per-second figure is left out on tool turns, and the Translator box has one outline.
@@ -82,7 +82,7 @@ Screenshots: `docs/screenshots/android/v1-0-66-write-approval.png`, `v1-0-66-cod
 - **One-Line Setup & Automatic Pairing:** copy the setup script from the Connect Shell sheet (hosted at `https://www.blorple.app/setup.sh`); it verifies the bridge SHA-256 checksum, creates a 256-bit Bearer token, acquires `termux-wake-lock`, and hands focus straight back to Blorple via `blorple://pair`.
 - **Multi-Terminal Switcher (`+ New terminal`):** every Code session gets its own isolated agent shell and workspace, while you can spawn independent user terminals anytime with full ANSI/VT100 color output, quick keys, and one-tap output sharing back to chat.
 - **Sidebar Background Tasks Monitor:** inspect Running and Finished shell jobs across sessions with live timers, full stdout logs, jump-to-terminal, and direct Stop controls.
-- **Five Permission Modes:** switch between **Manual**, **Accept edits**, **Plan**, **Build**, and red **Bypass all** (with warning confirmation and catastrophic command protection) directly in the composer toolbar or `+` menu, plus inline Approve / Edit / Deny shell cards and generated artifact previews.
+- **Five Permission Modes:** switch between **Manual**, **Accept edits**, **Plan**, **Build**, and red **Bypass all** (with a warning confirmation) directly in the composer toolbar or `+` menu, plus inline Approve / Edit / Deny shell cards and generated artifact previews.
 
 - **Harder to tamper with:** official builds refuse to run once re-signed, plain `http://` is limited to your own device and network, and Google ML Kit asks before its first use.
 

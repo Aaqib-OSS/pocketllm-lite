@@ -148,7 +148,12 @@ class ContextWindowPacker extends StatefulWidget {
     this.onWindowChanged,
     this.showSimulatorControls = true,
     this.toolTokensSaved = 0,
+    this.measured = false,
   });
+
+  /// True when [initialItems] and [windows] are numbers a provider reported:
+  /// shows them as they are, with no window switching or what-if controls.
+  final bool measured;
 
   final List<ContextBlockItem>? initialItems;
   final List<int> windows;
@@ -177,7 +182,7 @@ class _ContextWindowPackerState extends State<ContextWindowPacker> {
   late List<ContextBlockItem> _baseItems;
   late List<ContextBlockItem> _items;
   late int _windowIndex;
-  bool _attentionFade = true;
+  late bool _attentionFade = !widget.measured;
 
   @override
   void initState() {
@@ -370,7 +375,7 @@ class _ContextWindowPackerState extends State<ContextWindowPacker> {
             children: [
               Expanded(
                 child: Text(
-                  'Context Window Packer',
+                  widget.measured ? 'Context' : 'Context Window Packer',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
@@ -553,9 +558,11 @@ class _ContextWindowPackerState extends State<ContextWindowPacker> {
 
           // Status line
           Text(
-            over > 0
-                ? '${_formatNumber(over)} tokens do not fit.${questionCut ? ' Includes your latest question.' : ''}'
-                : 'Everything fits inside the ${_formatK(limit)} context window.',
+            widget.measured && over == 0
+                ? '${(total * 100 / limit).round()}% used · ${_formatNumber(limit - total)} free'
+                : over > 0
+                    ? '${_formatNumber(over)} tokens do not fit.${questionCut ? ' Includes your latest question.' : ''}'
+                    : 'Everything fits inside the ${_formatK(limit)} context window.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: over > 0 ? colors.error : tokens.success,
               fontWeight: FontWeight.w600,
@@ -631,37 +638,38 @@ class _ContextWindowPackerState extends State<ContextWindowPacker> {
             ),
           ],
 
-          const SizedBox(height: 10),
+          if (!widget.measured) const SizedBox(height: 10),
 
           // Window presets + Attention fade toggle
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Window',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+          if (!widget.measured)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Window',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              for (var i = 0; i < widget.windows.length; i++)
+                for (var i = 0; i < widget.windows.length; i++)
+                  _PackerPillButton(
+                    label: _formatK(widget.windows[i]),
+                    selected: i == _windowIndex,
+                    onTap: () => _selectWindow(i),
+                  ),
                 _PackerPillButton(
-                  label: _formatK(widget.windows[i]),
-                  selected: i == _windowIndex,
-                  onTap: () => _selectWindow(i),
+                  label: 'Attention fade',
+                  selected: _attentionFade,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _attentionFade = !_attentionFade);
+                  },
                 ),
-              _PackerPillButton(
-                label: 'Attention fade',
-                selected: _attentionFade,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() => _attentionFade = !_attentionFade);
-                },
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );

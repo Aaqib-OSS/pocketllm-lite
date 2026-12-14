@@ -320,6 +320,15 @@ class ClaudeAgentEngine implements AgentEngine {
   /// message that follows does not repeat its text and thinking.
   bool _streamedText = false;
 
+  /// Prompt size of the latest model request in the running turn.
+  int? _lastPromptTokens;
+
+  static int _promptTokens(Map<dynamic, dynamic> usage) => const [
+        'input_tokens',
+        'cache_read_input_tokens',
+        'cache_creation_input_tokens',
+      ].fold(0, (sum, key) => sum + ((usage[key] as num?)?.toInt() ?? 0));
+
   /// Effort level last applied with [setReasoningLevel].
   String? _activeEffort;
 
@@ -483,6 +492,15 @@ class ClaudeAgentEngine implements AgentEngine {
       case 'assistant':
         final msg = rec['message'];
         if (msg is! Map) return;
+        final requestUsage = msg['usage'];
+        // A subagent's requests fill its own window, not this session's.
+        if (requestUsage is Map && rec['parent_tool_use_id'] == null) {
+          final prompt = _promptTokens(requestUsage);
+          if (prompt > 0) {
+            _lastPromptTokens = prompt +
+                ((requestUsage['output_tokens'] as num?)?.toInt() ?? 0);
+          }
+        }
         final content = msg['content'];
         if (content is List) {
           for (final block in content) {
@@ -697,12 +715,26 @@ class ClaudeAgentEngine implements AgentEngine {
       case 'result':
         if (rec['usage'] is Map) {
           final u = rec['usage'] as Map;
-          final inputT = (u['input_tokens'] as num?)?.toInt() ?? 0;
-          final outputT = (u['output_tokens'] as num?)?.toInt() ?? 0;
+          // `result.usage` adds up every request of the turn, so it is only
+          // the fallback: the last request's prompt is what fills the window.
+          final used = _lastPromptTokens ??
+              _promptTokens(u) + ((u['output_tokens'] as num?)?.toInt() ?? 0);
+          _lastPromptTokens = null;
+          int? window;
+          final perModel = rec['modelUsage'];
+          if (perModel is Map) {
+            for (final entry in perModel.values) {
+              final size = entry is Map
+                  ? (entry['contextWindow'] as num?)?.toInt()
+                  : null;
+              if (size != null && size > (window ?? 0)) window = size;
+            }
+          }
           final cost = (rec['total_cost_usd'] as num?)?.toDouble();
           _emit(AgentUsageUpdated(
             AgentUsageSnapshot(
-              usedTokens: inputT + outputT,
+              usedTokens: used,
+              contextWindow: window,
               costAmount: cost,
               costCurrency: cost != null ? 'USD' : null,
             ),

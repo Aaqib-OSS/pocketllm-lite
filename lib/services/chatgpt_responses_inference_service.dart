@@ -20,7 +20,13 @@ import 'network_policy_service.dart';
 ///   ChatGPT plan Responses endpoint rejects.
 /// - Discovers available models dynamically from `/v1/models` (zero hardcoded
 ///   model list).
-class ChatGptResponsesInferenceService implements InferenceService {
+class ChatGptResponsesInferenceService
+    implements InferenceService, ContextWindowHint {
+  /// History budget for plan models. OpenAI does not report their window, so
+  /// this is deliberately on the low side and never shown to the user.
+  @override
+  int get contextWindow => 128000;
+
   static const String modelIdPrefix = 'chatgpt_plan::';
   static final Uri _modelsUri = Uri.parse('https://api.openai.com/v1/models');
   static final Uri _responsesUri =

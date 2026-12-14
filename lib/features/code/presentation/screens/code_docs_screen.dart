@@ -130,7 +130,7 @@ class CodeDocsScreen extends ConsumerWidget {
               'Accept edits: auto-saves workspace files, still asks before shell commands.',
               'Plan: strict read-only mode — pipes, redirections, command substitutions, mutating find flags, and outside-workspace reads are blocked.',
               'Build: auto-runs non-destructive workspace commands and file edits.',
-              'Bypass all (red, opt-in per session): approves requests from local models and cloud coding agents for you. Data-wiping commands, credential files and device APIs still ask or stay blocked.',
+              'Bypass all (red, opt-in per session): approves every request from local models and cloud coding agents, including destructive commands, credential files and device APIs.',
             ],
           ),
           const SizedBox(height: 12),

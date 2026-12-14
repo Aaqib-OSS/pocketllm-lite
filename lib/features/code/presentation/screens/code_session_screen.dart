@@ -37,6 +37,7 @@ import '../widgets/device_setup_sheet.dart';
 import '../widgets/multi_terminal_sheet.dart';
 import '../widgets/permission_mode_sheet.dart';
 import '../widgets/reasoning_level_sheet.dart';
+import '../../../chat/presentation/providers/reported_context_provider.dart';
 
 /// Active Code Mode session screen (`/code/session/:id`).
 ///
@@ -1004,9 +1005,17 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             onSelected: (action) async {
               switch (action) {
                 case 'context':
+                  final usage = sessionsState.activeUsage;
                   await showIncreaseContextSheet(
                     context,
                     modelIdOverride: selectedModel,
+                    external: session.isCloudAgent ? true : null,
+                    reported: session.isCloudAgent && usage != null
+                        ? ReportedContext(
+                            usedTokens: usage.usedTokens,
+                            contextWindow: usage.contextWindow,
+                          )
+                        : null,
                     liveItems: buildLiveContextBlocks(
                       systemPrompt:
                           'Blorple Code local agent + connected shell runtime context',

@@ -685,6 +685,17 @@ void main() {
           });
           transport.pushJson({
             'jsonrpc': '2.0',
+            'method': 'thread/tokenUsage/updated',
+            'params': {
+              'tokenUsage': {
+                'total': {'totalTokens': 90000},
+                'last': {'totalTokens': 12000},
+                'modelContextWindow': 272000,
+              },
+            },
+          });
+          transport.pushJson({
+            'jsonrpc': '2.0',
             'method': 'turn/completed',
             'params': {'status': 'completed'},
           });
@@ -708,6 +719,9 @@ void main() {
       expect(approvalReply['result']['decision'], 'decline');
       expect(events.whereType<AgentTextDelta>().map((e) => e.text).join(),
           'Codex hello');
+      final usage = events.whereType<AgentUsageUpdated>().last.usage;
+      expect(usage.usedTokens, 12000);
+      expect(usage.contextWindow, 272000);
 
       await sub.cancel();
       await engine.dispose();
@@ -911,6 +925,35 @@ void main() {
       );
       final config = events.whereType<AgentConfigUpdated>().last;
       expect(config.models.single.reasoningLevels, ['low', 'medium', 'high']);
+
+      // Two requests in one turn: the context holds the latest one, while
+      // `result.usage` adds both up. A subagent's request has its own window.
+      for (final (cached, parent) in [(1000, null), (3000, null), (90, 't1')]) {
+        transport.pushJson({
+          'type': 'assistant',
+          'parent_tool_use_id': parent,
+          'message': {
+            'content': <Object>[],
+            'usage': {
+              'input_tokens': 10,
+              'cache_read_input_tokens': cached,
+              'output_tokens': 5,
+            },
+          },
+        });
+      }
+      transport.pushJson({
+        'type': 'result',
+        'subtype': 'success',
+        'usage': {'input_tokens': 20, 'output_tokens': 400},
+        'modelUsage': {
+          'claude-opus': {'contextWindow': 200000},
+        },
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final usage = events.whereType<AgentUsageUpdated>().last.usage;
+      expect(usage.usedTokens, 3015);
+      expect(usage.contextWindow, 200000);
 
       await sub.cancel();
       await engine.dispose();

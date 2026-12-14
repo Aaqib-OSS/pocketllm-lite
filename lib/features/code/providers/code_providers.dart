@@ -29,6 +29,7 @@ import '../services/code_bridge_tools.dart';
 import '../domain/agent_environment_brief.dart';
 import '../services/agent_chat_inference_service.dart';
 import '../services/command_safety_guard.dart';
+import '../../chat/presentation/providers/reported_context_provider.dart';
 
 typedef AgentEngineFactory = AgentEngine Function(
   CodeEngineKind kind,
@@ -110,6 +111,16 @@ final agentChatInferenceServiceProvider =
     onAgentEvent: (device, kind, event) {
       final tasks = ref.read(agentCommandTasksProvider.notifier);
       switch (event) {
+        case AgentUsageUpdated(:final usage):
+          final chat = ref.read(chatProvider);
+          ref.read(reportedContextProvider.notifier).record(
+                chat.currentSessionId,
+                chat.selectedModel,
+                ReportedContext(
+                  usedTokens: usage.usedTokens,
+                  contextWindow: usage.contextWindow,
+                ),
+              );
         case AgentToolCallEvent():
           tasks.recordAgentToolCall(
             deviceId: device.id,
@@ -2636,9 +2647,8 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     }
   }
 
-  /// In Bypass all, approves a cloud agent's request without a card, unless
-  /// it runs a command that is catastrophic, reads credentials or touches
-  /// sensitive device APIs: those still wait for the user.
+  /// In Bypass all, answers a cloud agent's permission request with "allow"
+  /// without showing it to the user, whatever it asks for.
   bool _autoApproveInBypassAll(
     String sessionId,
     _ActiveCloudAgent active,
@@ -2647,15 +2657,6 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   ) {
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     if (session?.permissionMode != CodePermissionMode.bypassAll) return false;
-    final command = request.command?.trim() ?? '';
-    if (command.isNotEmpty) {
-      final risk = _safetyGuard.classifyCommand(command);
-      if (risk == CommandRiskClass.catastrophicDestructive ||
-          risk == CommandRiskClass.credentialAccess ||
-          risk == CommandRiskClass.sensitiveTermuxApi) {
-        return false;
-      }
-    }
     final allow = request.options
             .where((o) => o.kind == 'allow_once')
             .firstOrNull ??

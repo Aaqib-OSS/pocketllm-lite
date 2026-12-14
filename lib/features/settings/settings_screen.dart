@@ -22,6 +22,7 @@ import '../../providers/model_manager_provider.dart';
 import '../chat/presentation/widgets/trace_style_sheet.dart';
 import '../profile/presentation/providers/profile_provider.dart';
 import 'presentation/screens/settings_category_screens.dart';
+import '../../core/widgets/beta_badge.dart';
 
 /// Shows the Design system page in Settings. Off for now.
 const bool _showDesignSystemPage = false;
@@ -218,12 +219,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       size: 20,
                       color: colors.onSurface,
                     ),
-                    title: Text(
-                      l10n.liteModeTitle,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 15.5,
-                      ),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            l10n.liteModeTitle,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              fontSize: 15.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const BetaBadge(),
+                      ],
                     ),
                     style: monochromeToggleStyle,
                     value: preset.isLite,

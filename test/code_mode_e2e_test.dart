@@ -197,7 +197,7 @@ void main() {
         PermissionDecision.autoAllow,
       );
 
-      // Bypass all: auto-runs normal commands, STILL holds catastrophic wipes & sensitive Termux APIs!
+      // Bypass all: approves everything, including destructive commands.
       expect(
         guard
             .evaluateTool(
@@ -206,7 +206,7 @@ void main() {
               mode: CodePermissionMode.bypassAll,
             )
             .decision,
-        PermissionDecision.requireApproval,
+        PermissionDecision.autoAllow,
       );
       expect(
         guard
@@ -216,7 +216,7 @@ void main() {
               mode: CodePermissionMode.bypassAll,
             )
             .decision,
-        PermissionDecision.requireApproval,
+        PermissionDecision.autoAllow,
       );
     });
   });
@@ -605,8 +605,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Enable Bypass all?'), findsOneWidget);
-    expect(find.textContaining('dangerously skips all permission prompts'),
-        findsOneWidget);
+    expect(find.textContaining('skips all permission prompts'), findsOneWidget);
 
     // Confirming enables Bypass all
     await tester.tap(find.widgetWithText(FilledButton, 'Bypass all'));

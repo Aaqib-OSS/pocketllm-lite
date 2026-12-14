@@ -666,10 +666,8 @@ class PiEngine implements AgentEngine {
     try {
       final stats = await _sendCommand({'type': 'get_session_stats'});
       final ctx = stats['contextUsage'];
-      final tokens = stats['tokens'];
-      final used = (ctx is Map ? (ctx['tokens'] as num?)?.toInt() : null) ??
-          (tokens is Map ? (tokens['total'] as num?)?.toInt() : null) ??
-          0;
+      // `tokens.total` is cumulative for the session, not what is in context.
+      final used = (ctx is Map ? (ctx['tokens'] as num?)?.toInt() : null) ?? 0;
       final window =
           ctx is Map ? (ctx['contextWindow'] as num?)?.toInt() : null;
       final cost = (stats['cost'] as num?)?.toDouble();

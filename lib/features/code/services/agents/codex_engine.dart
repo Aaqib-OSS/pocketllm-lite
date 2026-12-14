@@ -748,8 +748,13 @@ class CodexEngine implements AgentEngine {
         final usage = params['tokenUsage'] is Map
             ? Map<String, dynamic>.from(params['tokenUsage'] as Map)
             : params;
-        final used = (usage['totalTokens'] as num?)?.toInt() ??
-            (usage['inputTokens'] as num?)?.toInt() ??
+        // `total` adds up every request in the thread; `last` is what the
+        // latest one carried, which is what fills the window.
+        final last = usage['last'] is Map
+            ? Map<String, dynamic>.from(usage['last'] as Map)
+            : usage;
+        final used = (last['totalTokens'] as num?)?.toInt() ??
+            (last['inputTokens'] as num?)?.toInt() ??
             0;
         final window = (usage['modelContextWindow'] as num?)?.toInt();
         _emit(AgentUsageUpdated(

@@ -78,9 +78,8 @@ void main() {
     );
 
     testWidgets(
-      'ModelPickerChip groups models by provider, shows Leaves this phone, reasoning chips, and ChatGPT plan disclosure',
+      'ModelPickerChip groups models by provider, shows Leaves this phone, ChatGPT plan disclosure and no reasoning chips',
       (tester) async {
-        String? selectedReasoning;
         final models = [
           UnifiedModel(
             id: 'qwen3-1.7b',
@@ -115,10 +114,8 @@ void main() {
                 models: models,
                 selectedId: 'chatgpt_plan::gpt-5.2',
                 activeLoadedId: null,
-                selectedReasoningLevel: 'medium',
                 onSelected: (_) {},
                 onGetModels: () {},
-                onReasoningLevelSelected: (lvl) => selectedReasoning = lvl,
                 onManageChatGptUsage: () {},
               ),
             ),
@@ -134,9 +131,9 @@ void main() {
         expect(find.text('Using ChatGPT plan'), findsOneWidget);
         expect(find.text('Manage usage'), findsOneWidget);
 
-        await tester.tap(find.text('high'));
-        await tester.pumpAndSettle();
-        expect(selectedReasoning, 'high');
+        // Reasoning is chosen in the composer only, never in this sheet.
+        expect(find.text('Reasoning level'), findsNothing);
+        expect(find.byType(ChoiceChip), findsNothing);
       },
     );
   });

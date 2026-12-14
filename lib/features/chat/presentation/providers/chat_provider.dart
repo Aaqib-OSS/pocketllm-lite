@@ -39,6 +39,9 @@ import '../../../../services/tool_calling_service.dart';
 import '../../../../services/tool_permission_store.dart';
 import 'thermal_provider.dart';
 import '../../../../services/inference_error_messages.dart';
+import 'reported_context_provider.dart';
+import '../../../../services/chatgpt_responses_inference_service.dart';
+import '../../../../services/openai_compatible_inference_service.dart';
 
 const Object _chatStateUnset = Object();
 
@@ -578,6 +581,35 @@ class ChatNotifier extends Notifier<ChatState> {
       activeKvCacheType: state.activeKvCacheType,
       activeComputeDevice: state.activeComputeDevice,
     );
+  }
+
+  /// Keeps the token counts an API provider reported for the reply just
+  /// received. Coding agents report theirs through their own usage events.
+  Future<void> _recordProviderContext(String modelId) async {
+    final remote = RemoteProviderConfig.decodeSelection(modelId);
+    if (remote == null &&
+        !ChatGptResponsesInferenceService.isChatGptPlanModel(modelId)) {
+      return;
+    }
+    try {
+      final service = await ref
+          .read(inferenceServiceFactoryProvider)
+          .chooseForModel(modelId);
+      final metrics = await service.getMetrics();
+      if (metrics.promptTokens <= 0) return;
+      ref.read(reportedContextProvider.notifier).record(
+            state.currentSessionId,
+            modelId,
+            ReportedContext(
+              usedTokens: metrics.promptTokens + metrics.completionTokens,
+              contextWindow: service is OpenAiCompatibleInferenceService
+                  ? service.config.contextLength
+                  : null,
+            ),
+          );
+    } catch (_) {
+      // Usage is informational; a reply must never fail because of it.
+    }
   }
 
   Future<void> moveSessionToProject(
@@ -1344,6 +1376,8 @@ class ChatNotifier extends Notifier<ChatState> {
           lastTtftMs: timeToFirstTokenMs ?? elapsed,
         );
       }
+
+      await _recordProviderContext(state.selectedModel);
 
       final assistantMessage = ChatMessage(
         role: 'assistant',

@@ -421,7 +421,7 @@ func TestEgressFilterSetsHTTPAndHTTPSProxyEnvVars(t *testing.T) {
 	scriptDir := t.TempDir()
 	envOut := filepath.Join(scriptDir, "env.txt")
 	var bin string
-	var args []string
+	var args, versionArgs []string
 	if runtime.GOOS == "windows" {
 		bin = "cmd.exe"
 		batPath := filepath.Join(scriptDir, "dump-env.cmd")
@@ -433,6 +433,8 @@ func TestEgressFilterSetsHTTPAndHTTPSProxyEnvVars(t *testing.T) {
 	} else {
 		mockScript := filepath.Join(scriptDir, "dump-env.sh")
 		scriptBody := fmt.Sprintf(`#!/usr/bin/env sh
+# The version check runs without the proxy; it must not write the output.
+[ "$1" = --version ] && exit 0
 printf 'HTTP_PROXY=%%s\nhttp_proxy=%%s\nHTTPS_PROXY=%%s\nhttps_proxy=%%s\n' "$HTTP_PROXY" "$http_proxy" "$HTTPS_PROXY" "$https_proxy" > %q
 sleep 5
 `, envOut)
@@ -440,6 +442,7 @@ sleep 5
 			t.Fatal(err)
 		}
 		bin = mockScript
+		versionArgs = []string{"--version"}
 	}
 
 	bridge.agents.testSpecOverride = map[string]agentAllowSpec{
@@ -449,6 +452,7 @@ sleep 5
 			protocol:     "codex_app_server",
 			binary:       bin,
 			args:         args,
+			versionArgs:  versionArgs,
 			allowedHosts: []string{"api.openai.com"},
 		},
 	}

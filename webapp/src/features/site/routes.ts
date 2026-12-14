@@ -997,6 +997,63 @@ export const SITE_PAGES: SitePage[] = [
     ],
   },
   {
+    path: '/blog/claude-code-on-android',
+    title: 'Claude Code on Android: Termux setup, plans and Remote Control',
+    description:
+      'Anthropic does not list Android for Claude Code. Run the official CLI in a Termux Debian container with Blorple, or control a PC session from your phone.',
+    kicker: 'Guide',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-14',
+    type: 'article',
+    publishedTime: '2026-12-14',
+    modifiedTime: '2026-12-14',
+    keywords: [
+      'Claude Code on Android',
+      'claude code termux',
+      'claude code on phone',
+    ],
+  },
+  {
+    path: '/blog/mcp-server-on-android',
+    title: 'Connect an MCP server on Android in 4 steps',
+    description:
+      'Use a Streamable HTTP or SSE MCP server from an Android chat app, with approval before every tool call. Which servers work, and what they can see.',
+    kicker: 'Guide',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-14',
+    type: 'article',
+    publishedTime: '2026-12-14',
+    modifiedTime: '2026-12-14',
+    keywords: [
+      'MCP server on Android',
+      'mcp android',
+      'mcp client for phone',
+    ],
+  },
+  {
+    path: '/blog/sign-in-with-chatgpt-android',
+    title: 'Use your ChatGPT plan on Android without an API key',
+    description:
+      'How Sign in with ChatGPT works in Blorple: who is eligible, how usage counts, where tokens are stored, what leaves the phone and how to sign out.',
+    kicker: 'Guide',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-14',
+    type: 'article',
+    publishedTime: '2026-12-14',
+    modifiedTime: '2026-12-14',
+    keywords: [
+      'sign in with ChatGPT Android',
+      'use ChatGPT plan in another app',
+      'ChatGPT without API key',
+    ],
+  },
+  {
     path: '/privacy',
     title: 'Privacy policy',
     description:

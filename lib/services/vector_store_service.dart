@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:hive_ce/hive.dart';
 import '../features/rag/domain/document.dart';
+import 'bm25_scorer.dart';
 import 'reciprocal_rank_fusion.dart';
 
 class VectorStoreService {
@@ -59,6 +60,49 @@ class VectorStoreService {
     return _documentsBox.values
         .map((map) => IngestedDocument.fromJson(Map<String, dynamic>.from(map)))
         .toList();
+  }
+
+  Future<IngestedDocument?> getDocument(String docId) async {
+    await init();
+    final raw = _documentsBox.get(docId);
+    if (raw == null) return null;
+    return IngestedDocument.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  Future<List<IngestedDocument>> getDocumentsForProject(
+    String projectId,
+  ) async {
+    final all = await getAllDocuments();
+    return all
+        .where((doc) => doc.projectId == projectId)
+        .toList(growable: false);
+  }
+
+  Future<List<DocumentChunk>> getChunksForDocument(String docId) async {
+    await init();
+    final chunks = <DocumentChunk>[];
+    for (final raw in _chunksBox.values) {
+      final map = Map<String, dynamic>.from(raw);
+      if (map['documentId'] == docId) {
+        chunks.add(DocumentChunk.fromJson(map));
+      }
+    }
+    chunks.sort((a, b) => a.index.compareTo(b.index));
+    return chunks;
+  }
+
+  Future<void> setDocumentProjectId(String docId, String? projectId) async {
+    await init();
+    final raw = _documentsBox.get(docId);
+    if (raw == null) return;
+    final doc = IngestedDocument.fromJson(Map<String, dynamic>.from(raw));
+    final nextMeta = Map<String, dynamic>.from(doc.metadata);
+    if (projectId == null || projectId.trim().isEmpty) {
+      nextMeta.remove('projectId');
+    } else {
+      nextMeta['projectId'] = projectId;
+    }
+    await _documentsBox.put(doc.id, doc.copyWith(metadata: nextMeta).toJson());
   }
 
   Future<Map<String, dynamic>> exportArchive() async {
@@ -169,16 +213,30 @@ class VectorStoreService {
     await _embeddingsBox.deleteAll(chunkIdsToDelete);
   }
 
+  bool _matchesDocFilter(
+    String documentId, {
+    String? filterDocId,
+    Set<String>? filterDocIds,
+  }) {
+    if (filterDocId != null && documentId != filterDocId) return false;
+    if (filterDocIds != null && !filterDocIds.contains(documentId)) {
+      return false;
+    }
+    return true;
+  }
+
   Future<List<DocumentChunk>> search(
     List<double> queryEmbedding, {
     int topK = 5,
     String? filterDocId,
+    Set<String>? filterDocIds,
     double minimumSimilarity = 0.15,
   }) async {
     final results = await searchWithScores(
       queryEmbedding,
       topK: topK,
       filterDocId: filterDocId,
+      filterDocIds: filterDocIds,
       minimumSimilarity: minimumSimilarity,
     );
     return results.map((result) => result.chunk).toList(growable: false);
@@ -188,10 +246,12 @@ class VectorStoreService {
     List<double> queryEmbedding, {
     int topK = 5,
     String? filterDocId,
+    Set<String>? filterDocIds,
     double minimumSimilarity = 0.15,
   }) async {
     await init();
     if (queryEmbedding.isEmpty) return const [];
+    if (filterDocIds != null && filterDocIds.isEmpty) return const [];
 
     final results = <DocumentSearchResult>[];
 
@@ -200,7 +260,13 @@ class VectorStoreService {
       if (chunkMap == null) continue;
 
       final chunk = DocumentChunk.fromJson(Map<String, dynamic>.from(chunkMap));
-      if (filterDocId != null && chunk.documentId != filterDocId) continue;
+      if (!_matchesDocFilter(
+        chunk.documentId,
+        filterDocId: filterDocId,
+        filterDocIds: filterDocIds,
+      )) {
+        continue;
+      }
 
       final embedMap = _embeddingsBox.get(key);
       if (embedMap == null || !embedMap.containsKey('vector')) continue;
@@ -229,14 +295,20 @@ class VectorStoreService {
     required String queryText,
     int topK = 5,
     String? filterDocId,
+    Set<String>? filterDocIds,
   }) async {
     await init();
+    if (filterDocIds != null && filterDocIds.isEmpty) return const [];
     final queryTerms = _terms(queryText);
     if (queryTerms.isEmpty) return const [];
     final chunks = _chunksBox.values
         .map((map) => DocumentChunk.fromJson(Map<String, dynamic>.from(map)))
         .where(
-          (chunk) => filterDocId == null || chunk.documentId == filterDocId,
+          (chunk) => _matchesDocFilter(
+            chunk.documentId,
+            filterDocId: filterDocId,
+            filterDocIds: filterDocIds,
+          ),
         )
         .toList(growable: false);
     if (chunks.isEmpty) return const [];
@@ -273,6 +345,7 @@ class VectorStoreService {
     required List<double> queryEmbedding,
     int topK = 5,
     String? filterDocId,
+    Set<String>? filterDocIds,
     @Deprecated('RRF uses rank positions instead of score weights.')
     double denseWeight = 0.6,
     double lambdaMmr = 0.75,
@@ -281,6 +354,7 @@ class VectorStoreService {
     if (queryText.trim().isEmpty || queryEmbedding.isEmpty || topK <= 0) {
       return const [];
     }
+    if (filterDocIds != null && filterDocIds.isEmpty) return const [];
     if (denseWeight < 0 || denseWeight > 1) {
       throw ArgumentError.value(denseWeight, 'denseWeight', 'must be 0 to 1');
     }
@@ -295,7 +369,13 @@ class VectorStoreService {
       final chunkMap = _chunksBox.get(key);
       if (chunkMap == null) continue;
       final chunk = DocumentChunk.fromJson(Map<String, dynamic>.from(chunkMap));
-      if (filterDocId != null && chunk.documentId != filterDocId) continue;
+      if (!_matchesDocFilter(
+        chunk.documentId,
+        filterDocId: filterDocId,
+        filterDocIds: filterDocIds,
+      )) {
+        continue;
+      }
 
       List<double>? vector;
       final embeddingMap = _embeddingsBox.get(key);
@@ -460,33 +540,15 @@ class VectorStoreService {
     required List<String> documentTerms,
     required List<List<String>> corpus,
     required double averageDocumentLength,
-  }) {
-    if (queryTerms.isEmpty || documentTerms.isEmpty) return 0;
-    const k1 = 1.2;
-    const b = 0.75;
-    var score = 0.0;
-    for (final term in queryTerms.toSet()) {
-      final frequency = documentTerms.where((token) => token == term).length;
-      if (frequency == 0) continue;
-      final containing =
-          corpus.where((document) => document.contains(term)).length;
-      final idf = log(
-        1 + ((corpus.length - containing + 0.5) / (containing + 0.5)),
+  }) =>
+      Bm25Scorer.normalizedScore(
+        queryTerms: queryTerms,
+        documentTerms: documentTerms,
+        corpus: corpus,
+        averageDocumentLength: averageDocumentLength,
       );
-      final denominator = frequency +
-          k1 *
-              (1 -
-                  b +
-                  b * documentTerms.length / max(1, averageDocumentLength));
-      score += idf * (frequency * (k1 + 1)) / denominator;
-    }
-    return 1 - exp(-score);
-  }
 
-  List<String> _terms(String text) => RegExp(r'[\p{L}\p{N}]+', unicode: true)
-      .allMatches(text.toLowerCase())
-      .map((match) => match.group(0)!)
-      .toList(growable: false);
+  List<String> _terms(String text) => Bm25Scorer.tokenize(text);
 }
 
 class _DocumentCandidate {

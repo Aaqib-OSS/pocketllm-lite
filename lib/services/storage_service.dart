@@ -15,6 +15,8 @@ import '../features/chat/domain/models/system_prompt.dart';
 import '../features/chat/domain/models/text_file_attachment.dart';
 import '../features/chat/domain/models/chat_persona.dart';
 import '../features/chat/domain/models/skill.dart';
+import '../features/automations/domain/automation.dart';
+import '../features/projects/domain/project.dart';
 import '../core/constants/system_prompt_presets.dart';
 import 'pdf_export_service.dart';
 import 'context_compactor.dart' show CompactionCheckpoint;
@@ -24,8 +26,14 @@ class StorageService {
   late Box<SystemPrompt> _systemPromptBox;
   late Box<ChatPersona> _personaBox;
   late Box<Skill> _skillsBox;
+  Box<Map>? _projectsBox;
+  Box<Map>? _automationsBox;
   late Box _settingsBox;
   late Box _activityLogBox;
+
+  static final ValueNotifier<int> _emptyProjectsListenable =
+      ValueNotifier<int>(0);
+  final ValueNotifier<int> _automationsListenable = ValueNotifier<int>(0);
 
   // Cache for sorted chat sessions
   List<ChatSession>? _cachedSessions;
@@ -33,6 +41,20 @@ class StorageService {
   Map<String, List<String>>? _cachedTags;
   // Cache for starred messages (O(1) lookup)
   Set<ChatMessage>? _cachedStarredMessages;
+
+  /// Opens only what an automation change check reads, for the background
+  /// isolate: never the chat box, and no seeding or migration.
+  Future<void> initForBackgroundCheck({String? testPath}) async {
+    if (testPath == null) {
+      await Hive.initFlutter();
+    } else {
+      Hive.init(testPath);
+    }
+    _settingsBox = await Hive.openBox(AppConstants.settingsBoxName);
+    _activityLogBox = await Hive.openBox(AppConstants.activityLogBoxName);
+    _projectsBox = await Hive.openBox<Map>(AppConstants.projectsBoxName);
+    _automationsBox = await Hive.openBox<Map>(AppConstants.automationsBoxName);
+  }
 
   Future<void> init({String? testPath}) async {
     if (testPath == null) {
@@ -61,6 +83,8 @@ class StorageService {
     );
     _personaBox = await Hive.openBox<ChatPersona>(AppConstants.personasBoxName);
     _skillsBox = await Hive.openBox<Skill>(AppConstants.skillsBoxName);
+    _projectsBox = await Hive.openBox<Map>(AppConstants.projectsBoxName);
+    _automationsBox = await Hive.openBox<Map>(AppConstants.automationsBoxName);
     _settingsBox = await Hive.openBox(AppConstants.settingsBoxName);
 
     // Seed initial skills if empty
@@ -411,6 +435,130 @@ class StorageService {
     final title = _skillsBox.get(id)?.title ?? id;
     await _skillsBox.delete(id);
     await logActivity('Skill Deleted', 'Deleted skill "$title" (ID: $id)');
+  }
+
+  // Projects
+  Listenable get projectsBoxListenable =>
+      _projectsBox?.listenable() ?? _emptyProjectsListenable;
+
+  List<Project> getProjects({bool includeArchived = false}) {
+    final box = _projectsBox;
+    if (box == null) return const [];
+    final items = <Project>[];
+    for (final raw in box.values) {
+      try {
+        final project = Project.fromJson(Map<String, dynamic>.from(raw));
+        if (includeArchived || !project.archived) {
+          items.add(project);
+        }
+      } catch (_) {
+        // Ignore malformed legacy/corrupt entries rather than crashing startup.
+      }
+    }
+    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return items;
+  }
+
+  Project? getProject(String id) {
+    final raw = _projectsBox?.get(id);
+    if (raw == null) return null;
+    try {
+      return Project.fromJson(Map<String, dynamic>.from(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveProject(Project project, {bool log = true}) async {
+    final box = _projectsBox;
+    if (box == null) return;
+    final isNew = !box.containsKey(project.id);
+    var normalized = project;
+    if (!PixelOrbSeedGenerator.isValidSeed(normalized.avatarSeed)) {
+      final existing = getProject(project.id)?.avatarSeed;
+      final seed = PixelOrbSeedGenerator.isValidSeed(existing)
+          ? existing!
+          : _avatars.mintSeed(
+              existingSeeds:
+                  getProjects(includeArchived: true).map((p) => p.avatarSeed),
+            );
+      normalized = normalized.copyWith(avatarSeed: seed);
+    }
+    await box.put(normalized.id, normalized.toJson());
+    if (log) {
+      await logActivity(
+        isNew ? 'Project Created' : 'Project Updated',
+        '${isNew ? 'Created' : 'Updated'} project "${normalized.name}" (ID: ${normalized.id})',
+      );
+    }
+  }
+
+  Future<void> deleteProjectRecord(String id, {bool log = true}) async {
+    final box = _projectsBox;
+    if (box == null) return;
+    final name = getProject(id)?.name ?? id;
+    await box.delete(id);
+    if (log) {
+      await logActivity('Project Deleted', 'Deleted project "$name" (ID: $id)');
+    }
+  }
+
+  // Automations
+  Listenable get automationsBoxListenable => _automationsListenable;
+
+  List<Automation> getAutomations() {
+    final box = _automationsBox;
+    if (box == null || !box.isOpen) return const [];
+    final items = <Automation>[];
+    for (final raw in box.values) {
+      try {
+        items.add(Automation.fromJson(Map<String, dynamic>.from(raw)));
+      } catch (_) {
+        // Ignore malformed entries rather than crashing startup.
+      }
+    }
+    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return items;
+  }
+
+  Automation? getAutomation(String id) {
+    final box = _automationsBox;
+    if (box == null || !box.isOpen) return null;
+    final raw = box.get(id);
+    if (raw == null) return null;
+    try {
+      return Automation.fromJson(Map<String, dynamic>.from(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveAutomation(Automation automation, {bool log = true}) async {
+    final box = _automationsBox;
+    if (box == null || !box.isOpen) return;
+    final isNew = !box.containsKey(automation.id);
+    await box.put(automation.id, automation.toJson());
+    _automationsListenable.value++;
+    if (log) {
+      await logActivity(
+        isNew ? 'Automation Created' : 'Automation Updated',
+        '${isNew ? 'Created' : 'Updated'} automation "${automation.name}" (ID: ${automation.id})',
+      );
+    }
+  }
+
+  Future<void> deleteAutomationRecord(String id, {bool log = true}) async {
+    final box = _automationsBox;
+    if (box == null || !box.isOpen) return;
+    final name = getAutomation(id)?.name ?? id;
+    await box.delete(id);
+    _automationsListenable.value++;
+    if (log) {
+      await logActivity(
+        'Automation Deleted',
+        'Deleted automation "$name" (ID: $id)',
+      );
+    }
   }
 
   // Search & Filter
@@ -1027,6 +1175,12 @@ class StorageService {
           ) as List? ??
           const <dynamic>[],
     );
+    data['projects'] = getProjects(includeArchived: true)
+        .map((project) => project.toJson())
+        .toList(growable: false);
+    data['automations'] = getAutomations()
+        .map((automation) => automation.toBackupJson())
+        .toList(growable: false);
     return data;
   }
 
@@ -1296,6 +1450,7 @@ class StorageService {
       'temperature': session.temperature,
       'topP': session.topP,
       'topK': session.topK,
+      if (session.projectId != null) 'projectId': session.projectId,
     };
   }
 
@@ -1358,6 +1513,7 @@ class StorageService {
       case AppConstants.githubSkillsEnabledKey:
       case AppConstants.autoMemoryExtractionKey:
       case AppConstants.runtimeContextEnabledKey:
+      case AppConstants.onDemandToolsEnabledKey:
         return value is bool;
       case AppConstants.userMsgColorKey:
       case AppConstants.aiMsgColorKey:
@@ -1425,6 +1581,7 @@ class StorageService {
       AppConstants.ragEmbeddingModelKey,
       AppConstants.audioLanguageKey,
       AppConstants.runtimeContextEnabledKey,
+      AppConstants.onDemandToolsEnabledKey,
       AppConstants.toolConfigKey,
       AppConstants.appConnectorCapsKey,
     };
@@ -1460,6 +1617,18 @@ class StorageService {
           (item) => _skillFromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
+    final projects = List<dynamic>.from(data['projects'] as List? ?? const [])
+        .map(
+          (item) => Project.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
+        .toList(growable: false);
+    final automations =
+        List<dynamic>.from(data['automations'] as List? ?? const [])
+            .map(
+              (item) =>
+                  Automation.fromJson(Map<String, dynamic>.from(item as Map)),
+            )
+            .toList(growable: false);
     final memories = List<dynamic>.from(
       data['memories'] as List? ?? const [],
     );
@@ -1499,6 +1668,14 @@ class StorageService {
         Map<dynamic, SystemPrompt>.from(_systemPromptBox.toMap());
     final personaSnapshot = Map<dynamic, ChatPersona>.from(_personaBox.toMap());
     final skillSnapshot = Map<dynamic, Skill>.from(_skillsBox.toMap());
+    final projectsBox = _projectsBox;
+    final projectSnapshot = projectsBox == null
+        ? const <dynamic, Map>{}
+        : Map<dynamic, Map>.from(projectsBox.toMap());
+    final automationsBox = _automationsBox;
+    final automationSnapshot = automationsBox == null || !automationsBox.isOpen
+        ? const <dynamic, Map>{}
+        : Map<dynamic, Map>.from(automationsBox.toMap());
     final settingsSnapshot = Map<dynamic, dynamic>.from(_settingsBox.toMap());
 
     try {
@@ -1507,6 +1684,15 @@ class StorageService {
           .putAll({for (final item in prompts) item.id: item});
       await _personaBox.putAll({for (final item in personas) item.id: item});
       await _skillsBox.putAll({for (final item in skills) item.id: item});
+      if (projectsBox != null) {
+        await projectsBox
+            .putAll({for (final item in projects) item.id: item.toJson()});
+      }
+      if (automationsBox != null && automationsBox.isOpen) {
+        await automationsBox.putAll({
+          for (final item in automations) item.id: item.toBackupJson(),
+        });
+      }
       await _settingsBox.putAll(safeSettings);
       await afterStorageWrite?.call();
     } catch (error) {
@@ -1518,19 +1704,30 @@ class StorageService {
       await _personaBox.putAll(personaSnapshot);
       await _skillsBox.clear();
       await _skillsBox.putAll(skillSnapshot);
+      if (projectsBox != null) {
+        await projectsBox.clear();
+        await projectsBox.putAll(projectSnapshot);
+      }
+      if (automationsBox != null && automationsBox.isOpen) {
+        await automationsBox.clear();
+        await automationsBox.putAll(automationSnapshot);
+      }
       await _settingsBox.clear();
       await _settingsBox.putAll(settingsSnapshot);
       _invalidateCaches();
+      _automationsListenable.value++;
       throw StateError(
           'Restore failed and existing data was rolled back: $error');
     }
 
     _invalidateCaches();
+    _automationsListenable.value++;
     await logActivity(
       'Encrypted Backup Restored',
       'Restored ${chats.length} chats, ${prompts.length} prompts, '
-          '${personas.length} personas, ${skills.length} skills, and '
-          '${memories.length} memories',
+          '${personas.length} personas, ${skills.length} skills, '
+          '${projects.length} projects, ${automations.length} automations, '
+          'and ${memories.length} memories',
     );
     return {
       'chats': chats.length,
@@ -1538,6 +1735,8 @@ class StorageService {
       'settings': safeSettings.length,
       'personas': personas.length,
       'skills': skills.length,
+      'projects': projects.length,
+      'automations': automations.length,
       'memories': memories.length,
     };
   }
@@ -1553,6 +1752,40 @@ class StorageService {
     int chatsImported = 0;
     int promptsImported = 0;
     int settingsImported = 0;
+    int projectsImported = 0;
+    int automationsImported = 0;
+
+    if (data['projects'] is List) {
+      for (final rawProject in data['projects'] as List) {
+        try {
+          if (rawProject is Map) {
+            final project = Project.fromJson(
+              Map<String, dynamic>.from(rawProject),
+            );
+            await saveProject(project, log: false);
+            projectsImported++;
+          }
+        } catch (e) {
+          debugPrint('Error importing project: $e');
+        }
+      }
+    }
+
+    if (data['automations'] is List) {
+      for (final rawAutomation in data['automations'] as List) {
+        try {
+          if (rawAutomation is Map) {
+            final automation = Automation.fromJson(
+              Map<String, dynamic>.from(rawAutomation),
+            );
+            await saveAutomation(automation, log: false);
+            automationsImported++;
+          }
+        } catch (e) {
+          debugPrint('Error importing automation: $e');
+        }
+      }
+    }
 
     if (data['chats'] != null) {
       final List chats = data['chats'];
@@ -1627,6 +1860,8 @@ class StorageService {
       'chats': chatsImported,
       'prompts': promptsImported,
       'settings': settingsImported,
+      if (projectsImported > 0) 'projects': projectsImported,
+      if (automationsImported > 0) 'automations': automationsImported,
     };
   }
 
@@ -1644,6 +1879,10 @@ class StorageService {
       temperature: json['temperature']?.toDouble(),
       topP: json['topP']?.toDouble(),
       topK: json['topK']?.toInt(),
+      projectId: json['projectId'] is String &&
+              (json['projectId'] as String).isNotEmpty
+          ? json['projectId'] as String
+          : null,
     );
   }
 

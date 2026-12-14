@@ -31,6 +31,7 @@ ChatSession _session() => ChatSession(
       id: 's1',
       title: 'Sky question',
       model: 'qwen3',
+      projectId: 'p1',
       createdAt: DateTime(2026),
       messages: [
         ChatMessage(
@@ -59,6 +60,7 @@ void main() {
     final title = await store().recover();
 
     expect(title, 'Sky question');
+    expect(storage.sessions['s1']!.projectId, 'p1');
     final messages = storage.sessions['s1']!.messages;
     expect(messages, hasLength(2));
     expect(messages.last.role, 'assistant');

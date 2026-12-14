@@ -158,6 +158,7 @@ class ChatState {
   final bool isGenerating;
   final bool isModelLoading;
   final String? currentSessionId;
+  final String? currentProjectId;
   final String selectedModel;
   final String? systemPrompt;
   final String? systemPromptId;
@@ -182,12 +183,15 @@ class ChatState {
   final String activeKvCacheType;
   final String activeComputeDevice;
   final ModelFitAssessment? modelFitAlert;
+  final int lastToolTokensSaved;
+  final int? lastSelectedToolTokens;
 
   ChatState({
     required this.messages,
     required this.isGenerating,
     this.isModelLoading = false,
     this.currentSessionId,
+    this.currentProjectId,
     this.selectedModel = 'llama3',
     this.systemPrompt,
     this.systemPromptId,
@@ -212,6 +216,8 @@ class ChatState {
     this.activeKvCacheType = 'q8_0',
     this.activeComputeDevice = 'auto',
     this.modelFitAlert,
+    this.lastToolTokensSaved = 0,
+    this.lastSelectedToolTokens,
   });
 
   ChatState copyWith({
@@ -219,6 +225,7 @@ class ChatState {
     bool? isGenerating,
     bool? isModelLoading,
     String? currentSessionId,
+    Object? currentProjectId = _chatStateUnset,
     String? selectedModel,
     Object? systemPrompt = _chatStateUnset,
     Object? systemPromptId = _chatStateUnset,
@@ -243,12 +250,17 @@ class ChatState {
     String? activeKvCacheType,
     String? activeComputeDevice,
     Object? modelFitAlert = _chatStateUnset,
+    int? lastToolTokensSaved,
+    Object? lastSelectedToolTokens = _chatStateUnset,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
       isGenerating: isGenerating ?? this.isGenerating,
       isModelLoading: isModelLoading ?? this.isModelLoading,
       currentSessionId: currentSessionId ?? this.currentSessionId,
+      currentProjectId: identical(currentProjectId, _chatStateUnset)
+          ? this.currentProjectId
+          : currentProjectId as String?,
       selectedModel: selectedModel ?? this.selectedModel,
       systemPrompt: identical(systemPrompt, _chatStateUnset)
           ? this.systemPrompt
@@ -284,6 +296,10 @@ class ChatState {
       modelFitAlert: identical(modelFitAlert, _chatStateUnset)
           ? this.modelFitAlert
           : modelFitAlert as ModelFitAssessment?,
+      lastToolTokensSaved: lastToolTokensSaved ?? this.lastToolTokensSaved,
+      lastSelectedToolTokens: identical(lastSelectedToolTokens, _chatStateUnset)
+          ? this.lastSelectedToolTokens
+          : lastSelectedToolTokens as int?,
     );
   }
 }
@@ -487,20 +503,39 @@ class ChatNotifier extends Notifier<ChatState> {
     state = state.copyWith(
       messages: session.messages,
       currentSessionId: session.id,
+      currentProjectId: session.projectId,
       selectedModel: session.model,
       systemPrompt: session.systemPrompt,
       systemPromptId: session.systemPromptId,
       temperature: session.temperature ?? 0.7,
       topP: session.topP ?? 0.9,
       topK: session.topK ?? 40,
+      lastToolTokensSaved: 0,
+      lastSelectedToolTokens: null,
     );
   }
 
-  void newChat() {
+  void newChat({String? projectId}) {
     // Load default model if available
     final storage = ref.read(storageServiceProvider);
+    final project = projectId != null && projectId.isNotEmpty
+        ? storage.getProject(projectId)
+        : null;
+    ChatPersona? projectPersona;
+    if (project?.personaId != null) {
+      for (final persona in storage.getPersonas()) {
+        if (persona.id == project!.personaId) {
+          projectPersona = persona;
+          break;
+        }
+      }
+    }
+
     final defaultModel = storage.getSetting(AppConstants.defaultModelKey);
-    final modelToUse = defaultModel ?? state.selectedModel;
+    final modelToUse = project?.modelId ??
+        projectPersona?.modelId ??
+        defaultModel ??
+        state.selectedModel;
 
     // Load settings for modelToUse
     final key = '${AppConstants.modelSettingsPrefixKey}$modelToUse';
@@ -518,21 +553,60 @@ class ChatNotifier extends Notifier<ChatState> {
       topK = (settings['topK'] as num?)?.toInt() ?? 40;
     }
 
+    if (projectPersona != null) {
+      sysPrompt = projectPersona.systemPrompt;
+      temp = projectPersona.temperature;
+    }
+
     state = ChatState(
       messages: [],
       isGenerating: false,
+      currentProjectId: project?.id,
       selectedModel: modelToUse,
       systemPrompt: sysPrompt,
       temperature: temp,
       topP: topP,
       topK: topK,
+      activePersonaId: projectPersona?.id ?? 'general_assistant',
       streamingContent: '',
       streamingThinkingContent: '',
       useRag: false,
       useTools: state.useTools,
       useWebSearch: false,
       isSearchingWeb: false,
+      activeContextLength: state.activeContextLength,
+      activeKvCacheType: state.activeKvCacheType,
+      activeComputeDevice: state.activeComputeDevice,
     );
+  }
+
+  Future<void> moveSessionToProject(
+    ChatSession session,
+    String? projectId,
+  ) async {
+    final normalized =
+        projectId != null && projectId.trim().isNotEmpty ? projectId : null;
+    await ref
+        .read(projectServiceProvider)
+        .assignChatToProject(session.id, normalized);
+    if (state.currentSessionId == session.id) {
+      state = state.copyWith(currentProjectId: normalized);
+    }
+  }
+
+  void setCurrentChatProject(String? projectId) {
+    final normalized =
+        projectId != null && projectId.trim().isNotEmpty ? projectId : null;
+    state = state.copyWith(currentProjectId: normalized);
+  }
+
+  void handleProjectDeleted(String projectId, {required bool deletedChats}) {
+    if (state.currentProjectId != projectId) return;
+    if (deletedChats) {
+      newChat();
+    } else {
+      state = state.copyWith(currentProjectId: null);
+    }
   }
 
   String _buildAttachmentContext(
@@ -828,15 +902,26 @@ class ChatNotifier extends Notifier<ChatState> {
             : null,
       );
 
+      final activeProject = state.currentProjectId == null
+          ? null
+          : ref
+              .read(storageServiceProvider)
+              .getProject(state.currentProjectId!);
       String? documentContext;
       var ragAttempted = false;
       var replyCitations = const <MessageCitation>[];
       if (state.useRag && intent.wantsDocuments) {
         final query = lastUserText;
         if (query.trim().isNotEmpty) {
-          final retrieved = await ref
-              .read(ragServiceProvider)
-              .retrieveContext(query, topK: preset.ragTopK);
+          final retrieved = await ref.read(ragServiceProvider).retrieveContext(
+                query,
+                topK: preset.ragTopK,
+                projectId: activeProject?.id,
+                filterDocIds:
+                    activeProject == null || activeProject.documentIds.isEmpty
+                        ? null
+                        : activeProject.documentIds.toSet(),
+              );
           ragAttempted = true;
           documentContext = retrieved.promptContext;
           replyCitations = retrieved.citations;
@@ -917,7 +1002,10 @@ class ChatNotifier extends Notifier<ChatState> {
         }
       }
 
-      final mcpToolIds = ref.read(mcpToolRegistryProvider).enabledToolIds();
+      final mcpRegistry = ref.read(mcpToolRegistryProvider);
+      final mcpToolIds = mcpRegistry.enabledToolIds();
+      final pinnedMcpToolIds = mcpRegistry.pinnedToolIds();
+      final onDemandTools = permissionStore.isOnDemandToolsEnabled;
       final permittedTools = permissionStore.allowedToolsForTurn(
         personaId: state.activePersonaId,
         toolsEnabled: effectiveUseTools,
@@ -954,6 +1042,12 @@ class ChatNotifier extends Notifier<ChatState> {
           ..add(forced);
       }
       final turnUsesTools = toolsEnabled && allowedTools.isNotEmpty;
+      if (!turnUsesTools) {
+        state = state.copyWith(
+          lastToolTokensSaved: 0,
+          lastSelectedToolTokens: null,
+        );
+      }
 
       final Map<String, ParsedToolCall> activeParsedCalls = {};
 
@@ -973,11 +1067,20 @@ class ChatNotifier extends Notifier<ChatState> {
                   ) ==
                   true,
               allowedTools: allowedTools,
+              onDemandTools: onDemandTools,
+              pinnedTools: pinnedMcpToolIds,
+              onToolSelection: (selection) {
+                state = state.copyWith(
+                  lastToolTokensSaved: selection.tokensSaved,
+                  lastSelectedToolTokens: selection.selectedToolTokens,
+                );
+              },
               contextLength: isLocalModel
                   ? preset.effectiveContextLength(state.activeContextLength)
                   : null,
               performancePreset: preset,
               conversationId: conversationId,
+              projectMemory: !intent.chitChat ? activeProject?.memory : null,
               documentContext: documentContext,
               runtimeContext: runtimeContext,
               maxSearchCallsPerTurn: searchBudget,
@@ -1583,6 +1686,7 @@ class ChatNotifier extends Notifier<ChatState> {
       temperature: state.temperature,
       topP: state.topP,
       topK: state.topK,
+      projectId: state.currentProjectId,
     );
 
     await storage.saveChatSession(session);

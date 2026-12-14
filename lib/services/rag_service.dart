@@ -148,7 +148,10 @@ class RAGService {
     await _vectorStore.init();
   }
 
-  Future<void> ingestDocument(File file) async {
+  Future<IngestedDocument> ingestDocument(
+    File file, {
+    String? projectId,
+  }) async {
     final setup = await getSetupStatus();
     if (!setup.ready) {
       throw const EmbeddingError(
@@ -165,6 +168,7 @@ class RAGService {
         'retrievalMode': setup.mode.name,
         if (setup.embeddingModelId != null)
           'embeddingModelId': setup.embeddingModelId,
+        if (projectId != null && projectId.isNotEmpty) 'projectId': projectId,
       },
     );
     try {
@@ -184,6 +188,7 @@ class RAGService {
           'retrievalMode': setup.mode.name,
           if (setup.embeddingModelId != null)
             'embeddingModelId': setup.embeddingModelId,
+          if (projectId != null && projectId.isNotEmpty) 'projectId': projectId,
         },
       );
       final chunks = rawChunks
@@ -233,6 +238,7 @@ class RAGService {
         phase: 'Indexed ${chunks.length} chunks',
         metadata: {'documentId': doc.id, 'chunkCount': chunks.length},
       );
+      return doc;
     } catch (error) {
       await _tasks.fail(
         task.id,
@@ -254,9 +260,15 @@ class RAGService {
     await _vectorStore.deleteDocument(docId);
   }
 
+  Future<void> setDocumentProjectId(String docId, String? projectId) async {
+    await _vectorStore.setDocumentProjectId(docId, projectId);
+  }
+
   Future<RetrievedDocumentContext> retrieveContext(
     String query, {
     int topK = 3,
+    String? projectId,
+    Set<String>? filterDocIds,
   }) async {
     final setup = await getSetupStatus();
     if (!setup.ready) {
@@ -265,10 +277,23 @@ class RAGService {
         'setup to download it or switch to Keyword mode.',
       );
     }
+    Set<String>? effectiveDocIds = filterDocIds;
+    if (projectId != null && projectId.isNotEmpty) {
+      final projectDocs = await _vectorStore.getDocumentsForProject(projectId);
+      final scoped = <String>{
+        for (final doc in projectDocs) doc.id,
+        ...?filterDocIds,
+      };
+      effectiveDocIds = scoped;
+      if (effectiveDocIds.isEmpty) {
+        return RetrievedDocumentContext(const [], mode: setup.mode);
+      }
+    }
     if (setup.mode == RagRetrievalMode.keyword) {
       final results = await _vectorStore.searchKeyword(
         queryText: query,
         topK: topK,
+        filterDocIds: effectiveDocIds,
       );
       return RetrievedDocumentContext(results, mode: setup.mode);
     }
@@ -277,11 +302,16 @@ class RAGService {
       setup.embeddingModelId!,
     );
     final results = setup.mode == RagRetrievalMode.semantic
-        ? await _vectorStore.searchWithScores(embedding, topK: topK)
+        ? await _vectorStore.searchWithScores(
+            embedding,
+            topK: topK,
+            filterDocIds: effectiveDocIds,
+          )
         : await _vectorStore.searchHybrid(
             queryText: query,
             queryEmbedding: embedding,
             topK: topK,
+            filterDocIds: effectiveDocIds,
           );
     return RetrievedDocumentContext(results, mode: setup.mode);
   }

@@ -844,4 +844,191 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get handoffSave => '保存';
+
+  @override
+  String get loadToolsWhenNeededTitle => '按需加载工具';
+
+  @override
+  String get mcpToolPinnedBadge => '已固定';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '节省了 $tokens 个工具令牌';
+  }
+
+  @override
+  String get projectsTitle => '项目';
+
+  @override
+  String get projectNew => '新建项目';
+
+  @override
+  String get projectEdit => '编辑项目';
+
+  @override
+  String get projectDelete => '删除项目';
+
+  @override
+  String get projectDeleteTitle => '删除项目？';
+
+  @override
+  String get projectDeleteChats => '删除对话';
+
+  @override
+  String get projectDeleteFiles => '删除文件';
+
+  @override
+  String get projectTabChats => '对话';
+
+  @override
+  String get projectTabFiles => '文件';
+
+  @override
+  String get projectTabMemory => '记忆';
+
+  @override
+  String get projectNewChat => '在项目中新建对话';
+
+  @override
+  String get projectMoveChat => '移至项目';
+
+  @override
+  String get projectNoneOption => '无项目';
+
+  @override
+  String get projectNameLabel => '项目名称';
+
+  @override
+  String get projectPersonaLabel => '角色';
+
+  @override
+  String get projectModelLabel => '默认模型';
+
+  @override
+  String get projectNoDefault => '默认';
+
+  @override
+  String get projectRerollAvatar => '随机头像';
+
+  @override
+  String get projectAddFile => '添加文件';
+
+  @override
+  String get projectAssignExistingFile => '关联文件';
+
+  @override
+  String get projectRemoveFromProject => '移出项目';
+
+  @override
+  String get projectNoChats => '暂无对话';
+
+  @override
+  String get projectNoFiles => '暂无文件';
+
+  @override
+  String get projectMemoryHint => '项目记忆…';
+
+  @override
+  String get projectSave => '保存';
+
+  @override
+  String get projectCreate => '创建';
+
+  @override
+  String get automationsTitle => '自动化';
+
+  @override
+  String get automationNew => '新建自动化';
+
+  @override
+  String get automationEdit => '编辑自动化';
+
+  @override
+  String get automationDelete => '删除自动化';
+
+  @override
+  String get automationDeleteTitle => '删除自动化？';
+
+  @override
+  String get automationEmpty => '暂无自动化';
+
+  @override
+  String get automationNameLabel => '名称';
+
+  @override
+  String get automationSourceLabel => '来源';
+
+  @override
+  String get automationSourceUrl => '网址';
+
+  @override
+  String get automationSourceRss => '订阅源';
+
+  @override
+  String get automationSourceProjectFiles => '项目文件';
+
+  @override
+  String get automationSourceNotes => '笔记';
+
+  @override
+  String get automationUrlLabel => '网址';
+
+  @override
+  String get automationAllNotes => '所有笔记';
+
+  @override
+  String get automationNoteLabel => '笔记';
+
+  @override
+  String get automationPromptLabel => '指令';
+
+  @override
+  String get automationScheduleLabel => '计划';
+
+  @override
+  String get automationScheduleHourly => '1小时';
+
+  @override
+  String get automationScheduleSixHours => '6小时';
+
+  @override
+  String get automationScheduleDaily => '每天';
+
+  @override
+  String get automationWifiOnly => '仅限 Wi-Fi';
+
+  @override
+  String get automationAutoRun => '打开应用时运行';
+
+  @override
+  String get automationCheckNow => '立即检查';
+
+  @override
+  String get automationRunNow => '立即运行';
+
+  @override
+  String get automationOpenChat => '打开对话';
+
+  @override
+  String get automationHistory => '历史记录';
+
+  @override
+  String get automationNoHistory => '暂无检查记录';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count 项待处理';
+  }
+
+  @override
+  String get automationStatusUnchanged => '无变化';
+
+  @override
+  String get automationStatusBlocked => '离线已阻止';
+
+  @override
+  String get automationStatusError => '错误';
+
+  @override
+  String get automationStatusDone => '已完成';
 }

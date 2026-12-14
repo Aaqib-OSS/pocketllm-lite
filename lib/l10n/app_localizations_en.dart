@@ -866,4 +866,191 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get handoffSave => 'Save';
+
+  @override
+  String get loadToolsWhenNeededTitle => 'Load tools when needed';
+
+  @override
+  String get mcpToolPinnedBadge => 'Pinned';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return 'Saved $tokens tool tokens';
+  }
+
+  @override
+  String get projectsTitle => 'Projects';
+
+  @override
+  String get projectNew => 'New project';
+
+  @override
+  String get projectEdit => 'Edit project';
+
+  @override
+  String get projectDelete => 'Delete project';
+
+  @override
+  String get projectDeleteTitle => 'Delete project?';
+
+  @override
+  String get projectDeleteChats => 'Delete chats';
+
+  @override
+  String get projectDeleteFiles => 'Delete files';
+
+  @override
+  String get projectTabChats => 'Chats';
+
+  @override
+  String get projectTabFiles => 'Files';
+
+  @override
+  String get projectTabMemory => 'Memory';
+
+  @override
+  String get projectNewChat => 'New chat in project';
+
+  @override
+  String get projectMoveChat => 'Move to project';
+
+  @override
+  String get projectNoneOption => 'No project';
+
+  @override
+  String get projectNameLabel => 'Project name';
+
+  @override
+  String get projectPersonaLabel => 'Persona';
+
+  @override
+  String get projectModelLabel => 'Default model';
+
+  @override
+  String get projectNoDefault => 'Default';
+
+  @override
+  String get projectRerollAvatar => 'Reroll avatar';
+
+  @override
+  String get projectAddFile => 'Add file';
+
+  @override
+  String get projectAssignExistingFile => 'Link file';
+
+  @override
+  String get projectRemoveFromProject => 'Remove from project';
+
+  @override
+  String get projectNoChats => 'No chats yet';
+
+  @override
+  String get projectNoFiles => 'No files yet';
+
+  @override
+  String get projectMemoryHint => 'Project memory…';
+
+  @override
+  String get projectSave => 'Save';
+
+  @override
+  String get projectCreate => 'Create';
+
+  @override
+  String get automationsTitle => 'Automations';
+
+  @override
+  String get automationNew => 'New automation';
+
+  @override
+  String get automationEdit => 'Edit automation';
+
+  @override
+  String get automationDelete => 'Delete automation';
+
+  @override
+  String get automationDeleteTitle => 'Delete automation?';
+
+  @override
+  String get automationEmpty => 'No automations yet';
+
+  @override
+  String get automationNameLabel => 'Name';
+
+  @override
+  String get automationSourceLabel => 'Source';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'Feed';
+
+  @override
+  String get automationSourceProjectFiles => 'Project files';
+
+  @override
+  String get automationSourceNotes => 'Notes';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'All notes';
+
+  @override
+  String get automationNoteLabel => 'Note';
+
+  @override
+  String get automationPromptLabel => 'Instruction';
+
+  @override
+  String get automationScheduleLabel => 'Schedule';
+
+  @override
+  String get automationScheduleHourly => '1h';
+
+  @override
+  String get automationScheduleSixHours => '6h';
+
+  @override
+  String get automationScheduleDaily => 'Daily';
+
+  @override
+  String get automationWifiOnly => 'Only on Wi-Fi';
+
+  @override
+  String get automationAutoRun => 'Run when open';
+
+  @override
+  String get automationCheckNow => 'Check now';
+
+  @override
+  String get automationRunNow => 'Run now';
+
+  @override
+  String get automationOpenChat => 'Open chat';
+
+  @override
+  String get automationHistory => 'History';
+
+  @override
+  String get automationNoHistory => 'No checks yet';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count queued';
+  }
+
+  @override
+  String get automationStatusUnchanged => 'Unchanged';
+
+  @override
+  String get automationStatusBlocked => 'Offline';
+
+  @override
+  String get automationStatusError => 'Error';
+
+  @override
+  String get automationStatusDone => 'Done';
 }

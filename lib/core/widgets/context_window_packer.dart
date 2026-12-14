@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../features/chat/domain/models/chat_message.dart';
+import '../../l10n/app_localizations.dart';
 import '../design_system/pocket_design_tokens.dart';
 
 /// Segment kind packed inside [ContextWindowPacker].
@@ -145,6 +147,7 @@ class ContextWindowPacker extends StatefulWidget {
     this.selectedWindow,
     this.onWindowChanged,
     this.showSimulatorControls = true,
+    this.toolTokensSaved = 0,
   });
 
   final List<ContextBlockItem>? initialItems;
@@ -152,6 +155,10 @@ class ContextWindowPacker extends StatefulWidget {
   final int? selectedWindow;
   final ValueChanged<int>? onWindowChanged;
   final bool showSimulatorControls;
+
+  /// Tool schema tokens saved by on-demand MCP tool discovery in the current
+  /// turn (0 hides the savings row).
+  final int toolTokensSaved;
 
   static const List<ContextBlockItem> demoItems = [
     ContextBlockItem(id: 1, kind: ContextBlockKind.system, tokens: 600),
@@ -555,6 +562,36 @@ class _ContextWindowPackerState extends State<ContextWindowPacker> {
               height: 1.4,
             ),
           ),
+          if (widget.toolTokensSaved > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              key: const ValueKey('context-tool-tokens-saved'),
+              children: [
+                Icon(
+                  LucideIcons.sparkles,
+                  size: 13,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    Localizations.of<AppLocalizations>(
+                          context,
+                          AppLocalizations,
+                        )?.contextToolTokensSaved(
+                          _formatNumber(widget.toolTokensSaved),
+                        ) ??
+                        'Saved ${_formatNumber(widget.toolTokensSaved)} tool tokens',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
 
           if (widget.showSimulatorControls) ...[
             const SizedBox(height: 12),

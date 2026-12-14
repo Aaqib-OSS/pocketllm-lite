@@ -18,6 +18,8 @@ class AppConstants {
   static const String personasBoxName = 'chat_personas';
   static const String skillsBoxName = 'skills';
   static const String backgroundTasksBoxName = 'background_tasks_v1';
+  static const String projectsBoxName = 'projects_v1';
+  static const String automationsBoxName = 'automations_v1';
 
   // Keys
   static const String isFirstLaunchKey = 'is_first_launch';
@@ -94,6 +96,7 @@ class AppConstants {
 
   // Tools, Local App Connectors & Telemetry
   static const String runtimeContextEnabledKey = 'runtime_context_enabled_v1';
+  static const String onDemandToolsEnabledKey = 'on_demand_tools_enabled_v1';
   static const String toolConfigKey = 'tool_config_v2';
   static const String appConnectorCapsKey = 'app_connector_caps_v1';
 

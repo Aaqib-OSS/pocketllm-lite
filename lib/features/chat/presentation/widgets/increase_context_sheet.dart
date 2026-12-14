@@ -25,6 +25,7 @@ Future<bool?> showIncreaseContextSheet(
   String? reason,
   List<ContextBlockItem>? liveItems,
   String? modelIdOverride,
+  int toolTokensSaved = 0,
 }) {
   return showGlassSheet<bool>(
     context: context,
@@ -34,6 +35,7 @@ Future<bool?> showIncreaseContextSheet(
       reason: reason,
       liveItems: liveItems,
       modelIdOverride: modelIdOverride,
+      toolTokensSaved: toolTokensSaved,
     ),
   );
 }
@@ -43,11 +45,13 @@ class _IncreaseContextSheet extends ConsumerStatefulWidget {
     this.reason,
     this.liveItems,
     this.modelIdOverride,
+    this.toolTokensSaved = 0,
   });
 
   final String? reason;
   final List<ContextBlockItem>? liveItems;
   final String? modelIdOverride;
+  final int toolTokensSaved;
 
   @override
   ConsumerState<_IncreaseContextSheet> createState() =>
@@ -233,6 +237,7 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
           initialItems: widget.liveItems,
           windows: _contextPresets,
           selectedWindow: _selectedContext,
+          toolTokensSaved: widget.toolTokensSaved,
           onWindowChanged: (value) {
             setState(() => _selectedContext = value);
           },

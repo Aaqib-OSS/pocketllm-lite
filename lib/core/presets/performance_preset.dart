@@ -22,6 +22,12 @@ enum PerformancePreset {
   /// Standard RAG top-k passage count.
   static const int standardRagTopK = 4;
 
+  /// Standard maximum number of on-demand MCP tools selected per turn.
+  static const int standardMaxOnDemandMcpTools = 6;
+
+  /// Lite maximum number of on-demand MCP tools selected per turn.
+  static const int liteMaxOnDemandMcpTools = 3;
+
   /// Devices reporting strictly less than this total RAM receive a one-time
   /// dismissible suggestion to turn on Lite mode during onboarding.
   static const double liteSuggestionRamThresholdGb = 6.0;
@@ -46,6 +52,10 @@ enum PerformancePreset {
 
   /// Number of RAG passages retrieved per turn under this preset.
   int get ragTopK => isLite ? liteRagTopK : standardRagTopK;
+
+  /// Maximum on-demand MCP tools initially selected per turn under this preset.
+  int get maxOnDemandMcpTools =>
+      isLite ? liteMaxOnDemandMcpTools : standardMaxOnDemandMcpTools;
 
   /// Whether starting a reply or loading a model is blocked up front when the
   /// device is already in [ThermalLevel.hot].

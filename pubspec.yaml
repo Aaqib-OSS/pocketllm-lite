@@ -2,7 +2,7 @@ name: pocketllm_lite
 description: "A local-first AI chat application with explicit network controls"
 publish_to: "none"
 
-version: 1.0.67+67
+version: 1.0.68+68
 
 environment:
   sdk: ^3.6.0
@@ -63,6 +63,7 @@ dependencies:
   flutter_svg: ^2.3.4
   simple_icons: ^16.23.0
   lucide_icons_flutter: ^4.0.5
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:

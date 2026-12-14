@@ -38,6 +38,7 @@ class PromptComposer {
     Iterable<String> skills = const [],
     String? toolInstructions,
     String? memoryContext,
+    String? projectMemory,
     String? documentContext,
   }) {
     final sortedIndex = skillIndex.where(_present).map((s) => s.trim()).toList()
@@ -72,6 +73,12 @@ class PromptComposer {
           content:
               frameUntrusted('notes saved from past chats', memoryContext!),
         ),
+      if (_present(projectMemory))
+        PromptLayer(
+          name: 'Project memory',
+          content:
+              frameUntrusted('notes saved for this project', projectMemory!),
+        ),
       if (_present(documentContext))
         PromptLayer(
           name: 'Retrieved documents',
@@ -98,6 +105,7 @@ class PromptComposer {
     Iterable<String> skills = const [],
     String? toolInstructions,
     String? memoryContext,
+    String? projectMemory,
     String? documentContext,
     String? runtimeContext,
   }) {
@@ -115,6 +123,9 @@ class PromptComposer {
       if (_present(memoryContext))
         '## Relevant memory\n'
             '${frameUntrusted('notes saved from past chats', memoryContext!)}',
+      if (_present(projectMemory))
+        '## Project memory\n'
+            '${frameUntrusted('notes saved for this project', projectMemory!)}',
       if (_present(documentContext))
         '## Retrieved documents\n'
             '${frameUntrusted("excerpts from the user's documents", documentContext!)}',

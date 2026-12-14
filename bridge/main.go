@@ -48,6 +48,7 @@ func main() {
 	var (
 		port        int
 		token       string
+		tokenFile   string
 		workspace   string
 		backend     string
 		maxSessions int
@@ -58,9 +59,12 @@ func main() {
 
 	homeDir, _ := os.UserHomeDir()
 	defaultWorkspace := filepath.Join(homeDir, "blorple_workspace")
+	configDir := defaultConfigDir()
+	defaultTokFile := defaultTokenFile(configDir)
 
 	flag.IntVar(&port, "port", 8765, "Local loopback port to listen on (always bound to 127.0.0.1)")
-	flag.StringVar(&token, "token", os.Getenv("BLORPLE_BRIDGE_TOKEN"), "256-bit Bearer authentication token")
+	flag.StringVar(&token, "token", "", "256-bit Bearer authentication token (deprecated; prefer --token-file)")
+	flag.StringVar(&tokenFile, "token-file", defaultTokFile, "Path to mode-0600 file containing the Bearer authentication token")
 	flag.StringVar(&workspace, "workspace", defaultWorkspace, "Root workspace directory for isolated sessions")
 	flag.StringVar(&backend, "backend", "", "Runtime backend override (termux | avf_linux | linux | custom)")
 	flag.IntVar(&maxSessions, "max-sessions", 8, "Maximum concurrent PTY sessions")
@@ -74,14 +78,17 @@ func main() {
 		return
 	}
 
-	if strings.TrimSpace(token) == "" {
-		token = "blrp_" + randomHex(32)
-		log.Printf("[blorple-bridge] generated ephemeral token: %s", token)
+	if isRunningInsideProot() {
+		fmt.Fprintln(os.Stderr, ErrRunningInsideProot.Error())
+		os.Exit(1)
 	}
 
-	if backend == "" {
-		backend = detectRuntimeBackend()
-	}
+	tokenFileExplicit := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "token-file" {
+			tokenFileExplicit = true
+		}
+	})
 
 	absWorkspace, err := filepath.Abs(workspace)
 	if err != nil {
@@ -90,9 +97,36 @@ func main() {
 	if err := os.MkdirAll(absWorkspace, 0o755); err != nil {
 		log.Fatalf("cannot create workspace %s: %v", absWorkspace, err)
 	}
+	if configDir == "" {
+		configDir = filepath.Join(absWorkspace, ".blorple-bridge-runtime")
+		if !tokenFileExplicit && tokenFile == "" {
+			tokenFile = defaultTokenFile(configDir)
+		}
+	}
+
+	resolvedToken, _, err := resolveBridgeToken(
+		token,
+		tokenFile,
+		tokenFileExplicit,
+		os.Getenv("BLORPLE_BRIDGE_TOKEN"),
+		log.Default(),
+	)
+	if err != nil {
+		log.Fatalf("[blorple-bridge] %v", err)
+	}
+
+	bridgeLock, err := acquireBridgeLockWait(defaultLockFile(configDir), 8*time.Second)
+	if err != nil {
+		log.Fatalf("[blorple-bridge] %v", err)
+	}
+	defer func() { _ = bridgeLock.Release() }()
+
+	if backend == "" {
+		backend = detectRuntimeBackend()
+	}
 
 	wakeLock := tryAcquireWakeLock(backend)
-	bridge := NewBridgeServer(token, absWorkspace, backend, wakeLock, allowBroad, maxSessions, maxJobs)
+	bridge := NewBridgeServerWithConfigDir(resolvedToken, absWorkspace, configDir, backend, wakeLock, allowBroad, maxSessions, maxJobs)
 
 	// Strictly bind to IPv4 loopback 127.0.0.1 — never 0.0.0.0.
 	listenAddr := fmt.Sprintf("127.0.0.1:%d", port)
@@ -118,6 +152,7 @@ func main() {
 		defer cancel()
 		_ = httpServer.Shutdown(ctx)
 		bridge.Close()
+		_ = bridgeLock.Release()
 	}()
 
 	if err := httpServer.Serve(listener); err != nil && err != http.ErrServerClosed {

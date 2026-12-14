@@ -60,3 +60,28 @@ jobs:
           path: webapp/test-results
           if-no-files-found: ignore
       - run: npm audit --omit=dev --audit-level=high
+
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bridge/go.mod
+          cache: false
+      - name: Vet Go bridge (linux)
+        run: go vet ./...
+      - name: Vet Go bridge (windows cross-check)
+        env:
+          GOOS: windows
+        run: go vet ./...
+      - name: Test Go bridge
+        run: go test -race -v ./...
+      - name: Build static Linux bridge binary
+        env:
+          CGO_ENABLED: "0"
+        run: go build -o /tmp/blorple-bridge .

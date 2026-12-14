@@ -20,8 +20,9 @@ import (
 func newTestServer(t *testing.T) (*httptest.Server, *BridgeServer, string) {
 	t.Helper()
 	dir := t.TempDir()
+	configDir := filepath.Join(t.TempDir(), "blorple-bridge-config")
 	token := "blrp_test_secret_token_256bit_0123456789abcdef"
-	bridge := NewBridgeServer(token, dir, "termux", true, false, 8, 12)
+	bridge := NewBridgeServerWithConfigDir(token, dir, configDir, "termux", true, false, 8, 12)
 	ts := httptest.NewServer(bridge.Handler())
 	t.Cleanup(func() {
 		ts.Close()
@@ -220,7 +221,7 @@ func TestCredentialPathsAndSymlinksBlocked(t *testing.T) {
 
 	// Verify HTTP file read returns 403 for symlink to credential file
 	token := "blrp_cred_test_token_0123456789abcdef0123456789abcdef"
-	bridge := NewBridgeServer(token, workspace, "termux", true, true, 8, 12)
+	bridge := NewBridgeServerWithConfigDir(token, workspace, filepath.Join(t.TempDir(), "cfg"), "termux", true, true, 8, 12)
 	ts := httptest.NewServer(bridge.Handler())
 	defer ts.Close()
 	defer bridge.Close()
@@ -290,7 +291,7 @@ func TestDanglingSymlinksBlocked(t *testing.T) {
 
 	// 5. End-to-end HTTP write through dangling symlink with allowBroad=true MUST return 403 and not create file
 	token := "blrp_dangling_test_token_0123456789abcdef0123456789abcdef"
-	bridge := NewBridgeServer(token, workspace, "termux", true, true, 8, 12)
+	bridge := NewBridgeServerWithConfigDir(token, workspace, filepath.Join(t.TempDir(), "cfg"), "termux", true, true, 8, 12)
 	ts := httptest.NewServer(bridge.Handler())
 	defer ts.Close()
 	defer bridge.Close()

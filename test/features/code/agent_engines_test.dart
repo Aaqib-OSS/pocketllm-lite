@@ -631,6 +631,18 @@ void main() {
       final text = events.whereType<AgentTextDelta>().map((e) => e.text).join();
       expect(text, 'Working tree clean\u2028ready.');
 
+      transport.pushJson({'type': 'compaction_end', 'aborted': false});
+      transport.pushJson({
+        'type': 'compaction_end',
+        'aborted': false,
+        'result': {'tokensBefore': 150000},
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        events.whereType<AgentContextCompacted>().map((e) => e.tokensBefore),
+        [150000],
+      );
+
       await sub.cancel();
       await engine.dispose();
     });

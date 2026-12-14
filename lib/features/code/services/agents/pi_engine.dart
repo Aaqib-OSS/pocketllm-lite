@@ -560,8 +560,13 @@ class PiEngine implements AgentEngine {
 
       case 'compaction_end':
       case 'auto_compaction_end':
-        if (record['aborted'] != true) {
-          _emit(const AgentContextCompacted());
+        // Only a compaction that produced a result happened: an aborted or
+        // failed one ends without it.
+        final result = record['result'];
+        if (result is Map) {
+          _emit(AgentContextCompacted(
+            tokensBefore: (result['tokensBefore'] as num?)?.toInt(),
+          ));
         }
 
       case 'agent_settled':

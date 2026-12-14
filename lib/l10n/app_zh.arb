@@ -247,5 +247,12 @@
   "liteSuggestionTurnOn": "开启",
   "liteSuggestionDismiss": "暂不",
   "liteOfferSmallestModel": "尚未安装本地模型。要获取 {model} 吗？",
-  "liteOfferDownloadAction": "获取"
+  "liteOfferDownloadAction": "获取",
+  "handoffSnapshotTitle": "快照",
+  "handoffGoal": "目标",
+  "handoffConstraints": "约束",
+  "handoffDecisions": "决策",
+  "handoffProgress": "进度",
+  "handoffOpenQuestions": "未决问题",
+  "handoffSave": "保存"
 }

@@ -14,6 +14,7 @@ import '../../../../services/gguf_header_parser.dart';
 import '../../../../services/llama_cpp_inference_service.dart';
 import '../../../../services/memory_estimator.dart';
 import '../providers/chat_provider.dart';
+import 'handoff_snapshot_card.dart';
 
 /// Opens the floating Liquid Glass Context Window & KV Cache bottom sheet.
 ///
@@ -236,6 +237,12 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
             setState(() => _selectedContext = value);
           },
         ),
+        if (widget.modelIdOverride == null &&
+            ref.watch(chatProvider.select((s) => s.currentSessionId)) != null)
+          HandoffSnapshotCard(
+            conversationId: ref.read(chatProvider).currentSessionId!,
+            windowTokens: _selectedContext,
+          ),
         if (_header?.contextLength != null &&
             _selectedContext > _header!.contextLength!) ...[
           const SizedBox(height: 8),

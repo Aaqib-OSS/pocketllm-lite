@@ -855,4 +855,25 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get liteOfferDownloadAction => 'Obtener';
+
+  @override
+  String get handoffSnapshotTitle => 'Resumen';
+
+  @override
+  String get handoffGoal => 'Objetivo';
+
+  @override
+  String get handoffConstraints => 'Restricciones';
+
+  @override
+  String get handoffDecisions => 'Decisiones';
+
+  @override
+  String get handoffProgress => 'Progreso';
+
+  @override
+  String get handoffOpenQuestions => 'Preguntas abiertas';
+
+  @override
+  String get handoffSave => 'Guardar';
 }

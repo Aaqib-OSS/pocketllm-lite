@@ -247,5 +247,12 @@
   "liteSuggestionTurnOn": "オンにする",
   "liteSuggestionDismiss": "今はしない",
   "liteOfferSmallestModel": "ローカルモデルがありません。{model} を入手しますか？",
-  "liteOfferDownloadAction": "入手"
+  "liteOfferDownloadAction": "入手",
+  "handoffSnapshotTitle": "スナップショット",
+  "handoffGoal": "目標",
+  "handoffConstraints": "制約",
+  "handoffDecisions": "決定事項",
+  "handoffProgress": "進捗",
+  "handoffOpenQuestions": "未解決の質問",
+  "handoffSave": "保存"
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../features/chat/domain/models/chat_message.dart';
+import '../features/chat/domain/models/handoff_snapshot.dart';
 import 'context_budget_manager.dart';
 
 /// Outcome of a context compaction pass (inspired by Google AI Edge Gallery's
@@ -49,24 +50,88 @@ class CompactionEvent {
 /// Persisted checkpoint for rolling-merge compaction so subsequent compaction
 /// passes only summarize new delta turns and merge them into [summary] instead
 /// of re-summarizing old history from scratch.
+///
+/// [summary] is the text injected into the prompt. [snapshot] is the
+/// structured hand-off snapshot behind it. It is null for checkpoints written
+/// before snapshots existed; [effectiveSnapshot] migrates those without loss.
+/// Old app versions ignore the `snapshot` key and keep reading [summary].
 class CompactionCheckpoint {
+  /// Storage schema written when a [snapshot] is present.
+  static const int snapshotSchemaVersion = HandoffSnapshot.schemaVersion;
+
   final String summary;
   final int compactedMessageCount;
   final int summaryTokens;
   final DateTime updatedAt;
+  final HandoffSnapshot? snapshot;
 
   const CompactionCheckpoint({
     required this.summary,
     required this.compactedMessageCount,
     this.summaryTokens = 0,
     required this.updatedAt,
+    this.snapshot,
   });
+
+  /// The structured snapshot, migrating an old plain or v1 JSON [summary] into
+  /// `progress` when no snapshot was stored.
+  HandoffSnapshot get effectiveSnapshot =>
+      snapshot ??
+      HandoffSnapshot.fromLegacySummary(summary, updatedAt: updatedAt);
+
+  CompactionCheckpoint copyWith({
+    String? summary,
+    int? compactedMessageCount,
+    int? summaryTokens,
+    DateTime? updatedAt,
+    HandoffSnapshot? snapshot,
+  }) =>
+      CompactionCheckpoint(
+        summary: summary ?? this.summary,
+        compactedMessageCount:
+            compactedMessageCount ?? this.compactedMessageCount,
+        summaryTokens: summaryTokens ?? this.summaryTokens,
+        updatedAt: updatedAt ?? this.updatedAt,
+        snapshot: snapshot ?? this.snapshot,
+      );
+
+  /// This checkpoint after the user rewrote one snapshot section. The section
+  /// is flagged as user-edited so compaction never overwrites it, and
+  /// [summary] is re-rendered within [maxTokens]. The compacted turn count is
+  /// kept, so the earlier turns are not summarized again.
+  CompactionCheckpoint applyUserEdit(
+    HandoffField field,
+    List<String> items, {
+    required int maxTokens,
+    int Function(String text)? estimateTokens,
+    DateTime? now,
+  }) {
+    final stamp = (now ?? DateTime.now()).toUtc();
+    final edited = effectiveSnapshot.withUserField(
+      field,
+      items,
+      updatedAt: stamp,
+    );
+    final rendered = edited.renderForPrompt(
+      maxTokens: maxTokens,
+      estimateTokens: estimateTokens,
+    );
+    return CompactionCheckpoint(
+      summary: rendered,
+      compactedMessageCount: compactedMessageCount,
+      summaryTokens: estimateTokens?.call(rendered) ?? 0,
+      updatedAt: stamp,
+      snapshot: edited,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'summary': summary,
         'compactedMessageCount': compactedMessageCount,
         'summaryTokens': summaryTokens,
         'updatedAt': updatedAt.toUtc().toIso8601String(),
+        if (snapshot != null) 'schema': snapshotSchemaVersion,
+        if (snapshot != null) 'snapshot': snapshot!.toJson(),
       };
 
   static CompactionCheckpoint? fromRaw(Object? raw) {
@@ -78,15 +143,22 @@ class CompactionCheckpoint {
       );
     }
     if (raw is Map) {
-      final summary = (raw['summary'] as String?)?.trim() ?? '';
-      if (summary.isEmpty) return null;
+      final rawSummary = raw['summary'];
+      final summary = rawSummary is String ? rawSummary.trim() : '';
+      final snapshot = HandoffSnapshot.fromJson(raw['snapshot']);
+      // A snapshot the user emptied by hand has no summary text but still
+      // carries their edit flags, so it must survive loading.
+      if (summary.isEmpty && snapshot == null) return null;
+      final rawUpdatedAt = raw['updatedAt'];
       return CompactionCheckpoint(
         summary: summary,
         compactedMessageCount:
             (raw['compactedMessageCount'] as num?)?.toInt() ?? 0,
         summaryTokens: (raw['summaryTokens'] as num?)?.toInt() ?? 0,
-        updatedAt: DateTime.tryParse(raw['updatedAt'] as String? ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        updatedAt:
+            (rawUpdatedAt is String ? DateTime.tryParse(rawUpdatedAt) : null) ??
+                DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        snapshot: snapshot,
       );
     }
     return null;

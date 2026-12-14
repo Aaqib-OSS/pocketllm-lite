@@ -832,4 +832,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get liteOfferDownloadAction => '받기';
+
+  @override
+  String get handoffSnapshotTitle => '스냅샷';
+
+  @override
+  String get handoffGoal => '목표';
+
+  @override
+  String get handoffConstraints => '제약 조건';
+
+  @override
+  String get handoffDecisions => '결정 사항';
+
+  @override
+  String get handoffProgress => '진행 상황';
+
+  @override
+  String get handoffOpenQuestions => '열린 질문';
+
+  @override
+  String get handoffSave => '저장';
 }

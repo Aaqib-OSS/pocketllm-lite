@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import '../core/presets/performance_preset.dart';
 import '../features/chat/domain/models/chat_message.dart';
+import '../features/chat/domain/models/handoff_snapshot.dart';
 import 'context_budget_manager.dart';
 import 'context_compactor.dart';
 import 'hybrid_retrieval_service.dart';
@@ -411,7 +412,25 @@ class GenerationPipeline {
       previousCheckpoint =
           await _summaryRepository.loadCheckpoint(options.conversationId!);
     }
-    final previousSummary = previousCheckpoint?.summary;
+    // A stored snapshot is re-rendered for the current window so a smaller
+    // window never injects more than its token budget. Checkpoints written
+    // before snapshots existed keep injecting their text unchanged until the
+    // next compaction produces a snapshot.
+    final handoffBudget =
+        HandoffSnapshot.tokenBudgetForWindow(runtimeInfo.contextLength);
+    final previousSnapshot = previousCheckpoint?.snapshot;
+    final previousSummary = previousSnapshot == null
+        ? previousCheckpoint?.summary
+        : _nullIfEmpty(
+            previousSnapshot.renderForPrompt(
+              maxTokens: handoffBudget,
+              estimateTokens: (text) => _contextBudgetManager.estimateTokens(
+                text,
+                modelId: request.modelId,
+              ),
+            ),
+          );
+    HandoffSnapshot? compactedSnapshot;
 
     final nativeToolTokens =
         (runtimeInfo.usesNativeToolSchemas && nativeToolSchemas.isNotEmpty)
@@ -520,13 +539,20 @@ class GenerationPipeline {
             runtimeInfo.usesNativeToolSchemas ? 0 : nativeToolSchemas.length,
         force: options.forceCompaction,
       ),
-      summarizer: (older, existing) => _summarizeConversation(
-        service,
-        request,
-        older,
-        existing,
-        options.cancellationToken,
-      ),
+      summarizer: (older, existing) async {
+        final merged = await _compactToSnapshot(
+          service,
+          request,
+          older,
+          existing,
+          previousCheckpoint?.effectiveSnapshot,
+          options.cancellationToken,
+          tokenBudget: handoffBudget,
+          windowTokens: availableForBudgetManager,
+        );
+        compactedSnapshot = merged.snapshot;
+        return merged.rendered;
+      },
       onEvent: options.onCompactionEvent,
     );
 
@@ -546,6 +572,9 @@ class GenerationPipeline {
             modelId: request.modelId,
           ),
           updatedAt: DateTime.now().toUtc(),
+          snapshot: compaction.status == CompactionStatus.compacted
+              ? (compactedSnapshot ?? previousSnapshot)
+              : previousSnapshot,
         ),
       );
     }
@@ -1085,6 +1114,123 @@ class GenerationPipeline {
 
   /// Maximum source tokens handed to the rolling conversation summarizer.
   static const int maxSummarizerSourceTokens = 100000;
+
+  static String? _nullIfEmpty(String value) => value.isEmpty ? null : value;
+
+  /// Folds [older] turns into the hand-off snapshot.
+  ///
+  /// Asks the model for the structured snapshot JSON first. When the model
+  /// output is not valid JSON for the schema, or the request fails, it falls
+  /// back to the old summary prompt and migrates that result, so compaction
+  /// still works with models that cannot follow the schema. Fields the user
+  /// edited are never overwritten (see [HandoffSnapshot.mergeFromCompaction]).
+  Future<({HandoffSnapshot snapshot, String rendered})> _compactToSnapshot(
+    InferenceService service,
+    ChatRequest original,
+    List<ChatMessage> older,
+    String? existingSummary,
+    HandoffSnapshot? previous,
+    GenerationCancellationToken? cancellation, {
+    required int tokenBudget,
+    required int windowTokens,
+  }) async {
+    cancellation?.throwIfCancelled();
+    final now = DateTime.now().toUtc();
+    HandoffSnapshot? incoming;
+    try {
+      incoming = await _requestSnapshot(
+        service,
+        original,
+        older,
+        previous,
+        existingSummary,
+        cancellation,
+        windowTokens: windowTokens,
+        updatedAt: now,
+      );
+    } on GenerationCancelledError {
+      rethrow;
+    } catch (_) {
+      if (cancellation?.isCancelled == true) rethrow;
+      incoming = null;
+    }
+    incoming ??= HandoffSnapshot.fromLegacySummary(
+      await _summarizeConversation(
+        service,
+        original,
+        older,
+        existingSummary,
+        cancellation,
+      ),
+      updatedAt: now,
+    );
+    final merged = (previous ?? HandoffSnapshot.empty(updatedAt: now))
+        .mergeFromCompaction(incoming, updatedAt: now);
+    final rendered = merged.renderForPrompt(
+      maxTokens: tokenBudget,
+      estimateTokens: (text) => _contextBudgetManager.estimateTokens(
+        text,
+        modelId: original.modelId,
+      ),
+    );
+    if (rendered.isEmpty) {
+      throw const ContextSummaryError(
+        'The local summarizer returned an empty hand-off snapshot.',
+      );
+    }
+    return (snapshot: merged, rendered: rendered);
+  }
+
+  /// One model call asking for the snapshot JSON. Returns null when the
+  /// output does not validate.
+  Future<HandoffSnapshot?> _requestSnapshot(
+    InferenceService service,
+    ChatRequest original,
+    List<ChatMessage> older,
+    HandoffSnapshot? previous,
+    String? existingSummary,
+    GenerationCancellationToken? cancellation, {
+    required int windowTokens,
+    required DateTime updatedAt,
+  }) async {
+    var transcript = older
+        .map((message) => '${message.role}: ${message.content}')
+        .join('\n');
+    const maxChars = maxSummarizerSourceTokens * 3;
+    if (transcript.length > maxChars) {
+      transcript =
+          '${transcript.substring(0, maxChars)}\n…(earlier text clipped)';
+    }
+    final request = ChatRequest(
+      modelId: original.modelId,
+      systemPrompt: HandoffSnapshotPrompt.systemPrompt(),
+      messages: [
+        ChatRequestMessage(
+          role: 'user',
+          content: HandoffSnapshotPrompt.userPrompt(
+            transcript: transcript,
+            previousSnapshot: previous,
+            previousSummary: existingSummary,
+          ),
+        ),
+      ],
+      temperature: 0.1,
+      topP: 0.8,
+      topK: 20,
+      maxTokens: math.min(640, math.max(256, windowTokens ~/ 4)),
+      enableThinking: false,
+      responseFormat: HandoffSnapshotSchema.responseFormat(),
+    );
+    final raw = await _collect(
+      service.chatStream(request),
+      GenerationOptions(cancellationToken: cancellation),
+    );
+    return HandoffSnapshotParser.parseModelOutput(
+      raw,
+      isSensitive: _memoryService.isSensitive,
+      updatedAt: updatedAt,
+    );
+  }
 
   Future<String> _summarizeConversation(
     InferenceService service,

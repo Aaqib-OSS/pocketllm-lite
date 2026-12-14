@@ -845,4 +845,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liteOfferDownloadAction => 'Get';
+
+  @override
+  String get handoffSnapshotTitle => 'Snapshot';
+
+  @override
+  String get handoffGoal => 'Goal';
+
+  @override
+  String get handoffConstraints => 'Constraints';
+
+  @override
+  String get handoffDecisions => 'Decisions';
+
+  @override
+  String get handoffProgress => 'Progress';
+
+  @override
+  String get handoffOpenQuestions => 'Open questions';
+
+  @override
+  String get handoffSave => 'Save';
 }

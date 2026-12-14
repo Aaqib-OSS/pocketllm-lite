@@ -247,5 +247,12 @@
   "liteSuggestionTurnOn": "켜기",
   "liteSuggestionDismiss": "나중에",
   "liteOfferSmallestModel": "설치된 로컬 모델이 없습니다. {model}을(를) 받을까요?",
-  "liteOfferDownloadAction": "받기"
+  "liteOfferDownloadAction": "받기",
+  "handoffSnapshotTitle": "스냅샷",
+  "handoffGoal": "목표",
+  "handoffConstraints": "제약 조건",
+  "handoffDecisions": "결정 사항",
+  "handoffProgress": "진행 상황",
+  "handoffOpenQuestions": "열린 질문",
+  "handoffSave": "저장"
 }

@@ -247,5 +247,12 @@
   "liteSuggestionTurnOn": "Activar",
   "liteSuggestionDismiss": "Ahora no",
   "liteOfferSmallestModel": "No hay ningún modelo local instalado. ¿Obtener {model}?",
-  "liteOfferDownloadAction": "Obtener"
+  "liteOfferDownloadAction": "Obtener",
+  "handoffSnapshotTitle": "Resumen",
+  "handoffGoal": "Objetivo",
+  "handoffConstraints": "Restricciones",
+  "handoffDecisions": "Decisiones",
+  "handoffProgress": "Progreso",
+  "handoffOpenQuestions": "Preguntas abiertas",
+  "handoffSave": "Guardar"
 }

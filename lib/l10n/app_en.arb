@@ -380,5 +380,12 @@
       "model": { "type": "String" }
     }
   },
-  "liteOfferDownloadAction": "Get"
+  "liteOfferDownloadAction": "Get",
+  "handoffSnapshotTitle": "Snapshot",
+  "handoffGoal": "Goal",
+  "handoffConstraints": "Constraints",
+  "handoffDecisions": "Decisions",
+  "handoffProgress": "Progress",
+  "handoffOpenQuestions": "Open questions",
+  "handoffSave": "Save"
 }

@@ -247,5 +247,12 @@
   "liteSuggestionTurnOn": "चालू करें",
   "liteSuggestionDismiss": "अभी नहीं",
   "liteOfferSmallestModel": "कोई स्थानीय मॉडल इंस्टॉल नहीं है। {model} प्राप्त करें?",
-  "liteOfferDownloadAction": "प्राप्त करें"
+  "liteOfferDownloadAction": "प्राप्त करें",
+  "handoffSnapshotTitle": "स्नैपशॉट",
+  "handoffGoal": "लक्ष्य",
+  "handoffConstraints": "प्रतिबंध",
+  "handoffDecisions": "निर्णय",
+  "handoffProgress": "प्रगति",
+  "handoffOpenQuestions": "खुले प्रश्न",
+  "handoffSave": "सहेजें"
 }

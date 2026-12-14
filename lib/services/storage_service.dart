@@ -17,6 +17,7 @@ import '../features/chat/domain/models/chat_persona.dart';
 import '../features/chat/domain/models/skill.dart';
 import '../core/constants/system_prompt_presets.dart';
 import 'pdf_export_service.dart';
+import 'context_compactor.dart' show CompactionCheckpoint;
 
 class StorageService {
   late Box<ChatSession> _chatBox;
@@ -1326,6 +1327,12 @@ class StorageService {
     return {'id': prompt.id, 'title': prompt.title, 'content': prompt.content};
   }
 
+  /// Rolling summaries are stored as plain text (old installs) or as a
+  /// checkpoint map that may carry a hand-off snapshot.
+  bool _isValidRollingSummary(dynamic value) =>
+      value is String ||
+      (value is Map && CompactionCheckpoint.fromRaw(value) != null);
+
   bool _isAllowedSettingValue(String key, dynamic value) {
     switch (key) {
       case AppConstants.ollamaBaseUrlKey:
@@ -1479,7 +1486,7 @@ class StorageService {
         AppConstants.rollingSummaryPrefixKey,
       );
       if (isModelSetting && entry.value is Map ||
-          isRollingSummary && entry.value is String ||
+          isRollingSummary && _isValidRollingSummary(entry.value) ||
           allowedKeys.contains(entry.key) &&
               _isAllowedSettingValue(entry.key, entry.value)) {
         safeSettings[entry.key] = entry.value;

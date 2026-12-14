@@ -823,4 +823,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get liteOfferDownloadAction => '获取';
+
+  @override
+  String get handoffSnapshotTitle => '快照';
+
+  @override
+  String get handoffGoal => '目标';
+
+  @override
+  String get handoffConstraints => '约束';
+
+  @override
+  String get handoffDecisions => '决策';
+
+  @override
+  String get handoffProgress => '进度';
+
+  @override
+  String get handoffOpenQuestions => '未决问题';
+
+  @override
+  String get handoffSave => '保存';
 }

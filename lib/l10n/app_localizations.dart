@@ -1595,6 +1595,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get'**
   String get liteOfferDownloadAction;
+
+  /// No description provided for @handoffSnapshotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot'**
+  String get handoffSnapshotTitle;
+
+  /// No description provided for @handoffGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get handoffGoal;
+
+  /// No description provided for @handoffConstraints.
+  ///
+  /// In en, this message translates to:
+  /// **'Constraints'**
+  String get handoffConstraints;
+
+  /// No description provided for @handoffDecisions.
+  ///
+  /// In en, this message translates to:
+  /// **'Decisions'**
+  String get handoffDecisions;
+
+  /// No description provided for @handoffProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress'**
+  String get handoffProgress;
+
+  /// No description provided for @handoffOpenQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open questions'**
+  String get handoffOpenQuestions;
+
+  /// No description provided for @handoffSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get handoffSave;
 }
 
 class _AppLocalizationsDelegate

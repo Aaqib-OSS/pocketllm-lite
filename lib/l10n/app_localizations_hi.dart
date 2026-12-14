@@ -847,4 +847,25 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get liteOfferDownloadAction => 'प्राप्त करें';
+
+  @override
+  String get handoffSnapshotTitle => 'स्नैपशॉट';
+
+  @override
+  String get handoffGoal => 'लक्ष्य';
+
+  @override
+  String get handoffConstraints => 'प्रतिबंध';
+
+  @override
+  String get handoffDecisions => 'निर्णय';
+
+  @override
+  String get handoffProgress => 'प्रगति';
+
+  @override
+  String get handoffOpenQuestions => 'खुले प्रश्न';
+
+  @override
+  String get handoffSave => 'सहेजें';
 }

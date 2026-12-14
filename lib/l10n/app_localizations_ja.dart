@@ -832,4 +832,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get liteOfferDownloadAction => '入手';
+
+  @override
+  String get handoffSnapshotTitle => 'スナップショット';
+
+  @override
+  String get handoffGoal => '目標';
+
+  @override
+  String get handoffConstraints => '制約';
+
+  @override
+  String get handoffDecisions => '決定事項';
+
+  @override
+  String get handoffProgress => '進捗';
+
+  @override
+  String get handoffOpenQuestions => '未解決の質問';
+
+  @override
+  String get handoffSave => '保存';
 }

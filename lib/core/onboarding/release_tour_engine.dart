@@ -116,6 +116,40 @@ class ReleaseTourRegistry {
     VoidCallback? onCloseSidebar,
   }) {
     return {
+      '1.0.68': ReleaseTourDefinition(
+        version: '1.0.68',
+        badgeLabel: "What's New · v1.0.68",
+        presentationMode: ReleasePresentationMode.notification,
+        notificationTitle: 'Projects and automations',
+        notificationSummary:
+            'Group work into projects, let automations watch for changes, and turn on Lite mode for smaller phones.',
+        steps: [
+          ReleaseTourStep(
+            targetKey: sidebarToolsKey,
+            title: 'Projects and Automations',
+            description:
+                'Projects keep chats, documents, a persona and notes together. Automations watch a page, feed, project or your notes and summarise only what changed.',
+            tip: 'A background check never runs a model.',
+            spotlightRadius: 16,
+            onBeforeEnter: onOpenSidebar,
+          ),
+          ReleaseTourStep(
+            targetKey: menuButtonKey,
+            title: 'Lite mode',
+            description:
+                'On a phone with little memory, turn on Lite mode in Settings for shorter context and replies and small models.',
+            spotlightRadius: 16,
+            onBeforeEnter: onCloseSidebar,
+          ),
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'Longer chats, fewer tokens',
+            description:
+                'MCP tools now load only when needed. In the context sheet you can read and edit the snapshot a long chat carries forward.',
+            spotlightRadius: 28,
+          ),
+        ],
+      ),
       '1.0.67': ReleaseTourDefinition(
         version: '1.0.67',
         badgeLabel: "What's New · v1.0.67",

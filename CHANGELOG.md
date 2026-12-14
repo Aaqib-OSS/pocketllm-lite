@@ -15,6 +15,29 @@ We use a specific versioning pattern:
 - Similarly, 1.1.100 becomes 1.2.0.
 - The Android version code adds a fixed `4000` offset in `android/app/build.gradle.kts` (`flutter.versionCode + 4000`), so builds made before the offset (for example `4058` for v1.0.58) can be replaced without Android's `INSTALL_FAILED_VERSION_DOWNGRADE` error.
 
+## [1.0.68]
+
+### Added
+
+- **Projects:** group chats, documents, a default persona and model, and project memory. Open **Projects** in the sidebar, or move a chat from its long-press menu. Deleting a project keeps its chats and files unless you choose otherwise.
+- **Automations:** check a web page, feed, project's files or your notes every hour, 6 hours or day. The background check never runs a model; you get a notification when something changed, and the summary is written while the app is open. Strict Offline blocks web and feed sources.
+- **Load tools when needed:** each turn sends the built-in tools, pinned MCP tools and the best matches, and a `find_tools` tool reveals the rest. Turn it off under Settings › Connectors.
+- **Editable hand-off snapshot:** long chats keep a goal, constraints, decisions, progress and open questions that you can edit from the context sheet.
+- **Lite mode** for budget phones: 2048 context, 512 output tokens, no tools or vision, small starter models, and no new reply while the phone is hot.
+- **Inkfolk portraits** for skills and subagents.
+- **Cloud agent commands in Background Tasks**, with their output, status and Stop.
+- **`blorple` commands** in Termux (start, stop, status, logs, pair, token rotate, doctor, update and more) and a **Start bridge** button (`blorple-bridge` v1.3.0).
+
+### Changed
+
+- **Code mode headers** match the Chat header.
+
+### Fixed
+
+- **Bridge access key:** read from a file only you can read and never logged; only one bridge can run at a time, and finished jobs survive a restart.
+- **Recovering a cut-off reply** no longer drops the chat's other details.
+- **Bridge:** an agent version check no longer fails when the command leaves a background process behind.
+
 ## [1.0.67]
 
 ### Added

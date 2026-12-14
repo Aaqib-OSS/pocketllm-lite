@@ -36,7 +36,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Python'), findsOneWidget);
     expect(find.text('Text'), findsOneWidget);
-    expect(find.text('Copy'), findsNWidgets(2));
+    expect(find.byTooltip('Copy'), findsNWidgets(2));
     // One line high: the word was not broken to fit a narrow column.
     expect(tester.getSize(find.text('Surface')).height, lessThan(30));
   });

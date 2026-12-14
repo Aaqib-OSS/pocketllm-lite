@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../features/chat/domain/models/chat_message.dart';
 import '../../l10n/app_localizations.dart';
 import '../design_system/pocket_design_tokens.dart';
+import '../design_system/pocket_controls.dart';
 
 /// Segment kind packed inside [ContextWindowPacker].
 enum ContextBlockKind {
@@ -185,6 +185,10 @@ class ContextWindowPacker extends StatelessWidget {
         ContextBlockKind.user => tokens.success,
       };
 
+  /// [windows] with the current size added when it is not one of them, so the
+  /// selector never highlights the wrong one.
+  List<int> get _choices => {...windows, window}.toList()..sort();
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -295,27 +299,17 @@ class ContextWindowPacker extends StatelessWidget {
           const SizedBox(height: 16),
           Text('Window size', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final size in windows)
-                ChoiceChip(
-                  label: Text(formatK(size)),
-                  selected: size == window,
-                  showCheckmark: false,
-                  side: BorderSide(color: colors.outlineVariant),
-                  selectedColor: colors.onSurface,
-                  labelStyle: theme.textTheme.labelLarge?.copyWith(
-                    color: size == window ? colors.surface : colors.onSurface,
-                  ),
-                  onSelected: (_) {
-                    HapticFeedback.selectionClick();
-                    onWindowChanged?.call(size);
-                  },
-                ),
-            ],
-          ),
+          if (_choices.length > 1)
+            PocketGlassSegmentedControl<int>(
+              options: [
+                for (final size in _choices)
+                  PocketSegmentOption(value: size, label: formatK(size)),
+              ],
+              selected: window,
+              onChanged: (size) => onWindowChanged?.call(size),
+            )
+          else
+            Text(formatK(window), style: muted),
         ],
       ],
     );

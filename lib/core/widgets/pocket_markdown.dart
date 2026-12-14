@@ -4,8 +4,10 @@ import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/atom-one-light.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:highlight/highlight.dart' show Node, highlight;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
+
+import '../../design_system/components/app_icon_button.dart';
+import '../../design_system/icons/app_icons.dart';
 
 /// How model replies are typeset in Chat and Code: spaced paragraphs, clear
 /// headings, tables that scroll sideways and code blocks with their language,
@@ -226,17 +228,12 @@ class _PocketCodeBlockState extends State<PocketCodeBlock> {
             child: Row(
               children: [
                 Expanded(child: Text(_label, style: muted)),
-                TextButton.icon(
+                AppIconButton(
+                  icon: _copied ? AppIcons.checkRounded : AppIcons.copyRounded,
+                  tooltip: _copied ? 'Copied' : 'Copy',
+                  size: 18,
+                  color: colors.onSurfaceVariant,
                   onPressed: _copy,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceVariant,
-                    textStyle: theme.textTheme.labelMedium,
-                  ),
-                  icon: Icon(
-                    _copied ? LucideIcons.check : LucideIcons.copy,
-                    size: 14,
-                  ),
-                  label: Text(_copied ? 'Copied' : 'Copy'),
                 ),
               ],
             ),

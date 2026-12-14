@@ -154,9 +154,12 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
 
 export const DOCS_SECTIONS: { id: string; label: string }[] = [
   { id: 'install', label: 'Install' },
-  { id: 'models', label: 'Models' },
+  { id: 'models', label: 'Models & Lite mode' },
   { id: 'thinking', label: 'Thinking views' },
   { id: 'ollama', label: 'Ollama' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'automations', label: 'Automations' },
+  { id: 'tools-snapshots', label: 'Tools & snapshots' },
   { id: 'knowledge', label: 'Documents' },
   { id: 'voice', label: 'Voice' },
   { id: 'privacy', label: 'Network boundary' },

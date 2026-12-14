@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketllm_lite/features/chat/domain/models/chat_message.dart';
 import 'package:pocketllm_lite/core/constants/app_constants.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/features/code/domain/code_models.dart';
@@ -90,6 +91,28 @@ class _FakeSecretService extends AppSecretService {
 
   @override
   Future<String?> readBridgeToken(String deviceId) async => tokens[deviceId];
+}
+
+/// Plays fixed events as soon as it is prompted.
+class _ScriptedAgentEngine extends _DeferredStartAgentEngine {
+  _ScriptedAgentEngine(this.script)
+      : super(
+          Completer<AgentSessionHandle>()
+            ..complete(
+              const AgentSessionHandle(
+                bridgeSessionId: 'bridge_1',
+                protocolSessionId: 'thread_1',
+                cwd: '/tmp/ws',
+              ),
+            ),
+        );
+
+  final List<AgentTurnEvent> script;
+
+  @override
+  Future<void> prompt(String text, {List<String>? images}) async {
+    script.forEach(_events.add);
+  }
 }
 
 class _DeferredStartAgentEngine implements AgentEngine {
@@ -958,6 +981,59 @@ void main() {
       await sub.cancel();
       await engine.dispose();
     });
+  });
+
+  test('a cloud reply keeps text, steps and compaction in order', () async {
+    final storage = _InMemoryStorageService();
+    storage.settings[AppConstants.cloudAgentConsentsKey] = {
+      CodeEngineKind.codex.wireId: true,
+    };
+    final engine = _ScriptedAgentEngine(const [
+      AgentTextDelta('Looking first.'),
+      AgentToolCallEvent(
+        id: 't1',
+        toolName: 'shell_exec',
+        title: 'Run ls',
+        status: 'completed',
+      ),
+      AgentContextCompacted(tokensBefore: 294100),
+      AgentTextDelta('Found it.'),
+      AgentTurnCompleted('end_turn'),
+    ]);
+    final device = _testDevice();
+    final container = ProviderContainer(
+      overrides: [
+        storageServiceProvider.overrideWithValue(storage),
+        appSecretServiceProvider
+            .overrideWithValue(_FakeSecretService({device.id: 'tok'})),
+        localBridgeClientProvider.overrideWithValue(_StubBridgeClient()),
+        agentEngineFactoryProvider.overrideWithValue((_, __) => engine),
+        codeDevicesProvider.overrideWith(
+          () => _StaticDevicesNotifier(
+            CodeDevicesState(devices: [device], activeDeviceId: device.id),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(codeSessionsProvider.notifier);
+    final session = notifier.createNewSession(
+      deviceId: device.id,
+      engine: CodeEngineKind.codex,
+    );
+    await notifier.sendMessage(session.id, 'Fix bug');
+
+    final messages =
+        container.read(codeSessionsProvider).activeSession!.messages;
+    expect(messages.map((m) => m.content).toList(),
+        ['Fix bug', 'Looking first.', '', '', 'Found it.']);
+    // The command ran after the first text, so it sits below it.
+    expect(messages[1].decodedToolCalls, isEmpty);
+    expect(messages[2].decodedToolCalls.single.id, 't1');
+    expect(isCompactionMarker(messages[3]), isTrue);
+    expect(messages[3].decodedToolCalls.single.humanSummary,
+        'Compacted conversation · was 294.1k tokens');
   });
 
   group('Strict Offline race protection during cloud agent startup', () {

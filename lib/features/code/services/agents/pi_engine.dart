@@ -558,6 +558,12 @@ class PiEngine implements AgentEngine {
       case 'extension_ui_request':
         _handleExtensionUiRequest(record);
 
+      case 'compaction_end':
+      case 'auto_compaction_end':
+        if (record['aborted'] != true) {
+          _emit(const AgentContextCompacted());
+        }
+
       case 'agent_settled':
         _agentEndFallbackTimer?.cancel();
         _turnActive = false;

@@ -533,6 +533,13 @@ class AgentHistoryGap extends AgentTurnEvent {
   const AgentHistoryGap({required this.missedBefore, required this.lastSeq});
 }
 
+/// The agent summarised its earlier context to make room.
+class AgentContextCompacted extends AgentTurnEvent {
+  /// Tokens in context before compacting, when the agent says.
+  final int? tokensBefore;
+  const AgentContextCompacted({this.tokensBefore});
+}
+
 class AgentEgressBlocked extends AgentTurnEvent {
   final String host;
   const AgentEgressBlocked(this.host);

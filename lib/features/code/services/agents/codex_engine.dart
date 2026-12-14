@@ -664,6 +664,9 @@ class CodexEngine implements AgentEngine {
             ? Map<String, dynamic>.from(params['item'] as Map)
             : params;
         final itemType = item['type'] as String? ?? '';
+        if (itemType == 'contextCompaction' && method == 'item/completed') {
+          _emit(const AgentContextCompacted());
+        }
         if (itemType == 'commandExecution' || itemType == 'fileChange') {
           final id = (item['id'] as String?) ?? 'codex_item';
           final isCmd = itemType == 'commandExecution';

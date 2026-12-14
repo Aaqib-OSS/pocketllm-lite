@@ -58,6 +58,11 @@ class ChatBubble extends ConsumerStatefulWidget {
   final ChatMessage message;
   final bool isStreaming;
 
+  /// Off when this message is part of a longer reply: the author orb shows on
+  /// the first part and the copy/share row under the last.
+  final bool showAuthor;
+  final bool showActions;
+
   /// Show reasoning as an activity-rail row instead of the calm headline.
   final bool detailedTrace;
 
@@ -88,6 +93,8 @@ class ChatBubble extends ConsumerStatefulWidget {
     super.key,
     required this.message,
     this.isStreaming = false,
+    this.showAuthor = true,
+    this.showActions = true,
     this.detailedTrace = false,
     this.streamingToolCalls = const [],
     this.onConfirmToolStep,
@@ -522,7 +529,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                   // Optional author orb (Settings › Appearance & Themes).
                   // Off by default; when enabled, always matches the active
                   // persona's orb shown in the chat app bar.
-                  if (appearance.showAvatars)
+                  if (appearance.showAvatars && widget.showAuthor)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Builder(
@@ -835,7 +842,9 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         ragAttempted: message.ragWasAttempted,
                       ),
                     ),
-                  if (!widget.isStreaming && message.content.isNotEmpty)
+                  if (widget.showActions &&
+                      !widget.isStreaming &&
+                      message.content.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: Row(

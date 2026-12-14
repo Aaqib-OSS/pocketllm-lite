@@ -446,6 +446,13 @@ class ClaudeAgentEngine implements AgentEngine {
     final type = rec['type'] as String? ?? '';
     switch (type) {
       case 'system':
+        if (rec['subtype'] == 'compact_boundary') {
+          final meta = rec['compact_metadata'];
+          _emit(AgentContextCompacted(
+            tokensBefore:
+                meta is Map ? (meta['pre_tokens'] as num?)?.toInt() : null,
+          ));
+        }
         if (rec['session_id'] is String) {
           _claudeSessionId = rec['session_id'] as String;
         }

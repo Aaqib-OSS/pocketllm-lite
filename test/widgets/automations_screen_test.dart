@@ -176,6 +176,8 @@ void main() {
 
     // Fill name, switch to Notes source (no URL needed), select 1h preset.
     await tester.enterText(find.byType(TextField).first, 'Daily Notes');
+    await tester.tap(find.text('URL').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1h'));

@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/avatar/avatar_identity_service.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -49,6 +50,7 @@ class _ProjectEditorSheetState extends ConsumerState<_ProjectEditorSheet> {
     super.initState();
     final existing = widget.project;
     _nameController = TextEditingController(text: existing?.name ?? '');
+    _nameController.addListener(_onTyped);
     _personaId = existing?.personaId;
     _modelId = existing?.modelId;
     final storage = ref.read(storageServiceProvider);
@@ -64,6 +66,30 @@ class _ProjectEditorSheetState extends ConsumerState<_ProjectEditorSheet> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  void _onTyped() => setState(() {});
+
+  /// The app's picker sheet, with a "no default" entry on top.
+  Future<void> _pick(
+    String title,
+    List<(String, String)> choices,
+    String? selected,
+    ValueChanged<String?> onPicked,
+  ) async {
+    FocusScope.of(context).unfocus();
+    final none = AppLocalizations.of(context).projectNoDefault;
+    final picked = await PocketGlassPickerSheet.show<(String?,)>(
+      context: context,
+      title: title,
+      selectedValue: (selected,),
+      items: [
+        PocketPickerItem(value: (null,), title: none),
+        for (final (value, label) in choices)
+          PocketPickerItem(value: (value,), title: label),
+      ],
+    );
+    if (picked != null && mounted) setState(() => onPicked(picked.$1));
   }
 
   void _rerollAvatar() {
@@ -125,175 +151,102 @@ class _ProjectEditorSheetState extends ConsumerState<_ProjectEditorSheet> {
     final validPersonaId =
         personas.any((p) => p.id == _personaId) ? _personaId : null;
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      isEdit ? l10n.projectEdit : l10n.projectNew,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.cancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(LucideIcons.x, size: 20),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  RepaintBoundary(
-                    child: PixelOrbAvatar(
-                      seed: _avatarSeed,
-                      fallbackKey: widget.project?.id ?? 'new-project',
-                      size: 52,
-                      motion: PixelOrbMotion.calm,
-                      ringColor: PixelOrbEngine.accentColor(_avatarSeed),
-                      ringWidth: 2,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    onPressed: _rerollAvatar,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.onSurface,
-                      side: BorderSide(color: colors.outlineVariant),
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(0, 44),
-                    ),
-                    icon: const Icon(LucideIcons.shuffle, size: 16),
-                    label: Text(l10n.projectRerollAvatar),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _nameController,
-                autofocus: !isEdit,
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: l10n.projectNameLabel,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(28),
-                    borderSide: BorderSide(color: colors.outlineVariant),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(28),
-                    borderSide: BorderSide(
-                      color: colors.primary.withValues(alpha: 0.3),
-                      width: 1.5,
+    final models = modelsAsync.asData?.value ?? const [];
+    final personaName = personas
+            .where((p) => p.id == validPersonaId)
+            .map((p) => p.name)
+            .firstOrNull ??
+        l10n.projectNoDefault;
+    final modelName =
+        models.where((m) => m.id == _modelId).map((m) => m.name).firstOrNull ??
+            l10n.projectNoDefault;
+
+    // The sheet frame already lifts this above the keyboard.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isEdit ? l10n.projectEdit : l10n.projectNew,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String?>(
-                initialValue: validPersonaId,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l10n.projectPersonaLabel,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(28),
+                AppIconButton(
+                  icon: AppIcons.closeRounded,
+                  tooltip: l10n.cancel,
+                  size: 20,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                RepaintBoundary(
+                  child: PixelOrbAvatar(
+                    seed: _avatarSeed,
+                    fallbackKey: widget.project?.id ?? 'new-project',
+                    size: 52,
+                    motion: PixelOrbMotion.calm,
+                    ringColor: PixelOrbEngine.accentColor(_avatarSeed),
+                    ringWidth: 2,
                   ),
                 ),
-                items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(l10n.projectNoDefault),
-                  ),
-                  ...personas.map(
-                    (persona) => DropdownMenuItem<String?>(
-                      value: persona.id,
-                      child: Text(
-                        persona.name,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
-                onChanged: (value) => setState(() => _personaId = value),
-              ),
-              const SizedBox(height: 14),
-              modelsAsync.when(
-                data: (models) {
-                  final modelIds = models.map((m) => m.id).toSet();
-                  final safeModelId =
-                      _modelId != null && modelIds.contains(_modelId)
-                          ? _modelId
-                          : null;
-                  return DropdownButtonFormField<String?>(
-                    initialValue: safeModelId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: l10n.projectModelLabel,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    items: [
-                      DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text(l10n.projectNoDefault),
-                      ),
-                      ...models.map(
-                        (model) => DropdownMenuItem<String?>(
-                          value: model.id,
-                          child: Text(
-                            model.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() => _modelId = value),
-                  );
-                },
-                loading: () => const SizedBox(
-                  height: 48,
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
+                const SizedBox(width: 8),
+                AppIconButton(
+                  icon: AppIcons.refreshRounded,
+                  tooltip: l10n.projectRerollAvatar,
+                  size: 20,
+                  onPressed: _rerollAvatar,
                 ),
-                error: (_, __) => const SizedBox.shrink(),
+              ],
+            ),
+            const SizedBox(height: 14),
+            PocketMinimalField(
+              label: l10n.projectNameLabel,
+              controller: _nameController,
+              autofocus: !isEdit,
+              maxLines: 1,
+            ),
+            const SizedBox(height: 14),
+            PocketGlassSelectRow(
+              label: l10n.projectPersonaLabel,
+              value: personaName,
+              onTap: () => _pick(
+                l10n.projectPersonaLabel,
+                [for (final p in personas) (p.id, p.name)],
+                validPersonaId,
+                (id) => _personaId = id,
               ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _saving || _nameController.text.trim().isEmpty
-                    ? null
-                    : _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.onSurface,
-                  foregroundColor: colors.surface,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(isEdit ? l10n.projectSave : l10n.projectCreate),
+            ),
+            const SizedBox(height: 14),
+            PocketGlassSelectRow(
+              label: l10n.projectModelLabel,
+              value: modelName,
+              onTap: () => _pick(
+                l10n.projectModelLabel,
+                [for (final m in models) (m.id, m.name)],
+                _modelId,
+                (id) => _modelId = id,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 18),
+            PocketActionButton(
+              label: isEdit ? l10n.projectSave : l10n.projectCreate,
+              loading: _saving,
+              height: 48,
+              onPressed: _nameController.text.trim().isEmpty ? null : _submit,
+            ),
+          ],
         ),
       ),
     );

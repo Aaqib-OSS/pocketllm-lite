@@ -68,4 +68,30 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Open in Gmail'), findsNothing);
   });
+
+  testWidgets('an automation needs a real address before it can be created',
+      (tester) async {
+    Map<String, dynamic>? created;
+    await pump(
+      tester,
+      ToolCallRecord(
+        id: 'a1',
+        toolName: 'create_automation',
+        humanSummary: 'Create automation',
+        status: ToolCallStatus.awaitingConfirmation,
+        arguments: const {'name': 'Releases', 'schedule': 'daily'},
+      ),
+      (id, approved, {editedArgs}) => created = editedArgs,
+    );
+
+    await tester.tap(find.text('Create'));
+    expect(created, isNull);
+
+    await tester.enterText(find.byType(TextField).at(1), 'https://example.com');
+    await tester.pump();
+    await tester.tap(find.text('Create'));
+
+    expect(created?['url'], 'https://example.com');
+    expect(created?['schedule'], 'daily');
+  });
 }

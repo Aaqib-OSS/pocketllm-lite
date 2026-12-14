@@ -97,6 +97,15 @@ class TurnIntentClassifier {
       r'\b(calendar|schedule|book|add (an? )?(event|meeting|appointment)|set up a meeting)\b',
       caseSensitive: false,
     ),
+    'create_automation': RegExp(
+      r'\b(automat\w*|monitor|keep (an )?eye on|watch (this|that|the|my|for)|'
+      r'(tell|notify|alert) me (when|if)|every (day|morning|week|hour|\d+ ?h(ours?)?))\b',
+      caseSensitive: false,
+    ),
+    'create_project': RegExp(
+      r'\b(create|new|start|set ?up|make)\b.{0,30}\bproject\b',
+      caseSensitive: false,
+    ),
     'search_contacts': RegExp(
       r"\b(contacts?|phone number|number of|'s number|email address of|call\b)",
       caseSensitive: false,

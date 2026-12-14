@@ -1268,6 +1268,8 @@ class PocketMinimalField extends StatefulWidget {
     this.helperText,
     this.minLines = 1,
     this.maxLines = 4,
+    this.keyboardType,
+    this.autofocus = false,
   });
 
   final String label;
@@ -1277,6 +1279,8 @@ class PocketMinimalField extends StatefulWidget {
   final String? helperText;
   final int minLines;
   final int maxLines;
+  final TextInputType? keyboardType;
+  final bool autofocus;
 
   @override
   State<PocketMinimalField> createState() => _PocketMinimalFieldState();
@@ -1354,6 +1358,8 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
             focusNode: _focus,
             minLines: widget.minLines,
             maxLines: widget.maxLines,
+            keyboardType: widget.keyboardType,
+            autofocus: widget.autofocus,
             style: TextStyle(
                 fontSize: 14.2, height: 1.45, color: tokens.textStrong),
             decoration: InputDecoration(
@@ -1480,8 +1486,11 @@ class PocketGlassSelectRow extends StatelessWidget {
     required this.onTap,
     this.metaBadge,
     this.statusDotColor,
+    this.label,
   });
 
+  /// Shown above the row, matching [PocketMinimalField].
+  final String? label;
   final String value;
   final VoidCallback onTap;
   final String? metaBadge;
@@ -1490,7 +1499,7 @@ class PocketGlassSelectRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = PocketDesignTokens.of(context);
-    return _OverlaidGlassSurface(
+    final row = _OverlaidGlassSurface(
       radius: 14,
       child: Material(
         type: MaterialType.transparency,
@@ -1546,6 +1555,22 @@ class PocketGlassSelectRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (label == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label!,
+          style: TextStyle(
+            fontSize: 12.2,
+            fontWeight: FontWeight.w600,
+            color: tokens.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        row,
+      ],
     );
   }
 }

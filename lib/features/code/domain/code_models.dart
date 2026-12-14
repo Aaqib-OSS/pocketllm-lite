@@ -123,11 +123,40 @@ class BridgeDevice {
 
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
+  /// Latest recommended `blorple-bridge` version shipped with this release.
+  static const String latestBridgeVersion = '1.3.0';
+
+  /// First bridge version that ships the `blorple` CLI (`start`, `update`, etc.).
+  static const String blorpleCliMinVersion = '1.3.0';
+
   /// True when the connected bridge predates v1.2.2 (missing Termux agent
   /// detection fixes and Claude sign-in detection).
   bool get needsBridgeUpdate =>
       isConnected &&
       (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 2));
+
+  /// True when the connected bridge includes the `blorple` CLI subcommands
+  /// (v1.3.0+).
+  bool get supportsBlorpleCli => _meetsMinVersion(bridgeVersion, 1, 3, 0);
+
+  /// True when the connected bridge reports a version older than
+  /// [targetVersion] (defaults to [latestBridgeVersion]).
+  bool hasBridgeUpdate({String targetVersion = latestBridgeVersion}) =>
+      isConnected && !meetsVersion(bridgeVersion, targetVersion);
+
+  /// Compares [raw] against [requiredVersion] (`major.minor.patch`).
+  static bool meetsVersion(String? raw, String requiredVersion) {
+    final reqParts = requiredVersion
+        .trim()
+        .replaceFirst(RegExp(r'^v'), '')
+        .split('-')
+        .first
+        .split('.');
+    final reqMaj = reqParts.isNotEmpty ? (int.tryParse(reqParts[0]) ?? 0) : 0;
+    final reqMin = reqParts.length > 1 ? (int.tryParse(reqParts[1]) ?? 0) : 0;
+    final reqPat = reqParts.length > 2 ? (int.tryParse(reqParts[2]) ?? 0) : 0;
+    return _meetsMinVersion(raw, reqMaj, reqMin, reqPat);
+  }
 
   static bool _meetsMinVersion(
       String? raw, int reqMaj, int reqMin, int reqPatch) {

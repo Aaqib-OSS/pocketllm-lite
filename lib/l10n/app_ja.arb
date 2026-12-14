@@ -234,5 +234,12 @@
   "backgroundTasksInterrupted": "中断されました",
   "backgroundTasksUnknown": "状態不明",
   "backgroundTasksOpenInChat": "チャットで開く",
-  "backgroundTasksOutputTruncated": "出力の末尾 512 KiB を表示しています。"
+  "backgroundTasksOutputTruncated": "出力の末尾 512 KiB を表示しています。",
+  "bridgeStartButton": "ブリッジを起動",
+  "bridgeStartCopied": "`blorple start` をコピーしました",
+  "bridgeUpdateRunCommand": "ブリッジを更新：`blorple update` を実行",
+  "bridgeUpdateUseSetup": "ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）",
+  "bridgeUpdateCopyButton": "更新コマンドをコピー",
+  "bridgeUpdateCopied": "更新コマンドをコピーしました",
+  "bridgeCommandsDocTitle": "ブリッジコマンド (blorple)"
 }

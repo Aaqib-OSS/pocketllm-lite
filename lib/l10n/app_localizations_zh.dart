@@ -781,4 +781,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backgroundTasksOutputTruncated => '仅显示最后 512 KiB 输出。';
+
+  @override
+  String get bridgeStartButton => '启动桥接';
+
+  @override
+  String get bridgeStartCopied => '已复制 `blorple start`';
+
+  @override
+  String get bridgeUpdateRunCommand => '更新桥接：运行 `blorple update`';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      '更新桥接：运行安装命令（1.3.0 之前的桥接没有 `blorple update`）';
+
+  @override
+  String get bridgeUpdateCopyButton => '复制更新命令';
+
+  @override
+  String get bridgeUpdateCopied => '已复制更新命令';
+
+  @override
+  String get bridgeCommandsDocTitle => '桥接命令 (blorple)';
 }

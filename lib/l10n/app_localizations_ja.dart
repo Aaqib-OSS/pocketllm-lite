@@ -790,4 +790,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backgroundTasksOutputTruncated => '出力の末尾 512 KiB を表示しています。';
+
+  @override
+  String get bridgeStartButton => 'ブリッジを起動';
+
+  @override
+  String get bridgeStartCopied => '`blorple start` をコピーしました';
+
+  @override
+  String get bridgeUpdateRunCommand => 'ブリッジを更新：`blorple update` を実行';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）';
+
+  @override
+  String get bridgeUpdateCopyButton => '更新コマンドをコピー';
+
+  @override
+  String get bridgeUpdateCopied => '更新コマンドをコピーしました';
+
+  @override
+  String get bridgeCommandsDocTitle => 'ブリッジコマンド (blorple)';
 }

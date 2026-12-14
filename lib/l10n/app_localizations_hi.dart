@@ -804,4 +804,27 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get backgroundTasksOutputTruncated =>
       'आउटपुट का अंतिम 512 KiB दिखाया जा रहा है।';
+
+  @override
+  String get bridgeStartButton => 'ब्रिज शुरू करें';
+
+  @override
+  String get bridgeStartCopied => '`blorple start` कॉपी किया गया';
+
+  @override
+  String get bridgeUpdateRunCommand =>
+      'ब्रिज अपडेट करें: `blorple update` चलाएं';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'ब्रिज अपडेट करें: सेटअप कमांड चलाएं (1.3.0 से पहले `blorple update` नहीं है)';
+
+  @override
+  String get bridgeUpdateCopyButton => 'अपडेट कॉपी करें';
+
+  @override
+  String get bridgeUpdateCopied => 'अपडेट कमांड कॉपी किया गया';
+
+  @override
+  String get bridgeCommandsDocTitle => 'ब्रिज कमांड (blorple)';
 }

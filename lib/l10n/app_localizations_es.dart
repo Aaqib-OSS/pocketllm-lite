@@ -812,4 +812,27 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get backgroundTasksOutputTruncated =>
       'Mostrando los últimos 512 KiB de salida.';
+
+  @override
+  String get bridgeStartButton => 'Iniciar puente';
+
+  @override
+  String get bridgeStartCopied => 'Copiado `blorple start`';
+
+  @override
+  String get bridgeUpdateRunCommand =>
+      'Actualizar puente: ejecuta `blorple update`';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'Actualizar puente: ejecuta el comando de instalación (antes de 1.3.0 no existe `blorple update`)';
+
+  @override
+  String get bridgeUpdateCopyButton => 'Copiar comando';
+
+  @override
+  String get bridgeUpdateCopied => 'Comando de actualización copiado';
+
+  @override
+  String get bridgeCommandsDocTitle => 'Comandos del puente (blorple)';
 }

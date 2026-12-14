@@ -1517,6 +1517,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Showing the last 512 KiB of output.'**
   String get backgroundTasksOutputTruncated;
+
+  /// No description provided for @bridgeStartButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Start bridge'**
+  String get bridgeStartButton;
+
+  /// No description provided for @bridgeStartCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied `blorple start`'**
+  String get bridgeStartCopied;
+
+  /// No description provided for @bridgeUpdateRunCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Update bridge: run `blorple update`'**
+  String get bridgeUpdateRunCommand;
+
+  /// No description provided for @bridgeUpdateUseSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)'**
+  String get bridgeUpdateUseSetup;
+
+  /// No description provided for @bridgeUpdateCopyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy update'**
+  String get bridgeUpdateCopyButton;
+
+  /// No description provided for @bridgeUpdateCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Update command copied'**
+  String get bridgeUpdateCopied;
+
+  /// No description provided for @bridgeCommandsDocTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bridge commands (blorple)'**
+  String get bridgeCommandsDocTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -118,6 +118,7 @@ func (s *BridgeServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 	payload := map[string]any{
 		"ok":             true,
 		"version":        bridgeVersion,
+		"pid":            os.Getpid(),
 		"backend":        s.backend,
 		"os":             runtime.GOOS,
 		"arch":           runtime.GOARCH,

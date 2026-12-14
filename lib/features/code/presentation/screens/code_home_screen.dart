@@ -12,6 +12,7 @@ import '../../../../core/providers.dart';
 import '../../../../core/widgets/ascii_art_engine/ascii_art_engine.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../chat/presentation/widgets/pocket_glass_sidebar.dart';
 import '../../../settings/presentation/providers/appearance_provider.dart';
 import '../../domain/code_models.dart';
@@ -630,8 +631,84 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                   );
                                 },
                               ),
+                            if (devicesState.activeDevice != null &&
+                                !devicesState.activeDevice!.isConnected)
+                              FilledButton.icon(
+                                onPressed: () => copyAndStartBridge(
+                                  context,
+                                  ref,
+                                  devicesState.activeDevice!,
+                                ),
+                                icon: const Icon(LucideIcons.play, size: 14),
+                                label: Text(
+                                  Localizations.of<AppLocalizations>(
+                                        context,
+                                        AppLocalizations,
+                                      )?.bridgeStartButton ??
+                                      'Start bridge',
+                                ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: colors.onSurface,
+                                  foregroundColor: colors.surface,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
                           ],
                         ),
+                      if (devicesState.activeDevice != null &&
+                          devicesState.activeDevice!.hasBridgeUpdate()) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Icon(
+                              LucideIcons.arrowUpCircle,
+                              size: 16,
+                              color: tokens.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                bridgeUpdateHintFor(
+                                  context,
+                                  devicesState.activeDevice!,
+                                ),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () => copyBridgeUpdateCommand(
+                                context,
+                                ref,
+                                devicesState.activeDevice!,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colors.onSurface,
+                                side: BorderSide(color: colors.outlineVariant),
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                Localizations.of<AppLocalizations>(
+                                      context,
+                                      AppLocalizations,
+                                    )?.bridgeUpdateCopyButton ??
+                                    'Copy update',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
 
                       const SizedBox(height: 24),
 

@@ -803,4 +803,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backgroundTasksOutputTruncated =>
       'Showing the last 512 KiB of output.';
+
+  @override
+  String get bridgeStartButton => 'Start bridge';
+
+  @override
+  String get bridgeStartCopied => 'Copied `blorple start`';
+
+  @override
+  String get bridgeUpdateRunCommand => 'Update bridge: run `blorple update`';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)';
+
+  @override
+  String get bridgeUpdateCopyButton => 'Copy update';
+
+  @override
+  String get bridgeUpdateCopied => 'Update command copied';
+
+  @override
+  String get bridgeCommandsDocTitle => 'Bridge commands (blorple)';
 }

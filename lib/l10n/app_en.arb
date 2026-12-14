@@ -362,5 +362,12 @@
   "backgroundTasksInterrupted": "Interrupted",
   "backgroundTasksUnknown": "Status unknown",
   "backgroundTasksOpenInChat": "Open in chat",
-  "backgroundTasksOutputTruncated": "Showing the last 512 KiB of output."
+  "backgroundTasksOutputTruncated": "Showing the last 512 KiB of output.",
+  "bridgeStartButton": "Start bridge",
+  "bridgeStartCopied": "Copied `blorple start`",
+  "bridgeUpdateRunCommand": "Update bridge: run `blorple update`",
+  "bridgeUpdateUseSetup": "Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)",
+  "bridgeUpdateCopyButton": "Copy update",
+  "bridgeUpdateCopied": "Update command copied",
+  "bridgeCommandsDocTitle": "Bridge commands (blorple)"
 }

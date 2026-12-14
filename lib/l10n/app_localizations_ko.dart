@@ -790,4 +790,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backgroundTasksOutputTruncated => '출력의 마지막 512 KiB를 표시합니다.';
+
+  @override
+  String get bridgeStartButton => '브릿지 시작';
+
+  @override
+  String get bridgeStartCopied => '`blorple start` 복사됨';
+
+  @override
+  String get bridgeUpdateRunCommand => '브릿지 업데이트: `blorple update` 실행';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      '브릿지 업데이트: 설치 명령을 실행하세요 (1.3.0 이전에는 `blorple update`가 없습니다)';
+
+  @override
+  String get bridgeUpdateCopyButton => '업데이트 복사';
+
+  @override
+  String get bridgeUpdateCopied => '업데이트 명령이 복사되었습니다';
+
+  @override
+  String get bridgeCommandsDocTitle => '브릿지 명령 (blorple)';
 }

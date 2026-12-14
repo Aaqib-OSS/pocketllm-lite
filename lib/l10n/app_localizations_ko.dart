@@ -853,4 +853,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get handoffSave => '저장';
+
+  @override
+  String get loadToolsWhenNeededTitle => '필요할 때만 도구 불러오기';
+
+  @override
+  String get mcpToolPinnedBadge => '고정됨';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '도구 토큰 $tokens개 절약';
+  }
 }

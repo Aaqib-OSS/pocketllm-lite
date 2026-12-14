@@ -254,5 +254,8 @@
   "handoffDecisions": "決定事項",
   "handoffProgress": "進捗",
   "handoffOpenQuestions": "未解決の質問",
-  "handoffSave": "保存"
+  "handoffSave": "保存",
+  "loadToolsWhenNeededTitle": "必要なときだけツールを読み込む",
+  "mcpToolPinnedBadge": "固定済み",
+  "contextToolTokensSaved": "ツールトークンを {tokens} 節約"
 }

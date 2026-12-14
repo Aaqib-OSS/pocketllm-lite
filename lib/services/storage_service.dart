@@ -1358,6 +1358,7 @@ class StorageService {
       case AppConstants.githubSkillsEnabledKey:
       case AppConstants.autoMemoryExtractionKey:
       case AppConstants.runtimeContextEnabledKey:
+      case AppConstants.onDemandToolsEnabledKey:
         return value is bool;
       case AppConstants.userMsgColorKey:
       case AppConstants.aiMsgColorKey:
@@ -1425,6 +1426,7 @@ class StorageService {
       AppConstants.ragEmbeddingModelKey,
       AppConstants.audioLanguageKey,
       AppConstants.runtimeContextEnabledKey,
+      AppConstants.onDemandToolsEnabledKey,
       AppConstants.toolConfigKey,
       AppConstants.appConnectorCapsKey,
     };

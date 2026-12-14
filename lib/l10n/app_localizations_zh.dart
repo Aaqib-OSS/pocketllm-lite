@@ -844,4 +844,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get handoffSave => '保存';
+
+  @override
+  String get loadToolsWhenNeededTitle => '按需加载工具';
+
+  @override
+  String get mcpToolPinnedBadge => '已固定';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '节省了 $tokens 个工具令牌';
+  }
 }

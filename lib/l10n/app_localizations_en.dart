@@ -866,4 +866,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get handoffSave => 'Save';
+
+  @override
+  String get loadToolsWhenNeededTitle => 'Load tools when needed';
+
+  @override
+  String get mcpToolPinnedBadge => 'Pinned';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return 'Saved $tokens tool tokens';
+  }
 }

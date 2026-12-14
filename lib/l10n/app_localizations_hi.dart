@@ -868,4 +868,15 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get handoffSave => 'सहेजें';
+
+  @override
+  String get loadToolsWhenNeededTitle => 'जरूरत पड़ने पर टूल लोड करें';
+
+  @override
+  String get mcpToolPinnedBadge => 'पिन किया गया';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '$tokens टूल टोकन बचाए गए';
+  }
 }

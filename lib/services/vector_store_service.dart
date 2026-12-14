@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:hive_ce/hive.dart';
 import '../features/rag/domain/document.dart';
+import 'bm25_scorer.dart';
 import 'reciprocal_rank_fusion.dart';
 
 class VectorStoreService {
@@ -460,33 +461,15 @@ class VectorStoreService {
     required List<String> documentTerms,
     required List<List<String>> corpus,
     required double averageDocumentLength,
-  }) {
-    if (queryTerms.isEmpty || documentTerms.isEmpty) return 0;
-    const k1 = 1.2;
-    const b = 0.75;
-    var score = 0.0;
-    for (final term in queryTerms.toSet()) {
-      final frequency = documentTerms.where((token) => token == term).length;
-      if (frequency == 0) continue;
-      final containing =
-          corpus.where((document) => document.contains(term)).length;
-      final idf = log(
-        1 + ((corpus.length - containing + 0.5) / (containing + 0.5)),
+  }) =>
+      Bm25Scorer.normalizedScore(
+        queryTerms: queryTerms,
+        documentTerms: documentTerms,
+        corpus: corpus,
+        averageDocumentLength: averageDocumentLength,
       );
-      final denominator = frequency +
-          k1 *
-              (1 -
-                  b +
-                  b * documentTerms.length / max(1, averageDocumentLength));
-      score += idf * (frequency * (k1 + 1)) / denominator;
-    }
-    return 1 - exp(-score);
-  }
 
-  List<String> _terms(String text) => RegExp(r'[\p{L}\p{N}]+', unicode: true)
-      .allMatches(text.toLowerCase())
-      .map((match) => match.group(0)!)
-      .toList(growable: false);
+  List<String> _terms(String text) => Bm25Scorer.tokenize(text);
 }
 
 class _DocumentCandidate {

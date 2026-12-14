@@ -853,4 +853,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get handoffSave => '保存';
+
+  @override
+  String get loadToolsWhenNeededTitle => '必要なときだけツールを読み込む';
+
+  @override
+  String get mcpToolPinnedBadge => '固定済み';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return 'ツールトークンを $tokens 節約';
+  }
 }

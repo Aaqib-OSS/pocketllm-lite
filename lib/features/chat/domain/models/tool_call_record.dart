@@ -275,6 +275,8 @@ class ToolCallRecord {
         return 'Read File';
       case 'surface_artifact':
         return 'Artifact';
+      case 'find_tools':
+        return 'Tool Discovery';
       default:
         return toolName;
     }
@@ -477,6 +479,11 @@ class ToolCallRecord {
         if (running) return 'Loading $p...';
         if (failed) return 'Could not load $p';
         return 'Attached $p';
+      case 'find_tools':
+        final q = str('query') ?? 'tools';
+        if (running) return 'Finding tools for "$q"...';
+        if (failed) return 'Could not search tools';
+        return 'Found tools for "$q"';
       default:
         final name = readableToolName(toolName);
         return running ? 'Running $name...' : 'Used $name';

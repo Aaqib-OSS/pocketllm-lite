@@ -94,6 +94,7 @@ class AppConstants {
 
   // Tools, Local App Connectors & Telemetry
   static const String runtimeContextEnabledKey = 'runtime_context_enabled_v1';
+  static const String onDemandToolsEnabledKey = 'on_demand_tools_enabled_v1';
   static const String toolConfigKey = 'tool_config_v2';
   static const String appConnectorCapsKey = 'app_connector_caps_v1';
 

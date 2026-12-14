@@ -387,5 +387,13 @@
   "handoffDecisions": "Decisions",
   "handoffProgress": "Progress",
   "handoffOpenQuestions": "Open questions",
-  "handoffSave": "Save"
+  "handoffSave": "Save",
+  "loadToolsWhenNeededTitle": "Load tools when needed",
+  "mcpToolPinnedBadge": "Pinned",
+  "contextToolTokensSaved": "Saved {tokens} tool tokens",
+  "@contextToolTokensSaved": {
+    "placeholders": {
+      "tokens": { "type": "String" }
+    }
+  }
 }

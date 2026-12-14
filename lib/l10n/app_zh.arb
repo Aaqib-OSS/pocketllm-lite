@@ -254,5 +254,8 @@
   "handoffDecisions": "决策",
   "handoffProgress": "进度",
   "handoffOpenQuestions": "未决问题",
-  "handoffSave": "保存"
+  "handoffSave": "保存",
+  "loadToolsWhenNeededTitle": "按需加载工具",
+  "mcpToolPinnedBadge": "已固定",
+  "contextToolTokensSaved": "节省了 {tokens} 个工具令牌"
 }

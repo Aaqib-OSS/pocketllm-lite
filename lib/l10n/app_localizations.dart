@@ -1637,6 +1637,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get handoffSave;
+
+  /// No description provided for @loadToolsWhenNeededTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Load tools when needed'**
+  String get loadToolsWhenNeededTitle;
+
+  /// No description provided for @mcpToolPinnedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get mcpToolPinnedBadge;
+
+  /// No description provided for @contextToolTokensSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {tokens} tool tokens'**
+  String contextToolTokensSaved(String tokens);
 }
 
 class _AppLocalizationsDelegate

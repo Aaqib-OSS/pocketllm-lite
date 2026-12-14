@@ -411,11 +411,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                       final chatState = ref.read(chatProvider);
                                       showIncreaseContextSheet(
                                         context,
+                                        toolTokensSaved:
+                                            chatState.lastToolTokensSaved,
                                         liveItems: buildLiveContextBlocks(
                                           systemPrompt: chatState.systemPrompt,
                                           messages: chatState.messages,
-                                          toolSchemaTokens:
-                                              chatState.useTools ? 420 : 0,
+                                          toolSchemaTokens: chatState
+                                                  .lastSelectedToolTokens ??
+                                              (chatState.useTools ? 420 : 0),
                                         ),
                                       );
                                     case ChatMenuAction.chatSettings:

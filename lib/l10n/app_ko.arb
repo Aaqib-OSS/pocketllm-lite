@@ -254,5 +254,8 @@
   "handoffDecisions": "결정 사항",
   "handoffProgress": "진행 상황",
   "handoffOpenQuestions": "열린 질문",
-  "handoffSave": "저장"
+  "handoffSave": "저장",
+  "loadToolsWhenNeededTitle": "필요할 때만 도구 불러오기",
+  "mcpToolPinnedBadge": "고정됨",
+  "contextToolTokensSaved": "도구 토큰 {tokens}개 절약"
 }

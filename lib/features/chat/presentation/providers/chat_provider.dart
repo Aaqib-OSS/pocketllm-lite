@@ -182,6 +182,8 @@ class ChatState {
   final String activeKvCacheType;
   final String activeComputeDevice;
   final ModelFitAssessment? modelFitAlert;
+  final int lastToolTokensSaved;
+  final int? lastSelectedToolTokens;
 
   ChatState({
     required this.messages,
@@ -212,6 +214,8 @@ class ChatState {
     this.activeKvCacheType = 'q8_0',
     this.activeComputeDevice = 'auto',
     this.modelFitAlert,
+    this.lastToolTokensSaved = 0,
+    this.lastSelectedToolTokens,
   });
 
   ChatState copyWith({
@@ -243,6 +247,8 @@ class ChatState {
     String? activeKvCacheType,
     String? activeComputeDevice,
     Object? modelFitAlert = _chatStateUnset,
+    int? lastToolTokensSaved,
+    Object? lastSelectedToolTokens = _chatStateUnset,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
@@ -284,6 +290,10 @@ class ChatState {
       modelFitAlert: identical(modelFitAlert, _chatStateUnset)
           ? this.modelFitAlert
           : modelFitAlert as ModelFitAssessment?,
+      lastToolTokensSaved: lastToolTokensSaved ?? this.lastToolTokensSaved,
+      lastSelectedToolTokens: identical(lastSelectedToolTokens, _chatStateUnset)
+          ? this.lastSelectedToolTokens
+          : lastSelectedToolTokens as int?,
     );
   }
 }
@@ -493,6 +503,8 @@ class ChatNotifier extends Notifier<ChatState> {
       temperature: session.temperature ?? 0.7,
       topP: session.topP ?? 0.9,
       topK: session.topK ?? 40,
+      lastToolTokensSaved: 0,
+      lastSelectedToolTokens: null,
     );
   }
 
@@ -917,7 +929,10 @@ class ChatNotifier extends Notifier<ChatState> {
         }
       }
 
-      final mcpToolIds = ref.read(mcpToolRegistryProvider).enabledToolIds();
+      final mcpRegistry = ref.read(mcpToolRegistryProvider);
+      final mcpToolIds = mcpRegistry.enabledToolIds();
+      final pinnedMcpToolIds = mcpRegistry.pinnedToolIds();
+      final onDemandTools = permissionStore.isOnDemandToolsEnabled;
       final permittedTools = permissionStore.allowedToolsForTurn(
         personaId: state.activePersonaId,
         toolsEnabled: effectiveUseTools,
@@ -954,6 +969,12 @@ class ChatNotifier extends Notifier<ChatState> {
           ..add(forced);
       }
       final turnUsesTools = toolsEnabled && allowedTools.isNotEmpty;
+      if (!turnUsesTools) {
+        state = state.copyWith(
+          lastToolTokensSaved: 0,
+          lastSelectedToolTokens: null,
+        );
+      }
 
       final Map<String, ParsedToolCall> activeParsedCalls = {};
 
@@ -973,6 +994,14 @@ class ChatNotifier extends Notifier<ChatState> {
                   ) ==
                   true,
               allowedTools: allowedTools,
+              onDemandTools: onDemandTools,
+              pinnedTools: pinnedMcpToolIds,
+              onToolSelection: (selection) {
+                state = state.copyWith(
+                  lastToolTokensSaved: selection.tokensSaved,
+                  lastSelectedToolTokens: selection.selectedToolTokens,
+                );
+              },
               contextLength: isLocalModel
                   ? preset.effectiveContextLength(state.activeContextLength)
                   : null,

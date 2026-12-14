@@ -254,5 +254,8 @@
   "handoffDecisions": "Decisiones",
   "handoffProgress": "Progreso",
   "handoffOpenQuestions": "Preguntas abiertas",
-  "handoffSave": "Guardar"
+  "handoffSave": "Guardar",
+  "loadToolsWhenNeededTitle": "Cargar herramientas cuando se necesiten",
+  "mcpToolPinnedBadge": "Fijada",
+  "contextToolTokensSaved": "{tokens} tokens de herramientas ahorrados"
 }

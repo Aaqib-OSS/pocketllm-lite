@@ -254,5 +254,8 @@
   "handoffDecisions": "निर्णय",
   "handoffProgress": "प्रगति",
   "handoffOpenQuestions": "खुले प्रश्न",
-  "handoffSave": "सहेजें"
+  "handoffSave": "सहेजें",
+  "loadToolsWhenNeededTitle": "जरूरत पड़ने पर टूल लोड करें",
+  "mcpToolPinnedBadge": "पिन किया गया",
+  "contextToolTokensSaved": "{tokens} टूल टोकन बचाए गए"
 }

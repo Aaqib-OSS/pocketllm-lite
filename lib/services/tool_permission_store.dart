@@ -384,6 +384,20 @@ class ToolPermissionStore {
     await _storage.saveSetting(AppConstants.runtimeContextEnabledKey, enabled);
   }
 
+  /// Whether on-demand MCP tool discovery (`Load tools when needed`) is on.
+  /// Defaults to `true`; turning it off restores sending every MCP tool schema.
+  bool get isOnDemandToolsEnabled {
+    final raw = _storage.getSetting(
+      AppConstants.onDemandToolsEnabledKey,
+      defaultValue: true,
+    );
+    return raw is bool ? raw : true;
+  }
+
+  Future<void> setOnDemandToolsEnabled(bool enabled) async {
+    await _storage.saveSetting(AppConstants.onDemandToolsEnabledKey, enabled);
+  }
+
   bool isEnabled(String tool) => _readLegacy()[tool] ?? false;
 
   Future<void> setEnabled(String tool, bool enabled) async {

@@ -1,3 +1,4 @@
+import '../../../../core/widgets/pocket_markdown.dart';
 import '../../../../core/avatar/avatar_identity_service.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
@@ -58,6 +59,11 @@ class ChatBubble extends ConsumerStatefulWidget {
   final ChatMessage message;
   final bool isStreaming;
 
+  /// Off when this message is part of a longer reply: the author orb shows on
+  /// the first part and the copy/share row under the last.
+  final bool showAuthor;
+  final bool showActions;
+
   /// Show reasoning as an activity-rail row instead of the calm headline.
   final bool detailedTrace;
 
@@ -88,6 +94,8 @@ class ChatBubble extends ConsumerStatefulWidget {
     super.key,
     required this.message,
     this.isStreaming = false,
+    this.showAuthor = true,
+    this.showActions = true,
     this.detailedTrace = false,
     this.streamingToolCalls = const [],
     this.onConfirmToolStep,
@@ -162,38 +170,10 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
     _cachedTheme = theme;
     _cachedFontSize = fontSize;
     _cachedTextColor = textColor;
-    _cachedStyleSheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
-      p: theme.textTheme.bodyMedium?.copyWith(
-        color: textColor,
-        fontSize: fontSize,
-        height: 1.5,
-      ),
-      code: theme.textTheme.bodyMedium?.copyWith(
-        backgroundColor: textColor.withValues(alpha: 0.08),
-        color: textColor,
-        fontSize: fontSize * 0.9,
-      ),
-      codeblockDecoration: BoxDecoration(
-        color: textColor.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      h1: theme.textTheme.titleLarge?.copyWith(color: textColor),
-      h2: theme.textTheme.titleMedium?.copyWith(color: textColor),
-      h3: theme.textTheme.titleSmall?.copyWith(color: textColor),
-      listBullet: theme.textTheme.bodyMedium?.copyWith(
-        color: textColor,
-        fontSize: fontSize,
-      ),
-      blockquoteDecoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: textColor.withValues(alpha: 0.4), width: 3),
-        ),
-      ),
-      blockquote: theme.textTheme.bodyMedium?.copyWith(
-        color: textColor.withValues(alpha: 0.8),
-        fontSize: fontSize,
-        fontStyle: FontStyle.italic,
-      ),
+    _cachedStyleSheet = pocketMarkdownStyle(
+      theme,
+      fontSize: fontSize,
+      color: textColor,
     );
     return _cachedStyleSheet!;
   }
@@ -433,6 +413,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                               if (processed != message.content) {
                                 return MarkdownBody(
                                   data: processed,
+                                  builders: pocketMarkdownBuilders(),
                                   onTapLink: (text, href, title) {
                                     if (href != null &&
                                         href.startsWith('skill://')) {
@@ -522,7 +503,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                   // Optional author orb (Settings › Appearance & Themes).
                   // Off by default; when enabled, always matches the active
                   // persona's orb shown in the chat app bar.
-                  if (appearance.showAvatars)
+                  if (appearance.showAvatars && widget.showAuthor)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Builder(
@@ -771,6 +752,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         );
                         return MarkdownBody(
                           data: processed,
+                          builders: pocketMarkdownBuilders(),
                           // ignore: deprecated_member_use
                           imageBuilder: MarkdownHandlers.imageBuilder,
                           onTapLink: (text, href, title) async {
@@ -835,7 +817,9 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         ragAttempted: message.ragWasAttempted,
                       ),
                     ),
-                  if (!widget.isStreaming && message.content.isNotEmpty)
+                  if (widget.showActions &&
+                      !widget.isStreaming &&
+                      message.content.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: Row(

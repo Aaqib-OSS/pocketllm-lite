@@ -6,7 +6,10 @@ class OllamaInferenceService implements InferenceService {
   final OllamaService _ollamaService;
   InferenceMetrics _lastMetrics = const InferenceMetrics();
 
-  OllamaInferenceService(this._ollamaService);
+  OllamaInferenceService(this._ollamaService, {this.savedContextLength});
+
+  /// The window the user picked, or null to leave Ollama's own default.
+  final int? Function()? savedContextLength;
 
   @override
   Future<bool> isAvailable() => _ollamaService.checkConnection();
@@ -41,6 +44,7 @@ class OllamaInferenceService implements InferenceService {
         'temperature': request.temperature,
         'top_p': request.topP,
         'top_k': request.topK,
+        if (savedContextLength?.call() case final size?) 'num_ctx': size,
       },
       onComplete: (stats) => measuredStats = stats,
     );

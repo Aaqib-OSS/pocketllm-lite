@@ -34,6 +34,12 @@ We use a specific versioning pattern:
 
 ### Fixed
 
+- **Context window sheet:** one bar and legend for what fills the window, sizes limited to what the model supports, and **Apply** now takes effect (also in Code mode and for Ollama).
+- **Code mode order:** text, commands and compaction appear in the order they happened.
+- **Replies:** code blocks show their language, highlighting and a Copy button; wide tables scroll instead of splitting words.
+- **Context for external models:** coding agents, ChatGPT plan and remote providers show the numbers they report, not an estimate. Codex, Claude Agent and pi no longer count a whole session as what is in context.
+- Lite mode no longer cuts cloud models' history to 2,048 tokens, and ChatGPT plan models no longer keep only 4,096.
+- Removed the reasoning chips in the model sheet that did nothing; reasoning is set next to the input.
 - **Bridge access key:** read from a file only you can read and never logged; only one bridge can run at a time, and finished jobs survive a restart.
 - **Recovering a cut-off reply** no longer drops the chat's other details.
 - **Bridge:** an agent version check no longer fails when the command leaves a background process behind.
@@ -88,7 +94,7 @@ We use a specific versioning pattern:
 
 ### Changed
 
-- **Bypass all works for cloud agents** when you choose it: Blorple approves the agent's requests for you, but data-wiping commands, credential files and device APIs still ask.
+- **Bypass all works for cloud agents** when you choose it: Blorple approves every request for you, including destructive commands, credential files and device APIs.
 - **Claude Agent lists its real models** (Default, Opus, Fable, Sonnet, Haiku) with the full model name as the title and reasoning levels, and streams text and thinking as it writes (`blorple-bridge` v1.2.3 starts it with `--include-partial-messages`).
 - **One reasoning selector:** Providers uses the same segmented control for every agent, and the agent model sheet shows each agent's logo.
 - **Providers shows a spinner** while the coding agent list loads.

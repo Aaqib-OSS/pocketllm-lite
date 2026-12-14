@@ -164,9 +164,45 @@ void main() {
       '--file=~/.s*/id_ed25519',
     ];
 
-    test('hard-blocks credential paths via shell_exec in every permission mode',
+    final heldModes = CodePermissionMode.values
+        .where((m) => m != CodePermissionMode.bypassAll);
+
+    test('Bypass all approves every request, whatever it touches', () {
+      final requests = <String, Map<String, dynamic>>{
+        'shell_exec': {'command': 'rm -rf /'},
+        'workspace_read': {'path': '~/.ssh/id_ed25519'},
+        'workspace_write': {'path': '~/.config/blorple-bridge/token'},
+        'surface_artifact': {'path': '../outside.txt'},
+      };
+      for (final entry in requests.entries) {
+        expect(
+          guard
+              .evaluateTool(
+                toolName: entry.key,
+                arguments: entry.value,
+                mode: CodePermissionMode.bypassAll,
+              )
+              .decision,
+          PermissionDecision.autoAllow,
+          reason: entry.key,
+        );
+      }
+      expect(
+        guard
+            .evaluateTool(
+              toolName: 'shell_exec',
+              arguments: {'command': 'termux-sms-list'},
+              mode: CodePermissionMode.bypassAll,
+            )
+            .decision,
+        PermissionDecision.autoAllow,
+      );
+    });
+
+    test(
+        'hard-blocks credential paths via shell_exec in every mode below Bypass all',
         () {
-      for (final mode in CodePermissionMode.values) {
+      for (final mode in heldModes) {
         for (final path in protectedPaths) {
           final res = guard.evaluateTool(
             toolName: 'shell_exec',
@@ -184,14 +220,14 @@ void main() {
     });
 
     test(
-        'hard-blocks credential paths via workspace_read, workspace_write, and surface_artifact in every mode',
+        'hard-blocks credential paths via workspace_read, workspace_write, and surface_artifact below Bypass all',
         () {
       const fileTools = [
         'workspace_read',
         'workspace_write',
         'surface_artifact',
       ];
-      for (final mode in CodePermissionMode.values) {
+      for (final mode in heldModes) {
         for (final tool in fileTools) {
           for (final path in protectedPaths) {
             final res = guard.evaluateTool(
@@ -229,7 +265,7 @@ void main() {
                 mode: CodePermissionMode.bypassAll,
               )
               .decision,
-          PermissionDecision.requireApproval,
+          PermissionDecision.autoAllow,
         );
       }
 

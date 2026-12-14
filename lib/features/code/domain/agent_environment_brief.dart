@@ -25,8 +25,8 @@ String agentEnvironmentBrief({
     if ((device.arch ?? '').isNotEmpty) device.arch!,
   ].join(', ');
   final approvals = mode == CodePermissionMode.bypassAll
-      ? 'Your tool requests are approved automatically, except '
-          'data-wiping commands, credential files and sensitive device APIs.'
+      ? 'All your tool requests are approved automatically; the user is not '
+          'asked, so take extra care with destructive actions.'
       : fromChat
           ? 'Safe tool requests are approved automatically; data-wiping '
               'commands, credential files and sensitive device APIs are refused.'

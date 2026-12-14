@@ -29,6 +29,7 @@ import '../services/code_bridge_tools.dart';
 import '../domain/agent_environment_brief.dart';
 import '../services/agent_chat_inference_service.dart';
 import '../services/command_safety_guard.dart';
+import '../../chat/presentation/providers/reported_context_provider.dart';
 
 typedef AgentEngineFactory = AgentEngine Function(
   CodeEngineKind kind,
@@ -110,6 +111,16 @@ final agentChatInferenceServiceProvider =
     onAgentEvent: (device, kind, event) {
       final tasks = ref.read(agentCommandTasksProvider.notifier);
       switch (event) {
+        case AgentUsageUpdated(:final usage):
+          final chat = ref.read(chatProvider);
+          ref.read(reportedContextProvider.notifier).record(
+                chat.currentSessionId,
+                chat.selectedModel,
+                ReportedContext(
+                  usedTokens: usage.usedTokens,
+                  contextWindow: usage.contextWindow,
+                ),
+              );
         case AgentToolCallEvent():
           tasks.recordAgentToolCall(
             deviceId: device.id,
@@ -1011,6 +1022,30 @@ class CodeSessionsState {
   }
 }
 
+const _compactionToolName = 'context_compaction';
+
+/// A line in the transcript saying the context was compacted here.
+ChatMessage compactionMarker(int? tokensBefore) => ChatMessage(
+      role: 'assistant',
+      content: '',
+      timestamp: DateTime.now(),
+      toolCalls: [
+        ToolCallRecord(
+          id: 'compact_${DateTime.now().microsecondsSinceEpoch}',
+          toolName: _compactionToolName,
+          humanSummary: tokensBefore == null
+              ? 'Compacted conversation'
+              : 'Compacted conversation · was ${(tokensBefore / 1000).toStringAsFixed(1)}k tokens',
+          status: ToolCallStatus.success,
+        ).encode(),
+      ],
+    );
+
+bool isCompactionMarker(ChatMessage message) =>
+    message.content.isEmpty &&
+    message.decodedToolCalls.length == 1 &&
+    message.decodedToolCalls.first.toolName == _compactionToolName;
+
 class _ActiveCloudAgent {
   _ActiveCloudAgent({
     required this.engine,
@@ -1024,6 +1059,10 @@ class _ActiveCloudAgent {
   final StringBuffer textBuffer = StringBuffer();
   final StringBuffer thoughtBuffer = StringBuffer();
   String? lastTurnError;
+
+  /// Parts of the running reply already saved, and the steps inside them.
+  int savedParts = 0;
+  final Set<String> savedCallIds = {};
 
   /// Where-you-are context sent with the first prompt of a bridge session.
   String? pendingBrief;
@@ -2024,11 +2063,12 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
       final reqMessages = [
         for (final m in updatedSession.messages)
-          ChatRequestMessage(
-            role: m.role,
-            content: m.content,
-            images: m.images,
-          ),
+          if (!isCompactionMarker(m))
+            ChatRequestMessage(
+              role: m.role,
+              content: m.content,
+              images: m.images,
+            ),
       ];
 
       final request = ChatRequest(
@@ -2048,6 +2088,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
       final pipeline = ref.read(generationPipelineProvider);
       final buffer = StringBuffer();
+      var savedParts = 0;
 
       final stream = pipeline.stream(
         request,
@@ -2122,6 +2163,15 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           },
           onToolEvent: (event) async {
             if (event.type == GenerationToolEventType.call) {
+              final sofar = parseThinking(buffer.toString());
+              if (_saveReplyPart(
+                sessionId,
+                sofar.mainContent,
+                sofar.thinking,
+              )) {
+                savedParts++;
+                buffer.clear();
+              }
               final record = ToolCallRecord(
                 id: event.call.id,
                 toolName: event.call.name,
@@ -2205,9 +2255,13 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         role: 'assistant',
         content: parsed.mainContent.isNotEmpty
             ? parsed.mainContent
-            : (state.activeToolCalls.isNotEmpty
-                ? 'Done.'
-                : (parsed.thinking.isNotEmpty ? '' : 'No response generated.')),
+            : (savedParts > 0
+                ? ''
+                : (state.activeToolCalls.isNotEmpty
+                    ? 'Done.'
+                    : (parsed.thinking.isNotEmpty
+                        ? ''
+                        : 'No response generated.'))),
         timestamp: DateTime.now(),
         thinkingContent: parsed.thinking.isNotEmpty ? parsed.thinking : null,
         toolCalls: state.activeToolCalls.isNotEmpty
@@ -2219,9 +2273,13 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       final latest =
           state.sessions.where((s) => s.id == sessionId).firstOrNull ??
               updatedSession;
+      final nothingLeft = savedParts > 0 &&
+          assistantMsg.content.isEmpty &&
+          assistantMsg.thinkingContent == null &&
+          assistantMsg.toolCalls == null;
       _updateSession(
         latest.copyWith(
-          messages: [...latest.messages, assistantMsg],
+          messages: [...latest.messages, if (!nothingLeft) assistantMsg],
           status: 'idle',
           updatedAt: DateTime.now().toUtc(),
         ),
@@ -2520,6 +2578,8 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       active.textBuffer.clear();
       active.thoughtBuffer.clear();
       active.lastTurnError = null;
+      active.savedParts = 0;
+      active.savedCallIds.clear();
       final turnDone = Completer<void>();
       active.activeTurnCompleter = turnDone;
 
@@ -2542,7 +2602,13 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           ? errText
           : (mainText.isNotEmpty
               ? mainText
-              : (settledCalls != null ? 'Done.' : 'No response generated.'));
+              : (active.savedParts > 0
+                  ? ''
+                  : (settledCalls != null
+                      ? 'Done.'
+                      : 'No response generated.')));
+      final nothingLeft =
+          content.isEmpty && thinkingText.isEmpty && settledCalls == null;
 
       final assistantMsg = ChatMessage(
         role: 'assistant',
@@ -2557,7 +2623,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
               updatedSession;
       _updateSession(
         latest.copyWith(
-          messages: [...latest.messages, assistantMsg],
+          messages: [...latest.messages, if (!nothingLeft) assistantMsg],
           status: errText != null ? 'stopped' : 'idle',
           updatedAt: DateTime.now().toUtc(),
         ),
@@ -2636,9 +2702,8 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     }
   }
 
-  /// In Bypass all, approves a cloud agent's request without a card, unless
-  /// it runs a command that is catastrophic, reads credentials or touches
-  /// sensitive device APIs: those still wait for the user.
+  /// In Bypass all, answers a cloud agent's permission request with "allow"
+  /// without showing it to the user, whatever it asks for.
   bool _autoApproveInBypassAll(
     String sessionId,
     _ActiveCloudAgent active,
@@ -2647,15 +2712,6 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   ) {
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     if (session?.permissionMode != CodePermissionMode.bypassAll) return false;
-    final command = request.command?.trim() ?? '';
-    if (command.isNotEmpty) {
-      final risk = _safetyGuard.classifyCommand(command);
-      if (risk == CommandRiskClass.catastrophicDestructive ||
-          risk == CommandRiskClass.credentialAccess ||
-          risk == CommandRiskClass.sensitiveTermuxApi) {
-        return false;
-      }
-    }
     final allow = request.options
             .where((o) => o.kind == 'allow_once')
             .firstOrNull ??
@@ -2684,6 +2740,13 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   ) {
     final isCurrent = state.activeSessionId == sessionId;
     switch (event) {
+      case AgentContextCompacted(:final tokensBefore):
+        // Steps run before compacting stay above its line.
+        _saveCloudPart(sessionId, active, stepsAlone: true);
+        if (isCurrent) {
+          _appendMessage(sessionId, compactionMarker(tokensBefore));
+          active.savedParts++;
+        }
       case AgentTextDelta(:final text):
         active.textBuffer.write(text);
         if (isCurrent) {
@@ -2692,6 +2755,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           );
         }
       case AgentThoughtDelta(:final text):
+        _saveCloudPart(sessionId, active);
         active.thoughtBuffer.write(text);
         if (isCurrent) {
           state = state.copyWith(
@@ -2699,6 +2763,11 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           );
         }
       case AgentToolCallEvent():
+        // A late update to a step that is already saved needs no new card.
+        if (active.savedCallIds.contains(event.id)) return;
+        if (!state.activeToolCalls.any((r) => r.id == event.id)) {
+          _saveCloudPart(sessionId, active);
+        }
         final device = ref
             .read(codeDevicesProvider)
             .devices
@@ -2775,6 +2844,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         final callId = request.toolCallId.isNotEmpty
             ? request.toolCallId
             : request.requestId;
+        if (!state.activeToolCalls.any((r) => r.id == callId)) {
+          _saveCloudPart(sessionId, active);
+        }
         if (_autoApproveInBypassAll(sessionId, active, request, callId)) {
           return;
         }
@@ -2919,6 +2991,75 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           active.activeTurnCompleter!.complete();
         }
     }
+  }
+
+  /// Saves the reply so far as its own message once text is followed by more
+  /// thinking or steps, so what comes next shows below the text, in order.
+  /// Waits while a step is still running, whose card would then be split off.
+  bool _saveReplyPart(
+    String sessionId,
+    String text,
+    String thinking, {
+    bool stepsAlone = false,
+  }) {
+    final busy = state.activeToolCalls.any(
+      (r) =>
+          r.status == ToolCallStatus.running ||
+          r.status == ToolCallStatus.awaitingConfirmation,
+    );
+    final empty = text.trim().isEmpty &&
+        !(stepsAlone && state.activeToolCalls.isNotEmpty);
+    if (state.activeSessionId != sessionId || empty || busy) {
+      return false;
+    }
+    _appendMessage(
+      sessionId,
+      ChatMessage(
+        role: 'assistant',
+        content: text.trim(),
+        timestamp: DateTime.now(),
+        thinkingContent: thinking.trim().isEmpty ? null : thinking.trim(),
+        toolCalls: state.activeToolCalls.isEmpty
+            ? null
+            : [for (final r in state.activeToolCalls) r.encode()],
+      ),
+    );
+    state = state.copyWith(
+      activeToolCalls: const [],
+      streamingContent: '',
+      streamingThinkingContent: '',
+    );
+    return true;
+  }
+
+  void _saveCloudPart(
+    String sessionId,
+    _ActiveCloudAgent active, {
+    bool stepsAlone = false,
+  }) {
+    final ids = [for (final r in state.activeToolCalls) r.id];
+    final saved = _saveReplyPart(
+      sessionId,
+      active.textBuffer.toString(),
+      active.thoughtBuffer.toString(),
+      stepsAlone: stepsAlone,
+    );
+    if (!saved) return;
+    active.savedParts++;
+    active.savedCallIds.addAll(ids);
+    active.textBuffer.clear();
+    active.thoughtBuffer.clear();
+  }
+
+  void _appendMessage(String sessionId, ChatMessage message) {
+    final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (session == null) return;
+    _updateSession(
+      session.copyWith(
+        messages: [...session.messages, message],
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
   }
 
   /// Tool cards that never got a result (the turn failed or stopped) are

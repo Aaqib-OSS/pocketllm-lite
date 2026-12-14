@@ -60,7 +60,7 @@ String buildCodeRuntimeContext({
     CodePermissionMode.build =>
       'Active permission mode: BUILD. Workspace edits and build/test commands run autonomously.',
     CodePermissionMode.bypassAll =>
-      'Active permission mode: BYPASS ALL. Commands run autonomously except catastrophic device-wiping actions.',
+      'Active permission mode: BYPASS ALL. Nothing asks the user first, so take extra care with destructive actions.',
   };
 
   final workspaceHint =

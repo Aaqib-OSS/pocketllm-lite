@@ -520,6 +520,16 @@ class CommandSafetyGuard {
     required Map<String, dynamic> arguments,
     required CodePermissionMode mode,
   }) {
+    // Bypass all is the user's explicit choice to approve everything: no
+    // prompts and no holds, as in other coding agents' bypass modes.
+    if (mode == CodePermissionMode.bypassAll) {
+      return const CommandSafetyAssessment(
+        riskClass: CommandRiskClass.workspaceMutating,
+        decision: PermissionDecision.autoAllow,
+        reason: 'Bypass all approves every request.',
+      );
+    }
+
     if (toolName == 'workspace_read' || toolName == 'surface_artifact') {
       final path = (arguments['path'] as String? ?? '').trim();
       if (referencesSensitiveCredentialPath(path)) {
@@ -592,13 +602,13 @@ class CommandSafetyGuard {
         );
       }
 
-      // Even in Bypass all, catastrophic device/data destruction is ALWAYS held.
+      // Destructive commands are held in every mode below Bypass all.
       if (risk == CommandRiskClass.catastrophicDestructive) {
         return const CommandSafetyAssessment(
           riskClass: CommandRiskClass.catastrophicDestructive,
           decision: PermissionDecision.requireApproval,
           reason:
-              'Potentially destructive command held for explicit confirmation even in Bypass all mode.',
+              'Potentially destructive command held for explicit confirmation.',
         );
       }
 
@@ -619,14 +629,6 @@ class CommandSafetyGuard {
       }
 
       if (risk == CommandRiskClass.sensitiveTermuxApi) {
-        if (mode == CodePermissionMode.bypassAll) {
-          return const CommandSafetyAssessment(
-            riskClass: CommandRiskClass.sensitiveTermuxApi,
-            decision: PermissionDecision.requireApproval,
-            reason:
-                'Device-level Termux API access (SMS/contacts/camera/clipboard/location) requires explicit confirmation.',
-          );
-        }
         return const CommandSafetyAssessment(
           riskClass: CommandRiskClass.sensitiveTermuxApi,
           decision: PermissionDecision.requireApproval,
@@ -648,15 +650,12 @@ class CommandSafetyGuard {
             reason:
                 'Accept edits mode still asks before running shell commands.',
           ),
-        CodePermissionMode.build => const CommandSafetyAssessment(
+        CodePermissionMode.build ||
+        CodePermissionMode.bypassAll =>
+          const CommandSafetyAssessment(
             riskClass: CommandRiskClass.workspaceMutating,
             decision: PermissionDecision.autoAllow,
             reason: 'Build mode auto-runs non-destructive workspace commands.',
-          ),
-        CodePermissionMode.bypassAll => const CommandSafetyAssessment(
-            riskClass: CommandRiskClass.workspaceMutating,
-            decision: PermissionDecision.autoAllow,
-            reason: 'Bypass all mode auto-runs non-catastrophic commands.',
           ),
         CodePermissionMode.plan => const CommandSafetyAssessment(
             riskClass: CommandRiskClass.readOnly,

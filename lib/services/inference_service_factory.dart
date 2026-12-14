@@ -25,12 +25,15 @@ class InferenceServiceFactory {
   ChatGptResponsesInferenceService? _chatGptService;
   final Map<String, OpenAiCompatibleInferenceService> _remoteServices = {};
 
+  final int? Function()? savedContextLength;
+
   InferenceServiceFactory({
     required this.ollamaService,
     required this.errorLogService,
     RemoteProviderRegistry? remoteProviderRegistry,
     this.chatGptAuthService,
     this.agentChat,
+    this.savedContextLength,
   }) : remoteProviderRegistry =
             remoteProviderRegistry ?? const RemoteProviderRegistry();
 
@@ -57,7 +60,10 @@ class InferenceServiceFactory {
   }
 
   InferenceService ollama() {
-    return _ollamaInferenceService ??= OllamaInferenceService(ollamaService);
+    return _ollamaInferenceService ??= OllamaInferenceService(
+      ollamaService,
+      savedContextLength: savedContextLength,
+    );
   }
 
   ChatGptResponsesInferenceService? chatGptPlan() {

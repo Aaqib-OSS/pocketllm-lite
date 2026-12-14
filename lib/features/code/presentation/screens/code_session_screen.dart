@@ -37,6 +37,7 @@ import '../widgets/device_setup_sheet.dart';
 import '../widgets/multi_terminal_sheet.dart';
 import '../widgets/permission_mode_sheet.dart';
 import '../widgets/reasoning_level_sheet.dart';
+import '../../../chat/presentation/providers/reported_context_provider.dart';
 
 /// Active Code Mode session screen (`/code/session/:id`).
 ///
@@ -1004,9 +1005,17 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             onSelected: (action) async {
               switch (action) {
                 case 'context':
+                  final usage = sessionsState.activeUsage;
                   await showIncreaseContextSheet(
                     context,
                     modelIdOverride: selectedModel,
+                    external: session.isCloudAgent ? true : null,
+                    reported: session.isCloudAgent && usage != null
+                        ? ReportedContext(
+                            usedTokens: usage.usedTokens,
+                            contextWindow: usage.contextWindow,
+                          )
+                        : null,
                     liveItems: buildLiveContextBlocks(
                       systemPrompt:
                           'Blorple Code local agent + connected shell runtime context',
@@ -1146,9 +1155,21 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                   itemBuilder: (context, index) {
                     if (index < session.messages.length) {
                       final msg = session.messages[index];
+                      if (isCompactionMarker(msg)) {
+                        return _CompactionLine(
+                          text: msg.decodedToolCalls.first.humanSummary,
+                        );
+                      }
+                      final next = index + 1 < session.messages.length
+                          ? session.messages[index + 1].role
+                          : (isGenerating ? 'assistant' : null);
                       return ChatBubble(
                         key: ValueKey(msg),
                         message: msg,
+                        showAuthor: index == 0 ||
+                            session.messages[index - 1].role != 'assistant',
+                        showActions:
+                            msg.role != 'assistant' || next != 'assistant',
                         detailedTrace: detailedTrace,
                         starSessionId: 'code_${session.id}',
                         reportModelName: selectedModel,
@@ -1184,6 +1205,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                         key: const ValueKey('code_streaming_turn'),
                         message: liveMessage,
                         isStreaming: true,
+                        showAuthor: session.messages.isEmpty ||
+                            session.messages.last.role != 'assistant',
                         isModelLoading: sessionsState.isModelLoading,
                         detailedTrace: detailedTrace,
                         streamingToolCalls: sessionsState.activeToolCalls,
@@ -1687,6 +1710,27 @@ class _EngineSelectorPill extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactionLine extends StatelessWidget {
+  const _CompactionLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );

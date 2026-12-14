@@ -224,7 +224,11 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         theme: ThemeData(colorSchemeSeed: const Color(0xFF6750A4)),
         home: const Scaffold(
-          body: ContextWindowPacker(toolTokensSaved: 1240),
+          body: ContextWindowPacker(
+            items: [],
+            window: 8192,
+            toolTokensSaved: 1240,
+          ),
         ),
       ),
     );
@@ -237,7 +241,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         theme: ThemeData(colorSchemeSeed: const Color(0xFF6750A4)),
         home: const Scaffold(
-          body: ContextWindowPacker(toolTokensSaved: 0),
+          body: ContextWindowPacker(items: [], window: 8192),
         ),
       ),
     );

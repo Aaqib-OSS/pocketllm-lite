@@ -43,8 +43,8 @@ Future<CodePermissionMode?> showPermissionModeSheet(
           title: 'Enable Bypass all?',
           content: Text(
             isCloudAgent
-                ? 'Blorple approves every request from this agent for you: it can run commands and edit files in Termux without asking. Data-wiping commands, credential files and device APIs still ask.'
-                : 'This dangerously skips all permission prompts. The model can run shell commands and edit files automatically. Catastrophic OS/data-wiping commands remain held for your approval.',
+                ? 'Blorple approves every request from this agent for you. It can delete data, read sign-in files and keys, and use device APIs without asking.'
+                : 'This skips all permission prompts. The model can delete data, read sign-in files and keys, and use device APIs without asking.',
           ),
           actions: [
             TextButton(

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketllm_lite/features/chat/domain/models/chat_message.dart';
 import 'package:pocketllm_lite/core/constants/app_constants.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/features/code/domain/code_models.dart';
@@ -90,6 +91,28 @@ class _FakeSecretService extends AppSecretService {
 
   @override
   Future<String?> readBridgeToken(String deviceId) async => tokens[deviceId];
+}
+
+/// Plays fixed events as soon as it is prompted.
+class _ScriptedAgentEngine extends _DeferredStartAgentEngine {
+  _ScriptedAgentEngine(this.script)
+      : super(
+          Completer<AgentSessionHandle>()
+            ..complete(
+              const AgentSessionHandle(
+                bridgeSessionId: 'bridge_1',
+                protocolSessionId: 'thread_1',
+                cwd: '/tmp/ws',
+              ),
+            ),
+        );
+
+  final List<AgentTurnEvent> script;
+
+  @override
+  Future<void> prompt(String text, {List<String>? images}) async {
+    script.forEach(_events.add);
+  }
 }
 
 class _DeferredStartAgentEngine implements AgentEngine {
@@ -608,6 +631,18 @@ void main() {
       final text = events.whereType<AgentTextDelta>().map((e) => e.text).join();
       expect(text, 'Working tree clean\u2028ready.');
 
+      transport.pushJson({'type': 'compaction_end', 'aborted': false});
+      transport.pushJson({
+        'type': 'compaction_end',
+        'aborted': false,
+        'result': {'tokensBefore': 150000},
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        events.whereType<AgentContextCompacted>().map((e) => e.tokensBefore),
+        [150000],
+      );
+
       await sub.cancel();
       await engine.dispose();
     });
@@ -685,6 +720,17 @@ void main() {
           });
           transport.pushJson({
             'jsonrpc': '2.0',
+            'method': 'thread/tokenUsage/updated',
+            'params': {
+              'tokenUsage': {
+                'total': {'totalTokens': 90000},
+                'last': {'totalTokens': 12000},
+                'modelContextWindow': 272000,
+              },
+            },
+          });
+          transport.pushJson({
+            'jsonrpc': '2.0',
             'method': 'turn/completed',
             'params': {'status': 'completed'},
           });
@@ -708,6 +754,9 @@ void main() {
       expect(approvalReply['result']['decision'], 'decline');
       expect(events.whereType<AgentTextDelta>().map((e) => e.text).join(),
           'Codex hello');
+      final usage = events.whereType<AgentUsageUpdated>().last.usage;
+      expect(usage.usedTokens, 12000);
+      expect(usage.contextWindow, 272000);
 
       await sub.cancel();
       await engine.dispose();
@@ -912,9 +961,91 @@ void main() {
       final config = events.whereType<AgentConfigUpdated>().last;
       expect(config.models.single.reasoningLevels, ['low', 'medium', 'high']);
 
+      // Two requests in one turn: the context holds the latest one, while
+      // `result.usage` adds both up. A subagent's request has its own window.
+      for (final (cached, parent) in [(1000, null), (3000, null), (90, 't1')]) {
+        transport.pushJson({
+          'type': 'assistant',
+          'parent_tool_use_id': parent,
+          'message': {
+            'content': <Object>[],
+            'usage': {
+              'input_tokens': 10,
+              'cache_read_input_tokens': cached,
+              'output_tokens': 5,
+            },
+          },
+        });
+      }
+      transport.pushJson({
+        'type': 'result',
+        'subtype': 'success',
+        'usage': {'input_tokens': 20, 'output_tokens': 400},
+        'modelUsage': {
+          'claude-opus': {'contextWindow': 200000},
+        },
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final usage = events.whereType<AgentUsageUpdated>().last.usage;
+      expect(usage.usedTokens, 3015);
+      expect(usage.contextWindow, 200000);
+
       await sub.cancel();
       await engine.dispose();
     });
+  });
+
+  test('a cloud reply keeps text, steps and compaction in order', () async {
+    final storage = _InMemoryStorageService();
+    storage.settings[AppConstants.cloudAgentConsentsKey] = {
+      CodeEngineKind.codex.wireId: true,
+    };
+    final engine = _ScriptedAgentEngine(const [
+      AgentTextDelta('Looking first.'),
+      AgentToolCallEvent(
+        id: 't1',
+        toolName: 'shell_exec',
+        title: 'Run ls',
+        status: 'completed',
+      ),
+      AgentContextCompacted(tokensBefore: 294100),
+      AgentTextDelta('Found it.'),
+      AgentTurnCompleted('end_turn'),
+    ]);
+    final device = _testDevice();
+    final container = ProviderContainer(
+      overrides: [
+        storageServiceProvider.overrideWithValue(storage),
+        appSecretServiceProvider
+            .overrideWithValue(_FakeSecretService({device.id: 'tok'})),
+        localBridgeClientProvider.overrideWithValue(_StubBridgeClient()),
+        agentEngineFactoryProvider.overrideWithValue((_, __) => engine),
+        codeDevicesProvider.overrideWith(
+          () => _StaticDevicesNotifier(
+            CodeDevicesState(devices: [device], activeDeviceId: device.id),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(codeSessionsProvider.notifier);
+    final session = notifier.createNewSession(
+      deviceId: device.id,
+      engine: CodeEngineKind.codex,
+    );
+    await notifier.sendMessage(session.id, 'Fix bug');
+
+    final messages =
+        container.read(codeSessionsProvider).activeSession!.messages;
+    expect(messages.map((m) => m.content).toList(),
+        ['Fix bug', 'Looking first.', '', '', 'Found it.']);
+    // The command ran after the first text, so it sits below it.
+    expect(messages[1].decodedToolCalls, isEmpty);
+    expect(messages[2].decodedToolCalls.single.id, 't1');
+    expect(isCompactionMarker(messages[3]), isTrue);
+    expect(messages[3].decodedToolCalls.single.humanSummary,
+        'Compacted conversation · was 294.1k tokens');
   });
 
   group('Strict Offline race protection during cloud agent startup', () {

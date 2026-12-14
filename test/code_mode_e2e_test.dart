@@ -197,7 +197,7 @@ void main() {
         PermissionDecision.autoAllow,
       );
 
-      // Bypass all: auto-runs normal commands, STILL holds catastrophic wipes & sensitive Termux APIs!
+      // Bypass all: approves everything, including destructive commands.
       expect(
         guard
             .evaluateTool(
@@ -206,7 +206,7 @@ void main() {
               mode: CodePermissionMode.bypassAll,
             )
             .decision,
-        PermissionDecision.requireApproval,
+        PermissionDecision.autoAllow,
       );
       expect(
         guard
@@ -216,7 +216,7 @@ void main() {
               mode: CodePermissionMode.bypassAll,
             )
             .decision,
-        PermissionDecision.requireApproval,
+        PermissionDecision.autoAllow,
       );
     });
   });
@@ -605,8 +605,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Enable Bypass all?'), findsOneWidget);
-    expect(find.textContaining('dangerously skips all permission prompts'),
-        findsOneWidget);
+    expect(find.textContaining('skips all permission prompts'), findsOneWidget);
 
     // Confirming enables Bypass all
     await tester.tap(find.widgetWithText(FilledButton, 'Bypass all'));
@@ -660,35 +659,36 @@ void main() {
     expect(find.text(blorpleSetupCommand), findsOneWidget);
   });
 
-  testWidgets(
-      'ContextWindowPacker shows cutoff overflow and switches window presets',
+  testWidgets('ContextWindowPacker shows overflow and offers window sizes',
       (tester) async {
-    int? chosenWindow;
+    var window = 4096;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: ContextWindowPacker(
-              selectedWindow: 4096,
-              onWindowChanged: (w) => chosenWindow = w,
+          body: StatefulBuilder(
+            builder: (context, setState) => ContextWindowPacker(
+              items: const [
+                ContextBlockItem(
+                  id: 1,
+                  kind: ContextBlockKind.history,
+                  tokens: 5000,
+                ),
+              ],
+              window: window,
+              windows: const [4096, 8192],
+              onWindowChanged: (w) => setState(() => window = w),
             ),
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
 
-    // Demo items total 5,250 tokens -> overflows 4K window with CUT OFF badge.
-    expect(find.text('Context Window Packer'), findsOneWidget);
-    expect(find.text('CUT OFF'), findsOneWidget);
+    expect(find.textContaining('904 tokens do not fit'), findsOneWidget);
 
-    // Switching to 8K fits all 5,250 tokens and fires onWindowChanged(8192).
     await tester.tap(find.text('8K'));
     await tester.pumpAndSettle();
-    expect(chosenWindow, 8192);
-    expect(find.text('CUT OFF'), findsNothing);
-    expect(find.textContaining('Everything fits'), findsOneWidget);
+    expect(window, 8192);
+    expect(find.text('61% used · 3,192 free'), findsOneWidget);
   });
 
   test('a shell card does not add a verb to a title that has one', () {

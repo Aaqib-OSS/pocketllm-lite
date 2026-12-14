@@ -39,6 +39,9 @@ import '../../../../services/tool_calling_service.dart';
 import '../../../../services/tool_permission_store.dart';
 import 'thermal_provider.dart';
 import '../../../../services/inference_error_messages.dart';
+import 'reported_context_provider.dart';
+import '../../../../services/chatgpt_responses_inference_service.dart';
+import '../../../../services/openai_compatible_inference_service.dart';
 
 const Object _chatStateUnset = Object();
 
@@ -369,7 +372,10 @@ class ChatNotifier extends Notifier<ChatState> {
 
   /// Persists the chosen context window, KV cache precision & compute device
   /// and reloads the active local model with the new parameters.
-  Future<void> raiseContextAndReload({
+  /// Saves the window and reloads an on-device model with it. Returns the size
+  /// actually loaded, which can be smaller on a phone low on memory.
+  Future<int> raiseContextAndReload({
+    String? modelId,
     required int newContextLength,
     required KvCacheType kvCacheType,
     ComputeDevice? computeDevice,
@@ -377,10 +383,6 @@ class ChatNotifier extends Notifier<ChatState> {
     final effectiveDevice = computeDevice ??
         LlamaCppInferenceService.parseComputeDevice(state.activeComputeDevice);
     final storage = ref.read(storageServiceProvider);
-    await storage.saveSetting(
-      AppConstants.localContextLengthKey,
-      newContextLength,
-    );
     await storage.saveSetting(
       AppConstants.localKvCacheTypeKey,
       kvCacheType.name,
@@ -392,13 +394,13 @@ class ChatNotifier extends Notifier<ChatState> {
 
     final llama = ref.read(inferenceServiceFactoryProvider).llamaCpp();
     final localState = ref.read(modelManagerProvider);
-    final isLocalModel = localState.models.containsKey(state.selectedModel) &&
-        localState.models[state.selectedModel]?.status ==
-            DownloadStatus.downloaded;
+    final target = modelId ?? state.selectedModel;
+    final isLocalModel = localState.models.containsKey(target) &&
+        localState.models[target]?.status == DownloadStatus.downloaded;
 
     if (isLocalModel) {
       await llama.reloadWithRuntimeConfig(
-        modelId: state.selectedModel,
+        modelId: target,
         contextSize: newContextLength,
         cacheTypeK: kvCacheType,
         cacheTypeV: kvCacheType,
@@ -413,13 +415,18 @@ class ChatNotifier extends Notifier<ChatState> {
       );
     }
 
+    // A low-memory retry can load a smaller window than asked for: prompts
+    // must be trimmed to what actually loaded.
+    final loaded = isLocalModel ? llama.contextSize : newContextLength;
+    await storage.saveSetting(AppConstants.localContextLengthKey, loaded);
     state = state.copyWith(
-      activeContextLength: newContextLength,
+      activeContextLength: loaded,
       activeKvCacheType: kvCacheType.name,
       activeComputeDevice: effectiveDevice.name,
       contextFullPrompt: false,
       contextFullReason: null,
     );
+    return loaded;
   }
 
   void toggleRag() {
@@ -578,6 +585,35 @@ class ChatNotifier extends Notifier<ChatState> {
       activeKvCacheType: state.activeKvCacheType,
       activeComputeDevice: state.activeComputeDevice,
     );
+  }
+
+  /// Keeps the token counts an API provider reported for the reply just
+  /// received. Coding agents report theirs through their own usage events.
+  Future<void> _recordProviderContext(String modelId) async {
+    final remote = RemoteProviderConfig.decodeSelection(modelId);
+    if (remote == null &&
+        !ChatGptResponsesInferenceService.isChatGptPlanModel(modelId)) {
+      return;
+    }
+    try {
+      final service = await ref
+          .read(inferenceServiceFactoryProvider)
+          .chooseForModel(modelId);
+      final metrics = await service.getMetrics();
+      if (metrics.promptTokens <= 0) return;
+      ref.read(reportedContextProvider.notifier).record(
+            state.currentSessionId,
+            modelId,
+            ReportedContext(
+              usedTokens: metrics.promptTokens + metrics.completionTokens,
+              contextWindow: service is OpenAiCompatibleInferenceService
+                  ? service.config.contextLength
+                  : null,
+            ),
+          );
+    } catch (_) {
+      // Usage is informational; a reply must never fail because of it.
+    }
   }
 
   Future<void> moveSessionToProject(
@@ -1344,6 +1380,8 @@ class ChatNotifier extends Notifier<ChatState> {
           lastTtftMs: timeToFirstTokenMs ?? elapsed,
         );
       }
+
+      await _recordProviderContext(state.selectedModel);
 
       final assistantMessage = ChatMessage(
         role: 'assistant',

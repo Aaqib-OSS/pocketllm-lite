@@ -66,8 +66,7 @@ enum CodePermissionMode {
           'Auto-accept file edits; ask for shell',
         CodePermissionMode.plan => 'Read-only inspection and planning',
         CodePermissionMode.build => 'Auto-run workspace builds and edits',
-        CodePermissionMode.bypassAll =>
-          'Skip confirmations (destructive blocks held)',
+        CodePermissionMode.bypassAll => 'Approve everything without asking',
       };
 
   bool get isDangerous => this == CodePermissionMode.bypassAll;

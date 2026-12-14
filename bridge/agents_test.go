@@ -165,6 +165,21 @@ func TestAgentAllowListAndHealthCapabilities(t *testing.T) {
 	_ = resp.Body.Close()
 }
 
+func TestVersionProbeSucceedsWhenAChildKeepsOutputOpen(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX sh mock requires Unix")
+	}
+	script := filepath.Join(t.TempDir(), "forks.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 5 &\necho 1.2.3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	ver, diag, ok := probeCommandVersionWithEnv(10*time.Second, script, nil)
+	if !ok || ver != "1.2.3" {
+		t.Fatalf("expected version 1.2.3, got ok=%v version=%q diagnostic=%q", ok, ver, diag)
+	}
+}
+
 func TestAgentRelayLineFramingReplayGapAndProcessGroupCleanup(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX sh mock and process group cleanup require Unix")

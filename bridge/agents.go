@@ -1197,7 +1197,7 @@ func probeSignInStatus(spec agentAllowSpec, resolved resolvedAgentBinary) (signe
 	cmd.Env = env
 	cmd.WaitDelay = time.Second
 	err := cmd.Run()
-	if err == nil {
+	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
 		return true, true
 	}
 	// Exit 1 is "not signed in"; anything else (127 not found, a container
@@ -1254,7 +1254,9 @@ func probeCommandVersionWithEnv(timeout time.Duration, binary string, env []stri
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err := cmd.Run()
-	if err != nil {
+	// ErrWaitDelay means the command exited successfully but left a child
+	// holding its output, so the answer is good.
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		errLine := strings.TrimSpace(stderr.String())
 		if idx := strings.IndexByte(errLine, '\n'); idx >= 0 {
 			errLine = strings.TrimSpace(errLine[:idx])

@@ -392,9 +392,10 @@ export function ClaudeCodeOnAndroidPost() {
             inside the workspace without asking.
           </li>
           <li>
-            <strong>Bypass all:</strong> opt-in per session only. Even with
-            Bypass all turned on, data-wiping commands, credential files, and
-            device APIs still ask or stay blocked.
+            <strong>Bypass all:</strong> opt-in per session only. Claude Code
+            still asks, and Blorple answers yes for you, including its file
+            reads and edits. Shell commands that wipe data, read credential
+            files or use device APIs still wait for you.
           </li>
         </ul>
 

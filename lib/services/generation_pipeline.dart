@@ -99,6 +99,7 @@ class GenerationOptions {
   /// Placed in the stable system prefix; models call `load_skill` on demand.
   final Iterable<String> skillIndexEntries;
   final Iterable<String> skillInstructions;
+  final String? projectMemory;
   final String? documentContext;
 
   /// Ephemeral per-turn runtime context (date/time/device telemetry) attached
@@ -159,6 +160,7 @@ class GenerationOptions {
     this.modelInstructions,
     this.skillIndexEntries = const [],
     this.skillInstructions = const [],
+    this.projectMemory,
     this.documentContext,
     this.runtimeContext,
     this.forceCompaction = false,
@@ -375,6 +377,13 @@ class GenerationPipeline {
     String? currentMemoryContext = memories.isEmpty
         ? null
         : memories.map((memory) => '- ${memory.fact}').join('\n');
+    final rawProjectMemory = options.projectMemory?.trim();
+    String? currentProjectMemory =
+        (rawProjectMemory == null || rawProjectMemory.isEmpty)
+            ? null
+            : (rawProjectMemory.length > 1600
+                ? '${rawProjectMemory.substring(0, 1600)}…'
+                : rawProjectMemory);
     String? currentDocumentContext = options.documentContext;
 
     final toolsEnabled = options.effectiveEnableTools;
@@ -452,6 +461,7 @@ class GenerationPipeline {
           skills: options.skillInstructions,
           toolInstructions: toolInstructions,
           memoryContext: currentMemoryContext,
+          projectMemory: currentProjectMemory,
           documentContext: currentDocumentContext,
         );
 
@@ -552,8 +562,9 @@ class GenerationPipeline {
     }
     if (estimateStaticTokens(composed) + newestTokens + minReplyHeadroom >=
             availableWithoutTools &&
-        currentMemoryContext != null) {
+        (currentMemoryContext != null || currentProjectMemory != null)) {
       currentMemoryContext = null;
+      currentProjectMemory = null;
       memories = const [];
       composed = composePrompt();
     }

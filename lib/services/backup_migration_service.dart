@@ -21,6 +21,7 @@ class BackupArchivePayload {
   final List<dynamic> personas;
   final List<dynamic> prompts;
   final List<dynamic> skills;
+  final List<dynamic> projects;
   final Map<String, dynamic> documentIndex;
 
   const BackupArchivePayload({
@@ -33,6 +34,7 @@ class BackupArchivePayload {
     required this.personas,
     this.prompts = const [],
     this.skills = const [],
+    this.projects = const [],
     this.documentIndex = const {},
   });
 
@@ -46,6 +48,7 @@ class BackupArchivePayload {
         'personas': personas,
         'prompts': prompts,
         'skills': skills,
+        'projects': projects,
         'documentIndex': documentIndex,
       };
 
@@ -64,6 +67,7 @@ class BackupArchivePayload {
       personas: List<dynamic>.from(json['personas'] as List? ?? const []),
       prompts: List<dynamic>.from(json['prompts'] as List? ?? const []),
       skills: List<dynamic>.from(json['skills'] as List? ?? const []),
+      projects: List<dynamic>.from(json['projects'] as List? ?? const []),
       documentIndex: Map<String, dynamic>.from(
         json['documentIndex'] as Map? ?? const {},
       ),
@@ -98,6 +102,7 @@ class BackupMigrationService {
     required List<dynamic> personas,
     List<dynamic> prompts = const [],
     List<dynamic> skills = const [],
+    List<dynamic> projects = const [],
     Map<String, dynamic> documentIndex = const {},
   }) async {
     if (password.length < 8) {
@@ -115,6 +120,7 @@ class BackupMigrationService {
       personas: personas,
       prompts: prompts,
       skills: skills,
+      projects: projects,
       documentIndex: documentIndex,
     );
     final salt = _randomBytes(_saltLength);

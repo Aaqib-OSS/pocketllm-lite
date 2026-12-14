@@ -27,13 +27,14 @@ class ChatSessionAdapter extends TypeAdapter<ChatSession> {
       topP: (fields[7] as num?)?.toDouble(),
       topK: (fields[8] as num?)?.toInt(),
       systemPromptId: fields[9] as String?,
+      projectId: fields[10] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ChatSession obj) {
     writer
-      ..writeByte(10)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -53,7 +54,9 @@ class ChatSessionAdapter extends TypeAdapter<ChatSession> {
       ..writeByte(8)
       ..write(obj.topK)
       ..writeByte(9)
-      ..write(obj.systemPromptId);
+      ..write(obj.systemPromptId)
+      ..writeByte(10)
+      ..write(obj.projectId);
   }
 
   @override

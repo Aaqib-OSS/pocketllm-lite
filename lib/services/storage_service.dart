@@ -15,6 +15,7 @@ import '../features/chat/domain/models/system_prompt.dart';
 import '../features/chat/domain/models/text_file_attachment.dart';
 import '../features/chat/domain/models/chat_persona.dart';
 import '../features/chat/domain/models/skill.dart';
+import '../features/projects/domain/project.dart';
 import '../core/constants/system_prompt_presets.dart';
 import 'pdf_export_service.dart';
 import 'context_compactor.dart' show CompactionCheckpoint;
@@ -24,8 +25,12 @@ class StorageService {
   late Box<SystemPrompt> _systemPromptBox;
   late Box<ChatPersona> _personaBox;
   late Box<Skill> _skillsBox;
+  Box<Map>? _projectsBox;
   late Box _settingsBox;
   late Box _activityLogBox;
+
+  static final ValueNotifier<int> _emptyProjectsListenable =
+      ValueNotifier<int>(0);
 
   // Cache for sorted chat sessions
   List<ChatSession>? _cachedSessions;
@@ -61,6 +66,7 @@ class StorageService {
     );
     _personaBox = await Hive.openBox<ChatPersona>(AppConstants.personasBoxName);
     _skillsBox = await Hive.openBox<Skill>(AppConstants.skillsBoxName);
+    _projectsBox = await Hive.openBox<Map>(AppConstants.projectsBoxName);
     _settingsBox = await Hive.openBox(AppConstants.settingsBoxName);
 
     // Seed initial skills if empty
@@ -411,6 +417,72 @@ class StorageService {
     final title = _skillsBox.get(id)?.title ?? id;
     await _skillsBox.delete(id);
     await logActivity('Skill Deleted', 'Deleted skill "$title" (ID: $id)');
+  }
+
+  // Projects
+  Listenable get projectsBoxListenable =>
+      _projectsBox?.listenable() ?? _emptyProjectsListenable;
+
+  List<Project> getProjects({bool includeArchived = false}) {
+    final box = _projectsBox;
+    if (box == null) return const [];
+    final items = <Project>[];
+    for (final raw in box.values) {
+      try {
+        final project = Project.fromJson(Map<String, dynamic>.from(raw));
+        if (includeArchived || !project.archived) {
+          items.add(project);
+        }
+      } catch (_) {
+        // Ignore malformed legacy/corrupt entries rather than crashing startup.
+      }
+    }
+    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return items;
+  }
+
+  Project? getProject(String id) {
+    final raw = _projectsBox?.get(id);
+    if (raw == null) return null;
+    try {
+      return Project.fromJson(Map<String, dynamic>.from(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveProject(Project project, {bool log = true}) async {
+    final box = _projectsBox;
+    if (box == null) return;
+    final isNew = !box.containsKey(project.id);
+    var normalized = project;
+    if (!PixelOrbSeedGenerator.isValidSeed(normalized.avatarSeed)) {
+      final existing = getProject(project.id)?.avatarSeed;
+      final seed = PixelOrbSeedGenerator.isValidSeed(existing)
+          ? existing!
+          : _avatars.mintSeed(
+              existingSeeds:
+                  getProjects(includeArchived: true).map((p) => p.avatarSeed),
+            );
+      normalized = normalized.copyWith(avatarSeed: seed);
+    }
+    await box.put(normalized.id, normalized.toJson());
+    if (log) {
+      await logActivity(
+        isNew ? 'Project Created' : 'Project Updated',
+        '${isNew ? 'Created' : 'Updated'} project "${normalized.name}" (ID: ${normalized.id})',
+      );
+    }
+  }
+
+  Future<void> deleteProjectRecord(String id, {bool log = true}) async {
+    final box = _projectsBox;
+    if (box == null) return;
+    final name = getProject(id)?.name ?? id;
+    await box.delete(id);
+    if (log) {
+      await logActivity('Project Deleted', 'Deleted project "$name" (ID: $id)');
+    }
   }
 
   // Search & Filter
@@ -1027,6 +1099,9 @@ class StorageService {
           ) as List? ??
           const <dynamic>[],
     );
+    data['projects'] = getProjects(includeArchived: true)
+        .map((project) => project.toJson())
+        .toList(growable: false);
     return data;
   }
 
@@ -1296,6 +1371,7 @@ class StorageService {
       'temperature': session.temperature,
       'topP': session.topP,
       'topK': session.topK,
+      if (session.projectId != null) 'projectId': session.projectId,
     };
   }
 
@@ -1462,6 +1538,11 @@ class StorageService {
           (item) => _skillFromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
+    final projects = List<dynamic>.from(data['projects'] as List? ?? const [])
+        .map(
+          (item) => Project.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
+        .toList(growable: false);
     final memories = List<dynamic>.from(
       data['memories'] as List? ?? const [],
     );
@@ -1501,6 +1582,10 @@ class StorageService {
         Map<dynamic, SystemPrompt>.from(_systemPromptBox.toMap());
     final personaSnapshot = Map<dynamic, ChatPersona>.from(_personaBox.toMap());
     final skillSnapshot = Map<dynamic, Skill>.from(_skillsBox.toMap());
+    final projectsBox = _projectsBox;
+    final projectSnapshot = projectsBox == null
+        ? const <dynamic, Map>{}
+        : Map<dynamic, Map>.from(projectsBox.toMap());
     final settingsSnapshot = Map<dynamic, dynamic>.from(_settingsBox.toMap());
 
     try {
@@ -1509,6 +1594,10 @@ class StorageService {
           .putAll({for (final item in prompts) item.id: item});
       await _personaBox.putAll({for (final item in personas) item.id: item});
       await _skillsBox.putAll({for (final item in skills) item.id: item});
+      if (projectsBox != null) {
+        await projectsBox
+            .putAll({for (final item in projects) item.id: item.toJson()});
+      }
       await _settingsBox.putAll(safeSettings);
       await afterStorageWrite?.call();
     } catch (error) {
@@ -1520,6 +1609,10 @@ class StorageService {
       await _personaBox.putAll(personaSnapshot);
       await _skillsBox.clear();
       await _skillsBox.putAll(skillSnapshot);
+      if (projectsBox != null) {
+        await projectsBox.clear();
+        await projectsBox.putAll(projectSnapshot);
+      }
       await _settingsBox.clear();
       await _settingsBox.putAll(settingsSnapshot);
       _invalidateCaches();
@@ -1531,8 +1624,8 @@ class StorageService {
     await logActivity(
       'Encrypted Backup Restored',
       'Restored ${chats.length} chats, ${prompts.length} prompts, '
-          '${personas.length} personas, ${skills.length} skills, and '
-          '${memories.length} memories',
+          '${personas.length} personas, ${skills.length} skills, '
+          '${projects.length} projects, and ${memories.length} memories',
     );
     return {
       'chats': chats.length,
@@ -1540,6 +1633,7 @@ class StorageService {
       'settings': safeSettings.length,
       'personas': personas.length,
       'skills': skills.length,
+      'projects': projects.length,
       'memories': memories.length,
     };
   }
@@ -1555,6 +1649,23 @@ class StorageService {
     int chatsImported = 0;
     int promptsImported = 0;
     int settingsImported = 0;
+    int projectsImported = 0;
+
+    if (data['projects'] is List) {
+      for (final rawProject in data['projects'] as List) {
+        try {
+          if (rawProject is Map) {
+            final project = Project.fromJson(
+              Map<String, dynamic>.from(rawProject),
+            );
+            await saveProject(project, log: false);
+            projectsImported++;
+          }
+        } catch (e) {
+          debugPrint('Error importing project: $e');
+        }
+      }
+    }
 
     if (data['chats'] != null) {
       final List chats = data['chats'];
@@ -1629,6 +1740,7 @@ class StorageService {
       'chats': chatsImported,
       'prompts': promptsImported,
       'settings': settingsImported,
+      if (projectsImported > 0) 'projects': projectsImported,
     };
   }
 
@@ -1646,6 +1758,10 @@ class StorageService {
       temperature: json['temperature']?.toDouble(),
       topP: json['topP']?.toDouble(),
       topK: json['topK']?.toInt(),
+      projectId: json['projectId'] is String &&
+              (json['projectId'] as String).isNotEmpty
+          ? json['projectId'] as String
+          : null,
     );
   }
 

@@ -877,4 +877,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String contextToolTokensSaved(String tokens) {
     return 'Saved $tokens tool tokens';
   }
+
+  @override
+  String get projectsTitle => 'Projects';
+
+  @override
+  String get projectNew => 'New project';
+
+  @override
+  String get projectEdit => 'Edit project';
+
+  @override
+  String get projectDelete => 'Delete project';
+
+  @override
+  String get projectDeleteTitle => 'Delete project?';
+
+  @override
+  String get projectDeleteChats => 'Delete chats';
+
+  @override
+  String get projectDeleteFiles => 'Delete files';
+
+  @override
+  String get projectTabChats => 'Chats';
+
+  @override
+  String get projectTabFiles => 'Files';
+
+  @override
+  String get projectTabMemory => 'Memory';
+
+  @override
+  String get projectNewChat => 'New chat in project';
+
+  @override
+  String get projectMoveChat => 'Move to project';
+
+  @override
+  String get projectNoneOption => 'No project';
+
+  @override
+  String get projectNameLabel => 'Project name';
+
+  @override
+  String get projectPersonaLabel => 'Persona';
+
+  @override
+  String get projectModelLabel => 'Default model';
+
+  @override
+  String get projectNoDefault => 'Default';
+
+  @override
+  String get projectRerollAvatar => 'Reroll avatar';
+
+  @override
+  String get projectAddFile => 'Add file';
+
+  @override
+  String get projectAssignExistingFile => 'Link file';
+
+  @override
+  String get projectRemoveFromProject => 'Remove from project';
+
+  @override
+  String get projectNoChats => 'No chats yet';
+
+  @override
+  String get projectNoFiles => 'No files yet';
+
+  @override
+  String get projectMemoryHint => 'Project memory…';
+
+  @override
+  String get projectSave => 'Save';
+
+  @override
+  String get projectCreate => 'Create';
 }

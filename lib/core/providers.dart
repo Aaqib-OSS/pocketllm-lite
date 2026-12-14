@@ -20,6 +20,7 @@ import '../services/device_telemetry_service.dart';
 import '../services/external_navigation_service.dart';
 import '../services/local_app_connector_service.dart';
 import '../services/mcp_client_service.dart';
+import '../services/project_service.dart';
 import '../services/rag_service.dart';
 import '../services/tool_permission_store.dart';
 import '../services/background_task_service.dart';
@@ -30,6 +31,7 @@ import '../services/model_store_service.dart';
 import '../services/network_gateway.dart';
 import '../services/network_policy_service.dart';
 import '../services/search/search_module.dart';
+import '../features/chat/presentation/providers/chat_provider.dart';
 import '../features/code/providers/code_providers.dart';
 import '../features/code/services/code_bridge_tools.dart';
 import 'constants/app_constants.dart';
@@ -180,6 +182,14 @@ final mcpToolRegistryProvider = Provider<McpToolRegistry>((ref) {
   );
 });
 
+final projectServiceProvider = Provider<ProjectService>((ref) {
+  return ProjectService(
+    storage: ref.watch(storageServiceProvider),
+    vectorStore: ref.watch(vectorStoreServiceProvider),
+    ragService: ref.watch(ragServiceProvider),
+  );
+});
+
 final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
   final storage = ref.watch(storageServiceProvider);
   final rag = ref.watch(ragServiceProvider);
@@ -194,7 +204,16 @@ final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
     ),
     ragSearchHandler: (query) async {
       final preset = ref.read(performancePresetProvider);
-      final retrieved = await rag.retrieveContext(query, topK: preset.ragTopK);
+      final projectId = ref.read(chatProvider).currentProjectId;
+      final project = projectId == null ? null : storage.getProject(projectId);
+      final retrieved = await rag.retrieveContext(
+        query,
+        topK: preset.ragTopK,
+        projectId: project?.id,
+        filterDocIds: project == null || project.documentIds.isEmpty
+            ? null
+            : project.documentIds.toSet(),
+      );
       if (retrieved.isEmpty) {
         return 'No matching excerpts found in local Knowledge Base.';
       }

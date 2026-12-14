@@ -395,5 +395,31 @@
     "placeholders": {
       "tokens": { "type": "String" }
     }
-  }
+  },
+  "projectsTitle": "Projects",
+  "projectNew": "New project",
+  "projectEdit": "Edit project",
+  "projectDelete": "Delete project",
+  "projectDeleteTitle": "Delete project?",
+  "projectDeleteChats": "Delete chats",
+  "projectDeleteFiles": "Delete files",
+  "projectTabChats": "Chats",
+  "projectTabFiles": "Files",
+  "projectTabMemory": "Memory",
+  "projectNewChat": "New chat in project",
+  "projectMoveChat": "Move to project",
+  "projectNoneOption": "No project",
+  "projectNameLabel": "Project name",
+  "projectPersonaLabel": "Persona",
+  "projectModelLabel": "Default model",
+  "projectNoDefault": "Default",
+  "projectRerollAvatar": "Reroll avatar",
+  "projectAddFile": "Add file",
+  "projectAssignExistingFile": "Link file",
+  "projectRemoveFromProject": "Remove from project",
+  "projectNoChats": "No chats yet",
+  "projectNoFiles": "No files yet",
+  "projectMemoryHint": "Project memory…",
+  "projectSave": "Save",
+  "projectCreate": "Create"
 }

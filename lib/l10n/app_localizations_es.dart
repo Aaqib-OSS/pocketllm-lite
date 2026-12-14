@@ -888,4 +888,82 @@ class AppLocalizationsEs extends AppLocalizations {
   String contextToolTokensSaved(String tokens) {
     return '$tokens tokens de herramientas ahorrados';
   }
+
+  @override
+  String get projectsTitle => 'Proyectos';
+
+  @override
+  String get projectNew => 'Nuevo proyecto';
+
+  @override
+  String get projectEdit => 'Editar proyecto';
+
+  @override
+  String get projectDelete => 'Eliminar proyecto';
+
+  @override
+  String get projectDeleteTitle => '¿Eliminar proyecto?';
+
+  @override
+  String get projectDeleteChats => 'Eliminar chats';
+
+  @override
+  String get projectDeleteFiles => 'Eliminar archivos';
+
+  @override
+  String get projectTabChats => 'Chats';
+
+  @override
+  String get projectTabFiles => 'Archivos';
+
+  @override
+  String get projectTabMemory => 'Memoria';
+
+  @override
+  String get projectNewChat => 'Nuevo chat en proyecto';
+
+  @override
+  String get projectMoveChat => 'Mover a proyecto';
+
+  @override
+  String get projectNoneOption => 'Sin proyecto';
+
+  @override
+  String get projectNameLabel => 'Nombre del proyecto';
+
+  @override
+  String get projectPersonaLabel => 'Persona';
+
+  @override
+  String get projectModelLabel => 'Modelo predeterminado';
+
+  @override
+  String get projectNoDefault => 'Predeterminado';
+
+  @override
+  String get projectRerollAvatar => 'Cambiar avatar';
+
+  @override
+  String get projectAddFile => 'Añadir archivo';
+
+  @override
+  String get projectAssignExistingFile => 'Vincular archivo';
+
+  @override
+  String get projectRemoveFromProject => 'Quitar del proyecto';
+
+  @override
+  String get projectNoChats => 'Aún no hay chats';
+
+  @override
+  String get projectNoFiles => 'Aún no hay archivos';
+
+  @override
+  String get projectMemoryHint => 'Memoria del proyecto…';
+
+  @override
+  String get projectSave => 'Guardar';
+
+  @override
+  String get projectCreate => 'Crear';
 }

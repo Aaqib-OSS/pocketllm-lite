@@ -864,4 +864,82 @@ class AppLocalizationsJa extends AppLocalizations {
   String contextToolTokensSaved(String tokens) {
     return 'ツールトークンを $tokens 節約';
   }
+
+  @override
+  String get projectsTitle => 'プロジェクト';
+
+  @override
+  String get projectNew => '新規プロジェクト';
+
+  @override
+  String get projectEdit => 'プロジェクトを編集';
+
+  @override
+  String get projectDelete => 'プロジェクトを削除';
+
+  @override
+  String get projectDeleteTitle => 'プロジェクトを削除しますか？';
+
+  @override
+  String get projectDeleteChats => 'チャットを削除';
+
+  @override
+  String get projectDeleteFiles => 'ファイルを削除';
+
+  @override
+  String get projectTabChats => 'チャット';
+
+  @override
+  String get projectTabFiles => 'ファイル';
+
+  @override
+  String get projectTabMemory => 'メモリ';
+
+  @override
+  String get projectNewChat => 'プロジェクトで新規チャット';
+
+  @override
+  String get projectMoveChat => 'プロジェクトへ移動';
+
+  @override
+  String get projectNoneOption => 'プロジェクトなし';
+
+  @override
+  String get projectNameLabel => 'プロジェクト名';
+
+  @override
+  String get projectPersonaLabel => 'ペルソナ';
+
+  @override
+  String get projectModelLabel => 'デフォルトモデル';
+
+  @override
+  String get projectNoDefault => 'デフォルト';
+
+  @override
+  String get projectRerollAvatar => 'アバターを変更';
+
+  @override
+  String get projectAddFile => 'ファイルを追加';
+
+  @override
+  String get projectAssignExistingFile => 'ファイルをリンク';
+
+  @override
+  String get projectRemoveFromProject => 'プロジェクトから外す';
+
+  @override
+  String get projectNoChats => 'チャットはありません';
+
+  @override
+  String get projectNoFiles => 'ファイルはありません';
+
+  @override
+  String get projectMemoryHint => 'プロジェクトメモリ…';
+
+  @override
+  String get projectSave => '保存';
+
+  @override
+  String get projectCreate => '作成';
 }

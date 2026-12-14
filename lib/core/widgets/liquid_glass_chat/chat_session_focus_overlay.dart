@@ -20,6 +20,7 @@ class ChatSessionFocusOverlay {
     required Future<void> Function() onTogglePin,
     required Future<void> Function(String newTitle) onRename,
     required Future<String> Function() onGenerateAiTitle,
+    Future<void> Function()? onMoveToProject,
     required Future<void> Function() onDelete,
   }) {
     HapticFeedback.mediumImpact();
@@ -39,6 +40,7 @@ class ChatSessionFocusOverlay {
             onTogglePin: onTogglePin,
             onRename: onRename,
             onGenerateAiTitle: onGenerateAiTitle,
+            onMoveToProject: onMoveToProject,
             onDelete: onDelete,
           );
         },
@@ -56,6 +58,7 @@ class _ChatSessionFocusPage extends StatefulWidget {
     required this.onTogglePin,
     required this.onRename,
     required this.onGenerateAiTitle,
+    this.onMoveToProject,
     required this.onDelete,
   });
 
@@ -66,6 +69,7 @@ class _ChatSessionFocusPage extends StatefulWidget {
   final Future<void> Function() onTogglePin;
   final Future<void> Function(String newTitle) onRename;
   final Future<String> Function() onGenerateAiTitle;
+  final Future<void> Function()? onMoveToProject;
   final Future<void> Function() onDelete;
 
   @override
@@ -368,47 +372,57 @@ class _ChatSessionFocusPageState extends State<_ChatSessionFocusPage> {
                 ),
               ],
             ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _OverlayActionPill(
+                  icon: _isPinned
+                      ? Icons.push_pin_rounded
+                      : Icons.push_pin_outlined,
+                  label: _isPinned ? 'Unpin' : 'Pin',
+                  color: _isPinned ? colors.primary : colors.onSurface,
+                  onTap: () async {
+                    HapticFeedback.selectionClick();
+                    await widget.onTogglePin();
+                    if (mounted) {
+                      setState(() => _isPinned = !_isPinned);
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+                Container(width: 1, height: 18, color: sepColor),
+                _OverlayActionPill(
+                  icon: LucideIcons.pencil,
+                  label: 'Rename',
+                  color: colors.onSurface,
+                  onTap: _enterRenameMode,
+                ),
+                if (widget.onMoveToProject != null) ...[
+                  Container(width: 1, height: 18, color: sepColor),
                   _OverlayActionPill(
-                    icon: _isPinned
-                        ? Icons.push_pin_rounded
-                        : Icons.push_pin_outlined,
-                    label: _isPinned ? 'Unpin' : 'Pin',
-                    color: _isPinned ? colors.primary : colors.onSurface,
+                    icon: LucideIcons.folderInput,
+                    label: 'Move',
+                    color: colors.onSurface,
                     onTap: () async {
                       HapticFeedback.selectionClick();
-                      await widget.onTogglePin();
-                      if (mounted) {
-                        setState(() => _isPinned = !_isPinned);
-                        Navigator.of(context).pop();
-                      }
-                    },
-                  ),
-                  Container(width: 1, height: 18, color: sepColor),
-                  _OverlayActionPill(
-                    icon: LucideIcons.pencil,
-                    label: 'Rename',
-                    color: colors.onSurface,
-                    onTap: _enterRenameMode,
-                  ),
-                  Container(width: 1, height: 18, color: sepColor),
-                  _OverlayActionPill(
-                    icon: LucideIcons.trash2,
-                    label: 'Delete',
-                    color: colors.error,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(
-                        () => _mode = _FocusOverlayMode.confirmingDelete,
-                      );
+                      Navigator.of(context).pop();
+                      await widget.onMoveToProject!.call();
                     },
                   ),
                 ],
-              ),
+                Container(width: 1, height: 18, color: sepColor),
+                _OverlayActionPill(
+                  icon: LucideIcons.trash2,
+                  label: 'Delete',
+                  color: colors.error,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(
+                      () => _mode = _FocusOverlayMode.confirmingDelete,
+                    );
+                  },
+                ),
+              ],
             ),
           ),
         ),
@@ -670,12 +684,12 @@ class _OverlayActionPill extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 42),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 6),
+                Icon(icon, size: 15, color: color),
+                const SizedBox(width: 5),
                 Text(
                   label,
                   style: TextStyle(

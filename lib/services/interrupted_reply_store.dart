@@ -1,5 +1,4 @@
 import '../features/chat/domain/models/chat_message.dart';
-import '../features/chat/domain/models/chat_session.dart';
 import 'storage_service.dart';
 
 /// Keeps what an on-device model has written so far, so a crash, an
@@ -77,18 +76,7 @@ class InterruptedReplyStore {
       thinkingContent: thinking.trim().isEmpty ? null : thinking,
     );
     await _storage.saveChatSession(
-      ChatSession(
-        id: session.id,
-        title: session.title,
-        model: session.model,
-        messages: [...session.messages, recovered],
-        createdAt: session.createdAt,
-        systemPrompt: session.systemPrompt,
-        systemPromptId: session.systemPromptId,
-        temperature: session.temperature,
-        topP: session.topP,
-        topK: session.topK,
-      ),
+      session.copyWith(messages: [...session.messages, recovered]),
       log: false,
     );
     await clear();

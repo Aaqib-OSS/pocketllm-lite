@@ -855,4 +855,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String contextToolTokensSaved(String tokens) {
     return '节省了 $tokens 个工具令牌';
   }
+
+  @override
+  String get projectsTitle => '项目';
+
+  @override
+  String get projectNew => '新建项目';
+
+  @override
+  String get projectEdit => '编辑项目';
+
+  @override
+  String get projectDelete => '删除项目';
+
+  @override
+  String get projectDeleteTitle => '删除项目？';
+
+  @override
+  String get projectDeleteChats => '删除对话';
+
+  @override
+  String get projectDeleteFiles => '删除文件';
+
+  @override
+  String get projectTabChats => '对话';
+
+  @override
+  String get projectTabFiles => '文件';
+
+  @override
+  String get projectTabMemory => '记忆';
+
+  @override
+  String get projectNewChat => '在项目中新建对话';
+
+  @override
+  String get projectMoveChat => '移至项目';
+
+  @override
+  String get projectNoneOption => '无项目';
+
+  @override
+  String get projectNameLabel => '项目名称';
+
+  @override
+  String get projectPersonaLabel => '角色';
+
+  @override
+  String get projectModelLabel => '默认模型';
+
+  @override
+  String get projectNoDefault => '默认';
+
+  @override
+  String get projectRerollAvatar => '随机头像';
+
+  @override
+  String get projectAddFile => '添加文件';
+
+  @override
+  String get projectAssignExistingFile => '关联文件';
+
+  @override
+  String get projectRemoveFromProject => '移出项目';
+
+  @override
+  String get projectNoChats => '暂无对话';
+
+  @override
+  String get projectNoFiles => '暂无文件';
+
+  @override
+  String get projectMemoryHint => '项目记忆…';
+
+  @override
+  String get projectSave => '保存';
+
+  @override
+  String get projectCreate => '创建';
 }

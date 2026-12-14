@@ -864,4 +864,82 @@ class AppLocalizationsKo extends AppLocalizations {
   String contextToolTokensSaved(String tokens) {
     return '도구 토큰 $tokens개 절약';
   }
+
+  @override
+  String get projectsTitle => '프로젝트';
+
+  @override
+  String get projectNew => '새 프로젝트';
+
+  @override
+  String get projectEdit => '프로젝트 편집';
+
+  @override
+  String get projectDelete => '프로젝트 삭제';
+
+  @override
+  String get projectDeleteTitle => '프로젝트를 삭제할까요?';
+
+  @override
+  String get projectDeleteChats => '채팅 삭제';
+
+  @override
+  String get projectDeleteFiles => '파일 삭제';
+
+  @override
+  String get projectTabChats => '채팅';
+
+  @override
+  String get projectTabFiles => '파일';
+
+  @override
+  String get projectTabMemory => '메모리';
+
+  @override
+  String get projectNewChat => '프로젝트에서 새 채팅';
+
+  @override
+  String get projectMoveChat => '프로젝트로 이동';
+
+  @override
+  String get projectNoneOption => '프로젝트 없음';
+
+  @override
+  String get projectNameLabel => '프로젝트 이름';
+
+  @override
+  String get projectPersonaLabel => '페르소나';
+
+  @override
+  String get projectModelLabel => '기본 모델';
+
+  @override
+  String get projectNoDefault => '기본값';
+
+  @override
+  String get projectRerollAvatar => '아바타 다시 뽑기';
+
+  @override
+  String get projectAddFile => '파일 추가';
+
+  @override
+  String get projectAssignExistingFile => '파일 연결';
+
+  @override
+  String get projectRemoveFromProject => '프로젝트에서 제거';
+
+  @override
+  String get projectNoChats => '채팅 없음';
+
+  @override
+  String get projectNoFiles => '파일 없음';
+
+  @override
+  String get projectMemoryHint => '프로젝트 메모리…';
+
+  @override
+  String get projectSave => '저장';
+
+  @override
+  String get projectCreate => '만들기';
 }

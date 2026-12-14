@@ -4,9 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/avatar/pixel_orb_avatar.dart';
+import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/liquid_glass_chat/chat_session_focus_overlay.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../projects/presentation/widgets/project_sheets.dart';
 import '../../domain/models/chat_session.dart';
 import '../providers/chat_provider.dart';
 import '../screens/chat_history_screen.dart';
@@ -222,6 +226,8 @@ class PocketGlassSidebarBody extends ConsumerWidget {
       onTogglePin: () => storage.togglePin(session.id),
       onRename: (newTitle) => chatNotifier.renameSession(session, newTitle),
       onGenerateAiTitle: () => chatNotifier.generateChatTitle(session),
+      onMoveToProject: () =>
+          showMoveToProjectSheet(tileContext, ref, session: session),
       onDelete: () => chatNotifier.deleteSessionById(session.id),
     );
   }
@@ -273,21 +279,32 @@ class PocketGlassSidebarBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final projectsTitle = l10n?.projectsTitle ?? 'Projects';
+    final projectNewLabel = l10n?.projectNew ?? 'New project';
     final storage = ref.watch(storageServiceProvider);
     final currentSessionId = ref.watch(
       chatProvider.select((s) => s.currentSessionId),
+    );
+    final currentProjectId = ref.watch(
+      chatProvider.select((s) => s.currentProjectId),
     );
 
     return AnimatedBuilder(
       animation: Listenable.merge([
         filterController,
         storage.chatBoxListenable,
+        storage.projectsBoxListenable,
         storage.settingsBoxListenable,
       ]),
       builder: (context, _) {
         final query = filterController.query;
         final pinnedIds = storage.getPinnedChatIds().toSet();
         final allSessions = storage.getChatSessions();
+        final projects = storage.getProjects().where((project) {
+          if (query.isEmpty) return true;
+          return project.name.toLowerCase().contains(query);
+        }).toList(growable: false);
 
         final filtered = allSessions.where((ChatSession s) {
           if (query.isEmpty) return true;
@@ -373,6 +390,59 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               onTap: () =>
                   _navigateAndClose(context, '/settings/starred-messages'),
             ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 8, 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      projectsTitle.toUpperCase(),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontSize: 12.0,
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: projectNewLabel,
+                    icon: Icon(
+                      LucideIcons.plus,
+                      size: 17,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    onPressed: () async {
+                      HapticFeedback.selectionClick();
+                      final created =
+                          await showProjectEditorSheet(context, ref);
+                      if (created != null && context.mounted) {
+                        controller.close();
+                        context.push('/projects/${created.id}');
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            for (final project in projects)
+              LiquidGlassSidebarTile(
+                leading: RepaintBoundary(
+                  child: PixelOrbAvatar(
+                    seed: project.avatarSeed,
+                    fallbackKey: project.id,
+                    size: 22,
+                    motion: PixelOrbMotion.staticFrame,
+                    pulseOnTap: false,
+                  ),
+                ),
+                title: project.name,
+                isActive: !isCodeActive && currentProjectId == project.id,
+                onTap: () =>
+                    _navigateAndClose(context, '/projects/${project.id}'),
+              ),
             if (pinnedSessions.isNotEmpty) ...[
               const SizedBox(height: 12),
               const _SidebarSectionLabel(label: 'Pinned'),

@@ -26,7 +26,9 @@ class DocumentChunk {
         documentId: json['documentId'],
         content: json['content'],
         index: json['index'],
-        metadata: json['metadata'] ?? {},
+        metadata: json['metadata'] is Map
+            ? Map<String, dynamic>.from(json['metadata'] as Map)
+            : const {},
       );
 }
 
@@ -49,6 +51,30 @@ class IngestedDocument {
     this.metadata = const {},
   });
 
+  String? get projectId {
+    final raw = metadata['projectId'];
+    return raw is String && raw.isNotEmpty ? raw : null;
+  }
+
+  IngestedDocument copyWith({
+    String? id,
+    String? title,
+    String? filename,
+    int? totalChunks,
+    int? sizeBytes,
+    DateTime? ingestedAt,
+    Map<String, dynamic>? metadata,
+  }) =>
+      IngestedDocument(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        filename: filename ?? this.filename,
+        totalChunks: totalChunks ?? this.totalChunks,
+        sizeBytes: sizeBytes ?? this.sizeBytes,
+        ingestedAt: ingestedAt ?? this.ingestedAt,
+        metadata: metadata ?? this.metadata,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -67,6 +93,8 @@ class IngestedDocument {
         totalChunks: json['totalChunks'],
         sizeBytes: json['sizeBytes'],
         ingestedAt: DateTime.parse(json['ingestedAt']),
-        metadata: json['metadata'] ?? {},
+        metadata: json['metadata'] is Map
+            ? Map<String, dynamic>.from(json['metadata'] as Map)
+            : const {},
       );
 }

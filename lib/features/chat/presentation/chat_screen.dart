@@ -27,6 +27,7 @@ import 'providers/models_provider.dart';
 import 'widgets/active_persona_orb.dart';
 import 'widgets/chat_body.dart';
 import 'widgets/chat_input.dart';
+import '../../projects/presentation/widgets/project_sheets.dart';
 import 'widgets/chat_overflow_menu.dart';
 import 'widgets/increase_context_sheet.dart';
 import 'widgets/model_picker_chip.dart';
@@ -420,6 +421,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                                   .lastSelectedToolTokens ??
                                               (chatState.useTools ? 420 : 0),
                                         ),
+                                      );
+                                    case ChatMenuAction.moveToProject:
+                                      final sessionId = ref
+                                          .read(chatProvider)
+                                          .currentSessionId;
+                                      final session = sessionId == null
+                                          ? null
+                                          : ref
+                                              .read(storageServiceProvider)
+                                              .getChatSession(sessionId);
+                                      showMoveToProjectSheet(
+                                        context,
+                                        ref,
+                                        session: session,
                                       );
                                     case ChatMenuAction.chatSettings:
                                       showGlassDialog<void>(

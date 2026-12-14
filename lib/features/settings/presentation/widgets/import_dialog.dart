@@ -68,6 +68,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
                 'personas': payload.personas,
                 'memories': payload.memories,
                 'skills': payload.skills,
+                'projects': payload.projects,
               };
 
         // Simple validation
@@ -119,6 +120,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
             'personas': payload.personas,
             'memories': payload.memories,
             'skills': payload.skills,
+            'projects': payload.projects,
           },
           afterStorageWrite: () => ref
               .read(vectorStoreServiceProvider)

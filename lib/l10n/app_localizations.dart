@@ -1655,6 +1655,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved {tokens} tool tokens'**
   String contextToolTokensSaved(String tokens);
+
+  /// No description provided for @projectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Projects'**
+  String get projectsTitle;
+
+  /// No description provided for @projectNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New project'**
+  String get projectNew;
+
+  /// No description provided for @projectEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit project'**
+  String get projectEdit;
+
+  /// No description provided for @projectDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete project'**
+  String get projectDelete;
+
+  /// No description provided for @projectDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete project?'**
+  String get projectDeleteTitle;
+
+  /// No description provided for @projectDeleteChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete chats'**
+  String get projectDeleteChats;
+
+  /// No description provided for @projectDeleteFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete files'**
+  String get projectDeleteFiles;
+
+  /// No description provided for @projectTabChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get projectTabChats;
+
+  /// No description provided for @projectTabFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get projectTabFiles;
+
+  /// No description provided for @projectTabMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get projectTabMemory;
+
+  /// No description provided for @projectNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat in project'**
+  String get projectNewChat;
+
+  /// No description provided for @projectMoveChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to project'**
+  String get projectMoveChat;
+
+  /// No description provided for @projectNoneOption.
+  ///
+  /// In en, this message translates to:
+  /// **'No project'**
+  String get projectNoneOption;
+
+  /// No description provided for @projectNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Project name'**
+  String get projectNameLabel;
+
+  /// No description provided for @projectPersonaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get projectPersonaLabel;
+
+  /// No description provided for @projectModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default model'**
+  String get projectModelLabel;
+
+  /// No description provided for @projectNoDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get projectNoDefault;
+
+  /// No description provided for @projectRerollAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Reroll avatar'**
+  String get projectRerollAvatar;
+
+  /// No description provided for @projectAddFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add file'**
+  String get projectAddFile;
+
+  /// No description provided for @projectAssignExistingFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Link file'**
+  String get projectAssignExistingFile;
+
+  /// No description provided for @projectRemoveFromProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from project'**
+  String get projectRemoveFromProject;
+
+  /// No description provided for @projectNoChats.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats yet'**
+  String get projectNoChats;
+
+  /// No description provided for @projectNoFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No files yet'**
+  String get projectNoFiles;
+
+  /// No description provided for @projectMemoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Project memory…'**
+  String get projectMemoryHint;
+
+  /// No description provided for @projectSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get projectSave;
+
+  /// No description provided for @projectCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get projectCreate;
 }
 
 class _AppLocalizationsDelegate

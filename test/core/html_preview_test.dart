@@ -1,0 +1,40 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketllm_lite/core/widgets/html_preview.dart';
+
+void main() {
+  const page = '<!DOCTYPE html><html><body><script>1</script></body></html>';
+
+  test('the content policy comes before anything the model wrote', () {
+    final doc = htmlPreviewDocument(page, offline: true);
+
+    expect(
+      doc.indexOf('Content-Security-Policy'),
+      lessThan(doc.indexOf('<html>')),
+    );
+    expect('<!DOCTYPE'.allMatches(doc), hasLength(1));
+    expect(doc, contains("default-src 'none'"));
+    expect(doc, isNot(contains('https:')));
+    expect(
+      htmlPreviewDocument(page, offline: false),
+      contains('default-src https:'),
+    );
+  });
+
+  test('the browser gets the page only at its secret path', () async {
+    final uri = await HtmlPreviewServer.serve('<p>hi</p>');
+    final client = HttpClient();
+    addTearDown(() async {
+      client.close(force: true);
+      await HtmlPreviewServer.close();
+    });
+
+    expect(uri.host, '127.0.0.1');
+    final ok = await (await client.getUrl(uri)).close();
+    expect(await ok.transform(utf8.decoder).join(), '<p>hi</p>');
+    final other = await (await client.getUrl(uri.resolve('/x'))).close();
+    expect(other.statusCode, HttpStatus.notFound);
+  });
+}

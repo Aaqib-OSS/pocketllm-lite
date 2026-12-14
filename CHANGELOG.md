@@ -30,6 +30,8 @@ We use a specific versioning pattern:
 
 ### Changed
 
+- **Web preview:** HTML code blocks have a Preview button. It opens the page full screen with a Preview | Code switch, plus Reload, Open in browser, Share file and Copy code. Under Strict Offline the page gets no network.
+- **Draft cards:** an email or text the model writes now opens as a card you can edit (To, Subject, Message), copy, or open in your mail or messaging app. After that it says the draft was opened and not sent.
 - **Code mode headers** match the Chat header.
 
 ### Fixed

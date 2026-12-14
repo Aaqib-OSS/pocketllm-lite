@@ -99,7 +99,7 @@ void main() {
     expect(find.text('Google Calendar'), findsOneWidget);
     expect(find.text('Delegated to scheduling assistant'), findsOneWidget);
     expect(find.text('Handoff'), findsOneWidget);
-    expect(find.text('Confirm'), findsOneWidget);
+    expect(find.text('Open in Messages'), findsOneWidget);
 
     // Tap first step to inspect payload drawer
     await tester.tap(find.text('Created meeting for tomorrow at 2 PM'));
@@ -107,10 +107,10 @@ void main() {
     expect(find.text('Parameters'), findsOneWidget);
     expect(find.text('Result'), findsOneWidget);
 
-    // Tap Confirm on inline confirmation card
-    await tester.ensureVisible(find.text('Confirm'));
+    // The draft card hands the message off
+    await tester.ensureVisible(find.text('Open in Messages'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm'));
+    await tester.tap(find.text('Open in Messages'));
     await tester.pumpAndSettle();
     expect(confirmedId, 'r3');
     expect(confirmedDecision, isTrue);

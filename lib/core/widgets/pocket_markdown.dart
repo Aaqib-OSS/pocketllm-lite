@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
@@ -8,6 +9,7 @@ import 'package:markdown/markdown.dart' as md;
 
 import '../../design_system/components/app_icon_button.dart';
 import '../../design_system/icons/app_icons.dart';
+import 'html_preview.dart';
 
 /// How model replies are typeset in Chat and Code: spaced paragraphs, clear
 /// headings, tables that scroll sideways and code blocks with their language,
@@ -115,10 +117,18 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
 }
 
 class PocketCodeBlock extends StatefulWidget {
-  const PocketCodeBlock({super.key, required this.code, this.language = ''});
+  const PocketCodeBlock({
+    super.key,
+    required this.code,
+    this.language = '',
+    this.previewable = true,
+  });
 
   final String code;
   final String language;
+
+  /// Whether an HTML block offers a live preview.
+  final bool previewable;
 
   @override
   State<PocketCodeBlock> createState() => _PocketCodeBlockState();
@@ -159,6 +169,19 @@ class _PocketCodeBlockState extends State<PocketCodeBlock> {
     if (name != null) return name;
     return widget.language[0].toUpperCase() + widget.language.substring(1);
   }
+
+  static final _htmlStart = RegExp(
+    r'^\s*<(!doctype html|html)[\s>]',
+    caseSensitive: false,
+  );
+
+  /// The web view ships on phones only.
+  bool get _canPreview =>
+      widget.previewable &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS) &&
+      (widget.language == 'html' ||
+          (widget.language.isEmpty && _htmlStart.hasMatch(widget.code)));
 
   Future<void> _copy() async {
     HapticFeedback.lightImpact();
@@ -228,6 +251,19 @@ class _PocketCodeBlockState extends State<PocketCodeBlock> {
             child: Row(
               children: [
                 Expanded(child: Text(_label, style: muted)),
+                if (_canPreview)
+                  AppIconButton(
+                    icon: AppIcons.playArrowRounded,
+                    tooltip: 'Preview',
+                    size: 20,
+                    color: colors.onSurfaceVariant,
+                    onPressed: () =>
+                        Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => HtmlPreviewPage(html: widget.code),
+                      ),
+                    ),
+                  ),
                 AppIconButton(
                   icon: _copied ? AppIcons.checkRounded : AppIcons.copyRounded,
                   tooltip: _copied ? 'Copied' : 'Copy',

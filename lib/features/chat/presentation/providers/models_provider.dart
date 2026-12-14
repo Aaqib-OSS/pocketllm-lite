@@ -169,6 +169,7 @@ final modelsProvider = FutureProvider<List<OllamaModel>>((ref) async {
 
 final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
   final localState = ref.watch(modelManagerProvider);
+  final preset = ref.watch(performancePresetProvider);
   final List<UnifiedModel> list = [];
 
   // 1. Add all downloaded local models
@@ -184,7 +185,8 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
         providerLabel: 'On this device',
         engine: 'local',
         leavesDevice: false,
-        supportsVision: m.manifest?.supportsVision == true,
+        supportsVision:
+            preset.loadVisionProjector && m.manifest?.supportsVision == true,
       ));
     }
   }

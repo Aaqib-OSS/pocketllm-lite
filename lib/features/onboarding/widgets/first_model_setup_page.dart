@@ -55,11 +55,31 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
     });
     try {
       final profile = await ref.read(deviceHardwareProfileProvider.future);
+      final preset = ref.read(performancePresetProvider);
       // The curated list is built into the app, so listing it needs no
       // network and no catalog server. Only the download itself goes online.
-      final catalog =
-          ggufStarterStoreModels().where((m) => m.featured).toList();
-      final options = rankFirstModels(catalog: catalog, profile: profile);
+      final catalog = preset.isLite
+          ? ggufStarterStoreModels(liteOnly: true)
+          : ggufStarterStoreModels().where((m) => m.featured).toList();
+      var options = rankFirstModels(
+        catalog: catalog,
+        profile: profile,
+        limit: preset.isLite ? catalog.length : 3,
+      );
+      if (options.isEmpty && preset.isLite && catalog.isNotEmpty) {
+        final smallest = smallestLiteStarterModel().toStoreModel();
+        final rec = const ModelRecommendationEngine().evaluateFileSize(
+          profile: profile,
+          fileSizeGB: smallest.sizeMb / 1024,
+        );
+        options = [
+          FirstModelOption(
+            model: smallest,
+            recommendation: rec,
+            fitsStorage: true,
+          ),
+        ];
+      }
       if (!mounted) return;
       setState(() {
         _profile = profile;

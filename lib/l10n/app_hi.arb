@@ -241,5 +241,11 @@
   "bridgeUpdateUseSetup": "ब्रिज अपडेट करें: सेटअप कमांड चलाएं (1.3.0 से पहले `blorple update` नहीं है)",
   "bridgeUpdateCopyButton": "अपडेट कॉपी करें",
   "bridgeUpdateCopied": "अपडेट कमांड कॉपी किया गया",
-  "bridgeCommandsDocTitle": "ब्रिज कमांड (blorple)"
+  "bridgeCommandsDocTitle": "ब्रिज कमांड (blorple)",
+  "liteModeTitle": "लाइट मोड",
+  "liteSuggestionTitle": "लाइट मोड आज़माएं",
+  "liteSuggestionTurnOn": "चालू करें",
+  "liteSuggestionDismiss": "अभी नहीं",
+  "liteOfferSmallestModel": "कोई स्थानीय मॉडल इंस्टॉल नहीं है। {model} प्राप्त करें?",
+  "liteOfferDownloadAction": "प्राप्त करें"
 }

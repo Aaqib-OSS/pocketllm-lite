@@ -1534,14 +1534,18 @@ class _ModelProductDetailPageState
           .read(inferenceServiceFactoryProvider)
           .localRouter()
           .listModels();
+      final preset = ref.read(performancePresetProvider);
       final assessment = const DeviceModelFitService().evaluate(
         profile: profile,
         modelName: modelName,
         modelId: modelId,
         filePath: filePath,
         modelBytes: sizeBytes,
-        contextSize: ref.read(chatProvider).activeContextLength,
+        contextSize: preset.effectiveContextLength(
+          ref.read(chatProvider).activeContextLength,
+        ),
         installedModels: installed,
+        liteMode: preset.isLite,
       );
       if (!assessment.shouldWarnOrBlock) return true;
       if (!mounted) return false;

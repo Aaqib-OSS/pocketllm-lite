@@ -825,4 +825,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bridgeCommandsDocTitle => 'Bridge commands (blorple)';
+
+  @override
+  String get liteModeTitle => 'Lite mode';
+
+  @override
+  String get liteSuggestionTitle => 'Try Lite mode';
+
+  @override
+  String get liteSuggestionTurnOn => 'Turn on';
+
+  @override
+  String get liteSuggestionDismiss => 'Not now';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'No local model installed. Get $model?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => 'Get';
 }

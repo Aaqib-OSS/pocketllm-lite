@@ -835,4 +835,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bridgeCommandsDocTitle => 'Comandos del puente (blorple)';
+
+  @override
+  String get liteModeTitle => 'Modo ligero';
+
+  @override
+  String get liteSuggestionTitle => 'Probar el modo ligero';
+
+  @override
+  String get liteSuggestionTurnOn => 'Activar';
+
+  @override
+  String get liteSuggestionDismiss => 'Ahora no';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'No hay ningún modelo local instalado. ¿Obtener $model?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => 'Obtener';
 }

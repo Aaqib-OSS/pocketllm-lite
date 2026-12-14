@@ -827,4 +827,24 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get bridgeCommandsDocTitle => 'ब्रिज कमांड (blorple)';
+
+  @override
+  String get liteModeTitle => 'लाइट मोड';
+
+  @override
+  String get liteSuggestionTitle => 'लाइट मोड आज़माएं';
+
+  @override
+  String get liteSuggestionTurnOn => 'चालू करें';
+
+  @override
+  String get liteSuggestionDismiss => 'अभी नहीं';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'कोई स्थानीय मॉडल इंस्टॉल नहीं है। $model प्राप्त करें?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => 'प्राप्त करें';
 }

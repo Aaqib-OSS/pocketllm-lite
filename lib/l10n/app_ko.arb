@@ -241,5 +241,11 @@
   "bridgeUpdateUseSetup": "브릿지 업데이트: 설치 명령을 실행하세요 (1.3.0 이전에는 `blorple update`가 없습니다)",
   "bridgeUpdateCopyButton": "업데이트 복사",
   "bridgeUpdateCopied": "업데이트 명령이 복사되었습니다",
-  "bridgeCommandsDocTitle": "브릿지 명령 (blorple)"
+  "bridgeCommandsDocTitle": "브릿지 명령 (blorple)",
+  "liteModeTitle": "라이트 모드",
+  "liteSuggestionTitle": "라이트 모드 사용해 보기",
+  "liteSuggestionTurnOn": "켜기",
+  "liteSuggestionDismiss": "나중에",
+  "liteOfferSmallestModel": "설치된 로컬 모델이 없습니다. {model}을(를) 받을까요?",
+  "liteOfferDownloadAction": "받기"
 }

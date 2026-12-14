@@ -50,6 +50,9 @@ class AppConstants {
   static const String localContextLengthKey = 'local_context_length_v1';
   static const String localKvCacheTypeKey = 'local_kv_cache_type_v1';
   static const String localComputeDeviceKey = 'local_compute_device_v1';
+  static const String performancePresetKey = 'performance_preset_v1';
+  static const String liteSuggestionDismissedKey =
+      'lite_preset_suggestion_dismissed_v1';
   static const String mcpToolServersKey = 'mcp_tool_servers_v1';
   static const String neuralTtsModelIdKey = 'neural_tts_model_id_v1';
   static const String neuralTtsVoiceKey = 'neural_tts_voice_v1';

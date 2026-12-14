@@ -241,5 +241,11 @@
   "bridgeUpdateUseSetup": "ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）",
   "bridgeUpdateCopyButton": "更新コマンドをコピー",
   "bridgeUpdateCopied": "更新コマンドをコピーしました",
-  "bridgeCommandsDocTitle": "ブリッジコマンド (blorple)"
+  "bridgeCommandsDocTitle": "ブリッジコマンド (blorple)",
+  "liteModeTitle": "ライトモード",
+  "liteSuggestionTitle": "ライトモードを試す",
+  "liteSuggestionTurnOn": "オンにする",
+  "liteSuggestionDismiss": "今はしない",
+  "liteOfferSmallestModel": "ローカルモデルがありません。{model} を入手しますか？",
+  "liteOfferDownloadAction": "入手"
 }

@@ -812,4 +812,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bridgeCommandsDocTitle => '브릿지 명령 (blorple)';
+
+  @override
+  String get liteModeTitle => '라이트 모드';
+
+  @override
+  String get liteSuggestionTitle => '라이트 모드 사용해 보기';
+
+  @override
+  String get liteSuggestionTurnOn => '켜기';
+
+  @override
+  String get liteSuggestionDismiss => '나중에';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return '설치된 로컬 모델이 없습니다. $model을(를) 받을까요?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => '받기';
 }

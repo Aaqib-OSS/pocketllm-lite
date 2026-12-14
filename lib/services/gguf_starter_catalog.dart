@@ -28,6 +28,10 @@ class GgufStarterModel {
   /// Ran end to end in `integration_test/llama_smoke_test.dart`.
   final bool verifiedOnDevice;
 
+  /// Explicitly marked eligible for budget-phone Lite mode: text-only Q4
+  /// models of 1B parameters or fewer (no name parsing).
+  final bool liteEligible;
+
   const GgufStarterModel({
     required this.id,
     required this.name,
@@ -39,6 +43,7 @@ class GgufStarterModel {
     required this.description,
     this.featured = false,
     this.verifiedOnDevice = false,
+    this.liteEligible = false,
     this.companion,
   });
 
@@ -67,6 +72,7 @@ class GgufStarterModel {
         sha256: sha256,
         description: description,
         featured: featured,
+        liteEligible: liteEligible,
         sizeBytes: sizeBytes,
         companionFilename: companion?.filename,
         companionUrl: companion == null
@@ -134,6 +140,7 @@ const ggufStarterCatalog = <GgufStarterModel>[
     sha256: '16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63',
     license: 'Apache-2.0',
     description: 'Tiny and quick. For phones with about 2 GB of RAM.',
+    liteEligible: true,
   ),
   GgufStarterModel(
     id: 'qwen3-0.6b-q4_k_m',
@@ -147,6 +154,7 @@ const ggufStarterCatalog = <GgufStarterModel>[
         'Small and fast with good multilingual chat. A good first model.',
     featured: true,
     verifiedOnDevice: true,
+    liteEligible: true,
   ),
   GgufStarterModel(
     id: 'gemma-3-1b-it-q4_k_m',
@@ -158,6 +166,7 @@ const ggufStarterCatalog = <GgufStarterModel>[
     license: 'Gemma Terms of Use',
     description: 'Balanced writing and answers for phones with 4 GB or more.',
     featured: true,
+    liteEligible: true,
   ),
   GgufStarterModel(
     id: 'llama-3.2-1b-instruct-q4_k_m',
@@ -168,6 +177,7 @@ const ggufStarterCatalog = <GgufStarterModel>[
     sha256: '3f5a22426976ab26cfe84dba63c1d08391717abb1af893e10f1b2968d862dcc1',
     license: 'Llama 3.2 Community License',
     description: 'Reliable general chat in a small size.',
+    liteEligible: true,
   ),
   GgufStarterModel(
     id: 'qwen3-1.7b-q4_k_m',
@@ -223,8 +233,27 @@ const ggufStarterCatalog = <GgufStarterModel>[
   ),
 ];
 
-/// The starter models as store entries, featured ones first.
-List<ModelStoreModel> ggufStarterStoreModels() {
+/// Text-only Q4 starter models marked eligible for Lite mode, smallest first.
+List<GgufStarterModel> ggufLiteStarterCatalog() {
+  final eligible = [
+    for (final model in ggufStarterCatalog)
+      if (model.liteEligible) model,
+  ]..sort((a, b) => a.sizeBytes.compareTo(b.sizeBytes));
+  return eligible;
+}
+
+/// The smallest Lite-eligible starter model (offered when nothing is installed).
+GgufStarterModel smallestLiteStarterModel() => ggufLiteStarterCatalog().first;
+
+/// The starter models as store entries.
+///
+/// In standard mode, featured models come first (then smallest to largest).
+/// When [liteOnly] is true, only [GgufStarterModel.liteEligible] models are
+/// returned, smallest first so the lightest pick is immediately offered.
+List<ModelStoreModel> ggufStarterStoreModels({bool liteOnly = false}) {
+  if (liteOnly) {
+    return [for (final model in ggufLiteStarterCatalog()) model.toStoreModel()];
+  }
   final sorted = [...ggufStarterCatalog]..sort((a, b) {
       if (a.featured != b.featured) return a.featured ? -1 : 1;
       return a.sizeBytes.compareTo(b.sizeBytes);

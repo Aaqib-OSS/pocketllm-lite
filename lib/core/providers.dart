@@ -33,6 +33,14 @@ import '../services/search/search_module.dart';
 import '../features/code/providers/code_providers.dart';
 import '../features/code/services/code_bridge_tools.dart';
 import 'constants/app_constants.dart';
+import 'presets/performance_preset_provider.dart';
+
+export 'presets/performance_preset_provider.dart'
+    show
+        LiteSuggestionDismissedNotifier,
+        PerformancePresetNotifier,
+        liteSuggestionDismissedProvider,
+        performancePresetProvider;
 
 final storageServiceProvider = Provider<StorageService>((ref) {
   throw UnimplementedError('StorageService must be initialized in main.dart');
@@ -185,7 +193,8 @@ final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
       storage: storage,
     ),
     ragSearchHandler: (query) async {
-      final retrieved = await rag.retrieveContext(query, topK: 4);
+      final preset = ref.read(performancePresetProvider);
+      final retrieved = await rag.retrieveContext(query, topK: preset.ragTopK);
       if (retrieved.isEmpty) {
         return 'No matching excerpts found in local Knowledge Base.';
       }

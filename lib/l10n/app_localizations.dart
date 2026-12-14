@@ -1559,6 +1559,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bridge commands (blorple)'**
   String get bridgeCommandsDocTitle;
+
+  /// No description provided for @liteModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lite mode'**
+  String get liteModeTitle;
+
+  /// No description provided for @liteSuggestionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Lite mode'**
+  String get liteSuggestionTitle;
+
+  /// No description provided for @liteSuggestionTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get liteSuggestionTurnOn;
+
+  /// No description provided for @liteSuggestionDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get liteSuggestionDismiss;
+
+  /// No description provided for @liteOfferSmallestModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No local model installed. Get {model}?'**
+  String liteOfferSmallestModel(String model);
+
+  /// No description provided for @liteOfferDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Get'**
+  String get liteOfferDownloadAction;
 }
 
 class _AppLocalizationsDelegate

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../core/presets/performance_preset.dart';
 import '../features/chat/domain/models/chat_message.dart';
 import 'context_budget_manager.dart';
 import 'context_compactor.dart';
@@ -114,6 +115,11 @@ class GenerationOptions {
   /// the final answer.
   final String? toolRouterModelId;
 
+  /// Active performance preset (Standard or Lite). Lite overrides context
+  /// window (2048), max output tokens (512), and disables tools without
+  /// modifying saved session settings.
+  final PerformancePreset performancePreset;
+
   final GenerationCancellationToken? cancellationToken;
   final void Function(CompactionEvent event)? onCompactionEvent;
   final Future<void> Function(GenerationToolEvent event)? onToolEvent;
@@ -138,12 +144,24 @@ class GenerationOptions {
     this.forceCompaction = false,
     this.maxSearchCallsPerTurn,
     this.toolRouterModelId,
+    this.performancePreset = PerformancePreset.standard,
     this.cancellationToken,
     this.onCompactionEvent,
     this.onToolEvent,
     this.confirmTool,
     this.toolPolicyResolver,
   });
+
+  /// Effective tool-calling flag after applying [performancePreset].
+  bool get effectiveEnableTools => enableTools && performancePreset.allowTools;
+
+  /// Effective context length cap for a given runtime context window.
+  int effectiveContextLengthFor(int runtimeContext) =>
+      performancePreset.effectiveContextLength(contextLength ?? runtimeContext);
+
+  /// Effective maximum output tokens for a requested [requestedMaxTokens].
+  int effectiveMaxTokensFor(int requestedMaxTokens) =>
+      performancePreset.effectiveMaxOutputTokens(requestedMaxTokens);
 }
 
 class GenerationResult {
@@ -230,9 +248,11 @@ class GenerationPipeline {
     String modelId,
     GenerationOptions options,
   ) async {
+    int cap(int runtimeContext) =>
+        options.effectiveContextLengthFor(runtimeContext);
     if (service is LlamaCppInferenceService) {
       return (
-        contextLength: options.contextLength ?? service.contextSize,
+        contextLength: cap(service.contextSize),
         usesNativeToolSchemas: true,
       );
     }
@@ -240,42 +260,41 @@ class GenerationPipeline {
       final runtime = await service.runtimeFor(modelId);
       if (runtime == LocalRuntime.cactus) {
         return (
-          contextLength: options.contextLength ?? service.cactus.contextSize,
+          contextLength: cap(service.cactus.contextSize),
           usesNativeToolSchemas: false,
         );
       }
       return (
-        contextLength: options.contextLength ?? service.llama.contextSize,
+        contextLength: cap(service.llama.contextSize),
         usesNativeToolSchemas: true,
       );
     }
     if (service is LocalInferenceService) {
       return (
-        contextLength: options.contextLength ?? service.contextSize,
+        contextLength: cap(service.contextSize),
         usesNativeToolSchemas: false,
       );
     }
     if (service is OpenAiCompatibleInferenceService) {
       return (
-        contextLength: options.contextLength ?? service.config.contextLength,
+        contextLength: cap(service.config.contextLength),
         usesNativeToolSchemas: false,
       );
     }
     if (service is OllamaInferenceService) {
       return (
-        contextLength: options.contextLength ?? 8192,
+        contextLength: cap(8192),
         usesNativeToolSchemas: false,
       );
     }
     if (service is ContextWindowHint) {
       return (
-        contextLength: options.contextLength ??
-            (service as ContextWindowHint).contextWindow,
+        contextLength: cap((service as ContextWindowHint).contextWindow),
         usesNativeToolSchemas: false,
       );
     }
     return (
-      contextLength: options.contextLength ?? 4096,
+      contextLength: cap(4096),
       usesNativeToolSchemas: false,
     );
   }
@@ -326,12 +345,13 @@ class GenerationPipeline {
         : memories.map((memory) => '- ${memory.fact}').join('\n');
     String? currentDocumentContext = options.documentContext;
 
-    final nativeToolSchemas = options.enableTools
+    final toolsEnabled = options.effectiveEnableTools;
+    final nativeToolSchemas = toolsEnabled
         ? (_toolService?.toolSchemas(allowedTools: options.allowedTools) ??
             const <ToolSchema>[])
         : const <ToolSchema>[];
     String? toolInstructions;
-    if (options.enableTools && nativeToolSchemas.isNotEmpty) {
+    if (toolsEnabled && nativeToolSchemas.isNotEmpty) {
       if (runtimeInfo.usesNativeToolSchemas) {
         // llama.cpp injects structured schemas via the chat template; keep
         // instructions brief so models actively invoke available tools without
@@ -477,11 +497,12 @@ class GenerationPipeline {
           previousSummary ?? '',
           modelId: request.modelId,
         );
-    var effectiveMaxTokens = request.maxTokens;
+    final requestedMaxTokens = options.effectiveMaxTokensFor(request.maxTokens);
+    var effectiveMaxTokens = requestedMaxTokens;
     final maxSafeReservation =
         availableForBudgetManager - staticTokens - newestTokens - 16;
     if (effectiveMaxTokens > maxSafeReservation && maxSafeReservation >= 128) {
-      effectiveMaxTokens = maxSafeReservation.clamp(128, request.maxTokens);
+      effectiveMaxTokens = maxSafeReservation.clamp(128, requestedMaxTokens);
     }
 
     final compaction = await _compactor.compact(
@@ -573,7 +594,7 @@ class GenerationPipeline {
         groundingRegion: request.groundingRegion,
         enableThinking: request.enableThinking,
         thinkingBudgetTokens: request.thinkingBudgetTokens,
-        requireToolCall: request.requireToolCall,
+        requireToolCall: toolsEnabled && request.requireToolCall,
       ),
       memories,
       rollingSummary: compaction.rollingSummary,
@@ -587,7 +608,7 @@ class GenerationPipeline {
   }) async* {
     final service = await _resolveInference(request.modelId);
     final prepared = await _prepareWithService(request, service, options);
-    if (!options.enableTools) {
+    if (!options.effectiveEnableTools) {
       await for (final token in service.chatStream(prepared.request)) {
         options.cancellationToken?.throwIfCancelled();
         yield token;
@@ -605,7 +626,7 @@ class GenerationPipeline {
   }) async {
     final service = await _resolveInference(request.modelId);
     final prepared = await _prepareWithService(request, service, options);
-    final output = options.enableTools
+    final output = options.effectiveEnableTools
         ? await _runAgentLoop(service, prepared.request, options)
         : _AgentOutput(
             await _collect(service.chatStream(prepared.request), options),

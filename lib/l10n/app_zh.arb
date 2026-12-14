@@ -241,5 +241,11 @@
   "bridgeUpdateUseSetup": "更新桥接：运行安装命令（1.3.0 之前的桥接没有 `blorple update`）",
   "bridgeUpdateCopyButton": "复制更新命令",
   "bridgeUpdateCopied": "已复制更新命令",
-  "bridgeCommandsDocTitle": "桥接命令 (blorple)"
+  "bridgeCommandsDocTitle": "桥接命令 (blorple)",
+  "liteModeTitle": "轻量模式",
+  "liteSuggestionTitle": "尝试轻量模式",
+  "liteSuggestionTurnOn": "开启",
+  "liteSuggestionDismiss": "暂不",
+  "liteOfferSmallestModel": "尚未安装本地模型。要获取 {model} 吗？",
+  "liteOfferDownloadAction": "获取"
 }

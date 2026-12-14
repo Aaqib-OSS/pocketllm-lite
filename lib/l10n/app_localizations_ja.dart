@@ -812,4 +812,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bridgeCommandsDocTitle => 'ブリッジコマンド (blorple)';
+
+  @override
+  String get liteModeTitle => 'ライトモード';
+
+  @override
+  String get liteSuggestionTitle => 'ライトモードを試す';
+
+  @override
+  String get liteSuggestionTurnOn => 'オンにする';
+
+  @override
+  String get liteSuggestionDismiss => '今はしない';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'ローカルモデルがありません。$model を入手しますか？';
+  }
+
+  @override
+  String get liteOfferDownloadAction => '入手';
 }

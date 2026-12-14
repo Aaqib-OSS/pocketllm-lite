@@ -9,9 +9,11 @@ import 'package:path/path.dart' as p;
 
 import '../core/providers.dart';
 import '../core/constants/app_constants.dart';
+import '../core/presets/performance_preset.dart';
 import '../models/local_model.dart';
 import '../models/model_manifest.dart';
 import '../services/model_storage_service.dart';
+import '../services/thermal_guard.dart';
 
 class ModelManagerState {
   static const _unset = Object();
@@ -268,7 +270,21 @@ class ModelManagerNotifier extends Notifier<ModelManagerState> {
       return false;
     }
     try {
-      final localService = ref.read(inferenceServiceFactoryProvider).local();
+      final preset = ref.read(performancePresetProvider);
+      final factory = ref.read(inferenceServiceFactoryProvider);
+      factory.llamaCpp().setPerformancePreset(preset);
+      final preFlight = await evaluateThermalPreFlight(
+        preset: preset,
+        readThermalState: () async => (await ref
+                .read(deviceSpecServiceProvider)
+                .getHardwareProfile(refresh: true))
+            .thermalState,
+      );
+      if (preFlight.blocked) {
+        state = state.copyWith(error: preFlight.message ?? thermalStopMessage);
+        return false;
+      }
+      final localService = factory.local();
       await localService.loadModel(id);
       final verifiedManifest = model.manifest!.copyWith(
         status: ModelSupportStatus.tested,

@@ -803,4 +803,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeCommandsDocTitle => '桥接命令 (blorple)';
+
+  @override
+  String get liteModeTitle => '轻量模式';
+
+  @override
+  String get liteSuggestionTitle => '尝试轻量模式';
+
+  @override
+  String get liteSuggestionTurnOn => '开启';
+
+  @override
+  String get liteSuggestionDismiss => '暂不';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return '尚未安装本地模型。要获取 $model 吗？';
+  }
+
+  @override
+  String get liteOfferDownloadAction => '获取';
 }

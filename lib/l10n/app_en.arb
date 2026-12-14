@@ -369,5 +369,16 @@
   "bridgeUpdateUseSetup": "Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)",
   "bridgeUpdateCopyButton": "Copy update",
   "bridgeUpdateCopied": "Update command copied",
-  "bridgeCommandsDocTitle": "Bridge commands (blorple)"
+  "bridgeCommandsDocTitle": "Bridge commands (blorple)",
+  "liteModeTitle": "Lite mode",
+  "liteSuggestionTitle": "Try Lite mode",
+  "liteSuggestionTurnOn": "Turn on",
+  "liteSuggestionDismiss": "Not now",
+  "liteOfferSmallestModel": "No local model installed. Get {model}?",
+  "@liteOfferSmallestModel": {
+    "placeholders": {
+      "model": { "type": "String" }
+    }
+  },
+  "liteOfferDownloadAction": "Get"
 }

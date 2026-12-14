@@ -99,14 +99,20 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
     if (_starterOptions != null) return;
 
     try {
+      final preset = ref.read(performancePresetProvider);
       DeviceHardwareProfile? profile;
       try {
         profile = await ref.read(deviceHardwareProfileProvider.future);
       } catch (_) {}
-      final catalog =
-          ggufStarterStoreModels().where((m) => m.featured).toList();
+      final catalog = preset.isLite
+          ? ggufStarterStoreModels(liteOnly: true)
+          : ggufStarterStoreModels().where((m) => m.featured).toList();
       final ranked = profile != null
-          ? rankFirstModels(catalog: catalog, profile: profile)
+          ? rankFirstModels(
+              catalog: catalog,
+              profile: profile,
+              limit: preset.isLite ? catalog.length : 3,
+            )
           : const <FirstModelOption>[];
       if (!mounted) return;
       setState(() {
@@ -404,9 +410,11 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
   Widget _buildStarterOptions(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final preset = ref.watch(performancePresetProvider);
     final options = _starterOptions ?? const <FirstModelOption>[];
-    final fallbackCatalog =
-        ggufStarterStoreModels().where((m) => m.featured).take(4).toList();
+    final fallbackCatalog = preset.isLite
+        ? ggufStarterStoreModels(liteOnly: true)
+        : ggufStarterStoreModels().where((m) => m.featured).take(4).toList();
 
     return Column(
       key: const ValueKey('setup_starter'),

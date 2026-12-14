@@ -8,12 +8,16 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/presets/performance_preset.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/ascii_art_engine/ascii_art_engine.dart';
+import '../../design_system/design_system.dart';
+import '../../l10n/app_localizations.dart';
 
 enum _OnboardingMode { onboarding, diving }
 
@@ -486,6 +490,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       AppConstants.cinematicOnboardingCompletedKey,
       true,
     );
+    final profile = ref.read(deviceHardwareProfileProvider).asData?.value;
+    if (profile != null &&
+        shouldSuggestLitePreset(
+          profile: profile,
+          dismissed: ref.read(liteSuggestionDismissedProvider),
+          currentPreset: ref.read(performancePresetProvider),
+        )) {
+      await ref.read(liteSuggestionDismissedProvider.notifier).markDismissed();
+    }
   }
 
   Future<void> _triggerSharkDiveAndFinish() async {
@@ -685,10 +698,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final brightness = theme.brightness;
     final isDark = brightness == Brightness.dark;
     final palette = AsciiEnginePalette.of(brightness);
     final overlayStyle = AppTheme.systemUiOverlayStyle(brightness);
+    final l10n = AppLocalizations.of(context);
+    final hwProfile = ref.watch(deviceHardwareProfileProvider).asData?.value;
+    final currentPreset = ref.watch(performancePresetProvider);
+    final liteDismissed = ref.watch(liteSuggestionDismissedProvider);
+    final showLiteSuggestion = hwProfile != null &&
+        shouldSuggestLitePreset(
+          profile: hwProfile,
+          dismissed: liteDismissed,
+          currentPreset: currentPreset,
+        );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
@@ -853,6 +878,120 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                           ),
                                         ),
                                       ),
+                                      if (showLiteSuggestion)
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            16,
+                                            4,
+                                            16,
+                                            4,
+                                          ),
+                                          child: GlassPanel(
+                                            key: const ValueKey(
+                                              'onboarding_lite_suggestion',
+                                            ),
+                                            radius: 22,
+                                            density: GlassDensity.regular,
+                                            shadow: false,
+                                            child: Material(
+                                              type: MaterialType.transparency,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                  12,
+                                                  8,
+                                                  6,
+                                                  8,
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    const LiquidGlassIconBadge(
+                                                      icon: LucideIcons.feather,
+                                                      size: 34,
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(
+                                                      child: Text(
+                                                        l10n.liteSuggestionTitle,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: theme.textTheme
+                                                            .titleSmall
+                                                            ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              colors.onSurface,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    FilledButton(
+                                                      onPressed: () async {
+                                                        _haptic();
+                                                        await ref
+                                                            .read(
+                                                              performancePresetProvider
+                                                                  .notifier,
+                                                            )
+                                                            .setPreset(
+                                                              PerformancePreset
+                                                                  .lite,
+                                                            );
+                                                        await ref
+                                                            .read(
+                                                              liteSuggestionDismissedProvider
+                                                                  .notifier,
+                                                            )
+                                                            .markDismissed();
+                                                      },
+                                                      style: FilledButton
+                                                          .styleFrom(
+                                                        backgroundColor:
+                                                            colors.onSurface,
+                                                        foregroundColor:
+                                                            colors.surface,
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 14,
+                                                          vertical: 8,
+                                                        ),
+                                                        minimumSize:
+                                                            const Size(0, 36),
+                                                        shape:
+                                                            const StadiumBorder(),
+                                                      ),
+                                                      child: Text(
+                                                        l10n.liteSuggestionTurnOn,
+                                                      ),
+                                                    ),
+                                                    IconButton(
+                                                      tooltip: l10n
+                                                          .liteSuggestionDismiss,
+                                                      onPressed: () async {
+                                                        _haptic();
+                                                        await ref
+                                                            .read(
+                                                              liteSuggestionDismissedProvider
+                                                                  .notifier,
+                                                            )
+                                                            .markDismissed();
+                                                      },
+                                                      icon: Icon(
+                                                        LucideIcons.x,
+                                                        size: 18,
+                                                        color: colors
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
 
                                       // Interactive 3D Stage Hit Zone
                                       Expanded(

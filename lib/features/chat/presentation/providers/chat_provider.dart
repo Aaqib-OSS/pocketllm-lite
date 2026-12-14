@@ -22,6 +22,7 @@ import '../../domain/models/chat_message.dart';
 import '../../domain/models/chat_session.dart';
 import '../../domain/models/text_file_attachment.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/presets/performance_preset.dart';
 import '../../../../services/inference_service.dart';
 import '../../../../services/rag_service.dart';
 import '../../domain/models/chat_persona.dart';
@@ -307,6 +308,9 @@ class ChatNotifier extends Notifier<ChatState> {
       if (rawKv is String && rawKv.isNotEmpty) savedKv = rawKv;
       final rawDev = storage.getSetting(AppConstants.localComputeDeviceKey);
       if (rawDev is String && rawDev.isNotEmpty) savedDevice = rawDev;
+      final savedPreset = PerformancePreset.fromStorage(
+        storage.getSetting(AppConstants.performancePresetKey),
+      );
       final kvType = RuntimeMemoryEstimator.parseKvType(savedKv);
       final devType = LlamaCppInferenceService.parseComputeDevice(savedDevice);
       ref.read(inferenceServiceFactoryProvider).llamaCpp().configureRuntime(
@@ -314,6 +318,7 @@ class ChatNotifier extends Notifier<ChatState> {
             cacheTypeK: kvType,
             cacheTypeV: kvType,
             computeDevice: devType,
+            performancePreset: savedPreset,
           );
     } catch (_) {
       // Tests without initialized storage fall back to defaults.
@@ -633,8 +638,39 @@ class ChatNotifier extends Notifier<ChatState> {
     final isLocalModel = localState.models.containsKey(state.selectedModel) &&
         localState.models[state.selectedModel]?.status ==
             DownloadStatus.downloaded;
+    // Lite saves the phone's memory and heat, so cloud replies keep full limits.
+    final preset = isLocalModel
+        ? ref.read(performancePresetProvider)
+        : PerformancePreset.standard;
 
     final conversationId = state.currentSessionId ?? const Uuid().v4();
+    if (isLocalModel) {
+      // Lite pre-flight thermal guard: if the phone is already hot, do not
+      // load the model or start a reply. Standard mode is unchanged and
+      // moderate (warm) starts run uninterrupted under both presets.
+      final preFlight = await evaluateThermalPreFlight(
+        preset: preset,
+        readThermalState: () async => (await ref
+                .read(deviceSpecServiceProvider)
+                .getHardwareProfile(refresh: true))
+            .thermalState,
+      );
+      if (preFlight.blocked) {
+        state = state.copyWith(
+          messages: [
+            ...baseMessages,
+            ChatMessage(
+              role: 'assistant',
+              content: '🌡️ ${preFlight.message ?? thermalStopMessage}',
+              timestamp: DateTime.now(),
+            ),
+          ],
+          currentSessionId: conversationId,
+        );
+        await _saveSession();
+        return;
+      }
+    }
     _activeCancellation = GenerationCancellationToken();
     _thermalStopped = false;
     // Only on-device models heat the phone, so only they are watched.
@@ -662,11 +698,13 @@ class ChatNotifier extends Notifier<ChatState> {
       try {
         final factory = ref.read(inferenceServiceFactoryProvider);
         final llama = factory.llamaCpp();
+        llama.setPerformancePreset(preset);
         final location = await llama.findLocation(
           state.selectedModel,
         );
         if (location != null) {
           final alreadyLoaded = llama.hasLoadedModel &&
+              llama.loadedPreset == preset &&
               llama.loadedModelId?.toLowerCase() == location.id.toLowerCase();
           modelAlreadyLoaded = alreadyLoaded;
           if (alreadyLoaded) {
@@ -689,11 +727,13 @@ class ChatNotifier extends Notifier<ChatState> {
             modelId: location.id,
             filePath: location.file.path,
             modelBytes: location.totalBytes,
-            contextSize: state.activeContextLength,
+            contextSize:
+                preset.effectiveContextLength(state.activeContextLength),
             cacheTypeK: kv,
             cacheTypeV: kv,
             installedModels: installed,
             isAlreadyLoaded: alreadyLoaded,
+            liteMode: preset.isLite,
           );
           if (assessment.isBlocked) {
             state = state.copyWith(
@@ -796,7 +836,7 @@ class ChatNotifier extends Notifier<ChatState> {
         if (query.trim().isNotEmpty) {
           final retrieved = await ref
               .read(ragServiceProvider)
-              .retrieveContext(query, topK: 4);
+              .retrieveContext(query, topK: preset.ragTopK);
           ragAttempted = true;
           documentContext = retrieved.promptContext;
           replyCitations = retrieved.citations;
@@ -845,7 +885,7 @@ class ChatNotifier extends Notifier<ChatState> {
         topK: state.topK,
         // Reasoning models often spend several hundred tokens thinking before
         // they answer; the 512 default ended many replies mid-thought.
-        maxTokens: chatReplyMaxTokens,
+        maxTokens: preset.effectiveMaxOutputTokens(chatReplyMaxTokens),
         webGrounding: webGrounding,
         groundingRegion: groundingRegion,
         // Reasoning models think only when the request needs it, and within
@@ -854,7 +894,9 @@ class ChatNotifier extends Notifier<ChatState> {
         thinkingBudgetTokens: chatThinkingBudgetTokens,
       );
 
-      final toolsEnabled = state.useTools || state.useWebSearch;
+      final effectiveUseTools = preset.allowTools && state.useTools;
+      final effectiveUseWebSearch = preset.allowTools && state.useWebSearch;
+      final toolsEnabled = effectiveUseTools || effectiveUseWebSearch;
       final storage = ref.read(storageServiceProvider);
       final permissionStore = ToolPermissionStore(storage);
       final strictOffline = NetworkPolicyService().isStrictOfflineMode;
@@ -878,8 +920,8 @@ class ChatNotifier extends Notifier<ChatState> {
       final mcpToolIds = ref.read(mcpToolRegistryProvider).enabledToolIds();
       final permittedTools = permissionStore.allowedToolsForTurn(
         personaId: state.activePersonaId,
-        toolsEnabled: state.useTools,
-        webSearchEnabled: state.useWebSearch,
+        toolsEnabled: effectiveUseTools,
+        webSearchEnabled: effectiveUseWebSearch,
         strictOffline: strictOffline,
         dynamicNetworkToolIds: mcpToolIds,
       );
@@ -892,14 +934,14 @@ class ChatNotifier extends Notifier<ChatState> {
       final allowedTools = <String>{
         for (final id in permittedTools)
           if (intent.tools.contains(id) ||
-              (state.useWebSearch &&
+              (effectiveUseWebSearch &&
                   intent.wantsWeb &&
                   ToolPermissionStore.webSearchToolIds.contains(id)) ||
               (id == 'load_skill' &&
                   hasEnabledSkills &&
                   !intent.chitChat &&
-                  state.useTools) ||
-              (id.startsWith('mcp__') && !intent.chitChat && state.useTools))
+                  effectiveUseTools) ||
+              (id.startsWith('mcp__') && !intent.chitChat && effectiveUseTools))
             id,
       };
       // A request that clearly needs one tool (a sum, a timer) gets only that
@@ -931,7 +973,10 @@ class ChatNotifier extends Notifier<ChatState> {
                   ) ==
                   true,
               allowedTools: allowedTools,
-              contextLength: isLocalModel ? state.activeContextLength : null,
+              contextLength: isLocalModel
+                  ? preset.effectiveContextLength(state.activeContextLength)
+                  : null,
+              performancePreset: preset,
               conversationId: conversationId,
               documentContext: documentContext,
               runtimeContext: runtimeContext,
@@ -1289,6 +1334,7 @@ class ChatNotifier extends Notifier<ChatState> {
             modelBytes: location?.totalBytes,
             error: e,
             installedModels: installed,
+            liteMode: preset.isLite,
           );
         } catch (_) {
           // Best-effort hardware recommendation popup.

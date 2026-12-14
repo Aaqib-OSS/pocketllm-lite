@@ -408,7 +408,11 @@ class _ChatInputState extends ConsumerState<ChatInput> {
 
   Future<bool> _selectedModelSupportsVision(String selectedModel) async {
     final local = ref.read(modelManagerProvider).models[selectedModel];
-    if (local != null) return local.manifest?.supportsVision == true;
+    if (local != null) {
+      final preset = ref.read(performancePresetProvider);
+      return preset.loadVisionProjector &&
+          local.manifest?.supportsVision == true;
+    }
 
     final remote = RemoteProviderConfig.decodeSelection(selectedModel);
     if (remote == null) return false;

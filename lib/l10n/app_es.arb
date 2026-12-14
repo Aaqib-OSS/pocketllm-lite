@@ -241,5 +241,11 @@
   "bridgeUpdateUseSetup": "Actualizar puente: ejecuta el comando de instalación (antes de 1.3.0 no existe `blorple update`)",
   "bridgeUpdateCopyButton": "Copiar comando",
   "bridgeUpdateCopied": "Comando de actualización copiado",
-  "bridgeCommandsDocTitle": "Comandos del puente (blorple)"
+  "bridgeCommandsDocTitle": "Comandos del puente (blorple)",
+  "liteModeTitle": "Modo ligero",
+  "liteSuggestionTitle": "Probar el modo ligero",
+  "liteSuggestionTurnOn": "Activar",
+  "liteSuggestionDismiss": "Ahora no",
+  "liteOfferSmallestModel": "No hay ningún modelo local instalado. ¿Obtener {model}?",
+  "liteOfferDownloadAction": "Obtener"
 }

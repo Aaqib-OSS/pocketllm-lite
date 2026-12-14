@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:llamadart/llamadart.dart' show LlamaEngine;
+import 'package:llamadart/llamadart.dart'
+    show ComputeDevice, KvCacheType, LlamaEngine;
 import 'package:path/path.dart' as p;
 import 'package:pocketllm_lite/core/constants/app_constants.dart';
 import 'package:pocketllm_lite/core/presets/performance_preset.dart';
@@ -187,6 +188,23 @@ class _SeededModelManager extends ModelManagerNotifier {
 
   @override
   Future<void> scanLocalModels() async {}
+}
+
+/// A phone that can only load 2K, whatever it is asked for.
+class _CappedLlama extends LlamaCppInferenceService {
+  @override
+  int get contextSize => 2048;
+
+  @override
+  Future<void> reloadWithRuntimeConfig({
+    String? modelId,
+    int? contextSize,
+    KvCacheType? cacheTypeK,
+    KvCacheType? cacheTypeV,
+    ComputeDevice? computeDevice,
+    bool clearLearnedLimit = true,
+    ProgressCallback? onProgress,
+  }) async {}
 }
 
 class _EmptyStoreService extends ModelStoreService {
@@ -564,6 +582,46 @@ void main() {
               );
       expect(stdLoaded, isTrue);
       expect(recorder.loadCalls, 1);
+    });
+
+    test('a smaller window than asked for is the one kept', () async {
+      const modelId = 'qwen3-0.6b-q4_k_m';
+      final storage = _MemoryStorage();
+      final container = ProviderContainer(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          inferenceServiceFactoryProvider.overrideWithValue(
+            _TestInferenceFactory(
+              recordingLocal: _RecordingLocalService(),
+              testLlama: _CappedLlama(),
+            ),
+          ),
+          modelManagerProvider.overrideWith(
+            () => _SeededModelManager({
+              modelId: LocalModel(
+                id: modelId,
+                name: 'Qwen3 0.6B',
+                downloadUrl: '',
+                fileSizeInBytes: 396705472,
+                localPath: '/models/$modelId/model.gguf',
+                status: DownloadStatus.downloaded,
+              ),
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final loaded =
+          await container.read(chatProvider.notifier).raiseContextAndReload(
+                modelId: modelId,
+                newContextLength: 16384,
+                kvCacheType: KvCacheType.f16,
+              );
+
+      expect(loaded, 2048);
+      expect(container.read(chatProvider).activeContextLength, 2048);
+      expect(storage.values[AppConstants.localContextLengthKey], 2048);
     });
 
     test(

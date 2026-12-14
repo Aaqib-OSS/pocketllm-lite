@@ -384,10 +384,6 @@ class ChatNotifier extends Notifier<ChatState> {
         LlamaCppInferenceService.parseComputeDevice(state.activeComputeDevice);
     final storage = ref.read(storageServiceProvider);
     await storage.saveSetting(
-      AppConstants.localContextLengthKey,
-      newContextLength,
-    );
-    await storage.saveSetting(
       AppConstants.localKvCacheTypeKey,
       kvCacheType.name,
     );
@@ -419,14 +415,18 @@ class ChatNotifier extends Notifier<ChatState> {
       );
     }
 
+    // A low-memory retry can load a smaller window than asked for: prompts
+    // must be trimmed to what actually loaded.
+    final loaded = isLocalModel ? llama.contextSize : newContextLength;
+    await storage.saveSetting(AppConstants.localContextLengthKey, loaded);
     state = state.copyWith(
-      activeContextLength: newContextLength,
+      activeContextLength: loaded,
       activeKvCacheType: kvCacheType.name,
       activeComputeDevice: effectiveDevice.name,
       contextFullPrompt: false,
       contextFullReason: null,
     );
-    return isLocalModel ? llama.contextSize : newContextLength;
+    return loaded;
   }
 
   void toggleRag() {

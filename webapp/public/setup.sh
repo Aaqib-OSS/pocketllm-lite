@@ -647,6 +647,23 @@ else
   exit 1
 fi
 
+ensure_local_bin_on_path() {
+  local bashrc="${HOME}/.bashrc"
+  local marker="# Added by Blorple setup"
+  local line="export PATH=\"\$HOME/.local/bin:\$PATH\""
+  touch "${bashrc}"
+  if ! grep -Fq "${marker}" "${bashrc}" \
+    && ! grep -Fq "\$HOME/.local/bin" "${bashrc}" \
+    && ! grep -Fq "\${HOME}/.local/bin" "${bashrc}"; then
+    printf '\n%s\n%s\n' "${marker}" "${line}" >> "${bashrc}"
+  fi
+  case ":${PATH}:" in
+    *":${INSTALL_DIR}:"*) ;;
+    *) export PATH="${INSTALL_DIR}:${PATH}" ;;
+  esac
+}
+ensure_local_bin_on_path
+
 # 4. Generate cryptographically random 256-bit Bearer token (reused if already present)
 printf '[4/7] Preparing 256-bit Bearer authentication token...\n'
 if [ -s "${TOKEN_FILE}" ]; then

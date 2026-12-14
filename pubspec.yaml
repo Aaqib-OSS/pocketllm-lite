@@ -51,6 +51,8 @@ dependencies:
   timezone: ^0.10.1
   speech_to_text: ^7.3.0
   flutter_highlight: ^0.7.0
+  highlight: ^0.7.0
+  markdown: ^7.3.0
   syncfusion_flutter_pdf: ^33.2.4
   llamadart: ^0.21.0
   llamadart_llama_cpp_flutter: ^0.21.0

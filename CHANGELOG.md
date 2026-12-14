@@ -34,6 +34,9 @@ We use a specific versioning pattern:
 
 ### Fixed
 
+- **Context window sheet:** one bar and legend for what fills the window, sizes limited to what the model supports, and **Apply** now takes effect (also in Code mode and for Ollama).
+- **Code mode order:** text, commands and compaction appear in the order they happened.
+- **Replies:** code blocks show their language, highlighting and a Copy button; wide tables scroll instead of splitting words.
 - **Context for external models:** coding agents, ChatGPT plan and remote providers show the numbers they report, not an estimate. Codex, Claude Agent and pi no longer count a whole session as what is in context.
 - Lite mode no longer cuts cloud models' history to 2,048 tokens, and ChatGPT plan models no longer keep only 4,096.
 - Removed the reasoning chips in the model sheet that did nothing; reasoning is set next to the input.

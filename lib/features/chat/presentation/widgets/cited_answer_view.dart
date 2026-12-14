@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/widgets/pocket_markdown.dart';
 import '../../../../core/utils/markdown_handlers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../domain/models/cited_answer_model.dart';
@@ -482,6 +483,7 @@ class _CitedAnswerViewState extends State<CitedAnswerView>
 
     if (block.kind == CitedBlockKind.rawMarkdown) {
       return MarkdownBody(
+        builders: pocketMarkdownBuilders(),
         data: block.rawMarkdown,
         // ignore: deprecated_member_use
         imageBuilder: MarkdownHandlers.imageBuilder,

@@ -1,0 +1,259 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_highlight/themes/atom-one-dark.dart';
+import 'package:flutter_highlight/themes/atom-one-light.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:highlight/highlight.dart' show Node, highlight;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:markdown/markdown.dart' as md;
+
+/// How model replies are typeset in Chat and Code: spaced paragraphs, clear
+/// headings, tables that scroll sideways and code blocks with their language,
+/// highlighting and a copy button. Pair it with [pocketMarkdownBuilders].
+MarkdownStyleSheet pocketMarkdownStyle(
+  ThemeData theme, {
+  required double fontSize,
+  required Color color,
+}) {
+  final body = theme.textTheme.bodyMedium!.copyWith(
+    color: color,
+    fontSize: fontSize,
+    height: 1.55,
+  );
+  TextStyle heading(double scale) => body.copyWith(
+        fontSize: fontSize * scale,
+        fontWeight: FontWeight.w700,
+        height: 1.3,
+        letterSpacing: -0.2,
+      );
+  final line = BorderSide(color: color.withValues(alpha: 0.14));
+
+  return MarkdownStyleSheet.fromTheme(theme).copyWith(
+    p: body,
+    h1: heading(1.45),
+    h2: heading(1.28),
+    h3: heading(1.13),
+    h4: heading(1.0),
+    h1Padding: const EdgeInsets.only(top: 8),
+    h2Padding: const EdgeInsets.only(top: 8),
+    h3Padding: const EdgeInsets.only(top: 4),
+    strong: const TextStyle(fontWeight: FontWeight.w700),
+    a: body.copyWith(decoration: TextDecoration.underline),
+    code: body.copyWith(
+      fontFamily: 'monospace',
+      fontSize: fontSize * 0.88,
+      backgroundColor: color.withValues(alpha: 0.08),
+    ),
+    blockSpacing: 12,
+    listIndent: 22,
+    listBullet: body,
+    blockquote: body.copyWith(color: color.withValues(alpha: 0.78)),
+    blockquotePadding: const EdgeInsets.only(left: 12),
+    blockquoteDecoration: BoxDecoration(
+      border: Border(
+        left: BorderSide(color: color.withValues(alpha: 0.3), width: 3),
+      ),
+    ),
+    horizontalRuleDecoration: BoxDecoration(border: Border(top: line)),
+    tableColumnWidth: const _CappedColumnWidth(),
+    tableHead: body.copyWith(fontWeight: FontWeight.w700),
+    tableBody: body,
+    tableHeadAlign: TextAlign.left,
+    tableBorder: TableBorder(horizontalInside: line, bottom: line),
+    tableCellsPadding: const EdgeInsets.fromLTRB(0, 8, 18, 8),
+    // The code block draws itself (see [_CodeBlockBuilder]).
+    codeblockPadding: EdgeInsets.zero,
+    codeblockDecoration: const BoxDecoration(),
+  );
+}
+
+Map<String, MarkdownElementBuilder> pocketMarkdownBuilders() => {
+      'pre': _CodeBlockBuilder(),
+    };
+
+/// Columns as wide as their text, up to a readable width, so words are never
+/// split letter by letter; the table scrolls instead.
+class _CappedColumnWidth extends IntrinsicColumnWidth {
+  const _CappedColumnWidth();
+
+  static const double _max = 240;
+
+  @override
+  double minIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) =>
+      super.minIntrinsicWidth(cells, containerWidth).clamp(0, _max);
+
+  @override
+  double maxIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) =>
+      super.maxIntrinsicWidth(cells, containerWidth).clamp(0, _max);
+}
+
+class _CodeBlockBuilder extends MarkdownElementBuilder {
+  // The package needs a widget for the raw text, or it never closes the block;
+  // the block built below replaces it.
+  @override
+  Widget visitText(md.Text text, TextStyle? preferredStyle) =>
+      const SizedBox.shrink();
+
+  @override
+  Widget visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final child = element.children?.firstOrNull;
+    final language = child is md.Element
+        ? (child.attributes['class'] ?? '').replaceFirst('language-', '')
+        : '';
+    return PocketCodeBlock(
+      code: element.textContent.trimRight(),
+      language: language.toLowerCase(),
+    );
+  }
+}
+
+class PocketCodeBlock extends StatefulWidget {
+  const PocketCodeBlock({super.key, required this.code, this.language = ''});
+
+  final String code;
+  final String language;
+
+  @override
+  State<PocketCodeBlock> createState() => _PocketCodeBlockState();
+}
+
+class _PocketCodeBlockState extends State<PocketCodeBlock> {
+  static const _names = {
+    '': 'Text',
+    'bash': 'Bash',
+    'sh': 'Shell',
+    'shell': 'Shell',
+    'powershell': 'PowerShell',
+    'js': 'JavaScript',
+    'javascript': 'JavaScript',
+    'ts': 'TypeScript',
+    'typescript': 'TypeScript',
+    'py': 'Python',
+    'html': 'HTML',
+    'xml': 'XML',
+    'css': 'CSS',
+    'json': 'JSON',
+    'yaml': 'YAML',
+    'yml': 'YAML',
+    'sql': 'SQL',
+    'md': 'Markdown',
+    'cpp': 'C++',
+    'csharp': 'C#',
+    'php': 'PHP',
+  };
+
+  /// Above this, highlighting costs more frames than it is worth.
+  static const _highlightLimit = 20000;
+
+  bool _copied = false;
+
+  String get _label {
+    final name = _names[widget.language];
+    if (name != null) return name;
+    return widget.language[0].toUpperCase() + widget.language.substring(1);
+  }
+
+  Future<void> _copy() async {
+    HapticFeedback.lightImpact();
+    await Clipboard.setData(ClipboardData(text: widget.code));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (mounted) setState(() => _copied = false);
+  }
+
+  /// The code as coloured spans, or null for a language we cannot highlight.
+  List<TextSpan>? _highlighted(Map<String, TextStyle> theme) {
+    if (widget.language.isEmpty || widget.code.length > _highlightLimit) {
+      return null;
+    }
+    final language = switch (widget.language) {
+      'html' => 'xml',
+      'sh' => 'bash',
+      final other => other,
+    };
+    TextSpan span(Node node) => TextSpan(
+          text: node.value,
+          style: theme[node.className],
+          children: node.children?.map(span).toList(),
+        );
+    try {
+      return highlight
+          .parse(widget.code, language: language)
+          .nodes
+          ?.map(span)
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final spans = _highlighted(
+      theme.brightness == Brightness.dark
+          ? atomOneDarkTheme
+          : atomOneLightTheme,
+    );
+    final muted = theme.textTheme.labelMedium?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final mono = theme.textTheme.bodySmall?.copyWith(
+      fontFamily: 'monospace',
+      fontSize: 12.5,
+      height: 1.55,
+      color: colors.onSurface,
+    );
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.onSurface.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 14, right: 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(_label, style: muted)),
+                TextButton.icon(
+                  onPressed: _copy,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.onSurfaceVariant,
+                    textStyle: theme.textTheme.labelMedium,
+                  ),
+                  icon: Icon(
+                    _copied ? LucideIcons.check : LucideIcons.copy,
+                    size: 14,
+                  ),
+                  label: Text(_copied ? 'Copied' : 'Copy'),
+                ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: SelectableText.rich(
+              TextSpan(
+                style: mono,
+                text: spans == null ? widget.code : null,
+                children: spans,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

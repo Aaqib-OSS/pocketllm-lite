@@ -5,6 +5,7 @@ import 'package:llamadart/llamadart.dart' show ComputeDevice, KvCacheType;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/design_system/pocket_design_system.dart';
+import '../../../../core/presets/performance_preset.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/context_window_packer.dart';
 import '../../../../design_system/design_system.dart';
@@ -20,8 +21,8 @@ import '../providers/reported_context_provider.dart';
 
 /// Opens the floating Liquid Glass Context Window & KV Cache bottom sheet.
 ///
-/// Embeds the reusable [ContextWindowPacker] visualizer alongside GGUF header
-/// inspection and live device RAM fit estimates before applying & reloading.
+/// Shows what fills the window and, for on-device and Ollama models, lets the
+/// user pick a size the model supports, with a RAM estimate for local ones.
 Future<bool?> showIncreaseContextSheet(
   BuildContext context, {
   String? reason,
@@ -82,8 +83,7 @@ class _ReportedContextSheet extends StatelessWidget {
         if (used > 0 && window > 0)
           ContextWindowPacker(
             measured: true,
-            showSimulatorControls: false,
-            initialItems: [
+            items: [
               ContextBlockItem(
                 id: 1,
                 kind: ContextBlockKind.history,
@@ -91,8 +91,7 @@ class _ReportedContextSheet extends StatelessWidget {
                 label: 'Used',
               ),
             ],
-            windows: [window],
-            selectedWindow: window,
+            window: window,
           )
         else
           Text(
@@ -127,9 +126,22 @@ class _IncreaseContextSheet extends ConsumerStatefulWidget {
 }
 
 class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
-  static const List<int> _contextPresets = [2048, 4096, 8192, 16384, 32768];
+  static const List<int> _contextPresets = [
+    2048,
+    4096,
+    8192,
+    16384,
+    32768,
+    65536,
+    131072,
+  ];
 
   late int _selectedContext;
+  late final int _initialContext;
+  late final KvCacheType _initialKvType;
+  late final ComputeDevice _initialDevice;
+  late final List<ContextBlockItem> _items;
+  bool _lite = false;
   late KvCacheType _selectedKvType;
   late ComputeDevice _selectedDevice;
   DeviceHardwareProfile? _device;
@@ -145,15 +157,55 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
   void initState() {
     super.initState();
     final chat = ref.read(chatProvider);
-    final current = chat.activeContextLength;
+    _lite = ref.read(performancePresetProvider).isLite;
+    final current =
+        _lite ? PerformancePreset.liteContextLength : chat.activeContextLength;
+    _initialContext = current;
     _selectedContext =
-        widget.reason != null ? _nextPresetAbove(current) : current;
+        widget.reason != null && !_lite ? _nextPresetAbove(current) : current;
+    _items = widget.liveItems ??
+        buildLiveContextBlocks(
+          systemPrompt: chat.systemPrompt,
+          messages: chat.messages,
+          toolSchemaTokens: chat.lastSelectedToolTokens ?? 0,
+        );
     _selectedKvType =
         RuntimeMemoryEstimator.parseKvType(chat.activeKvCacheType);
     _selectedDevice =
         LlamaCppInferenceService.parseComputeDevice(chat.activeComputeDevice);
+    _initialKvType = _selectedKvType;
+    _initialDevice = _selectedDevice;
     _loadHardwareAndModel();
   }
+
+  /// Sizes this model can be loaded with: the standard steps up to what it was
+  /// trained on, or up to 32K when that is not known.
+  List<int> get _windows {
+    if (_lite) return const [PerformancePreset.liteContextLength];
+    final trained = _header?.contextLength;
+    final max = trained ?? 32768;
+    return [
+      for (final size in _contextPresets)
+        if (size <= max) size,
+      if (trained != null &&
+          trained < _contextPresets.last &&
+          !_contextPresets.contains(trained))
+        trained,
+    ];
+  }
+
+  String get _modelId {
+    final override = widget.modelIdOverride?.trim() ?? '';
+    return override.isNotEmpty
+        ? override
+        : ref.read(chatProvider).selectedModel;
+  }
+
+  bool get _changed =>
+      widget.reason != null ||
+      _selectedContext != _initialContext ||
+      _selectedKvType != _initialKvType ||
+      _selectedDevice != _initialDevice;
 
   static int _nextPresetAbove(int current) {
     for (final preset in _contextPresets) {
@@ -163,11 +215,7 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
   }
 
   Future<void> _loadHardwareAndModel() async {
-    final chat = ref.read(chatProvider);
-    final modelId = (widget.modelIdOverride != null &&
-            widget.modelIdOverride!.trim().isNotEmpty)
-        ? widget.modelIdOverride!
-        : chat.selectedModel;
+    final modelId = _modelId;
     final llama = ref.read(inferenceServiceFactoryProvider).llamaCpp();
     final localModel = ref.read(modelManagerProvider).models[modelId];
 
@@ -218,6 +266,10 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
       _isLocal = isLocal;
       _isLiteRtLm = isLiteRtLm;
       _loadingInfo = false;
+      final sizes = _windows;
+      if (sizes.isNotEmpty && _selectedContext > sizes.last) {
+        _selectedContext = sizes.last;
+      }
     });
   }
 
@@ -225,19 +277,31 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
     if (_applying) return;
     HapticFeedback.mediumImpact();
     setState(() => _applying = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      await ref.read(chatProvider.notifier).raiseContextAndReload(
-            newContextLength: _selectedContext,
-            kvCacheType: _selectedKvType,
-            computeDevice: _selectedDevice,
-          );
-      if (mounted) {
-        Navigator.of(context).pop(true);
-      }
+      final applied =
+          await ref.read(chatProvider.notifier).raiseContextAndReload(
+                modelId: _modelId,
+                newContextLength: _selectedContext,
+                kvCacheType: _selectedKvType,
+                computeDevice: _selectedDevice,
+              );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+      messenger?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            applied < _selectedContext
+                ? 'This phone could only load ${ContextWindowPacker.formatK(applied)}.'
+                : 'Context window set to ${ContextWindowPacker.formatK(applied)}.',
+          ),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _applying = false);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger?.showSnackBar(
         SnackBar(
           content: Text('Could not reload model: $error'),
           behavior: SnackBarBehavior.floating,
@@ -253,7 +317,6 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final tokens = PocketDesignTokens.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     final estimate = _isLocal && _modelBytes > 0
@@ -293,48 +356,45 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
             child: LiquidGlassPrimaryButton(
               label: _applying
                   ? 'Reloading…'
-                  : (_isLocal ? 'Apply & reload' : 'Apply window'),
-              icon: _applying ? null : LucideIcons.refreshCw,
-              onPressed: _applying ? null : _apply,
+                  : (_isLocal ? 'Apply & reload' : 'Apply'),
+              icon: _applying || !_isLocal ? null : LucideIcons.refreshCw,
+              onPressed: _applying || _loadingInfo || !_changed ? null : _apply,
             ),
           ),
         ],
       ),
       children: [
         ContextWindowPacker(
-          initialItems: widget.liveItems,
-          windows: _contextPresets,
-          selectedWindow: _selectedContext,
+          items: _items,
+          window: _selectedContext,
+          windows: _windows,
           toolTokensSaved: widget.toolTokensSaved,
           onWindowChanged: (value) {
             setState(() => _selectedContext = value);
           },
         ),
+        if (_lite) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Lite mode keeps the window at 2K.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
         if (widget.modelIdOverride == null &&
             ref.watch(chatProvider.select((s) => s.currentSessionId)) != null)
           HandoffSnapshotCard(
             conversationId: ref.read(chatProvider).currentSessionId!,
             windowTokens: _selectedContext,
           ),
-        if (_header?.contextLength != null &&
-            _selectedContext > _header!.contextLength!) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Model trained context is ${_header!.contextLength} tokens; larger values may degrade quality.',
-            style: theme.textTheme.bodySmall?.copyWith(color: colors.tertiary),
-          ),
-        ],
         if (_isLocal && !_isLiteRtLm) ...[
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'KV CACHE PRECISION (FLASH ATTENTION)',
-              style: theme.textTheme.labelSmall?.copyWith(
-                letterSpacing: 0.6,
-                fontWeight: FontWeight.w700,
-                color: tokens.textMuted,
-              ),
+              'KV cache',
+              style: theme.textTheme.titleSmall,
             ),
           ),
           PocketGlassSegmentedControl<KvCacheType>(
@@ -350,30 +410,14 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
               setState(() => _selectedKvType = value);
             },
           ),
-          const SizedBox(height: 6),
-          Text(
-            _selectedKvType == KvCacheType.f16
-                ? 'Full-precision KV cache. Highest accuracy, largest RAM footprint.'
-                : 'Quantized KV cache enables Flash Attention and cuts KV RAM by '
-                    '${_selectedKvType == KvCacheType.q8_0 ? '~50%' : '~75%'}.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
         ],
         if (_isLocal) ...[
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              _isLiteRtLm
-                  ? 'ACCELERATOR (LITERT-LM)'
-                  : 'ACCELERATOR (LLAMA.CPP)',
-              style: theme.textTheme.labelSmall?.copyWith(
-                letterSpacing: 0.6,
-                fontWeight: FontWeight.w700,
-                color: tokens.textMuted,
-              ),
+              'Run on',
+              style: theme.textTheme.titleSmall,
             ),
           ),
           PocketGlassSegmentedControl<ComputeDevice>(
@@ -405,15 +449,6 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
               setState(() => _selectedDevice = value);
             },
           ),
-          const SizedBox(height: 6),
-          Text(
-            _isLiteRtLm
-                ? 'LiteRT-LM supports Android GPU and NPU delegates when available, with automatic fallback.'
-                : 'Auto uses Vulkan GPU offload when supported and falls back safely to CPU.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
         ],
         const SizedBox(height: 16),
         if (_loadingInfo)
@@ -422,17 +457,8 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           )
         else if (estimate != null)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? colors.surfaceBright.withValues(alpha: 0.06)
-                  : colors.surfaceBright.withValues(alpha: 0.62),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: verdictColor.withValues(alpha: isDark ? 0.34 : 0.28),
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

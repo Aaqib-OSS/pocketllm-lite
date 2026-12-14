@@ -11,8 +11,7 @@ void main() {
         home: Scaffold(
           body: ContextWindowPacker(
             measured: true,
-            showSimulatorControls: false,
-            initialItems: [
+            items: [
               ContextBlockItem(
                 id: 1,
                 kind: ContextBlockKind.history,
@@ -20,8 +19,7 @@ void main() {
                 label: 'Used',
               ),
             ],
-            windows: [200000],
-            selectedWindow: 200000,
+            window: 200000,
           ),
         ),
       ),
@@ -29,10 +27,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('25% used · 150,000 free'), findsOneWidget);
-    expect(find.textContaining('50,000 / 200,000', findRichText: true),
-        findsOneWidget);
-    expect(find.text('Window'), findsNothing);
-    expect(find.text('Attention fade'), findsNothing);
-    expect(find.text('Add chunk'), findsNothing);
+    expect(
+      find.textContaining('50,000 of 200,000', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Window size'), findsNothing);
   });
 }

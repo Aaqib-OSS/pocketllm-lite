@@ -171,6 +171,12 @@ final inferenceServiceFactoryProvider = Provider<InferenceServiceFactory>((
     remoteProviderRegistry: ref.watch(remoteProviderRegistryProvider),
     chatGptAuthService: ref.watch(chatGptAuthServiceProvider),
     agentChat: ref.watch(agentChatInferenceServiceProvider),
+    savedContextLength: () {
+      final saved = ref
+          .read(storageServiceProvider)
+          .getSetting(AppConstants.localContextLengthKey);
+      return saved is int ? saved : null;
+    },
   );
 });
 

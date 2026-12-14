@@ -372,7 +372,10 @@ class ChatNotifier extends Notifier<ChatState> {
 
   /// Persists the chosen context window, KV cache precision & compute device
   /// and reloads the active local model with the new parameters.
-  Future<void> raiseContextAndReload({
+  /// Saves the window and reloads an on-device model with it. Returns the size
+  /// actually loaded, which can be smaller on a phone low on memory.
+  Future<int> raiseContextAndReload({
+    String? modelId,
     required int newContextLength,
     required KvCacheType kvCacheType,
     ComputeDevice? computeDevice,
@@ -395,13 +398,13 @@ class ChatNotifier extends Notifier<ChatState> {
 
     final llama = ref.read(inferenceServiceFactoryProvider).llamaCpp();
     final localState = ref.read(modelManagerProvider);
-    final isLocalModel = localState.models.containsKey(state.selectedModel) &&
-        localState.models[state.selectedModel]?.status ==
-            DownloadStatus.downloaded;
+    final target = modelId ?? state.selectedModel;
+    final isLocalModel = localState.models.containsKey(target) &&
+        localState.models[target]?.status == DownloadStatus.downloaded;
 
     if (isLocalModel) {
       await llama.reloadWithRuntimeConfig(
-        modelId: state.selectedModel,
+        modelId: target,
         contextSize: newContextLength,
         cacheTypeK: kvCacheType,
         cacheTypeV: kvCacheType,
@@ -423,6 +426,7 @@ class ChatNotifier extends Notifier<ChatState> {
       contextFullPrompt: false,
       contextFullReason: null,
     );
+    return isLocalModel ? llama.contextSize : newContextLength;
   }
 
   void toggleRag() {

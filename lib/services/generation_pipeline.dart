@@ -319,7 +319,7 @@ class GenerationPipeline {
     }
     if (service is OllamaInferenceService) {
       return (
-        contextLength: cap(8192),
+        contextLength: cap(service.savedContextLength?.call() ?? 8192),
         usesNativeToolSchemas: false,
       );
     }

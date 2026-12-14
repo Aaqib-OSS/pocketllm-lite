@@ -942,4 +942,102 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get projectCreate => '만들기';
+
+  @override
+  String get automationsTitle => '자동화';
+
+  @override
+  String get automationNew => '새 자동화';
+
+  @override
+  String get automationEdit => '자동화 편집';
+
+  @override
+  String get automationDelete => '자동화 삭제';
+
+  @override
+  String get automationDeleteTitle => '자동화를 삭제할까요?';
+
+  @override
+  String get automationEmpty => '자동화 없음';
+
+  @override
+  String get automationNameLabel => '이름';
+
+  @override
+  String get automationSourceLabel => '소스';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => '피드';
+
+  @override
+  String get automationSourceProjectFiles => '프로젝트 파일';
+
+  @override
+  String get automationSourceNotes => '메모';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => '모든 메모';
+
+  @override
+  String get automationNoteLabel => '메모';
+
+  @override
+  String get automationPromptLabel => '지시사항';
+
+  @override
+  String get automationScheduleLabel => '일정';
+
+  @override
+  String get automationScheduleHourly => '1시간';
+
+  @override
+  String get automationScheduleSixHours => '6시간';
+
+  @override
+  String get automationScheduleDaily => '매일';
+
+  @override
+  String get automationWifiOnly => 'Wi-Fi만 사용';
+
+  @override
+  String get automationAutoRun => '앱 열릴 때 실행';
+
+  @override
+  String get automationCheckNow => '지금 확인';
+
+  @override
+  String get automationRunNow => '지금 실행';
+
+  @override
+  String get automationOpenChat => '채팅 열기';
+
+  @override
+  String get automationHistory => '기록';
+
+  @override
+  String get automationNoHistory => '확인 기록 없음';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count개 대기 중';
+  }
+
+  @override
+  String get automationStatusUnchanged => '변경 없음';
+
+  @override
+  String get automationStatusBlocked => '오프라인';
+
+  @override
+  String get automationStatusError => '오류';
+
+  @override
+  String get automationStatusDone => '완료';
 }

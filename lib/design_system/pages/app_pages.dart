@@ -70,6 +70,12 @@ const appPages = <AppPageInfo>[
         'On-device Stable Diffusion image generation and background removal.',
   ),
   AppPageInfo(
+    title: 'Automations',
+    route: '/automations',
+    group: 'Chat',
+    summary: 'Scheduled local checks and foreground persona summaries.',
+  ),
+  AppPageInfo(
     title: 'Share to Blorple',
     route: '/share',
     group: 'Chat',

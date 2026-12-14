@@ -20,6 +20,9 @@ import '../services/device_telemetry_service.dart';
 import '../services/external_navigation_service.dart';
 import '../services/local_app_connector_service.dart';
 import '../services/mcp_client_service.dart';
+import '../services/automation_checker.dart';
+import '../services/automation_runner.dart';
+import '../services/automation_scheduler.dart';
 import '../services/project_service.dart';
 import '../services/rag_service.dart';
 import '../services/tool_permission_store.dart';
@@ -188,6 +191,43 @@ final projectServiceProvider = Provider<ProjectService>((ref) {
     vectorStore: ref.watch(vectorStoreServiceProvider),
     ragService: ref.watch(ragServiceProvider),
   );
+});
+
+final automationNotifierProvider = Provider<LocalAutomationNotifier>((ref) {
+  return LocalAutomationNotifier();
+});
+
+final automationSchedulerProvider = Provider<AutomationScheduler>((ref) {
+  return AutomationScheduler();
+});
+
+final automationCheckerProvider = Provider<AutomationChecker>((ref) {
+  final gateway = NetworkGateway();
+  ref.onDispose(gateway.close);
+  return AutomationChecker(
+    gateway: gateway,
+    storage: ref.watch(storageServiceProvider),
+    vectorStore: ref.watch(vectorStoreServiceProvider),
+  );
+});
+
+final automationServiceProvider = Provider<AutomationService>((ref) {
+  final service = AutomationService(
+    storage: ref.watch(storageServiceProvider),
+    checker: ref.watch(automationCheckerProvider),
+    scheduler: ref.watch(automationSchedulerProvider),
+    notifier: ref.watch(automationNotifierProvider),
+    pipeline: ref.watch(generationPipelineProvider),
+    fallbackModelProvider: () => ref.read(chatProvider).selectedModel,
+    isChatBusyProvider: () => ref.read(chatProvider).isGenerating,
+    presetProvider: () => ref.read(performancePresetProvider),
+    readThermalState: () async => (await ref
+            .read(deviceSpecServiceProvider)
+            .getHardwareProfile(refresh: true))
+        .thermalState,
+  );
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {

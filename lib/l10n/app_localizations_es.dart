@@ -966,4 +966,102 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get projectCreate => 'Crear';
+
+  @override
+  String get automationsTitle => 'Automatizaciones';
+
+  @override
+  String get automationNew => 'Nueva automatización';
+
+  @override
+  String get automationEdit => 'Editar automatización';
+
+  @override
+  String get automationDelete => 'Eliminar automatización';
+
+  @override
+  String get automationDeleteTitle => '¿Eliminar automatización?';
+
+  @override
+  String get automationEmpty => 'Aún no hay automatizaciones';
+
+  @override
+  String get automationNameLabel => 'Nombre';
+
+  @override
+  String get automationSourceLabel => 'Fuente';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'Feed';
+
+  @override
+  String get automationSourceProjectFiles => 'Archivos de proyecto';
+
+  @override
+  String get automationSourceNotes => 'Notas';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'Todas las notas';
+
+  @override
+  String get automationNoteLabel => 'Nota';
+
+  @override
+  String get automationPromptLabel => 'Instrucción';
+
+  @override
+  String get automationScheduleLabel => 'Horario';
+
+  @override
+  String get automationScheduleHourly => '1h';
+
+  @override
+  String get automationScheduleSixHours => '6h';
+
+  @override
+  String get automationScheduleDaily => 'Diario';
+
+  @override
+  String get automationWifiOnly => 'Solo con Wi-Fi';
+
+  @override
+  String get automationAutoRun => 'Ejecutar al abrir';
+
+  @override
+  String get automationCheckNow => 'Comprobar';
+
+  @override
+  String get automationRunNow => 'Ejecutar';
+
+  @override
+  String get automationOpenChat => 'Abrir chat';
+
+  @override
+  String get automationHistory => 'Historial';
+
+  @override
+  String get automationNoHistory => 'Sin comprobaciones';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count en cola';
+  }
+
+  @override
+  String get automationStatusUnchanged => 'Sin cambios';
+
+  @override
+  String get automationStatusBlocked => 'Sin conexión';
+
+  @override
+  String get automationStatusError => 'Error';
+
+  @override
+  String get automationStatusDone => 'Listo';
 }

@@ -421,5 +421,42 @@
   "projectNoFiles": "No files yet",
   "projectMemoryHint": "Project memory…",
   "projectSave": "Save",
-  "projectCreate": "Create"
+  "projectCreate": "Create",
+  "automationsTitle": "Automations",
+  "automationNew": "New automation",
+  "automationEdit": "Edit automation",
+  "automationDelete": "Delete automation",
+  "automationDeleteTitle": "Delete automation?",
+  "automationEmpty": "No automations yet",
+  "automationNameLabel": "Name",
+  "automationSourceLabel": "Source",
+  "automationSourceUrl": "URL",
+  "automationSourceRss": "Feed",
+  "automationSourceProjectFiles": "Project files",
+  "automationSourceNotes": "Notes",
+  "automationUrlLabel": "URL",
+  "automationAllNotes": "All notes",
+  "automationNoteLabel": "Note",
+  "automationPromptLabel": "Instruction",
+  "automationScheduleLabel": "Schedule",
+  "automationScheduleHourly": "1h",
+  "automationScheduleSixHours": "6h",
+  "automationScheduleDaily": "Daily",
+  "automationWifiOnly": "Only on Wi-Fi",
+  "automationAutoRun": "Run when open",
+  "automationCheckNow": "Check now",
+  "automationRunNow": "Run now",
+  "automationOpenChat": "Open chat",
+  "automationHistory": "History",
+  "automationNoHistory": "No checks yet",
+  "automationStatusQueued": "{count} queued",
+  "@automationStatusQueued": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "automationStatusUnchanged": "Unchanged",
+  "automationStatusBlocked": "Offline",
+  "automationStatusError": "Error",
+  "automationStatusDone": "Done"
 }

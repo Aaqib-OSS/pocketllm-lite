@@ -78,6 +78,19 @@ class VectorStoreService {
         .toList(growable: false);
   }
 
+  Future<List<DocumentChunk>> getChunksForDocument(String docId) async {
+    await init();
+    final chunks = <DocumentChunk>[];
+    for (final raw in _chunksBox.values) {
+      final map = Map<String, dynamic>.from(raw);
+      if (map['documentId'] == docId) {
+        chunks.add(DocumentChunk.fromJson(map));
+      }
+    }
+    chunks.sort((a, b) => a.index.compareTo(b.index));
+    return chunks;
+  }
+
   Future<void> setDocumentProjectId(String docId, String? projectId) async {
     await init();
     final raw = _documentsBox.get(docId);

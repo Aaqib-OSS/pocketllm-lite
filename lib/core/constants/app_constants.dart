@@ -19,6 +19,7 @@ class AppConstants {
   static const String skillsBoxName = 'skills';
   static const String backgroundTasksBoxName = 'background_tasks_v1';
   static const String projectsBoxName = 'projects_v1';
+  static const String automationsBoxName = 'automations_v1';
 
   // Keys
   static const String isFirstLaunchKey = 'is_first_launch';

@@ -933,4 +933,102 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get projectCreate => '创建';
+
+  @override
+  String get automationsTitle => '自动化';
+
+  @override
+  String get automationNew => '新建自动化';
+
+  @override
+  String get automationEdit => '编辑自动化';
+
+  @override
+  String get automationDelete => '删除自动化';
+
+  @override
+  String get automationDeleteTitle => '删除自动化？';
+
+  @override
+  String get automationEmpty => '暂无自动化';
+
+  @override
+  String get automationNameLabel => '名称';
+
+  @override
+  String get automationSourceLabel => '来源';
+
+  @override
+  String get automationSourceUrl => '网址';
+
+  @override
+  String get automationSourceRss => '订阅源';
+
+  @override
+  String get automationSourceProjectFiles => '项目文件';
+
+  @override
+  String get automationSourceNotes => '笔记';
+
+  @override
+  String get automationUrlLabel => '网址';
+
+  @override
+  String get automationAllNotes => '所有笔记';
+
+  @override
+  String get automationNoteLabel => '笔记';
+
+  @override
+  String get automationPromptLabel => '指令';
+
+  @override
+  String get automationScheduleLabel => '计划';
+
+  @override
+  String get automationScheduleHourly => '1小时';
+
+  @override
+  String get automationScheduleSixHours => '6小时';
+
+  @override
+  String get automationScheduleDaily => '每天';
+
+  @override
+  String get automationWifiOnly => '仅限 Wi-Fi';
+
+  @override
+  String get automationAutoRun => '打开应用时运行';
+
+  @override
+  String get automationCheckNow => '立即检查';
+
+  @override
+  String get automationRunNow => '立即运行';
+
+  @override
+  String get automationOpenChat => '打开对话';
+
+  @override
+  String get automationHistory => '历史记录';
+
+  @override
+  String get automationNoHistory => '暂无检查记录';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count 项待处理';
+  }
+
+  @override
+  String get automationStatusUnchanged => '无变化';
+
+  @override
+  String get automationStatusBlocked => '离线已阻止';
+
+  @override
+  String get automationStatusError => '错误';
+
+  @override
+  String get automationStatusDone => '已完成';
 }

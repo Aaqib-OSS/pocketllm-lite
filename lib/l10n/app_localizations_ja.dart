@@ -942,4 +942,102 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get projectCreate => '作成';
+
+  @override
+  String get automationsTitle => 'オートメーション';
+
+  @override
+  String get automationNew => '新規オートメーション';
+
+  @override
+  String get automationEdit => 'オートメーションを編集';
+
+  @override
+  String get automationDelete => 'オートメーションを削除';
+
+  @override
+  String get automationDeleteTitle => 'オートメーションを削除しますか？';
+
+  @override
+  String get automationEmpty => 'オートメーションはありません';
+
+  @override
+  String get automationNameLabel => '名前';
+
+  @override
+  String get automationSourceLabel => 'ソース';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'フィード';
+
+  @override
+  String get automationSourceProjectFiles => 'プロジェクトファイル';
+
+  @override
+  String get automationSourceNotes => 'メモ';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'すべてのメモ';
+
+  @override
+  String get automationNoteLabel => 'メモ';
+
+  @override
+  String get automationPromptLabel => '指示';
+
+  @override
+  String get automationScheduleLabel => 'スケジュール';
+
+  @override
+  String get automationScheduleHourly => '1時間';
+
+  @override
+  String get automationScheduleSixHours => '6時間';
+
+  @override
+  String get automationScheduleDaily => '毎日';
+
+  @override
+  String get automationWifiOnly => 'Wi-Fi のみ';
+
+  @override
+  String get automationAutoRun => '起動時に実行';
+
+  @override
+  String get automationCheckNow => '今すぐ確認';
+
+  @override
+  String get automationRunNow => '今すぐ実行';
+
+  @override
+  String get automationOpenChat => 'チャットを開く';
+
+  @override
+  String get automationHistory => '履歴';
+
+  @override
+  String get automationNoHistory => '確認履歴はありません';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count 件待機中';
+  }
+
+  @override
+  String get automationStatusUnchanged => '変更なし';
+
+  @override
+  String get automationStatusBlocked => 'オフライン';
+
+  @override
+  String get automationStatusError => 'エラー';
+
+  @override
+  String get automationStatusDone => '完了';
 }

@@ -957,4 +957,102 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get projectCreate => 'बनाएं';
+
+  @override
+  String get automationsTitle => 'ऑटोमेशन';
+
+  @override
+  String get automationNew => 'नया ऑटोमेशन';
+
+  @override
+  String get automationEdit => 'ऑटोमेशन संपादित करें';
+
+  @override
+  String get automationDelete => 'ऑटोमेशन हटाएं';
+
+  @override
+  String get automationDeleteTitle => 'ऑटोमेशन हटाएं?';
+
+  @override
+  String get automationEmpty => 'अभी कोई ऑटोमेशन नहीं';
+
+  @override
+  String get automationNameLabel => 'नाम';
+
+  @override
+  String get automationSourceLabel => 'स्रोत';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'फ़ीड';
+
+  @override
+  String get automationSourceProjectFiles => 'प्रोजेक्ट फ़ाइलें';
+
+  @override
+  String get automationSourceNotes => 'नोट्स';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'सभी नोट्स';
+
+  @override
+  String get automationNoteLabel => 'नोट';
+
+  @override
+  String get automationPromptLabel => 'निर्देश';
+
+  @override
+  String get automationScheduleLabel => 'शेड्यूल';
+
+  @override
+  String get automationScheduleHourly => '1 घंटा';
+
+  @override
+  String get automationScheduleSixHours => '6 घंटे';
+
+  @override
+  String get automationScheduleDaily => 'दैनिक';
+
+  @override
+  String get automationWifiOnly => 'केवल Wi-Fi पर';
+
+  @override
+  String get automationAutoRun => 'ऐप खुलने पर चलाएं';
+
+  @override
+  String get automationCheckNow => 'अभी जांचें';
+
+  @override
+  String get automationRunNow => 'अभी चलाएं';
+
+  @override
+  String get automationOpenChat => 'चैट खोलें';
+
+  @override
+  String get automationHistory => 'इतिहास';
+
+  @override
+  String get automationNoHistory => 'अभी कोई जांच नहीं';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count कतार में';
+  }
+
+  @override
+  String get automationStatusUnchanged => 'कोई बदलाव नहीं';
+
+  @override
+  String get automationStatusBlocked => 'ऑफ़लाइन';
+
+  @override
+  String get automationStatusError => 'त्रुटि';
+
+  @override
+  String get automationStatusDone => 'पूर्ण';
 }

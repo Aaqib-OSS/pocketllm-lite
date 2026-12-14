@@ -18,6 +18,7 @@ enum ConnectionPurpose {
   remoteInference,
   externalNavigation,
   fontDownload,
+  automationCheck,
 }
 
 class NetworkPolicyResult {
@@ -321,6 +322,7 @@ class NetworkPolicyService {
 
       case ConnectionPurpose.remoteInference:
       case ConnectionPurpose.externalNavigation:
+      case ConnectionPurpose.automationCheck:
         break;
     }
 

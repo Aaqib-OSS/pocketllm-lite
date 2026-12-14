@@ -1811,6 +1811,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create'**
   String get projectCreate;
+
+  /// No description provided for @automationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automations'**
+  String get automationsTitle;
+
+  /// No description provided for @automationNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New automation'**
+  String get automationNew;
+
+  /// No description provided for @automationEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit automation'**
+  String get automationEdit;
+
+  /// No description provided for @automationDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete automation'**
+  String get automationDelete;
+
+  /// No description provided for @automationDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete automation?'**
+  String get automationDeleteTitle;
+
+  /// No description provided for @automationEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No automations yet'**
+  String get automationEmpty;
+
+  /// No description provided for @automationNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get automationNameLabel;
+
+  /// No description provided for @automationSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get automationSourceLabel;
+
+  /// No description provided for @automationSourceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get automationSourceUrl;
+
+  /// No description provided for @automationSourceRss.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed'**
+  String get automationSourceRss;
+
+  /// No description provided for @automationSourceProjectFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Project files'**
+  String get automationSourceProjectFiles;
+
+  /// No description provided for @automationSourceNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get automationSourceNotes;
+
+  /// No description provided for @automationUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get automationUrlLabel;
+
+  /// No description provided for @automationAllNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'All notes'**
+  String get automationAllNotes;
+
+  /// No description provided for @automationNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get automationNoteLabel;
+
+  /// No description provided for @automationPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction'**
+  String get automationPromptLabel;
+
+  /// No description provided for @automationScheduleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get automationScheduleLabel;
+
+  /// No description provided for @automationScheduleHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'1h'**
+  String get automationScheduleHourly;
+
+  /// No description provided for @automationScheduleSixHours.
+  ///
+  /// In en, this message translates to:
+  /// **'6h'**
+  String get automationScheduleSixHours;
+
+  /// No description provided for @automationScheduleDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get automationScheduleDaily;
+
+  /// No description provided for @automationWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on Wi-Fi'**
+  String get automationWifiOnly;
+
+  /// No description provided for @automationAutoRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run when open'**
+  String get automationAutoRun;
+
+  /// No description provided for @automationCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get automationCheckNow;
+
+  /// No description provided for @automationRunNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Run now'**
+  String get automationRunNow;
+
+  /// No description provided for @automationOpenChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get automationOpenChat;
+
+  /// No description provided for @automationHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get automationHistory;
+
+  /// No description provided for @automationNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No checks yet'**
+  String get automationNoHistory;
+
+  /// No description provided for @automationStatusQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} queued'**
+  String automationStatusQueued(int count);
+
+  /// No description provided for @automationStatusUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged'**
+  String get automationStatusUnchanged;
+
+  /// No description provided for @automationStatusBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get automationStatusBlocked;
+
+  /// No description provided for @automationStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get automationStatusError;
+
+  /// No description provided for @automationStatusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get automationStatusDone;
 }
 
 class _AppLocalizationsDelegate

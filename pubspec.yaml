@@ -63,6 +63,7 @@ dependencies:
   flutter_svg: ^2.3.4
   simple_icons: ^16.23.0
   lucide_icons_flutter: ^4.0.5
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:

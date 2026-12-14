@@ -85,3 +85,12 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go build -o /tmp/blorple-bridge .
+      - name: Syntax-check setup.sh
+        working-directory: .
+        run: bash -n webapp/public/setup.sh
+      - name: Lint setup.sh with shellcheck
+        working-directory: .
+        run: shellcheck -S warning webapp/public/setup.sh
+      - name: Test setup.sh (plain + fake-TTY)
+        working-directory: .
+        run: bash scripts/ci/test-setup.sh

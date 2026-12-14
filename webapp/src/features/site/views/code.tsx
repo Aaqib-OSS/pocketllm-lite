@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { CopyCommandBox } from '../copy-command-box';
 import { LoopVideo } from '../loop-video';
 import {
@@ -31,6 +32,38 @@ const RUN_STEPS = [
   },
 ];
 
+const BRIDGE_COMMANDS: { label: string; value: string }[] = [
+  { label: 'blorple start', value: 'Start the bridge' },
+  { label: 'blorple stop', value: 'Stop the bridge' },
+  { label: 'blorple restart', value: 'Stop, then start' },
+  { label: 'blorple status', value: 'Is it running? Version, port, jobs' },
+  { label: 'blorple logs [-f]', value: 'Show the log (-f to follow)' },
+  {
+    label: 'blorple pair',
+    value: 'Open Blorple and pair again (pass --show-key to view the full key)',
+  },
+  { label: 'blorple agents', value: 'Add or change coding agents' },
+  { label: 'blorple update', value: 'Install the newest bridge' },
+  {
+    label: 'blorple autostart on|off',
+    value: 'Start after reboot (needs Termux:Boot)',
+  },
+  { label: 'blorple doctor', value: 'Check setup and fix common problems' },
+  {
+    label: 'blorple token rotate',
+    value: 'New access key (pair again after)',
+  },
+  {
+    label: 'blorple uninstall',
+    value: 'Remove the bridge (keeps ~/blorple_workspace)',
+  },
+  {
+    label: 'blorple help [command]',
+    value: 'Show the command list, or help for one command',
+  },
+  { label: 'blorple version', value: 'Show the version' },
+];
+
 export function CodePage() {
   return (
     <>
@@ -38,7 +71,7 @@ export function CodePage() {
         data={webPageSchema({
           name: 'Blorple Code: Local Termux & Android Linux terminal agents',
           description:
-            'Connect Termux or Android Linux Terminal (AVF) over a 127.0.0.1 loopback bridge with five permission modes, multi-terminal workflows, and live background tasks.',
+            'Connect Termux or Android Linux Terminal (AVF) over a 127.0.0.1 loopback bridge with five permission modes, multi-terminal workflows, blorple CLI commands, and live background tasks.',
           path: '/code',
         })}
       />
@@ -84,7 +117,7 @@ export function CodePage() {
           <SectionHead
             eyebrow="Setup"
             title="One command in Termux."
-            body="Paste it, press Enter, then confirm the pairing in Blorple."
+            body="Paste it, press Enter, pick any optional coding agents, then confirm the pairing in Blorple."
           />
           <CopyCommandBox command={SETUP_CMD} title="Termux" />
           <ul className="setup-notes">
@@ -93,14 +126,70 @@ export function CodePage() {
               Play Store.
             </li>
             <li>
-              The script saves itself to a file first and checks the
-              bridge&apos;s SHA-256 sum before running it.
+              The script saves itself to a file first, checks the bridge&apos;s
+              SHA-256 sum before running it, adds <code>~/.local/bin</code> to{' '}
+              <code>PATH</code> in <code>~/.bashrc</code>, and masks the access
+              key in terminal output.
             </li>
             <li>
               On Android 12 and later, set Termux battery use to{' '}
               <strong>Unrestricted</strong> so the bridge stays awake.
             </li>
+            <li>
+              Next time Termux closes or the phone restarts, tap{' '}
+              <strong>Start bridge</strong> on the offline device card in Code
+              mode (copies <code>blorple start</code> and opens Termux), or run{' '}
+              <code>blorple start</code> directly.
+            </li>
           </ul>
+        </div>
+      </section>
+
+      <section className="section" id="commands">
+        <div className="shell narrow">
+          <SectionHead
+            eyebrow="CLI · Bridge v1.3.0"
+            title="Manage the bridge with blorple."
+            body="After setup, blorple (aliased to blorple-bridge in ~/.local/bin) handles starting, stopping, logs, pairing, updates and diagnostics."
+          />
+          <KeyValueTable
+            headers={['Command', 'What it does']}
+            rows={BRIDGE_COMMANDS}
+          />
+          <p className="muted-note" style={{ marginTop: 14 }}>
+            Bridges older than v1.3.0 do not include the <code>blorple</code>{' '}
+            subcommands yet; rerun the setup command above once to update.
+          </p>
+        </div>
+      </section>
+
+      <section className="section" id="background-tasks">
+        <div className="shell narrow">
+          <SectionHead
+            eyebrow="Background Tasks"
+            title="Watch local and cloud agent commands."
+            body="Background Tasks shows both Blorple's own shell jobs and commands run by cloud coding agents, with live output and navigation back to the terminal or chat."
+          />
+          <KeyValueTable
+            headers={['Task source', 'Logs & Stop behaviour']}
+            rows={[
+              {
+                label: 'Bridge jobs (/v1/exec)',
+                value:
+                  'Commands run by Blorple’s local agent. Supports direct Stop, and keeps the last 100 finished jobs (up to 64 KB of logs each) in ~/.config/blorple-bridge/jobs.jsonl across restarts.',
+              },
+              {
+                label: 'Cloud agent commands',
+                value:
+                  'Command executions mirrored from Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent (up to 100 per device, 512 KiB log buffer per task). Tap any row to jump to its tool card.',
+              },
+              {
+                label: 'Stop vs Stop turn',
+                value:
+                  'Direct Stop works for bridge jobs, Codex background terminals (when supported by the CLI), and cancellable ACP v2 terminals. Where an agent protocol has no per-command kill, the control is labelled Stop turn and asks before cancelling the active turn.',
+              },
+            ]}
+          />
         </div>
       </section>
 
@@ -128,9 +217,9 @@ export function CodePage() {
                 value: 'Runs ordinary workspace commands without asking.',
               },
               {
-                label: 'Bypass all (local only)',
+                label: 'Bypass all',
                 value:
-                  'Local models only — disabled for cloud agents. Destructive commands, sensitive Termux APIs, and CLI credential folders (~/.codex, ~/.claude, ~/.gemini, ~/.pi, ~/.ssh) remain blocked.',
+                  'Opt-in per session behind a warning confirmation (never saved as default). Approves ordinary commands and file edits for local models or cloud agents, while destructive commands, sensitive Termux APIs, and CLI credential directories (~/.codex, ~/.claude, ~/.gemini, ~/.qwen, ~/.pi, ~/.ssh, ~/.local/share/opencode, ~/.config/blorple-bridge) still hold for approval or remain blocked.',
               },
             ]}
           />
@@ -140,9 +229,9 @@ export function CodePage() {
       <section className="section" id="cloud-agents">
         <div className="shell narrow">
           <SectionHead
-            eyebrow="Cloud agents · Bridge v1.1.0"
+            eyebrow="Cloud agents"
             title="Stay local, or drive your own coding CLI."
-            body="Blorple Code keeps on-device models as the default. When you need frontier coding models, blorple-bridge v1.1.0 relays unmodified vendor CLIs over their official protocols — without ever reading your login tokens."
+            body="Blorple Code keeps on-device models as the default. When you need frontier coding models, blorple-bridge relays unmodified vendor CLIs over their official protocols without ever reading your login tokens."
           />
           <KeyValueTable
             headers={['Engine', 'Protocol & privacy']}
@@ -155,7 +244,22 @@ export function CodePage() {
               {
                 label: 'Antigravity',
                 value:
-                  'ACP v1 (JSON-RPC 2.0) over stdio. Uses your own agy acp --login in Termux or Linux Terminal. Leaves this phone (Google).',
+                  'ACP v1 (JSON-RPC 2.0) over stdio. Uses your own agy login in Termux or Linux Terminal. Leaves this phone (Google).',
+              },
+              {
+                label: 'OpenCode',
+                value:
+                  'ACP v1 (opencode acp) inside Termux proot Debian or Linux Terminal. Supports 75+ providers you configure. Leaves this phone (chosen provider).',
+              },
+              {
+                label: 'Gemini CLI',
+                value:
+                  'ACP v1 (gemini --experimental-acp) via Node.js in Termux. Uses Google sign-in or GEMINI_API_KEY. Leaves this phone (Google).',
+              },
+              {
+                label: 'Qwen Code',
+                value:
+                  'ACP v1 (qwen --acp) via Node.js in Termux. Uses Qwen sign-in or an OpenAI-compatible key. Leaves this phone (Qwen or custom provider).',
               },
               {
                 label: 'pi',
@@ -176,7 +280,7 @@ export function CodePage() {
           />
           <p className="muted-note" style={{ marginTop: 14 }}>
             Read the full provider matrix, install commands, and security limits
-            on the <a href="/agents">Cloud Agents page</a>.
+            on the <Link href="/agents">Cloud Agents page</Link>.
           </p>
         </div>
       </section>
@@ -195,12 +299,12 @@ export function CodePage() {
               {
                 label: 'Access',
                 value:
-                  'A random 256-bit token, kept in Android secure storage. Foreign Host and Origin headers are rejected.',
+                  'A random 256-bit token stored in ~/.config/blorple-bridge/token (mode 600, read directly by the bridge, never passed on the command line or written to logs) and kept in Android secure storage. Foreign Host and Origin headers are rejected.',
               },
               {
                 label: 'Bridge',
                 value:
-                  'One small Go program (v1.1.0, ~6 MB) downloaded into Termux or Android Linux Terminal. The app ships no binaries of its own.',
+                  'One small static Go binary downloaded into Termux or Android Linux Terminal. Enforces a single running instance with bridge.lock, checks PID ownership before signalling, persists finished exec jobs across restarts, and reports Termux process count on /v1/health. The app ships no binaries of its own.',
               },
               {
                 label: 'Sessions',

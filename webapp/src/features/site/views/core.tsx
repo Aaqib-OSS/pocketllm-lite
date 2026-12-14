@@ -354,6 +354,83 @@ export function FeaturesPage() {
         ))}
       </div>
 
+      <section className="section" id="workspace-tools" aria-label="Workspaces and control">
+        <div className="shell">
+          <SectionHead
+            eyebrow="Workspaces & control"
+            title={
+              <>
+                <span className="display-muted">Built for longer work,</span>{' '}
+                and smaller phones too.
+              </>
+            }
+            body="Projects, scheduled local checks, editable hand-off snapshots, on-demand MCP tools, Lite mode, and offline portraits."
+          />
+          <div className="hairline-grid">
+            <article className="hairline-cell reveal">
+              <span className="cell-no">01</span>
+              <h3>Projects</h3>
+              <p>
+                Group chats, documents, a default persona and model, and project
+                memory in one local workspace. RAG can search only that
+                project&apos;s files, and deleting a project keeps its chats and
+                files unless you choose otherwise.
+              </p>
+            </article>
+            <article className="hairline-cell reveal">
+              <span className="cell-no">02</span>
+              <h3>Automations</h3>
+              <p>
+                Watch a web page, RSS or Atom feed, a project&apos;s files, or
+                your notes every hour, every 6 hours, or daily. Background
+                checks never load a model; you get a notification when something
+                changed, and the summary runs while the app is open.
+              </p>
+            </article>
+            <article className="hairline-cell reveal">
+              <span className="cell-no">03</span>
+              <h3>Editable hand-off snapshots</h3>
+              <p>
+                Long chats compact into a structured snapshot with Goal,
+                Constraints, Decisions, Progress, and Open questions. Open the
+                context sheet to read or edit any field; your edits survive
+                later compactions.
+              </p>
+            </article>
+            <article className="hairline-cell reveal">
+              <span className="cell-no">04</span>
+              <h3>Load tools when needed</h3>
+              <p>
+                Each turn sends built-in tools, pinned MCP tools, and up to 6
+                keyword-matched MCP tools, plus a <code>find_tools</code> tool
+                to reveal the rest mid-turn. Turn it off under Settings ›
+                Connectors.
+              </p>
+            </article>
+            <article className="hairline-cell reveal">
+              <span className="cell-no">05</span>
+              <h3>Lite mode</h3>
+              <p>
+                One switch in Settings caps context to 2,048 tokens and replies
+                to 512 tokens, turns off tools and vision projectors, shows 4
+                starter models of 1B or fewer, and holds new replies while the
+                phone is hot without overwriting saved settings.
+              </p>
+            </article>
+            <article className="hairline-cell reveal">
+              <span className="cell-no">06</span>
+              <h3>Inkfolk portraits &amp; Code CLI</h3>
+              <p>
+                Skills and subagents get deterministic offline Inkfolk SVG
+                portraits. Code mode adds Background Tasks for cloud agent
+                commands, a Start bridge button, and <code>blorple</code>{' '}
+                commands in Termux.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section className="section" aria-labelledby="under-the-hood">
         <div className="shell narrow">
           <p className="eyebrow">Under the hood</p>
@@ -380,22 +457,37 @@ export function FeaturesPage() {
               {
                 label: 'Starter models',
                 value:
-                  '10 hand-checked models from 0.26 GB to 2.5 GB, each pinned by byte size, SHA-256 and licence. A download that differs is rejected.',
+                  '11 hand-checked GGUF models from 0.26 GB to 2.5 GB (including 4 Lite-eligible text models of 1B or fewer and 2 vision models), each pinned by byte size, SHA-256 and licence. A download that differs is rejected.',
               },
               {
-                label: 'Context',
+                label: 'Context & Lite mode',
                 value:
-                  '4,096 tokens for on-device llama.cpp, with replies up to 1,536 tokens, rolling summaries above 75%, and automatic 2,048-token low-RAM fallback.',
+                  '4,096-token default on-device context (presets up to 32,768 with RAM estimates), replies up to 2,048 tokens in chat (4,096 in Code mode), editable hand-off snapshots above 75%, automatic 2,048-token low-RAM fallback, and Lite mode (2,048 context, 512-token replies, tools and vision off, hot-start thermal check).',
+              },
+              {
+                label: 'Projects',
+                value:
+                  'Local project workspaces bundling chats, PDF/TXT/Markdown/CSV documents, project-scoped RAG, project memory, and a default persona and model.',
+              },
+              {
+                label: 'Automations',
+                value:
+                  'Periodic background checks (hourly, every 6 hours, or daily via Android WorkManager) on a URL, RSS/Atom feed, project files, or notes. Checks never load a model; summaries run while the app is open, and Strict Offline blocks web and feed sources.',
+              },
+              {
+                label: 'Tools & MCP',
+                value:
+                  'Local tools plus remote MCP servers (Streamable HTTP or SSE). On-demand discovery sends built-in, pinned, and top BM25-matched MCP tools plus find_tools each turn, with token savings shown in the context sheet.',
               },
               {
                 label: 'Remote models',
                 value:
-                  'Ollama, LM Studio, vLLM or any OpenAI-compatible /v1 endpoint you configure.',
+                  'Ollama, LM Studio, vLLM or any OpenAI-compatible /v1 endpoint you configure, plus optional Sign in with ChatGPT.',
               },
               {
                 label: 'Code mode',
                 value:
-                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token, multi-terminal switcher, background tasks and 5 permission modes. Optional cloud coding agents you install yourself: Codex, Claude Agent, Antigravity and pi.',
+                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token in a mode-600 file, multi-terminal switcher, Background Tasks for bridge jobs and cloud agent commands, 5 permission modes, and blorple CLI commands (bridge v1.3.0). Optional cloud coding agents: Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent.',
               },
               {
                 label: 'Local API',
@@ -405,12 +497,12 @@ export function FeaturesPage() {
               {
                 label: 'Documents',
                 value:
-                  'PDF, TXT, Markdown and CSV with keyword, semantic or hybrid retrieval and tappable source passages.',
+                  'PDF, TXT, Markdown and CSV with keyword, semantic or hybrid retrieval, project-scoped search, and tappable source passages.',
               },
               {
-                label: 'Memory & summaries',
+                label: 'Memory & snapshots',
                 value:
-                  'Local memories linked to source turns in a dedicated Memory Inspector, plus rolling conversation summaries.',
+                  'Local memories linked to source turns in a dedicated Memory Inspector, project memory, and editable hand-off snapshots (Goal, Constraints, Decisions, Progress, Open questions).',
               },
               {
                 label: 'Prompt Lab & A/B',
@@ -430,17 +522,17 @@ export function FeaturesPage() {
               {
                 label: 'Network boundary',
                 value:
-                  'Strict Offline blocks non-loopback app-managed requests before they leave. It is an application-level boundary, not a device firewall.',
+                  'Strict Offline blocks non-loopback app-managed requests before they leave, including web and feed automations and cloud coding agents. It is an application-level boundary, not a device firewall.',
               },
               {
                 label: 'Backups',
                 value:
-                  'Encrypted .pllm exports with AES-256-GCM and a PBKDF2-derived key, validated before a restore changes live data.',
+                  'Encrypted .pllm exports with AES-256-GCM and a PBKDF2-derived key covering chats, settings, memories, projects, and automations (with URL credentials stripped), validated before a restore changes live data.',
               },
               {
                 label: 'Licence',
                 value:
-                  'MIT for the app source. Models, fonts, skills and services keep their own licences and terms.',
+                  'MIT for the app source (including Inkfolk portraits). Models, fonts, skills and services keep their own licences and terms.',
               },
             ]}
           />
@@ -553,10 +645,24 @@ export function DocsPage() {
               </p>
               <h3>Reasoning models</h3>
               <p>
-                Thinking models such as Qwen3 reason before they answer. A
-                reply may use up to 1,536 tokens, thinking included, inside a
-                4,096-token context. If a reply runs out while still thinking,
-                the app says so under the reply.
+                Thinking models such as Qwen3 reason before they answer. Standard
+                chat turns allow up to 2,048 output tokens (4,096 in Code mode)
+                inside a 4,096-token default context, with reasoning capped inside
+                the reply budget. If a reply runs out while still thinking, the
+                app says so under the reply.
+              </p>
+              <h3>Lite mode for 4 to 6 GB phones</h3>
+              <p>
+                Turn on <strong>Lite mode</strong> in <strong>Settings</strong>{' '}
+                (or accept the one-time onboarding suggestion on phones reporting
+                under 6 GB of RAM). Lite mode caps context to 2,048 tokens and
+                replies to 512 tokens, turns off tools and local vision
+                projectors, retrieves 3 RAG passages instead of 4, filters the
+                starter list to 4 text-only Q4 models of 1B parameters or fewer
+                (SmolLM2 360M, Qwen3 0.6B, Gemma 3 1B, Llama 3.2 1B), and blocks
+                starting a new local reply or model load while the phone is
+                already hot. Turning Lite mode off restores your saved session
+                settings.
               </p>
               <p>
                 Only five models have measured speed on one phone. See{' '}
@@ -583,7 +689,7 @@ export function DocsPage() {
               <h2>Connect Ollama.</h2>
               <p>
                 Start Ollama on a machine you control, pull a model, then add
-                the endpoint in <strong>Settings › Providers &amp; Ollama</strong>.
+                the endpoint in <strong>Settings › Providers</strong>.
                 Same-device loopback is normally:
               </p>
               <pre>
@@ -601,14 +707,86 @@ export function DocsPage() {
               </p>
             </section>
 
+            <section id="projects">
+              <p className="eyebrow">05 · Projects</p>
+              <h2>Group work into projects.</h2>
+              <p>
+                Open <strong>Projects</strong> in the sidebar to create a local
+                workspace with its own <strong>Chats</strong>,{' '}
+                <strong>Files</strong>, and <strong>Memory</strong> tabs, or
+                move an existing chat into a project from its long-press menu.
+                Each project can hold a default persona and model, PDF/TXT/Markdown/CSV
+                documents, and free-text project memory.
+              </p>
+              <p>
+                Chats started inside a project inherit its default persona and
+                model, include project memory alongside your global memories,
+                and scope RAG retrieval to that project&apos;s documents.
+                Deleting a project asks whether to keep or remove its chats and
+                files; by default they are kept and unassigned.
+              </p>
+            </section>
+
+            <section id="automations">
+              <p className="eyebrow">06 · Automations</p>
+              <h2>Check sources before spending battery.</h2>
+              <p>
+                Open <strong>Automations</strong> in the sidebar to watch a web
+                page URL, an RSS or Atom feed, a project&apos;s files, or your
+                notes every hour, every 6 hours, or daily (with an optional
+                Wi-Fi-only switch).
+              </p>
+              <p>
+                Periodic background checks run through Android WorkManager with
+                a battery-not-low constraint and compare content hashes, ETags,
+                last-modified headers, or seen feed item IDs without ever
+                loading a model. When something changes, Blorple posts a
+                notification and queues the summary; the model runs only while
+                the app is open and saves the result to a chat. Web and feed
+                sources follow the app&apos;s network policy and are blocked in
+                Strict Offline mode. OEM battery managers and Android Doze can
+                delay periodic background checks on some phones.
+              </p>
+            </section>
+
+            <section id="tools-snapshots">
+              <p className="eyebrow">07 · Tools &amp; snapshots</p>
+              <h2>Keep prompts small in long chats.</h2>
+              <h3>Load tools when needed</h3>
+              <p>
+                <strong>Load tools when needed</strong> is on by default under{' '}
+                <strong>Settings › Connectors</strong>. Instead of sending every
+                MCP tool schema on every turn, Blorple sends built-in tools, any
+                pinned MCP tools, and up to 6 BM25 keyword-matched MCP tools
+                (3 in Lite mode), plus a <code>find_tools</code> tool that can
+                search and reveal other permitted MCP tools mid-turn within the
+                5-iteration tool loop. Strict Offline and tool permissions still
+                apply, and the context sheet shows how many tool tokens were
+                saved. Turn the switch off to send every enabled MCP tool every
+                turn.
+              </p>
+              <h3>Editable hand-off snapshots</h3>
+              <p>
+                When a long conversation compacts, Blorple builds a structured
+                snapshot with <strong>Goal</strong>, <strong>Constraints</strong>,{' '}
+                <strong>Decisions</strong>, <strong>Progress</strong>, and{' '}
+                <strong>Open questions</strong>, injected as a bounded{' '}
+                <code>### HANDOFF</code> block. Open the context sheet to read
+                or edit any section; fields you edit are preserved across later
+                compactions. Older plain-text rolling summaries migrate
+                automatically into Progress without losing content.
+              </p>
+            </section>
+
             <section id="knowledge">
-              <p className="eyebrow">05 · Documents</p>
+              <p className="eyebrow">08 · Documents</p>
               <h2>Work with your documents.</h2>
               <p>
-                The Knowledge Base reads text PDFs, TXT, Markdown and CSV.
-                Keyword retrieval works without an embedding model; semantic
-                and hybrid retrieval need a compatible one. Answers cite the
-                document, page and passage they came from.
+                The Knowledge Base reads text PDFs, TXT, Markdown and CSV, both
+                globally and inside a project&apos;s Files tab. Keyword
+                retrieval works without an embedding model; semantic and hybrid
+                retrieval need a compatible one. Answers cite the document, page
+                and passage they came from.
               </p>
               <p>
                 On-device OCR uses the bundled ML Kit Latin recognizer. The
@@ -621,7 +799,7 @@ export function DocsPage() {
             </section>
 
             <section id="voice">
-              <p className="eyebrow">06 · Voice</p>
+              <p className="eyebrow">09 · Voice</p>
               <h2>Dictate or talk.</h2>
               <p>
                 Tap the microphone in the composer to dictate. With the
@@ -640,14 +818,17 @@ export function DocsPage() {
             </section>
 
             <section id="privacy">
-              <p className="eyebrow">07 · Network boundary</p>
+              <p className="eyebrow">10 · Network boundary</p>
               <h2>Set the network boundary.</h2>
               <p>
                 Strict Offline blocks app-managed requests to anything but your
-                own device before Blorple makes them. Loopback stays
-                available, so a local Ollama works. Hugging Face discovery, web
-                search, GitHub skill installs, update checks and remote
-                inference only use the network when you turn them on.
+                own device before Blorple makes them. Loopback stays available,
+                so a local Ollama or Termux bridge works. Hugging Face
+                discovery, web search, web and feed automations, cloud coding
+                agents, GitHub skill installs, update checks and remote
+                inference only use the network when you turn them on, and{' '}
+                <code>find_tools</code> only reveals tools allowed under the
+                active policy.
               </p>
               <p>
                 This is an application-level boundary, not an OS firewall. A
@@ -658,14 +839,17 @@ export function DocsPage() {
             </section>
 
             <section id="backup">
-              <p className="eyebrow">08 · Backups</p>
+              <p className="eyebrow">11 · Backups</p>
               <h2>Back up what matters.</h2>
               <p>
                 <code>.pllm</code> backups use password-derived authenticated
-                encryption. Restore checks the archive before it changes any
-                live data, and rolls back if a step fails. An OS or process kill
-                during low-level file replacement still cannot provide a
-                database-wide ACID guarantee, so keep an export you trust.
+                encryption and include chats, settings, memories, projects, and
+                automations (with any embedded URL credentials stripped before
+                export). Older backups still import cleanly. Restore checks the
+                archive before it changes any live data, and rolls back if a
+                step fails. An OS or process kill during low-level file
+                replacement still cannot provide a database-wide ACID guarantee,
+                so keep an export you trust.
               </p>
             </section>
 
@@ -896,9 +1080,11 @@ shasum -a 256 app-arm64-v8a-release.apk`}</code>
             <h3>The app closes or the model will not load</h3>
             <p>
               The model may be too large for available RAM. Close other apps,
-              try a smaller quantization (Q4_K_M is the starter default), or
-              choose a smaller model. The 4,096-token context also uses memory;
-              low-RAM phones are the least tested case.
+              turn on <strong>Lite mode</strong> in Settings (caps context to
+              2,048 tokens and replies to 512 tokens, and turns off tools and
+              vision projectors), try a smaller quantization (Q4_K_M is the
+              starter default), or choose a smaller model. Low-RAM phones are
+              the least tested case.
             </p>
             <h3>The download keeps failing</h3>
             <p>
@@ -909,9 +1095,10 @@ shasum -a 256 app-arm64-v8a-release.apk`}</code>
             </p>
             <h3>Answers stop mid-thought</h3>
             <p>
-              Reasoning models can use the whole 1,536-token reply budget while
-              thinking. The app says so under the reply. Ask a narrower
-              question or switch to a non-reasoning model.
+              Reasoning models can use their reply budget while thinking (up to
+              2,048 tokens in standard chat, or 512 in Lite mode). The app says
+              so under the reply. Ask a narrower question or switch to a
+              non-reasoning model.
             </p>
             <h3>Ollama will not connect</h3>
             <p>
@@ -926,11 +1113,12 @@ shasum -a 256 app-arm64-v8a-release.apk`}</code>
 
             <h2>Where your data lives</h2>
             <p>
-              Chats, settings, imported documents, indexes, memories and notes
-              are stored in the app sandbox on the phone. API keys use platform
-              secure storage. Backups are encrypted <code>.pllm</code> files
-              you create and choose where to save. There is no Blorple
-              account and no developer-hosted copy of your chats.
+              Chats, projects, automations, settings, imported documents,
+              indexes, memories and notes are stored in the app sandbox on the
+              phone. API keys use platform secure storage. Backups are
+              encrypted <code>.pllm</code> files you create and choose where to
+              save. There is no Blorple account and no developer-hosted copy of
+              your chats.
             </p>
           </Prose>
         </div>

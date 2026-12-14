@@ -175,7 +175,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
 
     Widget buildAppBarTitle() {
       const letters = ['C', 'o', 'd', 'e'];
-      final baseStyle = theme.textTheme.titleSmall?.copyWith(
+      final baseStyle = theme.textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
         color: colors.onSurface,
@@ -300,6 +300,10 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
       appBar: LiquidGlassDetachedAppBar(
         title: 'Code',
         titleWidget: buildAppBarTitle(),
+        centerTitle: false,
+        bareTitle: true,
+        groupActions: false,
+        actionSpacing: 6,
         leading: AnimatedBuilder(
           animation: _puppyController,
           builder: (context, child) {
@@ -323,7 +327,8 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
               }
               _sidebarController.toggle();
             },
-            icon: const Icon(LucideIcons.alignLeft, size: 19),
+            icon:
+                Icon(LucideIcons.alignLeft, size: 19, color: colors.onSurface),
           ),
         ),
         actions: [
@@ -367,6 +372,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
               icon: Icon(
                 _searching ? LucideIcons.x : LucideIcons.search,
                 size: 19,
+                color: colors.onSurface,
               ),
             ),
           ),
@@ -397,7 +403,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
           ),
           GlassMenuButton<String>(
             tooltip: 'More',
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: Icon(LucideIcons.ellipsis, size: 19, color: colors.onSurface),
             itemBuilder: (_) => [
               const GlassMenuItem(
                 value: 'tasks',

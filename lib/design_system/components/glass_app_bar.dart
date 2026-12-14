@@ -6,9 +6,10 @@ import 'glass.dart';
 
 /// A single, adaptive, customizable detached Liquid Glass top bar shared across
 /// screens: a floating glass leading tile (back button or custom [leading]), a
-/// centered or expanded glass title capsule ([title], [subtitle], or custom
-/// [titleWidget]), and adaptive trailing [actions] (a single tile for one
-/// action, or one unified glass capsule when two or more actions are shown).
+/// centered or expanded glass title capsule (or a bare title directly on the
+/// background when [bareTitle] is `true`), and adaptive trailing [actions] (a
+/// single tile for one action, one unified glass capsule when grouped, or
+/// separate square tiles when [groupActions] is `false`).
 ///
 /// Use it as a [Scaffold.appBar]. Pair it with
 /// `extendBodyBehindAppBar: true` and [LiquidGlassDetachedAppBar.bodyInset]
@@ -28,7 +29,9 @@ class LiquidGlassDetachedAppBar extends StatelessWidget
     this.actions = const [],
     this.centerTitle = true,
     this.expandTitle = false,
+    this.bareTitle = false,
     this.groupActions,
+    this.actionSpacing = 8,
     this.density = GlassDensity.thin,
     this.bottom,
   });
@@ -53,13 +56,20 @@ class LiquidGlassDetachedAppBar extends StatelessWidget
   /// Whether the title capsule centers between leading and trailing controls.
   final bool centerTitle;
 
-  /// Whether the title capsule expands to fill the space between leading and
-  /// trailing controls (useful for inline search fields).
+  /// Whether the title expands to fill the space between leading and
+  /// trailing controls (useful for inline search fields or chat-style headers).
   final bool expandTitle;
+
+  /// Whether the title sits directly on the background with no glass capsule.
+  final bool bareTitle;
 
   /// Whether multiple [actions] are grouped into a single glass capsule.
   /// Defaults to `true` when two or more visible actions are present.
   final bool? groupActions;
+
+  /// Horizontal gap between separate trailing glass tiles when [groupActions]
+  /// is `false`.
+  final double actionSpacing;
 
   /// Glass translucency for all bar pieces.
   final GlassDensity density;
@@ -138,7 +148,7 @@ class LiquidGlassDetachedAppBar extends StatelessWidget
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < visibleActions.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
+              if (i > 0) SizedBox(width: actionSpacing),
               _GlassActionSlot(density: density, child: visibleActions[i]),
             ],
           ],
@@ -181,21 +191,38 @@ class LiquidGlassDetachedAppBar extends StatelessWidget
           ),
         );
 
-    final Widget middleCapsule = SizedBox(
-      width: expandTitle ? double.infinity : null,
-      height: _barHeight,
-      child: GlassPanel(
-        radius: 999,
-        density: density,
-        shadow: true,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: expandTitle ? 16 : 18),
-          child: expandTitle
-              ? Align(alignment: Alignment.centerLeft, child: titleInner)
-              : Center(widthFactor: 1, child: titleInner),
-        ),
-      ),
-    );
+    final Widget middle = bareTitle
+        ? SizedBox(
+            width: expandTitle ? double.infinity : null,
+            height: _barHeight,
+            child: Align(
+              alignment: centerTitle && !expandTitle
+                  ? Alignment.center
+                  : Alignment.centerLeft,
+              widthFactor: expandTitle ? null : 1,
+              child: titleInner,
+            ),
+          )
+        : SizedBox(
+            width: expandTitle ? double.infinity : null,
+            height: _barHeight,
+            child: GlassPanel(
+              radius: 999,
+              density: density,
+              shadow: true,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: expandTitle ? 16 : 18,
+                ),
+                child: expandTitle
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: titleInner,
+                      )
+                    : Center(widthFactor: 1, child: titleInner),
+              ),
+            ),
+          );
 
     final Widget barRow = Padding(
       padding: const EdgeInsets.symmetric(
@@ -208,7 +235,7 @@ class LiquidGlassDetachedAppBar extends StatelessWidget
           centerMiddle: !expandTitle && centerTitle,
           middleSpacing: 8,
           leading: leadingSlot,
-          middle: middleCapsule,
+          middle: middle,
           trailing: trailingSlot,
         ),
       ),

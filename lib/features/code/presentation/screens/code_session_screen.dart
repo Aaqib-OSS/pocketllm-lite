@@ -614,6 +614,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         backTooltip: 'Back to Code',
         expandTitle: true,
         centerTitle: false,
+        bareTitle: true,
+        groupActions: false,
+        actionSpacing: 6,
         onBack: () {
           HapticFeedback.selectionClick();
           if (context.canPop()) {
@@ -624,218 +627,247 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         },
         titleWidget: Row(
           children: [
-            const ActivePersonaOrb(size: 26),
+            const ActivePersonaOrb(size: 32),
             const SizedBox(width: 8),
             Expanded(
-              child: session.isCloudAgent
-                  ? Builder(
-                      builder: (context) {
-                        final cached = ref.watch(cachedAgentModelsProvider)[
-                                session.engine.wireId] ??
-                            ref
-                                .read(cachedAgentModelsProvider.notifier)
-                                .modelsFor(session.engine);
-                        final agentModels =
-                            sessionsState.activeAgentModels.isNotEmpty
-                                ? sessionsState.activeAgentModels
-                                : cached;
-                        final desc = devicesState
-                            .agentsFor(device?.id)
-                            .where((a) => a.engine == session.engine)
-                            .firstOrNull;
-                        if (agentModels.isEmpty) {
-                          final statusSub = _discoveringAgentModels
-                              ? 'Loading models…'
-                              : switch (desc?.availability) {
-                                  BridgeAgentAvailability.ready =>
-                                    'Select model',
-                                  BridgeAgentAvailability.signInRequired =>
-                                    'Sign in',
-                                  BridgeAgentAvailability.apiKeyRequired =>
-                                    'API key',
-                                  BridgeAgentAvailability.runtimeError =>
-                                    'Fix runtime',
-                                  BridgeAgentAvailability.notInstalled =>
-                                    'Not installed',
-                                  _ => (device == null || !device.isConnected)
-                                      ? 'Connect bridge'
-                                      : 'Set up',
-                                };
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: _discoveringAgentModels
-                                ? null
-                                : () => _discoverOrPickAgentModels(
-                                      session,
-                                      device,
-                                      desc,
-                                      sessionsState.blockedEgressHosts,
-                                    ),
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 2),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    session.messages.isNotEmpty
-                                        ? session.title
-                                        : session.engine.displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.12,
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          session.model.isNotEmpty
-                                              ? session.model
-                                              : statusSub,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            fontSize: 10.5,
-                                            height: 1.12,
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                        ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: session.isCloudAgent
+                    ? Builder(
+                        builder: (context) {
+                          final cached = ref.watch(cachedAgentModelsProvider)[
+                                  session.engine.wireId] ??
+                              ref
+                                  .read(cachedAgentModelsProvider.notifier)
+                                  .modelsFor(session.engine);
+                          final agentModels =
+                              sessionsState.activeAgentModels.isNotEmpty
+                                  ? sessionsState.activeAgentModels
+                                  : cached;
+                          final desc = devicesState
+                              .agentsFor(device?.id)
+                              .where((a) => a.engine == session.engine)
+                              .firstOrNull;
+                          if (agentModels.isEmpty) {
+                            final statusSub = _discoveringAgentModels
+                                ? 'Loading models…'
+                                : switch (desc?.availability) {
+                                    BridgeAgentAvailability.ready =>
+                                      'Select model',
+                                    BridgeAgentAvailability.signInRequired =>
+                                      'Sign in',
+                                    BridgeAgentAvailability.apiKeyRequired =>
+                                      'API key',
+                                    BridgeAgentAvailability.runtimeError =>
+                                      'Fix runtime',
+                                    BridgeAgentAvailability.notInstalled =>
+                                      'Not installed',
+                                    _ => (device == null || !device.isConnected)
+                                        ? 'Connect bridge'
+                                        : 'Set up',
+                                  };
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: _discoveringAgentModels
+                                  ? null
+                                  : () => _discoverOrPickAgentModels(
+                                        session,
+                                        device,
+                                        desc,
+                                        sessionsState.blockedEgressHosts,
                                       ),
-                                      const SizedBox(width: 2),
-                                      if (_discoveringAgentModels)
-                                        SizedBox(
-                                          width: 10,
-                                          height: 10,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 1.5,
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                        )
-                                      else
-                                        Icon(
-                                          Icons.expand_more_rounded,
-                                          size: 14,
-                                          color: colors.onSurfaceVariant,
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }
-                        final unified = [
-                          for (final m in agentModels)
-                            UnifiedModel(
-                              id: m.id,
-                              name: m.name,
-                              isLocal: false,
-                              size: 0,
-                              backend: session.engine.wireId,
-                              supportsVision: m.supportsVision,
-                              providerId: m.providerId,
-                              providerLabel: m.providerLabel,
-                              engine: 'agent',
-                              leavesDevice: true,
-                              reasoningLevels: m.reasoningLevels.isNotEmpty
-                                  ? m.reasoningLevels
-                                  : sessionsState.activeReasoningLevels,
-                              defaultReasoning: m.defaultReasoning,
-                            ),
-                        ];
-                        return ModelPickerChip(
-                          title: session.messages.isNotEmpty
-                              ? session.title
-                              : session.engine.displayName,
-                          models: unified,
-                          selectedId: selectedModel.isNotEmpty
-                              ? selectedModel
-                              : unified.first.id,
-                          activeLoadedId: null,
-                          onGetModels: () => _pickEngine(
-                            session,
-                            device,
-                            sessionsState.blockedEgressHosts,
-                          ),
-                          onSelected: (newModel) {
-                            ref
-                                .read(codeSessionsProvider.notifier)
-                                .setSessionModel(session.id, newModel);
-                          },
-                        );
-                      },
-                    )
-                  : modelsAsync.when(
-                      data: (models) {
-                        if (models.isEmpty) {
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              showModelSetupSheet(context);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      'Set up a model',
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      session.messages.isNotEmpty
+                                          ? session.title
+                                          : session.engine.displayName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style:
                                           theme.textTheme.titleSmall?.copyWith(
+                                        color: colors.onSurface,
                                         fontWeight: FontWeight.w600,
+                                        height: 1.12,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.expand_more_rounded,
-                                    size: 16,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ],
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            session.model.isNotEmpty
+                                                ? session.model
+                                                : statusSub,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                              fontSize: 10.5,
+                                              height: 1.12,
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        if (_discoveringAgentModels)
+                                          SizedBox(
+                                            width: 10,
+                                            height: 10,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 1.5,
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          )
+                                        else
+                                          AppIcon(
+                                            AppIcons.expandMoreRounded,
+                                            size: 14,
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
+                            );
+                          }
+                          final unified = [
+                            for (final m in agentModels)
+                              UnifiedModel(
+                                id: m.id,
+                                name: m.name,
+                                isLocal: false,
+                                size: 0,
+                                backend: session.engine.wireId,
+                                supportsVision: m.supportsVision,
+                                providerId: m.providerId,
+                                providerLabel: m.providerLabel,
+                                engine: 'agent',
+                                leavesDevice: true,
+                                reasoningLevels: m.reasoningLevels.isNotEmpty
+                                    ? m.reasoningLevels
+                                    : sessionsState.activeReasoningLevels,
+                                defaultReasoning: m.defaultReasoning,
+                              ),
+                          ];
+                          return ModelPickerChip(
+                            title: session.messages.isNotEmpty
+                                ? session.title
+                                : session.engine.displayName,
+                            models: unified,
+                            selectedId: selectedModel.isNotEmpty
+                                ? selectedModel
+                                : unified.first.id,
+                            activeLoadedId: null,
+                            onGetModels: () => _pickEngine(
+                              session,
+                              device,
+                              sessionsState.blockedEgressHosts,
                             ),
+                            onSelected: (newModel) {
+                              ref
+                                  .read(codeSessionsProvider.notifier)
+                                  .setSessionModel(session.id, newModel);
+                            },
                           );
-                        }
-                        return ModelPickerChip(
-                          title: session.messages.isNotEmpty
-                              ? session.title
-                              : 'Code',
-                          models: models,
-                          selectedId: selectedModel,
-                          activeLoadedId: localState.activeLoadedId,
-                          onGetModels: () => showModelSetupSheet(context),
-                          onSelected: (newModel) {
-                            ref
-                                .read(codeSessionsProvider.notifier)
-                                .setSessionModel(session.id, newModel);
-                            ref.read(chatProvider.notifier).setModel(newModel);
-                          },
-                        );
-                      },
-                      loading: () => const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      error: (_, __) => Text(
-                        'Code',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                        },
+                      )
+                    : modelsAsync.when(
+                        data: (models) {
+                          if (models.isEmpty) {
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                showModelSetupSheet(context);
+                              },
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      session.messages.isNotEmpty
+                                          ? session.title
+                                          : 'Code',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        color: colors.onSurface,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.12,
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            'Set up a model',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                              fontSize: 10.5,
+                                              height: 1.12,
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                        AppIcon(
+                                          AppIcons.expandMoreRounded,
+                                          size: 14,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+                          return ModelPickerChip(
+                            title: session.messages.isNotEmpty
+                                ? session.title
+                                : 'Code',
+                            models: models,
+                            selectedId: selectedModel,
+                            activeLoadedId: localState.activeLoadedId,
+                            onGetModels: () => showModelSetupSheet(context),
+                            onSelected: (newModel) {
+                              ref
+                                  .read(codeSessionsProvider.notifier)
+                                  .setSessionModel(session.id, newModel);
+                              ref
+                                  .read(chatProvider.notifier)
+                                  .setModel(newModel);
+                            },
+                          );
+                        },
+                        loading: () => const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        error: (_, __) => Text(
+                          'Code',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ],
         ),
@@ -918,7 +950,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
           ),
           GlassMenuButton<String>(
             tooltip: 'Session options',
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: Icon(LucideIcons.ellipsis, size: 19, color: colors.onSurface),
             itemBuilder: (_) => [
               const GlassMenuItem(
                 value: 'context',

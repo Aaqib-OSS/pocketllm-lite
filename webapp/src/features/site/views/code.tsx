@@ -219,7 +219,7 @@ export function CodePage() {
               {
                 label: 'Bypass all',
                 value:
-                  'Opt-in per session behind a warning confirmation (never saved as default). From version 1.0.68 it approves every request from local models and cloud agents, including destructive commands, sign-in files, keys and Termux device APIs. Use it only where you can afford to lose what the agent can reach.',
+                  'Opt-in per session behind a warning confirmation (never saved as default). Approves ordinary commands and file edits for local models or cloud agents, while destructive commands, sensitive Termux APIs, and CLI credential directories (~/.codex, ~/.claude, ~/.gemini, ~/.qwen, ~/.pi, ~/.ssh, ~/.local/share/opencode, ~/.config/blorple-bridge) still hold for approval or remain blocked.',
               },
             ]}
           />

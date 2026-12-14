@@ -16,6 +16,7 @@ import '../../../../core/providers.dart';
 import '../../../../services/local_app_connector_service.dart';
 import '../../domain/models/tool_call_record.dart';
 import 'activity_trace.dart';
+import 'draft_card.dart';
 import 'thinking_trace.dart';
 
 typedef ToolStepConfirmCallback = void Function(
@@ -184,6 +185,20 @@ class _ToolCallsTimelineState extends ConsumerState<ToolCallsTimeline> {
                 )
               : const SizedBox.shrink(),
         ),
+        // Drafts stay in view after the trace collapses.
+        for (final record in records)
+          if (DraftCard.handles(record))
+            DraftCard(
+              key: ValueKey('draft_${record.id}'),
+              record: record,
+              onConfirmStep: widget.onConfirmStep,
+              leading: _ToolStepIcon(
+                record: record,
+                connectors: connectors,
+                size: 24,
+                borderRadius: 7,
+              ),
+            ),
       ],
     );
   }
@@ -555,7 +570,8 @@ class _TimelineStepRow extends StatelessWidget {
                       ],
                     ),
                     if (record.status == ToolCallStatus.awaitingConfirmation &&
-                        onConfirmStep != null)
+                        onConfirmStep != null &&
+                        !DraftCard.handles(record))
                       _InlineConfirmationCard(
                         key: ValueKey('confirm_${record.id}'),
                         record: record,
@@ -966,10 +982,7 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
       case 'set_timer':
       case 'set_alarm':
         return PocketToolJacketTone.clockOrange;
-      case 'draft_sms':
-      case 'send_sms':
       case 'read_sms':
-      case 'draft_email':
         return PocketToolJacketTone.ragEmerald;
       default:
         return PocketToolJacketTone.tasksYellow;

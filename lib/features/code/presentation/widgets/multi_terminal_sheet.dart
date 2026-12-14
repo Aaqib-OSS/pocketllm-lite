@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../design_system/design_system.dart';
 import '../../domain/code_models.dart';
@@ -652,14 +653,28 @@ class _SessionTabChip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(
-                session.isAgent ? LucideIcons.bot : LucideIcons.terminal,
-                size: 13,
-                color: selected ? colors.surface : colors.onSurfaceVariant,
-              ),
+              if (session.isAgent)
+                InkfolkAvatar(
+                  seed:
+                      (session.seed != null && session.seed!.trim().isNotEmpty)
+                          ? session.seed!.trim()
+                          : (session.ownerId.isNotEmpty
+                              ? session.ownerId
+                              : session.id),
+                  size: 18,
+                  semanticLabel: '${session.label} avatar',
+                )
+              else
+                Icon(
+                  LucideIcons.terminal,
+                  size: 13,
+                  color: selected ? colors.surface : colors.onSurfaceVariant,
+                ),
               const SizedBox(width: 5),
               Text(
-                session.label,
+                (session.model != null && session.model!.trim().isNotEmpty)
+                    ? '${session.label} · ${session.model!.trim()}'
+                    : session.label,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: selected ? colors.surface : colors.onSurface,

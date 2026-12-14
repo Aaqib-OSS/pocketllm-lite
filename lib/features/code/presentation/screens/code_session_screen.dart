@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/design_system/pocket_design_tokens.dart';
@@ -605,6 +606,13 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     final reasoningLevels = session.isCloudAgent
         ? _agentReasoningLevels(session, sessionsState, selectedModel)
         : const <String>[];
+    final sessionTasks = ref.watch(codeTasksProvider);
+    final subagentSeeds = _collectSessionSubagentSeeds(
+      sessionId: session.id,
+      subagents: sessionsState.activeSubagents,
+      planEntries: sessionsState.activePlanEntries,
+      tasks: sessionTasks,
+    );
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -869,6 +877,15 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       ),
               ),
             ),
+            if (subagentSeeds.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              InkfolkRosterCluster(
+                seeds: subagentSeeds,
+                avatarSize: 20,
+                maxVisible: 3,
+                semanticLabel: '${subagentSeeds.length} active subagents',
+              ),
+            ],
           ],
         ),
         actions: [
@@ -1716,6 +1733,41 @@ class _AgentUsageChip extends StatelessWidget {
   }
 }
 
+List<String> _collectSessionSubagentSeeds({
+  required String sessionId,
+  required List<SubagentRecord> subagents,
+  required List<AgentPlanEntry> planEntries,
+  required List<CodeTaskItem> tasks,
+}) {
+  final seen = <String>{};
+  final out = <String>[];
+  void addSeed(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isNotEmpty && seen.add(trimmed)) {
+      out.add(trimmed);
+    }
+  }
+
+  for (final s in subagents) {
+    if (s.parentRunId == null || s.parentRunId == sessionId) {
+      addSeed(s.seed);
+    }
+  }
+  for (final entry in planEntries) {
+    if (entry.hasSubagentOwner) {
+      addSeed(entry.ownerAvatarSeed ?? entry.ownerSubagentId);
+    }
+  }
+  for (final task in tasks) {
+    if (task.sessionId == sessionId &&
+        task.subagentSeed != null &&
+        task.subagentSeed!.trim().isNotEmpty) {
+      addSeed(task.subagentSeed);
+    }
+  }
+  return out;
+}
+
 class _AgentPlanBanner extends StatefulWidget {
   const _AgentPlanBanner({required this.entries});
 
@@ -1801,13 +1853,54 @@ class _AgentPlanBannerState extends State<_AgentPlanBanner> {
                                   ? tokens.success
                                   : colors.onSurfaceVariant,
                             ),
+                            if (item.hasSubagentOwner) ...[
+                              const SizedBox(width: 6),
+                              InkfolkAvatar(
+                                seed: item.ownerAvatarSeed ??
+                                    item.ownerSubagentId,
+                                size: 18,
+                                semanticLabel: item.ownerSubagentName != null
+                                    ? '${item.ownerSubagentName} avatar'
+                                    : 'Subagent avatar',
+                              ),
+                            ],
                             const SizedBox(width: 7),
                             Expanded(
-                              child: Text(
-                                item.content,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.onSurface,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item.content,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurface,
+                                    ),
+                                  ),
+                                  if (item.hasSubagentOwner &&
+                                      ((item.ownerSubagentName?.trim() ?? '')
+                                              .isNotEmpty ||
+                                          (item.ownerSubagentModel?.trim() ??
+                                                  '')
+                                              .isNotEmpty))
+                                    Text(
+                                      [
+                                        if ((item.ownerSubagentName?.trim() ??
+                                                '')
+                                            .isNotEmpty)
+                                          item.ownerSubagentName!.trim(),
+                                        if ((item.ownerSubagentModel?.trim() ??
+                                                '')
+                                            .isNotEmpty)
+                                          item.ownerSubagentModel!.trim(),
+                                      ].join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           ],

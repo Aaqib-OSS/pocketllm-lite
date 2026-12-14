@@ -57,6 +57,15 @@ void main() async {
     );
   });
 
+  // Inkfolk's MIT licence asks to be shipped with the app. Registering it here
+  // makes it appear on the Open-source licenses page.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['Inkfolk (deterministic SVG portraits)'],
+      await rootBundle.loadString('third_party/inkfolk/LICENSE'),
+    );
+  });
+
   cactus.CactusConfig.isTelemetryEnabled = false;
 
   final storageService = StorageService();

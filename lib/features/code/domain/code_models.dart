@@ -268,6 +268,8 @@ class TerminalSessionInfo {
   final int cols;
   final int rows;
   final DateTime createdAt;
+  final String? model;
+  final String? seed;
 
   const TerminalSessionInfo({
     required this.id,
@@ -280,6 +282,8 @@ class TerminalSessionInfo {
     this.cols = 80,
     this.rows = 24,
     required this.createdAt,
+    this.model,
+    this.seed,
   });
 
   bool get isAgent => ownerType == 'agent';
@@ -299,6 +303,8 @@ class TerminalSessionInfo {
       createdAt: json['createdAt'] is String
           ? (DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now())
           : DateTime.now(),
+      model: json['model'] as String?,
+      seed: json['seed'] as String?,
     );
   }
 }
@@ -319,6 +325,9 @@ class BridgeJobInfo {
   final DateTime startedAt;
   final DateTime? finishedAt;
   final int durationMs;
+  final String? model;
+  final String? seed;
+  final String? subagentName;
 
   const BridgeJobInfo({
     required this.id,
@@ -336,6 +345,9 @@ class BridgeJobInfo {
     required this.startedAt,
     this.finishedAt,
     required this.durationMs,
+    this.model,
+    this.seed,
+    this.subagentName,
   });
 
   bool get isRunning => status == 'running';
@@ -374,6 +386,9 @@ class BridgeJobInfo {
           ? DateTime.tryParse(json['finishedAt'] as String)
           : null,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      model: json['model'] as String?,
+      seed: json['seed'] as String?,
+      subagentName: json['subagentName'] as String?,
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -392,9 +393,28 @@ class _BackgroundTasksSheetContentState
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final tokens = PocketDesignTokens.of(context);
     final statusLabel = _formatDetailStatus(task, l10n);
-    final headerTitle = task.isAgentCommand
+    final baseTitle = task.isAgentCommand
         ? (task.agentKind?.displayName ?? 'Agent')
         : (task.backend?.shortLabel ?? 'Bridge');
+    final subagentName =
+        (task.subagentName != null && task.subagentName!.trim().isNotEmpty)
+            ? task.subagentName!.trim()
+            : null;
+    final subagentSeed =
+        (task.subagentSeed != null && task.subagentSeed!.trim().isNotEmpty)
+            ? task.subagentSeed!.trim()
+            : null;
+    final modelLabel = (task.model != null && task.model!.trim().isNotEmpty)
+        ? task.model!.trim()
+        : null;
+    final headerTitle = subagentName != null
+        ? (task.isAgentCommand ? '$baseTitle · $subagentName' : subagentName)
+        : baseTitle;
+    final headerMeta = [
+      if (modelLabel != null) modelLabel,
+      statusLabel,
+      task.elapsedLabel,
+    ].join(' · ');
     final logs = task.isBridgeJob ? _inspectedBridgeLogs : task.output;
     final stopLabel = task.stopMode == CodeTaskStopMode.turn
         ? (l10n?.backgroundTasksStopTurn ?? 'Stop turn')
@@ -413,6 +433,21 @@ class _BackgroundTasksSheetContentState
               const SizedBox(width: 12),
               if (task.agentKind != null) ...[
                 _AgentTaskLogo(kind: task.agentKind!, size: 30),
+                if (subagentSeed != null) ...[
+                  const SizedBox(width: 6),
+                  InkfolkAvatar(
+                    seed: subagentSeed,
+                    size: 24,
+                    semanticLabel: '$headerTitle avatar',
+                  ),
+                ],
+                const SizedBox(width: 10),
+              ] else if (subagentSeed != null) ...[
+                InkfolkAvatar(
+                  seed: subagentSeed,
+                  size: 30,
+                  semanticLabel: '$headerTitle avatar',
+                ),
                 const SizedBox(width: 10),
               ],
               Expanded(
@@ -421,12 +456,16 @@ class _BackgroundTasksSheetContentState
                   children: [
                     Text(
                       headerTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      '$statusLabel · ${task.elapsedLabel}',
+                      headerMeta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: task.isRunning
                             ? tokens.accent
@@ -715,6 +754,22 @@ class _TaskCard extends StatelessWidget {
     final sourceLabel = task.isAgentCommand
         ? (task.agentKind?.shortLabel ?? 'Agent')
         : (task.backend?.shortLabel ?? 'Bridge');
+    final subagentName =
+        (task.subagentName != null && task.subagentName!.trim().isNotEmpty)
+            ? task.subagentName!.trim()
+            : null;
+    final subagentSeed =
+        (task.subagentSeed != null && task.subagentSeed!.trim().isNotEmpty)
+            ? task.subagentSeed!.trim()
+            : null;
+    final modelLabel = (task.model != null && task.model!.trim().isNotEmpty)
+        ? task.model!.trim()
+        : null;
+    final identityText = [
+      sourceLabel,
+      if (subagentName != null) subagentName,
+      if (modelLabel != null) modelLabel,
+    ].join(' · ');
 
     final String statusWord;
     if (task.isRunning && task.isBackgroundManaged) {
@@ -753,6 +808,12 @@ class _TaskCard extends StatelessWidget {
             children: [
               if (task.agentKind != null)
                 _AgentTaskLogo(kind: task.agentKind!, size: 30)
+              else if (subagentSeed != null)
+                InkfolkAvatar(
+                  seed: subagentSeed,
+                  size: 30,
+                  semanticLabel: '${subagentName ?? task.title} avatar',
+                )
               else
                 Icon(
                   LucideIcons.terminal,
@@ -775,11 +836,24 @@ class _TaskCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        Text(
-                          sourceLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: colors.onSurface,
+                        if (task.agentKind != null && subagentSeed != null) ...[
+                          InkfolkAvatar(
+                            seed: subagentSeed,
+                            size: 16,
+                            semanticLabel:
+                                '${subagentName ?? sourceLabel} avatar',
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            identityText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colors.onSurface,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),

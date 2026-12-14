@@ -1005,19 +1005,30 @@ class ChatNotifier extends Notifier<ChatState> {
                   activeParsedCalls[event.call.id] = event.call;
                   String? targetPersonaId;
                   String? targetAvatarSeed;
+                  String? targetName;
+                  String? targetModel;
+                  String? subagentSeed;
                   if (event.call.name == 'handoff_persona') {
                     final rawTarget = event.call.arguments['persona_id'];
                     if (rawTarget is String && rawTarget.isNotEmpty) {
                       targetPersonaId = rawTarget;
+                      targetName = rawTarget;
                       final lowerTarget = rawTarget.toLowerCase();
                       for (final p in storage.getPersonas()) {
                         if (p.id.toLowerCase() == lowerTarget ||
                             p.name.toLowerCase().contains(lowerTarget)) {
                           targetPersonaId = p.id;
+                          targetName = p.name;
                           targetAvatarSeed = p.avatarSeed;
                           break;
                         }
                       }
+                      subagentSeed = ref
+                          .read(avatarIdentityServiceProvider)
+                          .legacySeed(targetPersonaId!);
+                    }
+                    if (request.modelId.trim().isNotEmpty) {
+                      targetModel = request.modelId.trim();
                     }
                   }
                   final record = ToolCallRecord(
@@ -1036,6 +1047,9 @@ class ChatNotifier extends Notifier<ChatState> {
                     arguments: Map<String, dynamic>.from(event.call.arguments),
                     targetPersonaId: targetPersonaId,
                     targetAvatarSeed: targetAvatarSeed,
+                    targetName: targetName,
+                    targetModel: targetModel,
+                    subagentSeed: subagentSeed,
                   );
                   state = state.copyWith(
                     isModelLoading: false,

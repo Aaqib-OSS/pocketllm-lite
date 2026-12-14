@@ -26,6 +26,9 @@ class ToolCallRecord {
   final int? durationMs;
   final String? targetPersonaId;
   final String? targetAvatarSeed;
+  final String? targetName;
+  final String? targetModel;
+  final String? subagentSeed;
   final String? diffPath;
   final String? diffOldText;
   final String? diffNewText;
@@ -46,6 +49,9 @@ class ToolCallRecord {
     this.durationMs,
     this.targetPersonaId,
     this.targetAvatarSeed,
+    this.targetName,
+    this.targetModel,
+    this.subagentSeed,
     this.diffPath,
     this.diffOldText,
     this.diffNewText,
@@ -68,6 +74,14 @@ class ToolCallRecord {
       diffNewText != null ||
       diffOldText != null;
 
+  bool get hasSubagentIdentity =>
+      (subagentSeed != null && subagentSeed!.trim().isNotEmpty) ||
+      (targetName != null && targetName!.trim().isNotEmpty) ||
+      (targetModel != null && targetModel!.trim().isNotEmpty) ||
+      (toolName == 'handoff_persona' &&
+          targetPersonaId != null &&
+          targetPersonaId!.trim().isNotEmpty);
+
   String get subtitle {
     if (appName != null && appName!.trim().isNotEmpty) return appName!.trim();
     return defaultFamilyLabel(toolName);
@@ -86,6 +100,9 @@ class ToolCallRecord {
     int? durationMs,
     String? targetPersonaId,
     String? targetAvatarSeed,
+    String? targetName,
+    String? targetModel,
+    String? subagentSeed,
     String? diffPath,
     String? diffOldText,
     String? diffNewText,
@@ -107,6 +124,9 @@ class ToolCallRecord {
       durationMs: durationMs ?? this.durationMs,
       targetPersonaId: targetPersonaId ?? this.targetPersonaId,
       targetAvatarSeed: targetAvatarSeed ?? this.targetAvatarSeed,
+      targetName: targetName ?? this.targetName,
+      targetModel: targetModel ?? this.targetModel,
+      subagentSeed: subagentSeed ?? this.subagentSeed,
       diffPath: diffPath ?? this.diffPath,
       diffOldText: diffOldText ?? this.diffOldText,
       diffNewText: diffNewText ?? this.diffNewText,
@@ -131,6 +151,9 @@ class ToolCallRecord {
         if (durationMs != null) 'durationMs': durationMs,
         if (targetPersonaId != null) 'targetPersonaId': targetPersonaId,
         if (targetAvatarSeed != null) 'targetAvatarSeed': targetAvatarSeed,
+        if (targetName != null) 'targetName': targetName,
+        if (targetModel != null) 'targetModel': targetModel,
+        if (subagentSeed != null) 'subagentSeed': subagentSeed,
         if (diffPath != null) 'diffPath': diffPath,
         if (diffOldText != null) 'diffOldText': diffOldText,
         if (diffNewText != null) 'diffNewText': diffNewText,
@@ -172,6 +195,9 @@ class ToolCallRecord {
         durationMs: (map['durationMs'] as num?)?.toInt(),
         targetPersonaId: map['targetPersonaId'] as String?,
         targetAvatarSeed: map['targetAvatarSeed'] as String?,
+        targetName: map['targetName'] as String?,
+        targetModel: map['targetModel'] as String?,
+        subagentSeed: map['subagentSeed'] as String?,
         diffPath: map['diffPath'] as String?,
         diffOldText: map['diffOldText'] as String?,
         diffNewText: map['diffNewText'] as String?,

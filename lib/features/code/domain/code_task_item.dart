@@ -153,6 +153,9 @@ class CodeTaskItem {
   final CodeTaskStopMode stopMode;
   final bool isBackgroundManaged;
   final BridgeJobInfo? bridgeJob;
+  final String? model;
+  final String? subagentName;
+  final String? subagentSeed;
 
   const CodeTaskItem({
     required this.id,
@@ -178,7 +181,14 @@ class CodeTaskItem {
     required this.stopMode,
     this.isBackgroundManaged = false,
     this.bridgeJob,
+    this.model,
+    this.subagentName,
+    this.subagentSeed,
   });
+
+  bool get hasSubagentIdentity =>
+      (subagentSeed != null && subagentSeed!.trim().isNotEmpty) ||
+      (subagentName != null && subagentName!.trim().isNotEmpty);
 
   bool get isRunning => status.isRunning;
 
@@ -248,6 +258,9 @@ class CodeTaskItem {
       stopMode:
           status.isRunning ? CodeTaskStopMode.exact : CodeTaskStopMode.none,
       bridgeJob: job,
+      model: job.model,
+      subagentName: job.subagentName,
+      subagentSeed: job.seed,
     );
   }
 
@@ -290,6 +303,9 @@ class CodeTaskItem {
     bool? outputTruncated,
     CodeTaskStopMode? stopMode,
     bool? isBackgroundManaged,
+    String? model,
+    String? subagentName,
+    String? subagentSeed,
   }) {
     return CodeTaskItem(
       id: id,
@@ -315,6 +331,9 @@ class CodeTaskItem {
       stopMode: stopMode ?? this.stopMode,
       isBackgroundManaged: isBackgroundManaged ?? this.isBackgroundManaged,
       bridgeJob: bridgeJob,
+      model: model ?? this.model,
+      subagentName: subagentName ?? this.subagentName,
+      subagentSeed: subagentSeed ?? this.subagentSeed,
     );
   }
 }

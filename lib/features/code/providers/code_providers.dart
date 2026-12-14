@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/router.dart';
@@ -931,6 +932,7 @@ class CodeSessionsState {
   final String streamingThinkingContent;
   final List<ToolCallRecord> activeToolCalls;
   final List<AgentPlanEntry> activePlanEntries;
+  final List<SubagentRecord> activeSubagents;
   final AgentUsageSnapshot? activeUsage;
   final List<AgentModelOption> activeAgentModels;
   final List<String> activeReasoningLevels;
@@ -948,6 +950,7 @@ class CodeSessionsState {
     this.streamingThinkingContent = '',
     this.activeToolCalls = const [],
     this.activePlanEntries = const [],
+    this.activeSubagents = const [],
     this.activeUsage,
     this.activeAgentModels = const [],
     this.activeReasoningLevels = const [],
@@ -974,6 +977,7 @@ class CodeSessionsState {
     String? streamingThinkingContent,
     List<ToolCallRecord>? activeToolCalls,
     List<AgentPlanEntry>? activePlanEntries,
+    List<SubagentRecord>? activeSubagents,
     AgentUsageSnapshot? activeUsage,
     bool clearActiveUsage = false,
     List<AgentModelOption>? activeAgentModels,
@@ -994,6 +998,7 @@ class CodeSessionsState {
           streamingThinkingContent ?? this.streamingThinkingContent,
       activeToolCalls: activeToolCalls ?? this.activeToolCalls,
       activePlanEntries: activePlanEntries ?? this.activePlanEntries,
+      activeSubagents: activeSubagents ?? this.activeSubagents,
       activeUsage: clearActiveUsage ? null : (activeUsage ?? this.activeUsage),
       activeAgentModels: activeAgentModels ?? this.activeAgentModels,
       activeReasoningLevels:
@@ -2699,6 +2704,12 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
             .devices
             .where((d) => d.id == active.deviceId)
             .firstOrNull;
+        final session =
+            state.sessions.where((s) => s.id == sessionId).firstOrNull;
+        final sessionModel =
+            (session != null && session.model.trim().isNotEmpty)
+                ? session.model.trim()
+                : null;
         ref.read(agentCommandTasksProvider.notifier).recordAgentToolCall(
               deviceId: active.deviceId,
               deviceName: device?.name,
@@ -2706,6 +2717,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
               sessionId: sessionId,
               engine: active.engine.kind,
               event: event,
+              model: sessionModel,
             );
         final status = switch (event.status) {
           'completed' => ToolCallStatus.success,
@@ -2974,6 +2986,9 @@ class AgentCommandTasksNotifier extends Notifier<List<CodeTaskItem>> {
     required AgentToolCallEvent event,
     String? deviceName,
     ShellBackendType? backend,
+    String? model,
+    String? subagentName,
+    String? subagentSeed,
     DateTime? now,
   }) {
     final id = CodeTaskItem.agentTaskId(
@@ -3055,6 +3070,9 @@ class AgentCommandTasksNotifier extends Notifier<List<CodeTaskItem>> {
         outputTruncated: capped.truncated,
         stopMode: stopMode,
         isBackgroundManaged: isBackgroundManaged,
+        model: model,
+        subagentName: subagentName,
+        subagentSeed: subagentSeed,
       );
     } else {
       updated = existing.copyWith(
@@ -3071,6 +3089,9 @@ class AgentCommandTasksNotifier extends Notifier<List<CodeTaskItem>> {
         exitCode: event.exitCode ?? existing.exitCode,
         stopMode: stopMode,
         isBackgroundManaged: isBackgroundManaged,
+        model: model ?? existing.model,
+        subagentName: subagentName ?? existing.subagentName,
+        subagentSeed: subagentSeed ?? existing.subagentSeed,
       );
       if (event.output != null) {
         updated = event.appendOutput

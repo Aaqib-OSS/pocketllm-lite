@@ -401,12 +401,24 @@ class AgentPlanEntry {
   final String content;
   final String priority;
   final String status; // pending | in_progress | completed
+  final String? ownerSubagentId;
+  final String? ownerSubagentName;
+  final String? ownerSubagentModel;
+  final String? ownerAvatarSeed;
 
   const AgentPlanEntry({
     required this.content,
     this.priority = 'medium',
     this.status = 'pending',
+    this.ownerSubagentId,
+    this.ownerSubagentName,
+    this.ownerSubagentModel,
+    this.ownerAvatarSeed,
   });
+
+  bool get hasSubagentOwner =>
+      (ownerAvatarSeed != null && ownerAvatarSeed!.trim().isNotEmpty) ||
+      (ownerSubagentId != null && ownerSubagentId!.trim().isNotEmpty);
 }
 
 class AgentSlashCommand {

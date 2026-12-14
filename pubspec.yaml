@@ -106,6 +106,7 @@ flutter:
     - assets/agent_logos/
     - assets/search_logos/
     - third_party/pulsoicon/LICENSE
+    - third_party/inkfolk/LICENSE
 
 hooks:
   user_defines:

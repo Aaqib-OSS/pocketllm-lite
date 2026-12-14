@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../services/skill_markdown_parser.dart';
@@ -196,7 +197,11 @@ class _SkillPackPreviewState extends State<_SkillPackPreview> {
         for (final skill in widget.result.skills)
           LiquidGlassSheetTile(
             title: skill.title,
-            icon: LucideIcons.sparkles,
+            leading: InkfolkAvatar(
+              seed: skill.id,
+              size: 44,
+              semanticLabel: '${skill.title} avatar',
+            ),
             iconTone: GlassIconTone.primary,
             badge: '/${skill.id}',
             selected: _selected.contains(skill.id),

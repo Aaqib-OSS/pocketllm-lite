@@ -14,18 +14,29 @@ import '../design_system/pocket_design_system.dart';
 import 'pocket_markdown.dart';
 
 /// The page as it is rendered: the model's HTML behind a content policy that
-/// is read before any of it. Under Strict Offline the page gets no network.
+/// is read before any of it. Frames are never loaded. Under Strict Offline the
+/// page gets no network and no scripts, because a content policy cannot stop a
+/// script from reaching out over WebRTC.
 String htmlPreviewDocument(String html, {required bool offline}) {
   final policy = offline
-      ? "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; "
-          "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
-          "media-src data: blob:; form-action 'none'"
+      ? "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; "
+          "font-src data:; media-src data: blob:; form-action 'none'"
       : "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; "
-          "form-action 'none'";
-  final body = html.replaceFirst(
+          "frame-src 'none'; object-src 'none'; form-action 'none'";
+  var body = html.replaceFirst(
     RegExp(r'^\s*<!doctype[^>]*>', caseSensitive: false),
     '',
   );
+  if (offline) {
+    // Resource hints resolve names regardless of the content policy.
+    body = body.replaceAll(
+      RegExp(
+        r'<link\b[^>]*(dns-prefetch|preconnect)[^>]*>',
+        caseSensitive: false,
+      ),
+      '',
+    );
+  }
   return '<!DOCTYPE html><meta charset="utf-8">'
       '<meta http-equiv="Content-Security-Policy" content="$policy">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -50,13 +61,17 @@ class HtmlPreviewServer {
     _server = server;
     server.listen((request) async {
       final response = request.response;
-      if (request.uri.path == '/$token') {
-        response.headers.contentType = ContentType.html;
-        response.add(utf8.encode(document));
-      } else {
-        response.statusCode = HttpStatus.notFound;
+      try {
+        if (request.uri.path == '/$token') {
+          response.headers.contentType = ContentType.html;
+          response.add(utf8.encode(document));
+        } else {
+          response.statusCode = HttpStatus.notFound;
+        }
+        await response.close();
+      } on IOException {
+        // The browser gave up on this request; the next one is unaffected.
       }
-      await response.close();
     });
     return Uri.parse('http://127.0.0.1:${server.port}/$token');
   }
@@ -85,7 +100,9 @@ class _HtmlPreviewPageState extends State<HtmlPreviewPage> {
 
   // No JavaScript channel is ever added: the page cannot call into the app.
   late final WebViewController _web = WebViewController()
-    ..setJavaScriptMode(JavaScriptMode.unrestricted)
+    ..setJavaScriptMode(
+      _offline ? JavaScriptMode.disabled : JavaScriptMode.unrestricted,
+    )
     ..setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (request) =>
@@ -99,37 +116,37 @@ class _HtmlPreviewPageState extends State<HtmlPreviewPage> {
   bool _showCode = false;
 
   Future<void> _run(_PreviewAction action) async {
-    switch (action) {
-      case _PreviewAction.reload:
-        setState(() => _showCode = false);
-        await _web.loadHtmlString(_document);
-      case _PreviewAction.browser:
-        try {
+    try {
+      switch (action) {
+        case _PreviewAction.reload:
+          setState(() => _showCode = false);
+          await _web.loadHtmlString(_document);
+        case _PreviewAction.browser:
           await ExternalNavigationService().openHttpUrl(
             await HtmlPreviewServer.serve(_document),
             trigger: 'html_preview',
-            infoSent: 'Nothing; the page is served from this device',
+            infoSent: 'The page may load files from the web in your browser',
           );
-        } catch (error) {
-          if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text('$error')));
-          }
-        }
-      case _PreviewAction.share:
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [
-              XFile.fromData(
-                utf8.encode(widget.html),
-                mimeType: 'text/html',
-              ),
-            ],
-            fileNameOverrides: const ['preview.html'],
-          ),
-        );
-      case _PreviewAction.copy:
-        await Clipboard.setData(ClipboardData(text: widget.html));
+        case _PreviewAction.share:
+          await SharePlus.instance.share(
+            ShareParams(
+              files: [
+                XFile.fromData(
+                  utf8.encode(widget.html),
+                  mimeType: 'text/html',
+                ),
+              ],
+              fileNameOverrides: const ['preview.html'],
+            ),
+          );
+        case _PreviewAction.copy:
+          await Clipboard.setData(ClipboardData(text: widget.html));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
     }
   }
 
@@ -181,6 +198,16 @@ class _HtmlPreviewPageState extends State<HtmlPreviewPage> {
               onChanged: (value) => setState(() => _showCode = value),
             ),
           ),
+          if (_offline)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Scripts are off in Strict Offline',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
           Expanded(
             child: IndexedStack(
               index: _showCode ? 1 : 0,

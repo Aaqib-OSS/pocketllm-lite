@@ -17,10 +17,17 @@ void main() {
     expect('<!DOCTYPE'.allMatches(doc), hasLength(1));
     expect(doc, contains("default-src 'none'"));
     expect(doc, isNot(contains('https:')));
+    expect(doc, isNot(contains('script-src')));
     expect(
-      htmlPreviewDocument(page, offline: false),
-      contains('default-src https:'),
+      htmlPreviewDocument(
+        '<link rel="dns-prefetch" href="//x.example"><p>a</p>',
+        offline: true,
+      ),
+      isNot(contains('x.example')),
     );
+    final online = htmlPreviewDocument(page, offline: false);
+    expect(online, contains('default-src https:'));
+    expect(online, contains("frame-src 'none'"));
   });
 
   test('the browser gets the page only at its secret path', () async {

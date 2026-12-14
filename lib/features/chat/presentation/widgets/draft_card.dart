@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -39,7 +41,12 @@ class DraftCard extends StatefulWidget {
   State<DraftCard> createState() => _DraftCardState();
 }
 
-class _DraftCardState extends State<DraftCard> {
+class _DraftCardState extends State<DraftCard>
+    with AutomaticKeepAliveClientMixin {
+  /// Edits live in this state, so keep it while the chat scrolls.
+  @override
+  bool get wantKeepAlive => _editable;
+
   static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   static final _number = RegExp(r'^\+?[0-9 ()\-]{3,20}$');
 
@@ -56,9 +63,19 @@ class _DraftCardState extends State<DraftCard> {
       widget.onConfirmStep != null &&
       widget.record.status == ToolCallStatus.awaitingConfirmation;
 
-  bool get _valid =>
-      (_isEmail ? _email : _number).hasMatch(_to.text.trim()) &&
-      _body.text.trim().isNotEmpty;
+  bool get _valid {
+    final to = _to.text.trim();
+    final recipientOk = _isEmail
+        ? _email.hasMatch(to)
+        : _number.hasMatch(to) && RegExp(r'[0-9]').allMatches(to).length >= 3;
+    return recipientOk && _body.text.trim().isNotEmpty;
+  }
+
+  @override
+  void didUpdateWidget(DraftCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    updateKeepAlive();
+  }
 
   @override
   void dispose() {
@@ -81,13 +98,20 @@ class _DraftCardState extends State<DraftCard> {
         if (widget.record.toolName != 'send_sms') {
           return 'Opened in $_appName · not sent';
         }
-        return (widget.record.rawOutput ?? '').contains('"sent":true')
-            ? 'Sent'
-            : 'Not sent';
+        return _reportsSent ? 'Sent' : 'Not sent';
       case ToolCallStatus.failed:
         return 'Not sent';
       default:
         return null;
+    }
+  }
+
+  bool get _reportsSent {
+    try {
+      final result = jsonDecode(widget.record.rawOutput ?? '');
+      return result is Map && result['sent'] == true;
+    } on FormatException {
+      return false;
     }
   }
 
@@ -120,6 +144,7 @@ class _DraftCardState extends State<DraftCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(

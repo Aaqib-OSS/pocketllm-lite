@@ -758,4 +758,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatGptSignOut => 'サインアウト';
+
+  @override
+  String get backgroundTasksAgentCommands => 'エージェントコマンド';
+
+  @override
+  String get backgroundTasksStop => '停止';
+
+  @override
+  String get backgroundTasksStopTurn => 'ターンを停止';
+
+  @override
+  String get backgroundTasksStopTurnTitle => 'エージェントのターンを停止しますか？';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return 'このコマンドだけでなく、$agent の現在のターンが停止されます。';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude => 'バックグラウンド（Claude が管理）';
+
+  @override
+  String get backgroundTasksInterrupted => '中断されました';
+
+  @override
+  String get backgroundTasksUnknown => '状態不明';
+
+  @override
+  String get backgroundTasksOpenInChat => 'チャットで開く';
+
+  @override
+  String get backgroundTasksOutputTruncated => '出力の末尾 512 KiB を表示しています。';
 }

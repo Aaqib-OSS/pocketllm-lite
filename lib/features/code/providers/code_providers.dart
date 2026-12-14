@@ -106,6 +106,34 @@ final agentChatInferenceServiceProvider =
         .read(agentDefaultsProvider.notifier)
         .defaultsFor(kind)
         .reasoningLevel,
+    onAgentEvent: (device, kind, event) {
+      final tasks = ref.read(agentCommandTasksProvider.notifier);
+      switch (event) {
+        case AgentToolCallEvent():
+          tasks.recordAgentToolCall(
+            deviceId: device.id,
+            deviceName: device.name,
+            backend: device.backend,
+            sessionId: 'chat',
+            engine: kind,
+            event: event,
+          );
+        case AgentHistoryGap():
+          tasks.markSessionGap(device.id, 'chat');
+        case AgentTurnCompleted(:final stopReason):
+          tasks.settleSessionTurn(
+            device.id,
+            'chat',
+            cancelled: stopReason == 'cancelled',
+          );
+        case AgentProcessExited():
+          tasks.markSessionExited(device.id, 'chat');
+        case AgentErrorEvent():
+          tasks.settleSessionTurn(device.id, 'chat', failed: true);
+        default:
+          break;
+      }
+    },
   );
   ref.onDispose(() => service.unloadModel(''));
   return service;
@@ -629,6 +657,7 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
       agentsByDevice: nextAgents,
       jobs: nextJobs,
     );
+    ref.read(agentCommandTasksProvider.notifier).removeDeviceTasks(deviceId);
     await _persistDevices(nextDevices, nextActive);
   }
 
@@ -656,6 +685,9 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
 
     final token = await tokenForDevice(deviceId);
     if (token == null || token.isEmpty) {
+      ref
+          .read(agentCommandTasksProvider.notifier)
+          .markDeviceInterrupted(deviceId);
       _replaceDevice(
         target.copyWith(
           isConnected: false,
@@ -716,7 +748,15 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
         agentsByDevice: nextAgentsMap,
         jobs: mergedJobs,
       );
+      if (health.activeAgents == 0) {
+        ref
+            .read(agentCommandTasksProvider.notifier)
+            .markDeviceInterrupted(deviceId);
+      }
     } catch (e) {
+      ref
+          .read(agentCommandTasksProvider.notifier)
+          .markDeviceInterrupted(deviceId);
       _replaceDevice(
         target.copyWith(
           isConnected: false,
@@ -1622,12 +1662,67 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   }) async {
     final existing = _cloudAgents.remove(sessionId);
     if (existing == null) return;
+    ref
+        .read(agentCommandTasksProvider.notifier)
+        .markSessionExited(existing.deviceId, sessionId);
     if (existing.activeTurnCompleter != null &&
         !existing.activeTurnCompleter!.isCompleted) {
       existing.activeTurnCompleter!.complete();
     }
     await existing.subscription?.cancel();
     await existing.engine.dispose(killRemoteSession: killRemoteSession);
+  }
+
+  /// Attempts to stop a single mirrored agent command (Codex background
+  /// terminal or ACP v2 cancellable terminal). Returns `true` if that exact
+  /// command was stopped; `false` if unsupported so the UI can fall back to
+  /// stopping the turn.
+  Future<bool> stopAgentTask(CodeTaskItem task) async {
+    final active = _cloudAgents[task.sessionId];
+    if (active == null) {
+      ref
+          .read(agentCommandTasksProvider.notifier)
+          .markSessionExited(task.deviceId, task.sessionId);
+      return false;
+    }
+    final stopped = await active.engine.stopCommand(
+      toolCallId: task.toolCallId ?? '',
+      processId: task.externalProcessId,
+    );
+    if (stopped) {
+      ref.read(agentCommandTasksProvider.notifier).markTaskStopped(task.id);
+      return true;
+    }
+    ref
+        .read(agentCommandTasksProvider.notifier)
+        .downgradeStopModeToTurn(task.id);
+    return false;
+  }
+
+  /// Stops the active turn for [sessionId] (used when a cloud agent command
+  /// cannot be cancelled individually).
+  Future<void> stopAgentTurn(String sessionId) async {
+    final active = _cloudAgents[sessionId];
+    if (active != null) {
+      await active.engine.cancel();
+      ref
+          .read(agentCommandTasksProvider.notifier)
+          .settleSessionTurn(active.deviceId, sessionId, cancelled: true);
+    }
+    if (state.activeSessionId == sessionId) {
+      stopGeneration();
+    }
+  }
+
+  /// Refreshes experimental background terminal state on any active Codex
+  /// sessions (called when Background Tasks opens or refreshes).
+  Future<void> refreshAgentBackgroundTasks() async {
+    for (final active in _cloudAgents.values) {
+      final engine = active.engine;
+      if (engine is CodexEngine) {
+        unawaited(engine.probeBackgroundTerminals());
+      }
+    }
   }
 
   void appendTerminalOutputToSession(
@@ -2523,6 +2618,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     } finally {
       _pendingAgentPermissions
           .removeWhere((_, value) => value.sessionId == sessionId);
+      ref
+          .read(agentCommandTasksProvider.notifier)
+          .settleSessionTurn(device.id, sessionId);
       state = state.copyWith(
         isGenerating: false,
         isModelLoading: false,
@@ -2596,6 +2694,19 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           );
         }
       case AgentToolCallEvent():
+        final device = ref
+            .read(codeDevicesProvider)
+            .devices
+            .where((d) => d.id == active.deviceId)
+            .firstOrNull;
+        ref.read(agentCommandTasksProvider.notifier).recordAgentToolCall(
+              deviceId: active.deviceId,
+              deviceName: device?.name,
+              backend: device?.backend,
+              sessionId: sessionId,
+              engine: active.engine.kind,
+              event: event,
+            );
         final status = switch (event.status) {
           'completed' => ToolCallStatus.success,
           'failed' => ToolCallStatus.failed,
@@ -2607,13 +2718,18 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         final updatedCalls = List<ToolCallRecord>.from(state.activeToolCalls);
         if (existingIdx >= 0) {
           final prev = updatedCalls[existingIdx];
+          final nextOutput = event.output == null
+              ? prev.rawOutput
+              : (event.appendOutput
+                  ? '${prev.rawOutput ?? ''}${event.output!}'
+                  : event.output);
           updatedCalls[existingIdx] = prev.copyWith(
             humanSummary:
                 event.title.isNotEmpty ? event.title : prev.humanSummary,
             status: status,
             arguments: event.input.isNotEmpty ? event.input : prev.arguments,
-            rawOutput: event.output ?? prev.rawOutput,
-            outputSummary: event.output ?? prev.outputSummary,
+            rawOutput: nextOutput,
+            outputSummary: nextOutput,
             error: event.error ?? prev.error,
             diffPath: event.diffPath ?? prev.diffPath,
             diffOldText: event.diffOldText ?? prev.diffOldText,
@@ -2747,6 +2863,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           state = state.copyWith(activeSlashCommands: commands);
         }
       case AgentHistoryGap():
+        ref
+            .read(agentCommandTasksProvider.notifier)
+            .markSessionGap(active.deviceId, sessionId);
         if (isCurrent) {
           state = state.copyWith(historyGapDetected: true);
         }
@@ -2758,12 +2877,20 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         }
       case AgentNotice():
         break;
-      case AgentTurnCompleted():
+      case AgentTurnCompleted(:final stopReason):
+        ref.read(agentCommandTasksProvider.notifier).settleSessionTurn(
+              active.deviceId,
+              sessionId,
+              cancelled: stopReason == 'cancelled',
+            );
         if (active.activeTurnCompleter != null &&
             !active.activeTurnCompleter!.isCompleted) {
           active.activeTurnCompleter!.complete();
         }
       case AgentProcessExited(:final exitCode, :final message):
+        ref
+            .read(agentCommandTasksProvider.notifier)
+            .markSessionExited(active.deviceId, sessionId);
         active.lastTurnError = message ??
             '${active.engine.kind.displayName} exited (code ${exitCode ?? -1}).';
         if (active.activeTurnCompleter != null &&
@@ -2771,6 +2898,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           active.activeTurnCompleter!.complete();
         }
       case AgentErrorEvent(:final message):
+        ref
+            .read(agentCommandTasksProvider.notifier)
+            .settleSessionTurn(active.deviceId, sessionId, failed: true);
         active.lastTurnError = message;
         if (active.activeTurnCompleter != null &&
             !active.activeTurnCompleter!.isCompleted) {
@@ -2813,3 +2943,354 @@ final codeSessionsProvider =
     NotifierProvider<CodeSessionsNotifier, CodeSessionsState>(
   CodeSessionsNotifier.new,
 );
+
+/// Mirrors command executions emitted by cloud coding agents (`AcpEngine`,
+/// `CodexEngine`, `ClaudeAgentEngine`, `PiEngine`) into a bounded per-device
+/// history (up to [kMaxAgentTasksPerDevice] per device, 512 KiB output buffer
+/// per item) that outlives per-turn `activeToolCalls`.
+class AgentCommandTasksNotifier extends Notifier<List<CodeTaskItem>> {
+  @override
+  List<CodeTaskItem> build() => const [];
+
+  static bool isCommandExecution(
+    CodeEngineKind engine,
+    AgentToolCallEvent event,
+  ) {
+    if (!engine.isCloud) return false;
+    if (event.kind == 'execute') return true;
+    if (engine == CodeEngineKind.claude && event.toolName == 'Bash') {
+      return true;
+    }
+    if (engine == CodeEngineKind.pi && event.toolName.toLowerCase() == 'bash') {
+      return true;
+    }
+    return false;
+  }
+
+  void recordAgentToolCall({
+    required String deviceId,
+    required String sessionId,
+    required CodeEngineKind engine,
+    required AgentToolCallEvent event,
+    String? deviceName,
+    ShellBackendType? backend,
+    DateTime? now,
+  }) {
+    final id = CodeTaskItem.agentTaskId(
+      deviceId: deviceId,
+      sessionId: sessionId,
+      toolCallId: event.id,
+    );
+    final existingIdx = state.indexWhere((t) => t.id == id);
+    if (existingIdx < 0 && !isCommandExecution(engine, event)) {
+      return;
+    }
+
+    final ts = (now ?? DateTime.now()).toUtc();
+    final nextStatus = CodeTaskStatus.fromAgentToolStatus(event.status);
+    final existing = existingIdx >= 0 ? state[existingIdx] : null;
+
+    // Protect against history replay or duplicate start frames resurrecting an
+    // already finished task into a stuck running spinner.
+    // `interrupted` and `unknown` are guesses (lost connection, replay gap), so
+    // a later live frame may set them running again.
+    if (existing != null &&
+        !existing.isRunning &&
+        nextStatus.isRunning &&
+        existing.status != CodeTaskStatus.interrupted &&
+        existing.status != CodeTaskStatus.unknown) {
+      return;
+    }
+
+    final inputCmd = event.input['command'];
+    final commandFromInput = inputCmd is List
+        ? inputCmd.join(' ')
+        : (inputCmd is String && inputCmd.trim().isNotEmpty ? inputCmd : null);
+    final command = event.command ??
+        commandFromInput ??
+        existing?.command ??
+        (event.title.isNotEmpty ? event.title : event.toolName);
+    final cwd = event.cwd ??
+        (event.input['cwd'] is String ? event.input['cwd'] as String : null) ??
+        existing?.cwd ??
+        '';
+    final isBackgroundManaged = engine == CodeEngineKind.claude &&
+        nextStatus.isRunning &&
+        (event.isBackground || (existing?.isBackgroundManaged ?? false));
+
+    final CodeTaskStopMode stopMode;
+    if (!nextStatus.isRunning || sessionId == 'chat') {
+      // Chat commands stop with the chat's own Stop button.
+      stopMode = CodeTaskStopMode.none;
+    } else if (event.canCancelIndividually ||
+        existing?.stopMode == CodeTaskStopMode.exact) {
+      stopMode = CodeTaskStopMode.exact;
+    } else {
+      stopMode = CodeTaskStopMode.turn;
+    }
+
+    CodeTaskItem updated;
+    if (existing == null) {
+      final capped = capTaskOutput(event.output ?? '');
+      updated = CodeTaskItem(
+        id: id,
+        deviceId: deviceId,
+        deviceName: deviceName,
+        backend: backend,
+        source: CodeTaskSource.fromEngine(engine),
+        agentKind: engine,
+        agentId: engine.wireId,
+        sessionId: sessionId,
+        toolCallId: event.id,
+        externalProcessId: event.processId,
+        title: event.title.isNotEmpty ? event.title : command,
+        command: command,
+        cwd: cwd,
+        status: nextStatus,
+        startedAt: ts,
+        finishedAt: nextStatus.isRunning ? null : ts,
+        durationMs: event.durationMs,
+        exitCode: event.exitCode,
+        output: capped.text,
+        outputTruncated: capped.truncated,
+        stopMode: stopMode,
+        isBackgroundManaged: isBackgroundManaged,
+      );
+    } else {
+      updated = existing.copyWith(
+        deviceName: deviceName ?? existing.deviceName,
+        backend: backend ?? existing.backend,
+        externalProcessId: event.processId ?? existing.externalProcessId,
+        title: event.title.isNotEmpty ? event.title : existing.title,
+        command: command,
+        cwd: cwd,
+        status: nextStatus,
+        finishedAt: nextStatus.isRunning ? null : (existing.finishedAt ?? ts),
+        clearFinishedAt: nextStatus.isRunning,
+        durationMs: event.durationMs ?? existing.durationMs,
+        exitCode: event.exitCode ?? existing.exitCode,
+        stopMode: stopMode,
+        isBackgroundManaged: isBackgroundManaged,
+      );
+      if (event.output != null) {
+        updated = event.appendOutput
+            ? updated.withAppendedOutput(event.output!)
+            : updated.withReplacedOutput(event.output!);
+      }
+    }
+
+    final next = List<CodeTaskItem>.from(state);
+    if (existingIdx >= 0) {
+      next[existingIdx] = updated;
+    } else {
+      next.insert(0, updated);
+    }
+    state = _enforcePerDeviceLimit(next, deviceId);
+  }
+
+  /// Marks any currently running tasks for ([deviceId], [sessionId]) as
+  /// [CodeTaskStatus.unknown] when the bridge replay buffer reports a `gap`.
+  void markSessionGap(String deviceId, String sessionId) {
+    var changed = false;
+    final next = [
+      for (final t in state)
+        if (t.deviceId == deviceId && t.sessionId == sessionId && t.isRunning)
+          () {
+            changed = true;
+            return t.copyWith(
+              status: CodeTaskStatus.unknown,
+              stopMode: CodeTaskStopMode.none,
+              isBackgroundManaged: false,
+            );
+          }()
+        else
+          t,
+    ];
+    if (changed) state = next;
+  }
+
+  /// Settles foreground commands when a turn ends without a final tool event.
+  /// Claude `run_in_background` tasks remain running (with [CodeTaskStopMode.none])
+  /// until the agent session exits or `TaskStop`/`KillShell` completes.
+  void settleSessionTurn(
+    String deviceId,
+    String sessionId, {
+    bool cancelled = false,
+    bool failed = false,
+    DateTime? now,
+  }) {
+    final ts = (now ?? DateTime.now()).toUtc();
+    var changed = false;
+    final next = [
+      for (final t in state)
+        if (t.deviceId == deviceId && t.sessionId == sessionId && t.isRunning)
+          () {
+            if (!cancelled &&
+                !failed &&
+                t.source == CodeTaskSource.codex &&
+                t.stopMode == CodeTaskStopMode.exact) {
+              return t;
+            }
+            changed = true;
+            if (t.isBackgroundManaged) {
+              return t.copyWith(stopMode: CodeTaskStopMode.none);
+            }
+            return t.copyWith(
+              status: cancelled
+                  ? CodeTaskStatus.stopped
+                  : (failed
+                      ? CodeTaskStatus.interrupted
+                      : CodeTaskStatus.completed),
+              finishedAt: ts,
+              stopMode: CodeTaskStopMode.none,
+            );
+          }()
+        else
+          t,
+    ];
+    if (changed) state = next;
+  }
+
+  /// Transitions all running commands for ([deviceId], [sessionId]) when the
+  /// agent subprocess exits so no spinner is left stuck.
+  void markSessionExited(
+    String deviceId,
+    String sessionId, {
+    DateTime? now,
+  }) {
+    final ts = (now ?? DateTime.now()).toUtc();
+    var changed = false;
+    final next = [
+      for (final t in state)
+        if (t.deviceId == deviceId && t.sessionId == sessionId && t.isRunning)
+          () {
+            changed = true;
+            return t.copyWith(
+              status: t.isBackgroundManaged
+                  ? CodeTaskStatus.stopped
+                  : CodeTaskStatus.interrupted,
+              finishedAt: ts,
+              stopMode: CodeTaskStopMode.none,
+              isBackgroundManaged: false,
+            );
+          }()
+        else
+          t,
+    ];
+    if (changed) state = next;
+  }
+
+  /// Marks all running commands for [deviceId] as interrupted (for example,
+  /// after a bridge restart or disconnect).
+  void markDeviceInterrupted(String deviceId, {DateTime? now}) {
+    final ts = (now ?? DateTime.now()).toUtc();
+    var changed = false;
+    final next = [
+      for (final t in state)
+        if (t.deviceId == deviceId && t.isRunning)
+          () {
+            changed = true;
+            return t.copyWith(
+              status: CodeTaskStatus.interrupted,
+              finishedAt: ts,
+              stopMode: CodeTaskStopMode.none,
+              isBackgroundManaged: false,
+            );
+          }()
+        else
+          t,
+    ];
+    if (changed) state = next;
+  }
+
+  void markTaskStopped(String taskId, {DateTime? now}) {
+    final ts = (now ?? DateTime.now()).toUtc();
+    var changed = false;
+    final next = [
+      for (final t in state)
+        if (t.id == taskId && t.isRunning)
+          () {
+            changed = true;
+            return t.copyWith(
+              status: CodeTaskStatus.stopped,
+              finishedAt: ts,
+              stopMode: CodeTaskStopMode.none,
+              isBackgroundManaged: false,
+            );
+          }()
+        else
+          t,
+    ];
+    if (changed) state = next;
+  }
+
+  void downgradeStopModeToTurn(String taskId) {
+    var changed = false;
+    final next = [
+      for (final t in state)
+        if (t.id == taskId &&
+            t.isRunning &&
+            t.stopMode == CodeTaskStopMode.exact)
+          () {
+            changed = true;
+            return t.copyWith(stopMode: CodeTaskStopMode.turn);
+          }()
+        else
+          t,
+    ];
+    if (changed) state = next;
+  }
+
+  void removeDeviceTasks(String deviceId) {
+    final next =
+        state.where((t) => t.deviceId != deviceId).toList(growable: false);
+    if (next.length != state.length) {
+      state = next;
+    }
+  }
+
+  List<CodeTaskItem> _enforcePerDeviceLimit(
+    List<CodeTaskItem> items,
+    String deviceId,
+  ) {
+    final deviceItems = items.where((t) => t.deviceId == deviceId).toList();
+    if (deviceItems.length <= kMaxAgentTasksPerDevice) {
+      return List<CodeTaskItem>.unmodifiable(items);
+    }
+    final overflow = deviceItems.length - kMaxAgentTasksPerDevice;
+    // Prefer evicting oldest finished items first; fall back to oldest overall.
+    final evictionOrder = List<CodeTaskItem>.from(deviceItems)
+      ..sort((a, b) {
+        if (a.isRunning != b.isRunning) {
+          return a.isRunning ? 1 : -1;
+        }
+        return a.startedAt.compareTo(b.startedAt);
+      });
+    final toDrop = evictionOrder.take(overflow).map((t) => t.id).toSet();
+    return List<CodeTaskItem>.unmodifiable(
+      items.where((t) => !toDrop.contains(t.id)),
+    );
+  }
+}
+
+final agentCommandTasksProvider =
+    NotifierProvider<AgentCommandTasksNotifier, List<CodeTaskItem>>(
+  AgentCommandTasksNotifier.new,
+);
+
+/// Unified Background Tasks list merging bridge `/v1/jobs` and mirrored cloud
+/// agent commands, sorted newest first.
+final codeTasksProvider = Provider<List<CodeTaskItem>>((ref) {
+  final bridgeJobs = ref.watch(codeDevicesProvider.select((s) => s.jobs));
+  final agentTasks = ref.watch(agentCommandTasksProvider);
+  final merged = <CodeTaskItem>[
+    for (final job in bridgeJobs) CodeTaskItem.fromBridgeJob(job),
+    ...agentTasks,
+  ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+  return List<CodeTaskItem>.unmodifiable(merged);
+});
+
+/// Total count of currently running tasks (bridge jobs + agent commands).
+final runningCodeTasksCountProvider = Provider<int>((ref) {
+  return ref.watch(codeTasksProvider).where((t) => t.isRunning).length;
+});

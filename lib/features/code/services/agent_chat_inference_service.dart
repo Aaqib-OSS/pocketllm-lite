@@ -23,6 +23,7 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
     required this.resolveTarget,
     required this.createEngine,
     this.reasoningLevelFor,
+    this.onAgentEvent,
   });
 
   static const String prefix = 'agent:';
@@ -34,6 +35,14 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
 
   /// The reasoning level the user picked for [kind], if any.
   final String? Function(CodeEngineKind kind)? reasoningLevelFor;
+
+  /// Optional observer for agent events (used to mirror commands into
+  /// Background Tasks).
+  final void Function(
+    BridgeDevice device,
+    CodeEngineKind kind,
+    AgentTurnEvent event,
+  )? onAgentEvent;
 
   static const _guard = CommandSafetyGuard();
 
@@ -120,6 +129,7 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
       session = _session = _AgentChatSession(
         kind: parsed.kind,
         modelId: parsed.modelId,
+        device: target.device,
         engine: engine,
         brief: agentEnvironmentBrief(
           kind: parsed.kind,
@@ -190,6 +200,7 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
 
     late final StreamSubscription<AgentTurnEvent> sub;
     sub = active.engine.events.listen((event) {
+      onAgentEvent?.call(active.device, active.kind, event);
       switch (event) {
         case AgentTextDelta(:final text):
           endThink();
@@ -282,6 +293,11 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
     final session = _session;
     _session = null;
     if (session == null) return;
+    onAgentEvent?.call(
+      session.device,
+      session.kind,
+      const AgentProcessExited(message: 'Chat agent session closed.'),
+    );
     try {
       await session.engine.dispose(killRemoteSession: true);
     } catch (_) {}
@@ -292,6 +308,7 @@ class _AgentChatSession {
   _AgentChatSession({
     required this.kind,
     required this.modelId,
+    required this.device,
     required this.engine,
     required this.brief,
     this.reasoning,
@@ -299,6 +316,7 @@ class _AgentChatSession {
 
   final CodeEngineKind kind;
   final String modelId;
+  final BridgeDevice device;
   final AgentEngine engine;
   final String brief;
   String? reasoning;

@@ -758,4 +758,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatGptSignOut => '로그아웃';
+
+  @override
+  String get backgroundTasksAgentCommands => '에이전트 명령';
+
+  @override
+  String get backgroundTasksStop => '중지';
+
+  @override
+  String get backgroundTasksStopTurn => '턴 중지';
+
+  @override
+  String get backgroundTasksStopTurnTitle => '에이전트 턴을 중지할까요?';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return '이 명령뿐만 아니라 $agent의 현재 턴이 중지됩니다.';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude => '백그라운드 (Claude 관리)';
+
+  @override
+  String get backgroundTasksInterrupted => '중단됨';
+
+  @override
+  String get backgroundTasksUnknown => '상태 알 수 없음';
+
+  @override
+  String get backgroundTasksOpenInChat => '채팅에서 열기';
+
+  @override
+  String get backgroundTasksOutputTruncated => '출력의 마지막 512 KiB를 표시합니다.';
 }

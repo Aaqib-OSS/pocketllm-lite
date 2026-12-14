@@ -98,6 +98,12 @@ class _FakeEngine implements AgentEngine {
   @override
   Future<void> cancel() async {}
   @override
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async =>
+      false;
+  @override
   Future<void> setModel(String modelId, {String? provider}) async {}
   @override
   Future<void> setReasoningLevel(String level) async {}

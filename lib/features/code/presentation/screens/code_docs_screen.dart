@@ -92,7 +92,7 @@ class CodeDocsScreen extends ConsumerWidget {
             bullets: const [
               'Every Code session runs its agent in its own isolated terminal session and workspace directory (~/blorple_workspace/sessions/...).',
               'Tap the Shell pill above the composer and press + New terminal anytime to open your own independent shell without interrupting the agent.',
-              'Long commands run in Background Tasks (available in the sidebar and top bar) where you can inspect live logs, jump to the terminal, or Stop runaway processes.',
+              'Background Tasks (available in the top bar and menu) shows both Blorple\'s own shell commands and commands run by cloud coding agents, with output logs and navigation back to the terminal or chat. Bridge jobs, Codex background terminals, and cancellable ACP terminals support direct Stop; other agent commands show Stop turn, which stops the agent\'s current turn.',
             ],
           ),
           const SizedBox(height: 12),

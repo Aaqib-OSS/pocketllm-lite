@@ -224,5 +224,15 @@
   "chatGptContinueButton": "ChatGPT로 계속하기",
   "chatGptUsingPlanBadge": "ChatGPT 플랜 사용 중",
   "chatGptManageUsage": "사용량 관리",
-  "chatGptSignOut": "로그아웃"
+  "chatGptSignOut": "로그아웃",
+  "backgroundTasksAgentCommands": "에이전트 명령",
+  "backgroundTasksStop": "중지",
+  "backgroundTasksStopTurn": "턴 중지",
+  "backgroundTasksStopTurnTitle": "에이전트 턴을 중지할까요?",
+  "backgroundTasksStopTurnBody": "이 명령뿐만 아니라 {agent}의 현재 턴이 중지됩니다.",
+  "backgroundTasksManagedByClaude": "백그라운드 (Claude 관리)",
+  "backgroundTasksInterrupted": "중단됨",
+  "backgroundTasksUnknown": "상태 알 수 없음",
+  "backgroundTasksOpenInChat": "채팅에서 열기",
+  "backgroundTasksOutputTruncated": "출력의 마지막 512 KiB를 표시합니다."
 }

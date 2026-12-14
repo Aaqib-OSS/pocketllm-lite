@@ -47,6 +47,24 @@ class AcpEngine implements AgentEngine {
 
   bool _replayingHistory = false;
   bool _loadSessionSupported = false;
+  final Map<
+      String,
+      ({
+        String kind,
+        String toolName,
+        String title,
+        String? command,
+        String? cwd,
+        String? terminalId,
+      })> _toolCallMeta = {};
+  final Map<
+      String,
+      ({
+        String toolCallId,
+        String? command,
+        String? cwd,
+        bool canCancel,
+      })> _terminalMeta = {};
   String? _modelConfigId;
   String? _thoughtConfigId;
   String? _modeConfigId;
@@ -270,6 +288,31 @@ class AcpEngine implements AgentEngine {
     final sid = _protocolSessionId;
     if (sid == null || sid.isEmpty) return;
     _sendNotification('session/cancel', {'sessionId': sid});
+  }
+
+  @override
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async {
+    final sid = _protocolSessionId;
+    if (sid == null || sid.isEmpty) return false;
+    final terminalId = processId ??
+        _toolCallMeta[toolCallId]?.terminalId ??
+        (_terminalMeta.containsKey(toolCallId) ? toolCallId : null);
+    if (terminalId == null || terminalId.isEmpty) return false;
+    final meta = _terminalMeta[terminalId];
+    if (meta == null || !meta.canCancel) return false;
+    try {
+      await _sendRpc(
+        'terminal/cancel',
+        {'sessionId': sid, 'terminalId': terminalId},
+        timeout: const Duration(seconds: 5),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -562,13 +605,13 @@ class AcpEngine implements AgentEngine {
         if (_replayingHistory) return;
         final toolCallId = update['toolCallId'] as String? ?? '';
         if (toolCallId.isEmpty) return;
+        final prev = _toolCallMeta[toolCallId];
         final toolName = (update['name'] as String?) ??
+            prev?.toolName ??
             (update['kind'] as String?) ??
             'agent_tool';
-        final title = (update['title'] as String?) ?? toolName;
-        final toolKind = (update['kind'] as String?) ?? 'other';
-        final status = (update['status'] as String?) ??
-            (kindStr == 'tool_call' ? 'pending' : 'in_progress');
+        final toolKind = (update['kind'] as String?) ?? prev?.kind ?? 'other';
+        final title = (update['title'] as String?) ?? prev?.title ?? toolName;
         final parsedContent = _parseToolContentList(update['content']);
         final locs = <String>[];
         if (update['locations'] is List) {
@@ -585,11 +628,76 @@ class AcpEngine implements AgentEngine {
             : (update['rawInput'] != null
                 ? <String, dynamic>{'input': update['rawInput']}
                 : const <String, dynamic>{});
+        final meta = update['_meta'] is Map
+            ? Map<String, dynamic>.from(update['_meta'] as Map)
+            : const <String, dynamic>{};
+        final termMeta = _parseAcpTerminalMeta(meta);
+        final terminalId =
+            termMeta.terminalId ?? parsedContent.terminalId ?? prev?.terminalId;
+        final command = _extractCommand(rawInput) ??
+            termMeta.command ??
+            prev?.command ??
+            (toolKind == 'execute' ? title : null);
+        final cwd = (rawInput['cwd'] as String?) ?? termMeta.cwd ?? prev?.cwd;
         final rawOutput = update['rawOutput'] is String
             ? update['rawOutput'] as String
             : (update['rawOutput'] != null
                 ? jsonEncode(update['rawOutput'])
                 : null);
+        final rawOutputExit = update['rawOutput'] is Map
+            ? (((update['rawOutput'] as Map)['exitCode'] ??
+                    (update['rawOutput'] as Map)['exit_code']) as num?)
+                ?.toInt()
+            : null;
+        final exitCode = termMeta.exitCode ?? rawOutputExit;
+
+        var status = (update['status'] as String?) ??
+            (kindStr == 'tool_call' ? 'pending' : 'in_progress');
+        if (termMeta.hasExit &&
+            status != 'completed' &&
+            status != 'failed' &&
+            status != 'cancelled') {
+          status = (termMeta.signal != null && termMeta.signal!.isNotEmpty)
+              ? 'cancelled'
+              : (exitCode != null && exitCode != 0 ? 'failed' : 'completed');
+        } else if (status == 'completed' && exitCode != null && exitCode != 0) {
+          status = 'failed';
+        }
+
+        String? outputText;
+        var appendOutput = false;
+        if (parsedContent.text != null) {
+          outputText = parsedContent.text;
+        } else if (termMeta.outputDelta != null) {
+          outputText = termMeta.outputDelta;
+          appendOutput = true;
+        } else if (termMeta.output != null && rawOutput == null) {
+          outputText = termMeta.output;
+          appendOutput = kindStr == 'tool_call_update';
+        } else {
+          outputText = rawOutput;
+        }
+
+        _toolCallMeta[toolCallId] = (
+          kind: toolKind,
+          toolName: toolName,
+          title: title,
+          command: command,
+          cwd: cwd,
+          terminalId: terminalId,
+        );
+        if (terminalId != null && terminalId.isNotEmpty) {
+          final existingTerm = _terminalMeta[terminalId];
+          _terminalMeta[terminalId] = (
+            toolCallId: toolCallId,
+            command: command ?? existingTerm?.command,
+            cwd: cwd ?? existingTerm?.cwd,
+            canCancel: existingTerm?.canCancel ?? false,
+          );
+        }
+
+        final canCancel = terminalId != null &&
+            (_terminalMeta[terminalId]?.canCancel == true);
 
         _emit(AgentToolCallEvent(
           id: toolCallId,
@@ -598,11 +706,127 @@ class AcpEngine implements AgentEngine {
           kind: toolKind,
           status: status,
           input: rawInput,
-          output: parsedContent.text ?? rawOutput,
+          output: outputText,
+          appendOutput: appendOutput,
+          command: command,
+          cwd: cwd,
+          processId: terminalId,
+          exitCode: exitCode,
+          canCancelIndividually: canCancel,
           diffPath: parsedContent.diffPath,
           diffOldText: parsedContent.diffOld,
           diffNewText: parsedContent.diffNew,
           locations: locs,
+        ));
+
+      case 'terminal_update':
+        if (_replayingHistory) return;
+        final terminalId = (update['terminalId'] as String?) ??
+            (update['terminal_id'] as String?) ??
+            '';
+        if (terminalId.isEmpty) return;
+        final existingTerm = _terminalMeta[terminalId];
+        final toolCallId = (update['toolCallId'] as String?) ??
+            existingTerm?.toolCallId ??
+            terminalId;
+        final rawCmd = update['command'];
+        final command = rawCmd is List
+            ? rawCmd.join(' ')
+            : (rawCmd as String?) ?? existingTerm?.command;
+        final cwd = (update['cwd'] as String?) ?? existingTerm?.cwd;
+        final caps = update['capabilities'];
+        final canCancel = caps is Map
+            ? (caps.containsKey('cancel') &&
+                caps['cancel'] != false &&
+                caps['cancel'] != null)
+            : (existingTerm?.canCancel ?? false);
+        final exitStatus = update['exitStatus'] is Map
+            ? Map<String, dynamic>.from(update['exitStatus'] as Map)
+            : null;
+        final exitCode =
+            ((exitStatus?['exitCode'] ?? exitStatus?['exit_code']) as num?)
+                ?.toInt();
+        final signal = exitStatus?['signal'] as String?;
+        String status;
+        if (exitStatus != null) {
+          if (signal != null && signal.isNotEmpty) {
+            status = 'cancelled';
+          } else if (exitCode != null && exitCode != 0) {
+            status = 'failed';
+          } else {
+            status = 'completed';
+          }
+        } else {
+          final rawStatus = (update['status'] as String?)?.toLowerCase();
+          status = switch (rawStatus) {
+            'completed' => 'completed',
+            'failed' => 'failed',
+            'cancelled' || 'canceled' || 'stopped' => 'cancelled',
+            _ => 'in_progress',
+          };
+        }
+        final output = update['output'] as String?;
+
+        _terminalMeta[terminalId] = (
+          toolCallId: toolCallId,
+          command: command,
+          cwd: cwd,
+          canCancel: canCancel,
+        );
+        _toolCallMeta[toolCallId] = (
+          kind: 'execute',
+          toolName: 'terminal',
+          title: command ?? terminalId,
+          command: command,
+          cwd: cwd,
+          terminalId: terminalId,
+        );
+
+        _emit(AgentToolCallEvent(
+          id: toolCallId,
+          toolName: 'terminal',
+          title: command ?? terminalId,
+          kind: 'execute',
+          status: status,
+          command: command,
+          cwd: cwd,
+          processId: terminalId,
+          exitCode: exitCode,
+          output: output,
+          appendOutput: false,
+          canCancelIndividually: canCancel,
+        ));
+
+      case 'terminal_output_chunk':
+        if (_replayingHistory) return;
+        final terminalId = (update['terminalId'] as String?) ??
+            (update['terminal_id'] as String?) ??
+            '';
+        if (terminalId.isEmpty) return;
+        final chunk = (update['data'] as String?) ??
+            (update['chunk'] as String?) ??
+            (update['output'] as String?) ??
+            '';
+        if (chunk.isEmpty) return;
+        final existingTerm = _terminalMeta[terminalId];
+        final toolCallId = (update['toolCallId'] as String?) ??
+            existingTerm?.toolCallId ??
+            terminalId;
+        final command = existingTerm?.command;
+        final cwd = existingTerm?.cwd;
+        final canCancel = existingTerm?.canCancel ?? false;
+        _emit(AgentToolCallEvent(
+          id: toolCallId,
+          toolName: 'terminal',
+          title: command ?? terminalId,
+          kind: 'execute',
+          status: 'in_progress',
+          command: command,
+          cwd: cwd,
+          processId: terminalId,
+          output: chunk,
+          appendOutput: true,
+          canCancelIndividually: canCancel,
         ));
 
       case 'plan':
@@ -873,15 +1097,120 @@ class AcpEngine implements AgentEngine {
     return '';
   }
 
-  ({String? text, String? diffPath, String? diffOld, String? diffNew})
-      _parseToolContentList(dynamic rawContent) {
+  String? _extractCommand(Map<String, dynamic> rawInput) {
+    final raw = rawInput['command'] ?? rawInput['cmd'];
+    if (raw is String && raw.trim().isNotEmpty) return raw;
+    if (raw is List && raw.isNotEmpty) return raw.join(' ');
+    return null;
+  }
+
+  ({
+    String? terminalId,
+    String? command,
+    String? cwd,
+    String? output,
+    String? outputDelta,
+    int? exitCode,
+    String? signal,
+    bool hasExit,
+  }) _parseAcpTerminalMeta(Map<String, dynamic> meta) {
+    if (meta.isEmpty) {
+      return (
+        terminalId: null,
+        command: null,
+        cwd: null,
+        output: null,
+        outputDelta: null,
+        exitCode: null,
+        signal: null,
+        hasExit: false,
+      );
+    }
+    String? terminalId;
+    String? command;
+    String? cwd;
+    String? output;
+    String? outputDelta;
+    int? exitCode;
+    String? signal;
+    var hasExit = false;
+
+    final info = meta['terminal_info'] ?? meta['terminalInfo'];
+    if (info is Map) {
+      terminalId ??=
+          (info['terminal_id'] as String?) ?? (info['terminalId'] as String?);
+      cwd ??= info['cwd'] as String?;
+      final cmd = info['command'];
+      if (cmd is String && cmd.isNotEmpty) {
+        command = cmd;
+      } else if (cmd is List && cmd.isNotEmpty) {
+        command = cmd.join(' ');
+      }
+    }
+
+    final outRaw = meta['terminal_output'] ?? meta['terminalOutput'];
+    if (outRaw is String) {
+      output = outRaw;
+    } else if (outRaw is Map) {
+      terminalId ??= (outRaw['terminal_id'] as String?) ??
+          (outRaw['terminalId'] as String?);
+      output = (outRaw['data'] as String?) ?? (outRaw['output'] as String?);
+    }
+
+    final deltaRaw =
+        meta['terminal_output_delta'] ?? meta['terminalOutputDelta'];
+    if (deltaRaw is String) {
+      outputDelta = deltaRaw;
+    } else if (deltaRaw is Map) {
+      terminalId ??= (deltaRaw['terminal_id'] as String?) ??
+          (deltaRaw['terminalId'] as String?);
+      outputDelta =
+          (deltaRaw['data'] as String?) ?? (deltaRaw['delta'] as String?);
+    }
+
+    final exitRaw = meta['terminal_exit'] ?? meta['terminalExit'];
+    if (exitRaw is Map) {
+      hasExit = true;
+      terminalId ??= (exitRaw['terminal_id'] as String?) ??
+          (exitRaw['terminalId'] as String?);
+      exitCode =
+          ((exitRaw['exit_code'] ?? exitRaw['exitCode']) as num?)?.toInt();
+      signal = exitRaw['signal'] as String?;
+    }
+
+    return (
+      terminalId: terminalId,
+      command: command,
+      cwd: cwd,
+      output: output,
+      outputDelta: outputDelta,
+      exitCode: exitCode,
+      signal: signal,
+      hasExit: hasExit,
+    );
+  }
+
+  ({
+    String? text,
+    String? diffPath,
+    String? diffOld,
+    String? diffNew,
+    String? terminalId,
+  }) _parseToolContentList(dynamic rawContent) {
     if (rawContent is! List) {
-      return (text: null, diffPath: null, diffOld: null, diffNew: null);
+      return (
+        text: null,
+        diffPath: null,
+        diffOld: null,
+        diffNew: null,
+        terminalId: null,
+      );
     }
     final textBuf = StringBuffer();
     String? diffPath;
     String? diffOld;
     String? diffNew;
+    String? terminalId;
     for (final item in rawContent) {
       if (item is! Map) continue;
       final type = item['type'] as String? ?? '';
@@ -889,6 +1218,9 @@ class AcpEngine implements AgentEngine {
         diffPath = item['path'] as String?;
         diffOld = item['oldText'] as String?;
         diffNew = item['newText'] as String?;
+      } else if (type == 'terminal') {
+        terminalId ??=
+            (item['terminalId'] as String?) ?? (item['terminal_id'] as String?);
       } else if (type == 'content') {
         final t = _extractTextContent(item['content']);
         if (t.isNotEmpty) {
@@ -905,6 +1237,7 @@ class AcpEngine implements AgentEngine {
       diffPath: diffPath,
       diffOld: diffOld,
       diffNew: diffNew,
+      terminalId: terminalId,
     );
   }
 

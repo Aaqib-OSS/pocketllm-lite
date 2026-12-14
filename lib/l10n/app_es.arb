@@ -224,5 +224,15 @@
   "chatGptContinueButton": "Continuar con ChatGPT",
   "chatGptUsingPlanBadge": "Usando plan de ChatGPT",
   "chatGptManageUsage": "Administrar uso",
-  "chatGptSignOut": "Cerrar sesión"
+  "chatGptSignOut": "Cerrar sesión",
+  "backgroundTasksAgentCommands": "Comandos del agente",
+  "backgroundTasksStop": "Detener",
+  "backgroundTasksStopTurn": "Detener turno",
+  "backgroundTasksStopTurnTitle": "¿Detener turno del agente?",
+  "backgroundTasksStopTurnBody": "Esto detiene el turno actual de {agent}, no solo este comando.",
+  "backgroundTasksManagedByClaude": "En segundo plano (gestionado por Claude)",
+  "backgroundTasksInterrupted": "Interrumpido",
+  "backgroundTasksUnknown": "Estado desconocido",
+  "backgroundTasksOpenInChat": "Abrir en el chat",
+  "backgroundTasksOutputTruncated": "Mostrando los últimos 512 KiB de salida."
 }

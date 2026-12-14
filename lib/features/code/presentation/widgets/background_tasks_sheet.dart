@@ -7,64 +7,84 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/code_models.dart';
 import '../../providers/code_providers.dart';
 
-/// Opens the Background Tasks Liquid Glass bottom sheet (Running & Finished
-/// sections, live elapsed timers, log inspector, Stop/Kill, and jump to shell).
+/// Opens the Background Tasks Liquid Glass bottom sheet showing both bridge
+/// `/v1/exec` jobs and mirrored cloud-agent commands, with live elapsed
+/// timers, output inspector, honest Stop / Stop turn controls, and navigation
+/// to the owning terminal or agent chat.
 Future<void> showBackgroundTasksSheet(
   BuildContext context, {
   BridgeJobInfo? initialJob,
   void Function(BridgeJobInfo job)? onJumpToTerminal,
+  void Function(CodeTaskItem task)? onOpenAgentSession,
 }) {
   return showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _BackgroundTasksSheet(
+    builder: (_) => BackgroundTasksSheetContent(
       initialJob: initialJob,
       onJumpToTerminal: onJumpToTerminal,
+      onOpenAgentSession: onOpenAgentSession,
     ),
   );
 }
 
-class _BackgroundTasksSheet extends ConsumerStatefulWidget {
-  const _BackgroundTasksSheet({
+/// Body of the Background Tasks sheet (exported for widget tests).
+class BackgroundTasksSheetContent extends ConsumerStatefulWidget {
+  const BackgroundTasksSheetContent({
+    super.key,
     this.initialJob,
     this.onJumpToTerminal,
+    this.onOpenAgentSession,
   });
 
   final BridgeJobInfo? initialJob;
   final void Function(BridgeJobInfo job)? onJumpToTerminal;
+  final void Function(CodeTaskItem task)? onOpenAgentSession;
 
   @override
-  ConsumerState<_BackgroundTasksSheet> createState() =>
-      _BackgroundTasksSheetState();
+  ConsumerState<BackgroundTasksSheetContent> createState() =>
+      _BackgroundTasksSheetContentState();
 }
 
-class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
+class _BackgroundTasksSheetContentState
+    extends ConsumerState<BackgroundTasksSheetContent> {
   Timer? _tickTimer;
   bool _runningOpen = true;
+  bool _agentCommandsOpen = true;
   bool _finishedOpen = true;
-  String? _inspectedJobId;
-  String _inspectedLogs = '';
+  String? _inspectedTaskId;
+  String _inspectedBridgeLogs = '';
   bool _loadingLogs = false;
 
   @override
   void initState() {
     super.initState();
-    _inspectedJobId = widget.initialJob?.id;
     if (widget.initialJob != null) {
-      unawaited(_loadLogs(widget.initialJob!));
+      _inspectedTaskId = CodeTaskItem.bridgeTaskId(widget.initialJob!);
+      unawaited(_loadBridgeLogs(widget.initialJob!));
     }
     _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
       final inspected = _findInspected();
-      if (inspected != null && inspected.isRunning) {
-        unawaited(_loadLogs(inspected, silent: true));
+      if (inspected != null &&
+          inspected.isBridgeJob &&
+          inspected.isRunning &&
+          inspected.bridgeJob != null) {
+        unawaited(_loadBridgeLogs(inspected.bridgeJob!, silent: true));
       }
     });
-    Future.microtask(() => ref.read(codeDevicesProvider.notifier).refreshAll());
+    Future.microtask(() {
+      if (!mounted) return;
+      unawaited(ref.read(codeDevicesProvider.notifier).refreshAll());
+      unawaited(
+        ref.read(codeSessionsProvider.notifier).refreshAgentBackgroundTasks(),
+      );
+    });
   }
 
   @override
@@ -73,23 +93,27 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
     super.dispose();
   }
 
-  BridgeJobInfo? _findInspected() {
-    final id = _inspectedJobId;
+  CodeTaskItem? _findInspected() {
+    final id = _inspectedTaskId;
     if (id == null) return null;
-    for (final j in ref.read(codeDevicesProvider).jobs) {
-      if (j.id == id) return j;
+    for (final task in ref.read(codeTasksProvider)) {
+      if (task.id == id) return task;
     }
-    return widget.initialJob;
+    if (widget.initialJob != null &&
+        CodeTaskItem.bridgeTaskId(widget.initialJob!) == id) {
+      return CodeTaskItem.fromBridgeJob(widget.initialJob!);
+    }
+    return null;
   }
 
-  Future<void> _loadLogs(BridgeJobInfo job, {bool silent = false}) async {
+  Future<void> _loadBridgeLogs(BridgeJobInfo job, {bool silent = false}) async {
     if (!silent && mounted) setState(() => _loadingLogs = true);
     try {
       final logs =
           await ref.read(codeDevicesProvider.notifier).fetchJobLogs(job);
       if (mounted) {
         setState(() {
-          _inspectedLogs = logs;
+          _inspectedBridgeLogs = logs;
           _loadingLogs = false;
         });
       }
@@ -98,31 +122,110 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
     }
   }
 
+  Future<void> _handleStopTask(BuildContext context, CodeTaskItem task) async {
+    HapticFeedback.mediumImpact();
+    if (task.isBridgeJob && task.bridgeJob != null) {
+      await ref.read(codeDevicesProvider.notifier).stopJob(task.bridgeJob!);
+      return;
+    }
+    if (task.stopMode == CodeTaskStopMode.exact) {
+      final stopped =
+          await ref.read(codeSessionsProvider.notifier).stopAgentTask(task);
+      if (stopped || !context.mounted) return;
+      // Experimental exact stop unavailable: fall back to confirmed turn stop.
+      await _confirmAndStopTurn(context, task);
+      return;
+    }
+    if (task.stopMode == CodeTaskStopMode.turn) {
+      await _confirmAndStopTurn(context, task);
+    }
+  }
+
+  Future<void> _confirmAndStopTurn(
+    BuildContext context,
+    CodeTaskItem task,
+  ) async {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final colors = Theme.of(context).colorScheme;
+    final agentName = task.agentKind?.displayName ?? 'Agent';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n?.backgroundTasksStopTurnTitle ?? 'Stop agent turn?'),
+        content: Text(
+          l10n?.backgroundTasksStopTurnBody(agentName) ??
+              'This stops the current turn for $agentName, not only this command.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(l10n?.cancel ?? 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
+            child: Text(l10n?.backgroundTasksStopTurn ?? 'Stop turn'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(codeSessionsProvider.notifier).stopAgentTurn(
+            task.sessionId,
+          );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final devicesState = ref.watch(codeDevicesProvider);
-    final jobs = devicesState.jobs;
-    final running = jobs.where((j) => j.isRunning).toList(growable: false);
-    final finished = jobs.where((j) => !j.isRunning).toList(growable: false);
+    final tasks = ref.watch(codeTasksProvider);
+    final bridgeTasks =
+        tasks.where((t) => t.isBridgeJob).toList(growable: false);
+    final runningBridge =
+        bridgeTasks.where((t) => t.isRunning).toList(growable: false);
+    final finishedBridge =
+        bridgeTasks.where((t) => !t.isRunning).toList(growable: false);
+    final agentCommands = tasks.where((t) => t.isAgentCommand).toList()
+      ..sort((a, b) {
+        if (a.isRunning != b.isRunning) return a.isRunning ? -1 : 1;
+        return b.startedAt.compareTo(a.startedAt);
+      });
     final inspected = _findInspected();
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.82,
       child: inspected != null
           ? _buildDetailView(context, inspected, theme, colors)
-          : _buildListView(context, running, finished, theme, colors),
+          : _buildListView(
+              context,
+              runningBridge: runningBridge,
+              finishedBridge: finishedBridge,
+              agentCommands: agentCommands,
+              theme: theme,
+              colors: colors,
+            ),
     );
   }
 
   Widget _buildListView(
-    BuildContext context,
-    List<BridgeJobInfo> running,
-    List<BridgeJobInfo> finished,
-    ThemeData theme,
-    ColorScheme colors,
-  ) {
+    BuildContext context, {
+    required List<CodeTaskItem> runningBridge,
+    required List<CodeTaskItem> finishedBridge,
+    required List<CodeTaskItem> agentCommands,
+    required ThemeData theme,
+    required ColorScheme colors,
+  }) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final hasAny = runningBridge.isNotEmpty ||
+        finishedBridge.isNotEmpty ||
+        agentCommands.isNotEmpty;
+    final hasBridge = runningBridge.isNotEmpty || finishedBridge.isNotEmpty;
+
     return Column(
       children: [
         Padding(
@@ -147,7 +250,14 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                 tooltip: 'Refresh tasks',
                 onPressed: () {
                   HapticFeedback.selectionClick();
-                  ref.read(codeDevicesProvider.notifier).refreshAll();
+                  unawaited(
+                    ref.read(codeDevicesProvider.notifier).refreshAll(),
+                  );
+                  unawaited(
+                    ref
+                        .read(codeSessionsProvider.notifier)
+                        .refreshAgentBackgroundTasks(),
+                  );
                 },
                 icon: const Icon(LucideIcons.refreshCw, size: 18),
               ),
@@ -155,7 +265,7 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
           ),
         ),
         Expanded(
-          child: running.isEmpty && finished.isEmpty
+          child: !hasAny
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -179,69 +289,83 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                   children: [
-                    _SectionToggle(
-                      label: 'Running',
-                      count: running.length,
-                      open: _runningOpen,
-                      onTap: () => setState(() => _runningOpen = !_runningOpen),
-                    ),
-                    if (_runningOpen) ...[
-                      if (running.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8,
-                            horizontal: 4,
-                          ),
-                          child: Text(
-                            'None running',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                    if (hasBridge) ...[
+                      _SectionToggle(
+                        label: 'Running',
+                        count: runningBridge.length,
+                        open: _runningOpen,
+                        onTap: () =>
+                            setState(() => _runningOpen = !_runningOpen),
+                      ),
+                      if (_runningOpen) ...[
+                        if (runningBridge.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 4,
                             ),
-                          ),
-                        )
-                      else
-                        for (final job in running) ...[
-                          _JobCard(
-                            job: job,
-                            onTap: () {
-                              setState(() {
-                                _inspectedJobId = job.id;
-                                _inspectedLogs = '';
-                              });
-                              unawaited(_loadLogs(job));
-                            },
-                            onStop: () {
-                              HapticFeedback.mediumImpact();
-                              ref
-                                  .read(codeDevicesProvider.notifier)
-                                  .stopJob(job);
-                            },
+                            child: Text(
+                              'None running',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        else
+                          for (final task in runningBridge) ...[
+                            _TaskCard(
+                              task: task,
+                              onTap: () => _inspectTask(task),
+                              onStop: task.stopMode != CodeTaskStopMode.none
+                                  ? () => _handleStopTask(context, task)
+                                  : null,
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                      ],
+                    ],
+                    if (agentCommands.isNotEmpty) ...[
+                      if (hasBridge) const SizedBox(height: 14),
+                      _SectionToggle(
+                        label: l10n?.backgroundTasksAgentCommands ??
+                            'Agent commands',
+                        count: agentCommands.length,
+                        open: _agentCommandsOpen,
+                        onTap: () => setState(
+                          () => _agentCommandsOpen = !_agentCommandsOpen,
+                        ),
+                      ),
+                      if (_agentCommandsOpen)
+                        for (final task in agentCommands) ...[
+                          _TaskCard(
+                            task: task,
+                            onTap: () => _inspectTask(task),
+                            onStop: task.isRunning &&
+                                    task.stopMode != CodeTaskStopMode.none
+                                ? () => _handleStopTask(context, task)
+                                : null,
                           ),
                           const SizedBox(height: 8),
                         ],
                     ],
-                    const SizedBox(height: 14),
-                    _SectionToggle(
-                      label: 'Finished',
-                      count: finished.length,
-                      open: _finishedOpen,
-                      onTap: () =>
-                          setState(() => _finishedOpen = !_finishedOpen),
-                    ),
-                    if (_finishedOpen)
-                      for (final job in finished) ...[
-                        _JobCard(
-                          job: job,
-                          onTap: () {
-                            setState(() {
-                              _inspectedJobId = job.id;
-                              _inspectedLogs = '';
-                            });
-                            unawaited(_loadLogs(job));
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                      ],
+                    if (finishedBridge.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _SectionToggle(
+                        label: 'Finished',
+                        count: finishedBridge.length,
+                        open: _finishedOpen,
+                        onTap: () =>
+                            setState(() => _finishedOpen = !_finishedOpen),
+                      ),
+                      if (_finishedOpen)
+                        for (final task in finishedBridge) ...[
+                          _TaskCard(
+                            task: task,
+                            onTap: () => _inspectTask(task),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                    ],
                   ],
                 ),
         ),
@@ -249,19 +373,32 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
     );
   }
 
+  void _inspectTask(CodeTaskItem task) {
+    setState(() {
+      _inspectedTaskId = task.id;
+      _inspectedBridgeLogs = '';
+    });
+    if (task.isBridgeJob && task.bridgeJob != null) {
+      unawaited(_loadBridgeLogs(task.bridgeJob!));
+    }
+  }
+
   Widget _buildDetailView(
     BuildContext context,
-    BridgeJobInfo job,
+    CodeTaskItem task,
     ThemeData theme,
     ColorScheme colors,
   ) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final tokens = PocketDesignTokens.of(context);
-    final statusLabel = switch (job.status) {
-      'running' => 'In progress',
-      'stopped' => 'Stopped',
-      'failed' => 'Failed${job.exitCode != null ? ' (${job.exitCode})' : ''}',
-      _ => 'Completed',
-    };
+    final statusLabel = _formatDetailStatus(task, l10n);
+    final headerTitle = task.isAgentCommand
+        ? (task.agentKind?.displayName ?? 'Agent')
+        : (task.backend?.shortLabel ?? 'Bridge');
+    final logs = task.isBridgeJob ? _inspectedBridgeLogs : task.output;
+    final stopLabel = task.stopMode == CodeTaskStopMode.turn
+        ? (l10n?.backgroundTasksStopTurn ?? 'Stop turn')
+        : (l10n?.backgroundTasksStop ?? 'Stop');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,23 +408,27 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
           child: Row(
             children: [
               LiquidGlassBackCircle(
-                onTap: () => setState(() => _inspectedJobId = null),
+                onTap: () => setState(() => _inspectedTaskId = null),
               ),
               const SizedBox(width: 12),
+              if (task.agentKind != null) ...[
+                _AgentTaskLogo(kind: task.agentKind!, size: 30),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      job.backend.shortLabel,
+                      headerTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      '$statusLabel · ${job.elapsedLabel}',
+                      '$statusLabel · ${task.elapsedLabel}',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: job.isRunning
+                        color: task.isRunning
                             ? tokens.accent
                             : colors.onSurfaceVariant,
                       ),
@@ -295,12 +436,9 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                   ],
                 ),
               ),
-              if (job.isRunning)
+              if (task.isRunning && task.stopMode != CodeTaskStopMode.none)
                 OutlinedButton(
-                  onPressed: () {
-                    HapticFeedback.mediumImpact();
-                    ref.read(codeDevicesProvider.notifier).stopJob(job);
-                  },
+                  onPressed: () => _handleStopTask(context, task),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colors.error,
                     side:
@@ -308,7 +446,7 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                     shape: const StadiumBorder(),
                     minimumSize: const Size(0, 36),
                   ),
-                  child: const Text('Stop'),
+                  child: Text(stopLabel),
                 ),
             ],
           ),
@@ -317,28 +455,31 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
-              Text(
-                'Description',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  job.title,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
+              if (task.isBridgeJob && task.title.trim().isNotEmpty) ...[
+                Text(
+                  'Description',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color:
+                        colors.surfaceContainerHighest.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    task.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               Row(
                 children: [
                   Expanded(
@@ -354,7 +495,9 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Copy command',
                     onPressed: () {
-                      Clipboard.setData(ClipboardData(text: job.command));
+                      Clipboard.setData(
+                        ClipboardData(text: task.displayTitle),
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Command copied'),
@@ -373,7 +516,7 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: SelectableText(
-                  job.command,
+                  task.displayTitle,
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 12.2,
@@ -382,6 +525,18 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                   ),
                 ),
               ),
+              if (task.cwd.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  task.cwd,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Text(
                 'Output',
@@ -391,6 +546,18 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                 ),
               ),
               const SizedBox(height: 6),
+              if (task.outputTruncated) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    l10n?.backgroundTasksOutputTruncated ??
+                        'Showing the last 512 KiB of output.',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
               Container(
                 constraints: const BoxConstraints(minHeight: 160),
                 padding: const EdgeInsets.all(13),
@@ -398,7 +565,7 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                   color: colors.surfaceContainerHighest.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: _loadingLogs
+                child: task.isBridgeJob && _loadingLogs
                     ? const Center(
                         child: Padding(
                           padding: EdgeInsets.all(20),
@@ -406,9 +573,7 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                         ),
                       )
                     : SelectableText(
-                        _inspectedLogs.trim().isEmpty
-                            ? 'No output yet.'
-                            : _inspectedLogs,
+                        logs.trim().isEmpty ? 'No output yet.' : logs,
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11.8,
@@ -420,13 +585,15 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
             ],
           ),
         ),
-        if (widget.onJumpToTerminal != null)
+        if (task.isBridgeJob &&
+            task.bridgeJob != null &&
+            widget.onJumpToTerminal != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: FilledButton.icon(
               onPressed: () {
                 Navigator.pop(context);
-                widget.onJumpToTerminal!(job);
+                widget.onJumpToTerminal!(task.bridgeJob!);
               },
               icon: const Icon(LucideIcons.terminal, size: 18),
               label: const Text('Open in Terminal'),
@@ -437,9 +604,48 @@ class _BackgroundTasksSheetState extends ConsumerState<_BackgroundTasksSheet> {
                 shape: const StadiumBorder(),
               ),
             ),
+          )
+        else if (task.isAgentCommand &&
+            widget.onOpenAgentSession != null &&
+            task.sessionId != 'chat')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                widget.onOpenAgentSession!(task);
+              },
+              icon: const Icon(LucideIcons.messageSquare, size: 18),
+              label: Text(l10n?.backgroundTasksOpenInChat ?? 'Open in chat'),
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.onSurface,
+                foregroundColor: colors.surface,
+                minimumSize: const Size(0, 48),
+                shape: const StadiumBorder(),
+              ),
+            ),
           ),
       ],
     );
+  }
+
+  String _formatDetailStatus(CodeTaskItem task, AppLocalizations? l10n) {
+    if (task.isRunning && task.isBackgroundManaged) {
+      return l10n?.backgroundTasksManagedByClaude ??
+          'Background (managed by Claude)';
+    }
+    return switch (task.status) {
+      CodeTaskStatus.running => 'In progress',
+      CodeTaskStatus.stopped => 'Stopped',
+      CodeTaskStatus.interrupted =>
+        l10n?.backgroundTasksInterrupted ?? 'Interrupted',
+      CodeTaskStatus.unknown =>
+        l10n?.backgroundTasksUnknown ?? 'Status unknown',
+      CodeTaskStatus.failed =>
+        'Failed${task.exitCode != null ? ' (${task.exitCode})' : ''}',
+      CodeTaskStatus.completed =>
+        'Completed${task.exitCode != null && task.exitCode != 0 ? ' (${task.exitCode})' : ''}',
+    };
   }
 }
 
@@ -488,14 +694,14 @@ class _SectionToggle extends StatelessWidget {
   }
 }
 
-class _JobCard extends StatelessWidget {
-  const _JobCard({
-    required this.job,
+class _TaskCard extends StatelessWidget {
+  const _TaskCard({
+    required this.task,
     required this.onTap,
     this.onStop,
   });
 
-  final BridgeJobInfo job;
+  final CodeTaskItem task;
   final VoidCallback onTap;
   final VoidCallback? onStop;
 
@@ -503,13 +709,34 @@ class _JobCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final isDark = theme.brightness == Brightness.dark;
-    final statusWord = switch (job.status) {
-      'running' => job.elapsedLabel,
-      'stopped' => 'Stopped',
-      'failed' => 'Failed',
-      _ => 'Completed',
-    };
+
+    final sourceLabel = task.isAgentCommand
+        ? (task.agentKind?.shortLabel ?? 'Agent')
+        : (task.backend?.shortLabel ?? 'Bridge');
+
+    final String statusWord;
+    if (task.isRunning && task.isBackgroundManaged) {
+      statusWord = l10n?.backgroundTasksManagedByClaude ??
+          'Background (managed by Claude)';
+    } else {
+      statusWord = switch (task.status) {
+        CodeTaskStatus.running => task.elapsedLabel,
+        CodeTaskStatus.stopped => 'Stopped',
+        CodeTaskStatus.interrupted =>
+          l10n?.backgroundTasksInterrupted ?? 'Interrupted',
+        CodeTaskStatus.unknown =>
+          l10n?.backgroundTasksUnknown ?? 'Status unknown',
+        CodeTaskStatus.failed =>
+          task.exitCode != null ? 'Failed (${task.exitCode})' : 'Failed',
+        CodeTaskStatus.completed => 'Completed',
+      };
+    }
+
+    final stopLabel = task.stopMode == CodeTaskStopMode.turn
+        ? (l10n?.backgroundTasksStopTurn ?? 'Stop turn')
+        : (l10n?.backgroundTasksStop ?? 'Stop');
 
     return Material(
       color: colors.surfaceBright.withValues(alpha: isDark ? 0.08 : 0.62),
@@ -524,18 +751,21 @@ class _JobCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Row(
             children: [
-              Icon(
-                LucideIcons.terminal,
-                size: 18,
-                color: colors.onSurfaceVariant,
-              ),
+              if (task.agentKind != null)
+                _AgentTaskLogo(kind: task.agentKind!, size: 30)
+              else
+                Icon(
+                  LucideIcons.terminal,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      job.title,
+                      task.isBridgeJob ? task.title : task.displayTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -546,18 +776,25 @@ class _JobCard extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          job.backend.shortLabel,
+                          sourceLabel,
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: colors.onSurface,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          statusWord,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontFamily: job.isRunning ? 'monospace' : null,
-                            color: colors.onSurfaceVariant,
+                        Flexible(
+                          child: Text(
+                            statusWord,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontFamily:
+                                  task.isRunning && !task.isBackgroundManaged
+                                      ? 'monospace'
+                                      : null,
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -565,17 +802,32 @@ class _JobCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onStop != null)
-                IconButton(
-                  tooltip: 'Stop task',
+              if (onStop != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton(
                   onPressed: onStop,
-                  icon: Icon(
-                    Icons.stop_circle_outlined,
-                    size: 24,
-                    color: colors.onSurfaceVariant,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.error,
+                    side: BorderSide(
+                      color: colors.error.withValues(alpha: 0.45),
+                    ),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 0,
+                    ),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                )
-              else
+                  child: Text(
+                    stopLabel,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ] else
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
@@ -585,6 +837,75 @@ class _JobCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Renders an agent PNG logo untinted inside a flat clipped rounded frame
+/// (never passes `color:` / `BlendMode.srcIn`).
+class _AgentTaskLogo extends StatelessWidget {
+  const _AgentTaskLogo({required this.kind, this.size = 30});
+
+  final CodeEngineKind kind;
+  final double size;
+
+  bool get _isTransparentMark =>
+      kind == CodeEngineKind.agy ||
+      kind == CodeEngineKind.gemini ||
+      kind == CodeEngineKind.qwen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final asset = kind.logoAsset;
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: colors.onSurface.withValues(alpha: isDark ? 0.09 : 0.06),
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.28),
+        ),
+      ),
+      alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      child: asset == null
+          ? Icon(
+              LucideIcons.terminal,
+              size: size * 0.52,
+              color: colors.onSurface,
+            )
+          : (_isTransparentMark
+              ? Padding(
+                  padding: EdgeInsets.all(size * 0.14),
+                  child: Image.asset(
+                    asset,
+                    width: size * 0.72,
+                    height: size * 0.72,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => Icon(
+                      LucideIcons.terminal,
+                      size: size * 0.52,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                )
+              : Image.asset(
+                  asset,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => Icon(
+                    LucideIcons.terminal,
+                    size: size * 0.52,
+                    color: colors.onSurface,
+                  ),
+                )),
     );
   }
 }

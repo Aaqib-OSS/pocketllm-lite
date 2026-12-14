@@ -778,4 +778,38 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatGptSignOut => 'Cerrar sesión';
+
+  @override
+  String get backgroundTasksAgentCommands => 'Comandos del agente';
+
+  @override
+  String get backgroundTasksStop => 'Detener';
+
+  @override
+  String get backgroundTasksStopTurn => 'Detener turno';
+
+  @override
+  String get backgroundTasksStopTurnTitle => '¿Detener turno del agente?';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return 'Esto detiene el turno actual de $agent, no solo este comando.';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude =>
+      'En segundo plano (gestionado por Claude)';
+
+  @override
+  String get backgroundTasksInterrupted => 'Interrumpido';
+
+  @override
+  String get backgroundTasksUnknown => 'Estado desconocido';
+
+  @override
+  String get backgroundTasksOpenInChat => 'Abrir en el chat';
+
+  @override
+  String get backgroundTasksOutputTruncated =>
+      'Mostrando los últimos 512 KiB de salida.';
 }

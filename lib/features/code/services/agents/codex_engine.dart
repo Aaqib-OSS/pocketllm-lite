@@ -46,6 +46,12 @@ class CodexEngine implements AgentEngine {
   String? _currentReasoningEffort;
   String? _rateLimitSummary;
 
+  final Map<String, ({String? command, String? cwd, String? processId})>
+      _commandMeta = {};
+  final Set<String> _backgroundTerminalProcessIds = {};
+  bool? _supportsBackgroundTerminals;
+  Future<void>? _backgroundProbeInFlight;
+
   @override
   CodeEngineKind get kind => CodeEngineKind.codex;
 
@@ -269,6 +275,122 @@ class CodexEngine implements AgentEngine {
         if (_activeTurnId != null) 'turnId': _activeTurnId,
       });
     } catch (_) {}
+  }
+
+  /// Queries Codex's experimental `thread/backgroundTerminals/list` RPC to
+  /// discover background terminals that support exact per-command termination.
+  /// Gracefully disables itself if the server rejects the experimental method.
+  Future<void> probeBackgroundTerminals() {
+    if (_threadId == null ||
+        _threadId!.isEmpty ||
+        _supportsBackgroundTerminals == false) {
+      return Future.value();
+    }
+    final inFlight = _backgroundProbeInFlight;
+    if (inFlight != null) return inFlight;
+    final future = _doProbeBackgroundTerminals();
+    _backgroundProbeInFlight = future.whenComplete(() {
+      if (identical(_backgroundProbeInFlight, future)) {
+        _backgroundProbeInFlight = null;
+      }
+    });
+    return _backgroundProbeInFlight!;
+  }
+
+  Future<void> _doProbeBackgroundTerminals() async {
+    final tid = _threadId;
+    if (tid == null || tid.isEmpty || _supportsBackgroundTerminals == false) {
+      return;
+    }
+    try {
+      final res = await _sendRpc(
+        'thread/backgroundTerminals/list',
+        {'threadId': tid},
+        timeout: const Duration(seconds: 2),
+      );
+      _supportsBackgroundTerminals = true;
+      final rawList = (res['terminals'] as List?) ??
+          (res['data'] as List?) ??
+          (res['items'] as List?) ??
+          const [];
+      final activePids = <String>{};
+      for (final raw in rawList) {
+        if (raw is! Map) continue;
+        final pid = raw['processId']?.toString();
+        if (pid == null || pid.isEmpty) continue;
+        activePids.add(pid);
+        final itemId = (raw['itemId'] as String?) ?? 'codex_bg_$pid';
+        final rawCmd = raw['command'];
+        final cmd = rawCmd is List
+            ? rawCmd.join(' ')
+            : (rawCmd?.toString() ?? _commandMeta[itemId]?.command);
+        final cwd = (raw['cwd'] as String?) ?? _commandMeta[itemId]?.cwd;
+        _commandMeta[itemId] = (command: cmd, cwd: cwd, processId: pid);
+        _emit(AgentToolCallEvent(
+          id: itemId,
+          toolName: 'shell_exec',
+          title: cmd ?? 'Background terminal',
+          kind: 'execute',
+          status: 'in_progress',
+          command: cmd,
+          cwd: cwd,
+          processId: pid,
+          isBackground: true,
+          canCancelIndividually: true,
+        ));
+      }
+      _backgroundTerminalProcessIds
+        ..clear()
+        ..addAll(activePids);
+    } catch (e) {
+      if (_isUnsupportedMethodError(e)) {
+        _supportsBackgroundTerminals = false;
+      }
+    }
+  }
+
+  @override
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async {
+    final tid = _threadId;
+    if (tid == null || tid.isEmpty || _supportsBackgroundTerminals == false) {
+      return false;
+    }
+    var pid = processId ?? _commandMeta[toolCallId]?.processId;
+    if (pid == null || pid.isEmpty) {
+      await probeBackgroundTerminals();
+      pid = _commandMeta[toolCallId]?.processId;
+    }
+    if (pid == null || pid.isEmpty || _supportsBackgroundTerminals == false) {
+      return false;
+    }
+    try {
+      final res = await _sendRpc(
+        'thread/backgroundTerminals/terminate',
+        {'threadId': tid, 'processId': pid},
+        timeout: const Duration(seconds: 5),
+      );
+      _supportsBackgroundTerminals = true;
+      if (res['terminated'] == false) return false;
+      _backgroundTerminalProcessIds.remove(pid);
+      return true;
+    } catch (e) {
+      if (_isUnsupportedMethodError(e)) {
+        _supportsBackgroundTerminals = false;
+      }
+      return false;
+    }
+  }
+
+  bool _isUnsupportedMethodError(Object err) {
+    final lower = err.toString().toLowerCase();
+    return lower.contains('-32601') ||
+        lower.contains('method not found') ||
+        lower.contains('unknown method') ||
+        lower.contains('not supported') ||
+        lower.contains('unimplemented');
   }
 
   @override
@@ -514,6 +636,28 @@ class CodexEngine implements AgentEngine {
       case 'item/reasoning/textDelta':
         final delta = params['delta'] as String? ?? '';
         if (delta.isNotEmpty) _emit(AgentThoughtDelta(delta));
+      case 'item/commandExecution/outputDelta':
+        final itemId = params['itemId'] as String? ?? '';
+        final delta = params['delta'] as String? ?? '';
+        if (itemId.isEmpty || delta.isEmpty) return;
+        final meta = _commandMeta[itemId];
+        final pid = meta?.processId;
+        final canCancel =
+            pid != null && _backgroundTerminalProcessIds.contains(pid);
+        _emit(AgentToolCallEvent(
+          id: itemId,
+          toolName: 'shell_exec',
+          title: meta?.command ?? 'Command',
+          kind: 'execute',
+          status: 'in_progress',
+          command: meta?.command,
+          cwd: meta?.cwd,
+          processId: pid,
+          output: delta,
+          appendOutput: true,
+          isBackground: canCancel,
+          canCancelIndividually: canCancel,
+        ));
       case 'item/started':
       case 'item/completed':
         final item = params['item'] is Map
@@ -523,19 +667,82 @@ class CodexEngine implements AgentEngine {
         if (itemType == 'commandExecution' || itemType == 'fileChange') {
           final id = (item['id'] as String?) ?? 'codex_item';
           final isCmd = itemType == 'commandExecution';
-          _emit(AgentToolCallEvent(
-            id: id,
-            toolName: isCmd ? 'shell_exec' : 'workspace_write',
-            title: (item['command']?.toString()) ??
-                (item['path'] as String?) ??
-                itemType,
-            kind: isCmd ? 'execute' : 'edit',
-            status: method == 'item/completed' ? 'completed' : 'in_progress',
-            output: item['aggregatedOutput'] as String? ??
-                item['output'] as String?,
-            diffPath: item['path'] as String?,
-            diffNewText: item['diff'] as String?,
-          ));
+          final rawCommand = item['command'];
+          final command = rawCommand is List
+              ? rawCommand.join(' ')
+              : rawCommand?.toString();
+          final cwd = item['cwd'] as String?;
+          final processId = item['processId']?.toString();
+          final exitCode = (item['exitCode'] as num?)?.toInt();
+          final durationMs = (item['durationMs'] as num?)?.toInt();
+
+          String status;
+          if (method == 'item/completed') {
+            final rawStatus = (item['status'] as String?)?.toLowerCase();
+            if (rawStatus == 'declined' ||
+                rawStatus == 'cancelled' ||
+                rawStatus == 'canceled') {
+              status = 'cancelled';
+            } else if (rawStatus == 'failed' ||
+                (exitCode != null && exitCode != 0)) {
+              status = 'failed';
+            } else {
+              status = 'completed';
+            }
+          } else {
+            status = 'in_progress';
+          }
+
+          var canCancel = false;
+          if (isCmd) {
+            final prev = _commandMeta[id];
+            final effectiveCmd = command ?? prev?.command;
+            final effectiveCwd = cwd ?? prev?.cwd;
+            final effectivePid = processId ?? prev?.processId;
+            _commandMeta[id] = (
+              command: effectiveCmd,
+              cwd: effectiveCwd,
+              processId: effectivePid,
+            );
+            if (method == 'item/completed') {
+              if (effectivePid != null) {
+                _backgroundTerminalProcessIds.remove(effectivePid);
+              }
+            } else if (effectivePid != null && effectivePid.isNotEmpty) {
+              canCancel = _backgroundTerminalProcessIds.contains(effectivePid);
+              if (_supportsBackgroundTerminals != false) {
+                unawaited(probeBackgroundTerminals());
+              }
+            }
+            _emit(AgentToolCallEvent(
+              id: id,
+              toolName: 'shell_exec',
+              title: effectiveCmd ?? itemType,
+              kind: 'execute',
+              status: status,
+              command: effectiveCmd,
+              cwd: effectiveCwd,
+              processId: effectivePid,
+              exitCode: exitCode,
+              durationMs: durationMs,
+              output: item['aggregatedOutput'] as String? ??
+                  item['output'] as String?,
+              isBackground: canCancel,
+              canCancelIndividually: canCancel,
+            ));
+          } else {
+            _emit(AgentToolCallEvent(
+              id: id,
+              toolName: 'workspace_write',
+              title: (item['path'] as String?) ?? itemType,
+              kind: 'edit',
+              status: status,
+              output: item['aggregatedOutput'] as String? ??
+                  item['output'] as String?,
+              diffPath: item['path'] as String?,
+              diffNewText: item['diff'] as String?,
+            ));
+          }
         }
       case 'thread/tokenUsage/updated':
         final usage = params['tokenUsage'] is Map

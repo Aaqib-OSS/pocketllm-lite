@@ -45,9 +45,14 @@ import '../widgets/reasoning_level_sheet.dart';
 /// selector (hiding Bypass all for cloud agents), background tasks monitor,
 /// inline approval cards with diffs, and artifact preview/export.
 class CodeSessionScreen extends ConsumerStatefulWidget {
-  const CodeSessionScreen({super.key, required this.sessionId});
+  const CodeSessionScreen({
+    super.key,
+    required this.sessionId,
+    this.highlightToolCallId,
+  });
 
   final String sessionId;
+  final String? highlightToolCallId;
 
   @override
   ConsumerState<CodeSessionScreen> createState() => _CodeSessionScreenState();
@@ -72,6 +77,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(() {
       ref.read(codeSessionsProvider.notifier).openSession(widget.sessionId);
+      if (widget.highlightToolCallId != null && mounted) {
+        _scrollToBottom();
+      }
     });
   }
 
@@ -582,7 +590,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             : null) ??
         devicesState.activeDevice;
     final deviceSessions = devicesState.sessionsFor(device?.id);
-    final runningJobs = devicesState.runningJobsCount;
+    final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
     final modelsAsync = ref.watch(unifiedModelsProvider);
     final localState = ref.watch(modelManagerProvider);
@@ -852,6 +860,19 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       );
                     }
                   },
+                  onOpenAgentSession: (task) {
+                    if (task.sessionId == session.id) {
+                      _scrollToBottom();
+                      return;
+                    }
+                    if (task.sessionId.isEmpty || task.sessionId == 'chat') {
+                      return;
+                    }
+                    final query = task.toolCallId != null
+                        ? '?toolCallId=${Uri.encodeQueryComponent(task.toolCallId!)}'
+                        : '';
+                    context.go('/code/session/${task.sessionId}$query');
+                  },
                 ),
                 icon: runningJobs > 0
                     ? SizedBox(
@@ -945,7 +966,34 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                     ),
                   );
                 case 'tasks':
-                  await showBackgroundTasksSheet(context);
+                  await showBackgroundTasksSheet(
+                    context,
+                    onJumpToTerminal: (job) {
+                      final target = devicesState.devices
+                          .where((d) => d.id == job.deviceId)
+                          .firstOrNull;
+                      if (target != null) {
+                        showMultiTerminalSheet(
+                          context,
+                          device: target,
+                          initialSessionId: job.sessionId,
+                        );
+                      }
+                    },
+                    onOpenAgentSession: (task) {
+                      if (task.sessionId == session.id) {
+                        _scrollToBottom();
+                        return;
+                      }
+                      if (task.sessionId.isEmpty || task.sessionId == 'chat') {
+                        return;
+                      }
+                      final query = task.toolCallId != null
+                          ? '?toolCallId=${Uri.encodeQueryComponent(task.toolCallId!)}'
+                          : '';
+                      context.go('/code/session/${task.sessionId}$query');
+                    },
+                  );
                 case 'terminals':
                   if (device == null) {
                     await showConnectDeviceSheet(context, ref);

@@ -156,7 +156,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     final showAsciiAnimations = ref.watch(
       appearanceProvider.select((s) => s.asciiAnimations),
     );
-    final runningJobs = devicesState.runningJobsCount;
+    final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
     final filteredSessions = sessionsState.sessions.where((s) {
       if (_query.isEmpty) return true;
@@ -385,6 +385,13 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                   );
                 }
               },
+              onOpenAgentSession: (task) {
+                if (task.sessionId.isEmpty || task.sessionId == 'chat') return;
+                final query = task.toolCallId != null
+                    ? '?toolCallId=${Uri.encodeQueryComponent(task.toolCallId!)}'
+                    : '';
+                context.push('/code/session/${task.sessionId}$query');
+              },
             ),
           ),
           GlassMenuButton<String>(
@@ -421,7 +428,30 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
             onSelected: (value) {
               switch (value) {
                 case 'tasks':
-                  showBackgroundTasksSheet(context);
+                  showBackgroundTasksSheet(
+                    context,
+                    onJumpToTerminal: (job) {
+                      final dev = devicesState.devices
+                          .where((d) => d.id == job.deviceId)
+                          .firstOrNull;
+                      if (dev != null) {
+                        showMultiTerminalSheet(
+                          context,
+                          device: dev,
+                          initialSessionId: job.sessionId,
+                        );
+                      }
+                    },
+                    onOpenAgentSession: (task) {
+                      if (task.sessionId.isEmpty || task.sessionId == 'chat') {
+                        return;
+                      }
+                      final query = task.toolCallId != null
+                          ? '?toolCallId=${Uri.encodeQueryComponent(task.toolCallId!)}'
+                          : '';
+                      context.push('/code/session/${task.sessionId}$query');
+                    },
+                  );
                 case 'terminal':
                   _openTerminalForActiveDevice();
                 case 'refresh':

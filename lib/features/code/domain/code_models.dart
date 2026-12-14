@@ -5,6 +5,7 @@ import '../../chat/domain/models/chat_message.dart';
 import 'agent_models.dart';
 
 export 'agent_models.dart';
+export 'code_task_item.dart';
 
 enum ShellBackendType {
   termux,

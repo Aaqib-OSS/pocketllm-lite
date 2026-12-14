@@ -224,5 +224,15 @@
   "chatGptContinueButton": "ChatGPT で続行",
   "chatGptUsingPlanBadge": "ChatGPT プランを使用中",
   "chatGptManageUsage": "利用状況を管理",
-  "chatGptSignOut": "サインアウト"
+  "chatGptSignOut": "サインアウト",
+  "backgroundTasksAgentCommands": "エージェントコマンド",
+  "backgroundTasksStop": "停止",
+  "backgroundTasksStopTurn": "ターンを停止",
+  "backgroundTasksStopTurnTitle": "エージェントのターンを停止しますか？",
+  "backgroundTasksStopTurnBody": "このコマンドだけでなく、{agent} の現在のターンが停止されます。",
+  "backgroundTasksManagedByClaude": "バックグラウンド（Claude が管理）",
+  "backgroundTasksInterrupted": "中断されました",
+  "backgroundTasksUnknown": "状態不明",
+  "backgroundTasksOpenInChat": "チャットで開く",
+  "backgroundTasksOutputTruncated": "出力の末尾 512 KiB を表示しています。"
 }

@@ -347,5 +347,20 @@
   "chatGptContinueButton": "Continue with ChatGPT",
   "chatGptUsingPlanBadge": "Using ChatGPT plan",
   "chatGptManageUsage": "Manage usage",
-  "chatGptSignOut": "Sign out"
+  "chatGptSignOut": "Sign out",
+  "backgroundTasksAgentCommands": "Agent commands",
+  "backgroundTasksStop": "Stop",
+  "backgroundTasksStopTurn": "Stop turn",
+  "backgroundTasksStopTurnTitle": "Stop agent turn?",
+  "backgroundTasksStopTurnBody": "This stops the current turn for {agent}, not only this command.",
+  "@backgroundTasksStopTurnBody": {
+    "placeholders": {
+      "agent": { "type": "String" }
+    }
+  },
+  "backgroundTasksManagedByClaude": "Background (managed by Claude)",
+  "backgroundTasksInterrupted": "Interrupted",
+  "backgroundTasksUnknown": "Status unknown",
+  "backgroundTasksOpenInChat": "Open in chat",
+  "backgroundTasksOutputTruncated": "Showing the last 512 KiB of output."
 }

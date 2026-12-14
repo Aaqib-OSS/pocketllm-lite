@@ -1457,6 +1457,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out'**
   String get chatGptSignOut;
+
+  /// No description provided for @backgroundTasksAgentCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent commands'**
+  String get backgroundTasksAgentCommands;
+
+  /// No description provided for @backgroundTasksStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get backgroundTasksStop;
+
+  /// No description provided for @backgroundTasksStopTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop turn'**
+  String get backgroundTasksStopTurn;
+
+  /// No description provided for @backgroundTasksStopTurnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop agent turn?'**
+  String get backgroundTasksStopTurnTitle;
+
+  /// No description provided for @backgroundTasksStopTurnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops the current turn for {agent}, not only this command.'**
+  String backgroundTasksStopTurnBody(String agent);
+
+  /// No description provided for @backgroundTasksManagedByClaude.
+  ///
+  /// In en, this message translates to:
+  /// **'Background (managed by Claude)'**
+  String get backgroundTasksManagedByClaude;
+
+  /// No description provided for @backgroundTasksInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get backgroundTasksInterrupted;
+
+  /// No description provided for @backgroundTasksUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unknown'**
+  String get backgroundTasksUnknown;
+
+  /// No description provided for @backgroundTasksOpenInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in chat'**
+  String get backgroundTasksOpenInChat;
+
+  /// No description provided for @backgroundTasksOutputTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last 512 KiB of output.'**
+  String get backgroundTasksOutputTruncated;
 }
 
 class _AppLocalizationsDelegate

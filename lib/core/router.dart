@@ -117,6 +117,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'session/:id',
             builder: (context, state) => CodeSessionScreen(
               sessionId: state.pathParameters['id'] ?? '',
+              highlightToolCallId: state.uri.queryParameters['toolCallId'],
             ),
           ),
         ],

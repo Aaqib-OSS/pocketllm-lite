@@ -749,4 +749,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatGptSignOut => '退出登录';
+
+  @override
+  String get backgroundTasksAgentCommands => '代理命令';
+
+  @override
+  String get backgroundTasksStop => '停止';
+
+  @override
+  String get backgroundTasksStopTurn => '停止本轮';
+
+  @override
+  String get backgroundTasksStopTurnTitle => '停止代理本轮运行？';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return '这将停止 $agent 的当前回合，而不仅是此命令。';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude => '后台运行（由 Claude 管理）';
+
+  @override
+  String get backgroundTasksInterrupted => '已中断';
+
+  @override
+  String get backgroundTasksUnknown => '状态未知';
+
+  @override
+  String get backgroundTasksOpenInChat => '在对话中打开';
+
+  @override
+  String get backgroundTasksOutputTruncated => '仅显示最后 512 KiB 输出。';
 }

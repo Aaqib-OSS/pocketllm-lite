@@ -86,6 +86,24 @@ class ClaudeAgentEngine implements AgentEngine {
   ];
 
   final Map<String, ({String requestId, Timer? timer})> _pendingControls = {};
+  final Map<
+      String,
+      ({
+        String name,
+        String? command,
+        String? targetBgId,
+        Map<String, dynamic> input,
+        bool runInBackground,
+      })> _toolUsesById = {};
+  final Map<
+      String,
+      ({
+        String toolUseId,
+        String? command,
+        String? bgTaskId,
+        Map<String, dynamic> input,
+      })> _bgBashByToolUseId = {};
+  final Map<String, String> _bgTaskIdToToolUseId = {};
 
   @override
   CodeEngineKind get kind => CodeEngineKind.claude;
@@ -224,6 +242,13 @@ class ClaudeAgentEngine implements AgentEngine {
       }));
     }
   }
+
+  @override
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async =>
+      false;
 
   @override
   Future<void> answerPermission(
@@ -478,14 +503,30 @@ class ClaudeAgentEngine implements AgentEngine {
               final input = block['input'] is Map
                   ? Map<String, dynamic>.from(block['input'] as Map)
                   : const <String, dynamic>{};
+              final isBash = name == 'Bash';
+              final command = isBash ? input['command'] as String? : null;
+              final runInBg = isBash && input['run_in_background'] == true;
+              final targetBgId = (input['bash_id'] ??
+                      input['shell_id'] ??
+                      input['task_id'] ??
+                      input['id'])
+                  ?.toString();
+              _toolUsesById[id] = (
+                name: name,
+                command: command,
+                targetBgId: targetBgId,
+                input: input,
+                runInBackground: runInBg,
+              );
               _emit(AgentToolCallEvent(
                 id: id,
                 toolName: name,
-                title: input['command'] as String? ??
-                    input['file_path'] as String? ??
-                    name,
+                title: command ?? input['file_path'] as String? ?? name,
+                kind: _claudeToolKind(name),
                 status: 'in_progress',
                 input: input,
+                command: command,
+                isBackground: runInBg,
               ));
             }
           }
@@ -499,15 +540,117 @@ class ClaudeAgentEngine implements AgentEngine {
               final id = block['tool_use_id'] as String? ?? '';
               if (id.isEmpty) continue;
               final isErr = block['is_error'] == true;
-              final out = block['content']?.toString();
+              final rawContent = block['content'];
+              final out = _extractClaudeToolResultText(rawContent);
+              final use = _toolUsesById[id];
+              final toolName = use?.name ?? 'tool';
+
+              if (toolName == 'Bash') {
+                final launchedAsync = !isErr &&
+                    (use?.runInBackground == true ||
+                        _looksLikeAsyncLaunched(out, rawContent));
+                if (launchedAsync) {
+                  final bgId = _extractClaudeBackgroundId(out, rawContent);
+                  _bgBashByToolUseId[id] = (
+                    toolUseId: id,
+                    command: use?.command,
+                    bgTaskId: bgId,
+                    input: use?.input ?? const {},
+                  );
+                  if (bgId != null && bgId.isNotEmpty) {
+                    _bgTaskIdToToolUseId[bgId] = id;
+                  }
+                  _emit(AgentToolCallEvent(
+                    id: id,
+                    toolName: 'Bash',
+                    title: use?.command ?? 'Bash',
+                    kind: 'execute',
+                    status: 'in_progress',
+                    input: use?.input ?? const {},
+                    command: use?.command,
+                    processId: bgId,
+                    output: out,
+                    isBackground: true,
+                  ));
+                } else {
+                  // Only an error result's text is Claude's own "Exit code N";
+                  // successful output may contain those words.
+                  final exitCode = isErr || rawContent is Map
+                      ? _extractClaudeExitCode(out, rawContent)
+                      : null;
+                  final failed = isErr || (exitCode != null && exitCode != 0);
+                  _emit(AgentToolCallEvent(
+                    id: id,
+                    toolName: 'Bash',
+                    title: use?.command ?? 'Bash',
+                    kind: 'execute',
+                    status: failed ? 'failed' : 'completed',
+                    input: use?.input ?? const {},
+                    command: use?.command,
+                    output: out,
+                    exitCode: exitCode,
+                    error: failed ? out : null,
+                  ));
+                }
+                continue;
+              }
+
               _emit(AgentToolCallEvent(
                 id: id,
-                toolName: 'tool',
-                title: 'Tool result',
+                toolName: toolName,
+                title: use?.command ?? toolName,
+                kind: _claudeToolKind(toolName),
                 status: isErr ? 'failed' : 'completed',
+                input: use?.input ?? const {},
                 output: out,
                 error: isErr ? out : null,
               ));
+
+              if (toolName == 'BashOutput') {
+                final bg = _resolveBgBash(use?.targetBgId);
+                if (bg != null) {
+                  final parsed = _parseClaudeBackgroundOutput(out, rawContent);
+                  final nextStatus = parsed.status;
+                  if (nextStatus != 'in_progress') {
+                    _bgBashByToolUseId.remove(bg.toolUseId);
+                  }
+                  _emit(AgentToolCallEvent(
+                    id: bg.toolUseId,
+                    toolName: 'Bash',
+                    title: bg.command ?? 'Bash',
+                    kind: 'execute',
+                    status: nextStatus,
+                    input: bg.input,
+                    command: bg.command,
+                    processId: bg.bgTaskId,
+                    output: out,
+                    appendOutput: true,
+                    exitCode: parsed.exitCode,
+                    isBackground: nextStatus == 'in_progress',
+                  ));
+                }
+              } else if ((toolName == 'TaskStop' ||
+                      toolName == 'KillShell' ||
+                      toolName == 'KillBash') &&
+                  !isErr) {
+                final bg = _resolveBgBash(use?.targetBgId);
+                if (bg != null) {
+                  _bgBashByToolUseId.remove(bg.toolUseId);
+                  _emit(AgentToolCallEvent(
+                    id: bg.toolUseId,
+                    toolName: 'Bash',
+                    title: bg.command ?? 'Bash',
+                    kind: 'execute',
+                    status: 'cancelled',
+                    input: bg.input,
+                    command: bg.command,
+                    processId: bg.bgTaskId,
+                    output: out,
+                    appendOutput: true,
+                    isBackground: false,
+                  ));
+                }
+              }
             }
           }
         }
@@ -628,6 +771,186 @@ class ClaudeAgentEngine implements AgentEngine {
       models: _buildModelOptions(_activeModel),
       currentModelId: _activeModel,
     ));
+  }
+
+  String _claudeToolKind(String name) {
+    switch (name) {
+      case 'Bash':
+        return 'execute';
+      case 'Read':
+      case 'Glob':
+      case 'Grep':
+      case 'LS':
+        return 'read';
+      case 'Edit':
+      case 'Write':
+      case 'MultiEdit':
+      case 'NotebookEdit':
+        return 'edit';
+      default:
+        return 'other';
+    }
+  }
+
+  String? _extractClaudeToolResultText(dynamic content) {
+    if (content == null) return null;
+    if (content is String) return content;
+    if (content is List) {
+      final parts = <String>[];
+      for (final item in content) {
+        if (item is String) {
+          parts.add(item);
+        } else if (item is Map && item['text'] is String) {
+          parts.add(item['text'] as String);
+        }
+      }
+      if (parts.isNotEmpty) return parts.join('\n');
+    }
+    if (content is Map) {
+      final stdout = content['stdout'] as String?;
+      final stderr = content['stderr'] as String?;
+      if (stdout != null || stderr != null) {
+        return [
+          if (stdout != null && stdout.isNotEmpty) stdout,
+          if (stderr != null && stderr.isNotEmpty) stderr,
+        ].join('\n');
+      }
+      return jsonEncode(content);
+    }
+    return content.toString();
+  }
+
+  bool _looksLikeAsyncLaunched(String? text, dynamic rawContent) {
+    if (rawContent is Map && rawContent['status'] == 'async_launched') {
+      return true;
+    }
+    // Anchored: a command's own output may mention background work.
+    return RegExp(
+      r'^\s*(command (is )?running in background|async_launched)',
+      caseSensitive: false,
+    ).hasMatch(text ?? '');
+  }
+
+  String? _extractClaudeBackgroundId(String? text, dynamic rawContent) {
+    if (rawContent is Map) {
+      final id = rawContent['task_id'] ??
+          rawContent['bash_id'] ??
+          rawContent['shell_id'] ??
+          rawContent['id'];
+      if (id != null && id.toString().isNotEmpty) return id.toString();
+    }
+    if (text == null || text.isEmpty) return null;
+    final trimmed = text.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map) {
+          final id = decoded['task_id'] ??
+              decoded['bash_id'] ??
+              decoded['shell_id'] ??
+              decoded['id'];
+          if (id != null && id.toString().isNotEmpty) return id.toString();
+        }
+      } catch (_) {}
+    }
+    final match = RegExp(
+      r'(?:task_id|bash_id|shell_id|with\s+ID)\s*[:=#]?\s*([A-Za-z0-9_-]+)',
+      caseSensitive: false,
+    ).firstMatch(text);
+    return match?.group(1);
+  }
+
+  int? _extractClaudeExitCode(String? text, dynamic rawContent) {
+    if (rawContent is Map) {
+      final raw = rawContent['exit_code'] ?? rawContent['exitCode'];
+      if (raw is num) return raw.toInt();
+    }
+    if (text == null || text.isEmpty) return null;
+    final match = RegExp(
+      r'exit(?:ed\s+with)?\s+code\s*[:=]?\s*(-?\d+)',
+      caseSensitive: false,
+    ).firstMatch(text);
+    return match != null ? int.tryParse(match.group(1)!) : null;
+  }
+
+  ({
+    String toolUseId,
+    String? command,
+    String? bgTaskId,
+    Map<String, dynamic> input,
+  })? _resolveBgBash(String? targetBgId) {
+    if (targetBgId != null && targetBgId.isNotEmpty) {
+      final mapped = _bgTaskIdToToolUseId[targetBgId];
+      if (mapped != null && _bgBashByToolUseId.containsKey(mapped)) {
+        return _bgBashByToolUseId[mapped];
+      }
+      if (_bgBashByToolUseId.containsKey(targetBgId)) {
+        return _bgBashByToolUseId[targetBgId];
+      }
+    }
+    // A named id that matches nothing belongs to some other task.
+    if ((targetBgId == null || targetBgId.isEmpty) &&
+        _bgBashByToolUseId.length == 1) {
+      return _bgBashByToolUseId.values.first;
+    }
+    return null;
+  }
+
+  ({String status, int? exitCode}) _parseClaudeBackgroundOutput(
+    String? text,
+    dynamic rawContent,
+  ) {
+    final tagExit =
+        RegExp(r'<exit_code>\s*(-?\d+)\s*</exit_code>').firstMatch(text ?? '');
+    final tagStatus =
+        RegExp(r'<status>\s*(\w+)\s*</status>').firstMatch(text ?? '');
+    var exitCode = tagExit != null ? int.tryParse(tagExit.group(1)!) : null;
+    String? rawStatus = tagStatus?.group(1)?.toLowerCase();
+    if (rawStatus != null) {
+      // Claude's tagged form.
+    } else if (rawContent is Map && rawContent['status'] is String) {
+      rawStatus = (rawContent['status'] as String).toLowerCase();
+    } else if (text != null) {
+      final trimmed = text.trim();
+      if (trimmed.startsWith('{')) {
+        try {
+          final decoded = jsonDecode(trimmed);
+          if (decoded is Map && decoded['status'] is String) {
+            rawStatus = (decoded['status'] as String).toLowerCase();
+          }
+        } catch (_) {}
+      }
+      if (rawStatus == null) {
+        final match = RegExp(
+          r'status\s*[:=]\s*(completed|failed|killed|stopped|running)',
+          caseSensitive: false,
+        ).firstMatch(text);
+        rawStatus = match?.group(1)?.toLowerCase();
+      }
+    }
+    if (rawStatus == 'running') {
+      return (status: 'in_progress', exitCode: null);
+    }
+    exitCode ??= _extractClaudeExitCode(text, rawContent);
+    if (rawStatus == 'killed' || rawStatus == 'stopped') {
+      return (status: 'cancelled', exitCode: exitCode);
+    }
+    if (rawStatus == 'failed') {
+      return (status: 'failed', exitCode: exitCode);
+    }
+    if (rawStatus == 'completed') {
+      return (
+        status: (exitCode != null && exitCode != 0) ? 'failed' : 'completed',
+        exitCode: exitCode,
+      );
+    }
+    if (exitCode != null) {
+      return (
+        status: exitCode != 0 ? 'failed' : 'completed',
+        exitCode: exitCode,
+      );
+    }
+    return (status: 'in_progress', exitCode: null);
   }
 
   void _denyAllPendingControls() {

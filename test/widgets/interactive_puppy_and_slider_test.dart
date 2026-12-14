@@ -29,9 +29,10 @@ void main() {
     ctrl.handleOpenSpaceTap(const Offset(120, 420), enableHaptics: false);
     await tester.pump(const Duration(milliseconds: 120));
     ctrl.triggerFlee(Offset(ctrl.x, ctrl.y), enableHaptics: false);
-    await tester.pump(const Duration(milliseconds: 120));
-
+    // Before stepping: the flee target is random, and a cornered puppy can
+    // arrive within a few frames and drop the reaction.
     expect(ctrl.emote, '!?');
+    await tester.pump(const Duration(milliseconds: 120));
   });
 
   testWidgets(

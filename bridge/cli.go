@@ -22,6 +22,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"blorple-bridge/internal/ui"
 )
 
 var (
@@ -47,34 +49,10 @@ var (
 	setupVersionPattern = regexp.MustCompile(`(?m)^BRIDGE_VERSION="([0-9]+\.[0-9]+\.[0-9]+)"`)
 )
 
-// mainHelpText returns the exact CLI help text specified in plan section B2,
+// mainHelpText returns the exact plain-text CLI help specified in plan section B2,
 // filling the version dynamically from bridgeVersion.
 func mainHelpText() string {
-	return fmt.Sprintf(`Blorple bridge %s: connects the Blorple app to Termux.
-
-Usage: blorple <command> [options]
-
-Everyday
-  start            Start the bridge
-  stop             Stop the bridge
-  restart          Stop, then start
-  status           Is it running? Version, port, jobs
-  logs [-f]        Show the log (-f to follow)
-  pair             Open Blorple and pair again
-
-Setup
-  agents           Add or change coding agents
-  update           Install the newest bridge
-  autostart on|off Start after reboot (needs Termux:Boot)
-  doctor           Check setup and fix common problems
-  token rotate     New access key (pair again after)
-  uninstall        Remove the bridge (keeps your workspace)
-
-  help [command]   This list, or help for one command
-  version          Show the version
-
-Example: blorple start
-`, bridgeVersion)
+	return ui.NewRenderer(ui.Options{Plain: true}).FormatHelp(bridgeVersion)
 }
 
 func commandHelpText(cmd string) (string, bool) {
@@ -367,6 +345,8 @@ type cliApp struct {
 	httpClient *http.Client
 
 	// Platform/environment hooks (overridable in tests)
+	renderer         *ui.Renderer
+	forcePlain       bool
 	isProot          func() bool
 	isBridgePID      func(int) bool
 	processAlive     func(int) bool
@@ -537,16 +517,53 @@ func hasHelpFlag(args []string) bool {
 	return false
 }
 
+func (a *cliApp) uiRenderer(plainFlag bool) *ui.Renderer {
+	if a.renderer != nil {
+		if plainFlag && !a.renderer.Plain {
+			cp := *a.renderer
+			cp.Plain = true
+			cp.Level = ui.ColorNone
+			cp.Animated = false
+			return &cp
+		}
+		return a.renderer
+	}
+	return ui.Detect(a.stdout, plainFlag || a.forcePlain)
+}
+
+func (a *cliApp) uiStderrRenderer(plainFlag bool) *ui.Renderer {
+	if a.renderer != nil {
+		cp := *a.renderer
+		cp.Writer = a.stderr
+		if plainFlag {
+			cp.Plain = true
+			cp.Level = ui.ColorNone
+			cp.Animated = false
+		}
+		return &cp
+	}
+	return ui.Detect(a.stderr, plainFlag || a.forcePlain)
+}
+
 // Run dispatches CLI arguments and returns an exit code.
 func (a *cliApp) Run(args []string) int {
+	// Allow leading "--plain" before a subcommand (or alone) without breaking
+	// flag-first "serve" backward compatibility (e.g. --port ...).
+	if len(args) > 0 && args[0] == "--plain" {
+		if len(args) == 1 || !strings.HasPrefix(args[1], "-") {
+			a.forcePlain = true
+			args = args[1:]
+		}
+	}
+
 	if len(args) == 0 {
-		fmt.Fprint(a.stdout, mainHelpText())
+		fmt.Fprint(a.stdout, a.uiRenderer(false).FormatHelp(bridgeVersion))
 		return 0
 	}
 
 	first := args[0]
 	if first == "-h" || first == "--help" || first == "-help" {
-		fmt.Fprint(a.stdout, mainHelpText())
+		fmt.Fprint(a.stdout, a.uiRenderer(false).FormatHelp(bridgeVersion))
 		return 0
 	}
 	if first == "--version" || first == "-version" {
@@ -600,32 +617,43 @@ func (a *cliApp) Run(args []string) int {
 	case "uninstall":
 		return a.cmdUninstall(rest)
 	default:
+		rErr := a.uiStderrRenderer(false)
 		if suggestion := suggestCommand(first); suggestion != "" {
-			fmt.Fprintf(a.stderr, "Unknown command %q. Did you mean %q?\n\n", first, suggestion)
+			fmt.Fprintf(a.stderr, "%s\n\n", rErr.ErrorLine(fmt.Sprintf("Unknown command %q. Did you mean %q?", first, suggestion)))
 		} else {
-			fmt.Fprintf(a.stderr, "Unknown command %q.\n\n", first)
+			fmt.Fprintf(a.stderr, "%s\n\n", rErr.ErrorLine(fmt.Sprintf("Unknown command %q.", first)))
 		}
-		fmt.Fprint(a.stderr, mainHelpText())
+		fmt.Fprint(a.stderr, rErr.FormatHelp(bridgeVersion))
 		return 2
 	}
 }
 
 func (a *cliApp) cmdHelp(args []string) int {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(a.stdout, mainHelpText())
+	plain := false
+	filtered := make([]string, 0, len(args))
+	for _, arg := range args {
+		if arg == "--plain" {
+			plain = true
+			continue
+		}
+		filtered = append(filtered, arg)
+	}
+	if len(filtered) == 0 || filtered[0] == "-h" || filtered[0] == "--help" {
+		fmt.Fprint(a.stdout, a.uiRenderer(plain).FormatHelp(bridgeVersion))
 		return 0
 	}
-	target := strings.ToLower(args[0])
+	target := strings.ToLower(filtered[0])
 	if text, ok := commandHelpText(target); ok {
 		fmt.Fprint(a.stdout, text)
 		return 0
 	}
-	if suggestion := suggestCommand(args[0]); suggestion != "" {
-		fmt.Fprintf(a.stderr, "Unknown command %q. Did you mean %q?\n\n", args[0], suggestion)
+	rErr := a.uiStderrRenderer(plain)
+	if suggestion := suggestCommand(filtered[0]); suggestion != "" {
+		fmt.Fprintf(a.stderr, "%s\n\n", rErr.ErrorLine(fmt.Sprintf("Unknown command %q. Did you mean %q?", filtered[0], suggestion)))
 	} else {
-		fmt.Fprintf(a.stderr, "Unknown command %q.\n\n", args[0])
+		fmt.Fprintf(a.stderr, "%s\n\n", rErr.ErrorLine(fmt.Sprintf("Unknown command %q.", filtered[0])))
 	}
-	fmt.Fprint(a.stderr, mainHelpText())
+	fmt.Fprint(a.stderr, rErr.FormatHelp(bridgeVersion))
 	return 2
 }
 
@@ -827,15 +855,19 @@ func (a *cliApp) cmdStart(args []string) int {
 		workspaceFlag string
 		backendFlag   string
 		configDirFlag string
+		plainFlag     bool
 	)
 	fs.IntVar(&portFlag, "port", 0, "Loopback port on 127.0.0.1")
 	fs.StringVar(&workspaceFlag, "workspace", "", "Workspace directory")
 	fs.StringVar(&backendFlag, "backend", "", "Backend override")
 	fs.StringVar(&configDirFlag, "config-dir", "", "Config directory override")
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color or animation")
 
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	r := a.uiRenderer(plainFlag)
+	rErr := a.uiStderrRenderer(plainFlag)
 
 	if a.isProot != nil && a.isProot() {
 		fmt.Fprintln(a.stderr, ErrRunningInsideProot.Error())
@@ -882,7 +914,7 @@ func (a *cliApp) cmdStart(args []string) int {
 		return 1
 	}
 	if created {
-		fmt.Fprintln(a.stdout, "New access key created. Run `blorple pair`.")
+		fmt.Fprintln(a.stdout, r.WarnLine("New access key created. Run `blorple pair`."))
 	}
 
 	pidPath := defaultPIDFile(cfgDir)
@@ -901,7 +933,7 @@ func (a *cliApp) cmdStart(args []string) int {
 		isBridge := alive && (lockHeld || (a.isBridgePID != nil && a.isBridgePID(candidatePID)))
 		if isBridge {
 			if snap, hErr := a.probeHealth(cfg.Port, token); hErr == nil && snap.OK {
-				fmt.Fprintf(a.stdout, "Already running on 127.0.0.1:%d (PID %d)\n", cfg.Port, candidatePID)
+				fmt.Fprintln(a.stdout, r.SuccessLine(fmt.Sprintf("Already running on 127.0.0.1:%d (PID %d)", cfg.Port, candidatePID)))
 				return 0
 			}
 		}
@@ -914,9 +946,9 @@ func (a *cliApp) cmdStart(args []string) int {
 	if snap, hErr := a.probeHealth(cfg.Port, token); hErr == nil && snap.OK {
 		if snap.PID > 0 {
 			_ = writePIDFile(pidPath, snap.PID)
-			fmt.Fprintf(a.stdout, "Already running on 127.0.0.1:%d (PID %d)\n", cfg.Port, snap.PID)
+			fmt.Fprintln(a.stdout, r.SuccessLine(fmt.Sprintf("Already running on 127.0.0.1:%d (PID %d)", cfg.Port, snap.PID)))
 		} else {
-			fmt.Fprintf(a.stdout, "Already running on 127.0.0.1:%d\n", cfg.Port)
+			fmt.Fprintln(a.stdout, r.SuccessLine(fmt.Sprintf("Already running on 127.0.0.1:%d", cfg.Port)))
 		}
 		return 0
 	}
@@ -925,7 +957,7 @@ func (a *cliApp) cmdStart(args []string) int {
 	addr := fmt.Sprintf("127.0.0.1:%d", cfg.Port)
 	probeLn, bindErr := net.Listen("tcp4", addr)
 	if bindErr != nil {
-		fmt.Fprintf(a.stderr, "Port %d on 127.0.0.1 is already in use by another program. Stop it or run: blorple start --port %d\n", cfg.Port, cfg.Port+1)
+		fmt.Fprintln(a.stderr, rErr.ErrorLine(fmt.Sprintf("Port %d on 127.0.0.1 is already in use by another program. Stop it or run: blorple start --port %d", cfg.Port, cfg.Port+1)))
 		return 1
 	}
 	_ = probeLn.Close()
@@ -989,37 +1021,49 @@ func (a *cliApp) cmdStart(args []string) int {
 	if waitMax <= 0 {
 		waitMax = 5 * time.Second
 	}
+	sp := r.StartSpinner("Starting bridge")
+	defer sp.Stop()
+
 	deadline := time.Now().Add(waitMax)
 	for time.Now().Before(deadline) {
 		select {
 		case waitErr := <-exitCh:
+			sp.Stop()
 			_ = os.Remove(pidPath)
-			fmt.Fprintf(a.stderr, "Bridge exited before becoming healthy (%v). Check `blorple logs`.\n", waitErr)
+			fmt.Fprintln(a.stderr, rErr.ErrorLine(fmt.Sprintf("Bridge exited before becoming healthy (%v). Check `blorple logs`.", waitErr)))
 			return 1
 		default:
 		}
 		if snap, hErr := a.probeHealth(cfg.Port, token); hErr == nil && snap.OK {
+			sp.Stop()
 			if snap.PID > 0 {
 				_ = writePIDFile(pidPath, snap.PID)
 			}
-			fmt.Fprintf(a.stdout, "Running on 127.0.0.1:%d\n", cfg.Port)
+			fmt.Fprintln(a.stdout, r.SuccessLine(fmt.Sprintf("Running on 127.0.0.1:%d", cfg.Port)))
 			return 0
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	fmt.Fprintf(a.stderr, "Bridge started (PID %d) but did not answer /v1/health within %s. Check `blorple logs`.\n", childPID, waitMax.Round(time.Second))
+	sp.Stop()
+	fmt.Fprintln(a.stderr, rErr.ErrorLine(fmt.Sprintf("Bridge started (PID %d) but did not answer /v1/health within %s. Check `blorple logs`.", childPID, waitMax.Round(time.Second))))
 	return 1
 }
 
 func (a *cliApp) cmdStop(args []string) int {
 	fs := flag.NewFlagSet("stop", flag.ContinueOnError)
 	fs.SetOutput(a.stderr)
-	var configDirFlag string
+	var (
+		configDirFlag string
+		plainFlag     bool
+	)
 	fs.StringVar(&configDirFlag, "config-dir", "", "Config directory override")
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color or animation")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	r := a.uiRenderer(plainFlag)
+	rErr := a.uiStderrRenderer(plainFlag)
 
 	cfgDir := a.resolveConfigDir(configDirFlag)
 	cfg := loadBridgeConfig(cfgDir, a.homeDir)
@@ -1092,9 +1136,12 @@ func (a *cliApp) cmdStop(args []string) int {
 			fmt.Fprintf(a.stdout, "Bridge is not running (PID %d belongs to another process; removed stale PID file).\n", targetPID)
 			return 0
 		}
-		fmt.Fprintf(a.stderr, "Failed to stop bridge (PID %d): %v\n", targetPID, err)
+		fmt.Fprintln(a.stderr, rErr.ErrorLine(fmt.Sprintf("Failed to stop bridge (PID %d): %v", targetPID, err)))
 		return 1
 	}
+
+	sp := r.StartSpinner("Stopping bridge")
+	defer sp.Stop()
 
 	waitMax := a.stopWaitMax
 	if waitMax <= 0 {
@@ -1123,9 +1170,10 @@ func (a *cliApp) cmdStop(args []string) int {
 		}
 	}
 
+	sp.Stop()
 	_ = os.Remove(pidPath)
 	releaseWake()
-	fmt.Fprintln(a.stdout, "Bridge stopped.")
+	fmt.Fprintln(a.stdout, r.SuccessLine("Bridge stopped."))
 	return 0
 }
 
@@ -1190,13 +1238,16 @@ func (a *cliApp) cmdStatus(args []string) int {
 	fs.SetOutput(a.stderr)
 	var (
 		asJSON        bool
+		plainFlag     bool
 		configDirFlag string
 	)
 	fs.BoolVar(&asJSON, "json", false, "Print status as JSON")
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color or animation")
 	fs.StringVar(&configDirFlag, "config-dir", "", "Config directory override")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	r := a.uiRenderer(plainFlag)
 
 	cfgDir := a.resolveConfigDir(configDirFlag)
 	cfg := loadBridgeConfig(cfgDir, a.homeDir)
@@ -1270,46 +1321,34 @@ func (a *cliApp) cmdStatus(args []string) int {
 		return 0
 	}
 
+	view := ui.StatusView{
+		Running:         running,
+		PID:             pid,
+		PIDAlive:        pidAlive,
+		Port:            cfg.Port,
+		Version:         bridgeVersion,
+		LatestVersion:   latestVersion,
+		UpdateAvailable: updateAvailable,
+		Backend:         cfg.Backend,
+	}
+	if healthErr != nil {
+		view.HealthErr = healthErr.Error()
+	}
+	if snap != nil {
+		if snap.Version != "" {
+			view.Version = snap.Version
+		}
+		view.Uptime = formatUptime(snap.UptimeSeconds)
+		view.ActiveJobs = snap.ActiveJobs
+		view.ActiveAgents = snap.ActiveAgents
+		view.WakeLockActive = snap.WakeLockActive
+		if snap.Backend != "" {
+			view.Backend = snap.Backend
+		}
+	}
+	fmt.Fprint(a.stdout, r.FormatStatus(view))
 	if !running {
-		fmt.Fprintln(a.stdout, "Status:   stopped")
-		if pidAlive && pid > 0 {
-			fmt.Fprintf(a.stdout, "PID:      %d (not responding to /v1/health: %v)\n", pid, healthErr)
-		}
-		fmt.Fprintf(a.stdout, "Port:     127.0.0.1:%d\n", cfg.Port)
-		fmt.Fprintf(a.stdout, "Version:  %s", bridgeVersion)
-		if updateAvailable {
-			fmt.Fprintf(a.stdout, " (update %s available: blorple update)", latestVersion)
-		}
-		fmt.Fprintln(a.stdout)
-		fmt.Fprintln(a.stdout, "Start it with: blorple start")
 		return 1
-	}
-
-	ver := snap.Version
-	if ver == "" {
-		ver = bridgeVersion
-	}
-	fmt.Fprintln(a.stdout, "Status:   running")
-	if pid > 0 {
-		fmt.Fprintf(a.stdout, "PID:      %d\n", pid)
-	}
-	fmt.Fprintf(a.stdout, "Uptime:   %s\n", formatUptime(snap.UptimeSeconds))
-	fmt.Fprintf(a.stdout, "Port:     127.0.0.1:%d\n", cfg.Port)
-	fmt.Fprintf(a.stdout, "Version:  %s", ver)
-	if updateAvailable {
-		fmt.Fprintf(a.stdout, " (update %s available: blorple update)", latestVersion)
-	}
-	fmt.Fprintln(a.stdout)
-	fmt.Fprintln(a.stdout, "Health:   ok")
-	fmt.Fprintf(a.stdout, "Jobs:     %d running\n", snap.ActiveJobs)
-	fmt.Fprintf(a.stdout, "Agents:   %d sessions\n", snap.ActiveAgents)
-	if snap.WakeLockActive {
-		fmt.Fprintln(a.stdout, "WakeLock: active")
-	} else {
-		fmt.Fprintln(a.stdout, "WakeLock: off")
-	}
-	if snap.Backend == "termux" {
-		fmt.Fprintln(a.stdout, "Battery:  Set Termux Battery to Unrestricted so Android does not pause the bridge.")
 	}
 	return 0
 }
@@ -1320,10 +1359,12 @@ func (a *cliApp) cmdLogs(args []string) int {
 	var (
 		follow        bool
 		lines         int
+		plainFlag     bool
 		configDirFlag string
 	)
 	fs.BoolVar(&follow, "f", false, "Follow new log lines")
 	fs.IntVar(&lines, "n", 100, "Number of lines to display")
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color")
 	fs.StringVar(&configDirFlag, "config-dir", "", "Config directory override")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -1331,6 +1372,7 @@ func (a *cliApp) cmdLogs(args []string) int {
 	if lines < 0 {
 		lines = 100
 	}
+	r := a.uiRenderer(plainFlag)
 
 	cfgDir := a.resolveConfigDir(configDirFlag)
 	logPath := defaultLogFile(cfgDir)
@@ -1353,7 +1395,7 @@ func (a *cliApp) cmdLogs(args []string) int {
 		}
 		if lines > 0 {
 			for _, ln := range allLines[start:] {
-				fmt.Fprintln(a.stdout, ln)
+				fmt.Fprintln(a.stdout, r.FormatLogLine(ln))
 			}
 		}
 	}
@@ -1376,16 +1418,32 @@ func (a *cliApp) cmdLogs(args []string) int {
 	defer signal.Stop(sigCh)
 
 	buf := make([]byte, 4096)
+	var pending string
 	for {
 		select {
 		case <-sigCh:
+			if pending != "" {
+				fmt.Fprintln(a.stdout, r.FormatLogLine(pending))
+			}
 			return 0
 		default:
 		}
 		n, rErr := f.Read(buf)
 		if n > 0 {
-			_, _ = a.stdout.Write(buf[:n])
 			offset += int64(n)
+			if r.Level == ui.ColorNone {
+				_, _ = a.stdout.Write(buf[:n])
+			} else {
+				pending += string(buf[:n])
+				for {
+					idx := strings.IndexByte(pending, '\n')
+					if idx < 0 {
+						break
+					}
+					fmt.Fprintln(a.stdout, r.FormatLogLine(pending[:idx]))
+					pending = pending[idx+1:]
+				}
+			}
 			continue
 		}
 		if rErr != nil && !errors.Is(rErr, io.EOF) {
@@ -1436,14 +1494,17 @@ func (a *cliApp) cmdPair(args []string) int {
 	var (
 		showKey       bool
 		noOpen        bool
+		plainFlag     bool
 		configDirFlag string
 	)
 	fs.BoolVar(&showKey, "show-key", false, "Print full access key and pairing URI")
 	fs.BoolVar(&noOpen, "no-open", false, "Do not automatically open Blorple")
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color")
 	fs.StringVar(&configDirFlag, "config-dir", "", "Config directory override")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	r := a.uiRenderer(plainFlag)
 
 	cfgDir := a.resolveConfigDir(configDirFlag)
 	cfg := loadBridgeConfig(cfgDir, a.homeDir)
@@ -1455,7 +1516,7 @@ func (a *cliApp) cmdPair(args []string) int {
 		return 1
 	}
 	if created {
-		fmt.Fprintln(a.stdout, "New access key created.")
+		fmt.Fprintln(a.stdout, r.WarnLine("New access key created."))
 	}
 
 	uri := buildPairURI(cfg.Port, token, cfg.Backend, defaultDeviceLabel(cfg.Backend))
@@ -1468,16 +1529,16 @@ func (a *cliApp) cmdPair(args []string) int {
 	}
 
 	if opened {
-		fmt.Fprintln(a.stdout, "Opened Blorple for pairing.")
+		fmt.Fprintln(a.stdout, r.SuccessLine("Opened Blorple for pairing."))
 	}
-	fmt.Fprintf(a.stdout, "Host:  127.0.0.1\n")
-	fmt.Fprintf(a.stdout, "Port:  %d\n", cfg.Port)
+	fmt.Fprintf(a.stdout, "%s127.0.0.1\n", r.Muted("Host:  "))
+	fmt.Fprintf(a.stdout, "%s%d\n", r.Muted("Port:  "), cfg.Port)
 	if showKey {
-		fmt.Fprintln(a.stdout, "Warning: do not share this key or link; it grants shell access on this device.")
-		fmt.Fprintf(a.stdout, "Key:   %s\n", token)
-		fmt.Fprintf(a.stdout, "URI:   %s\n", uri)
+		fmt.Fprintln(a.stdout, r.WarnLine("Warning: do not share this key or link; it grants shell access on this device."))
+		fmt.Fprintf(a.stdout, "%s%s\n", r.Muted("Key:   "), token)
+		fmt.Fprintf(a.stdout, "%s%s\n", r.Muted("URI:   "), uri)
 	} else {
-		fmt.Fprintf(a.stdout, "Key:   %s (hidden; run `blorple pair --show-key` to view)\n", maskToken(token))
+		fmt.Fprintf(a.stdout, "%s%s %s\n", r.Muted("Key:   "), maskToken(token), r.Muted("(hidden; run `blorple pair --show-key` to view)"))
 	}
 	return 0
 }
@@ -1665,10 +1726,22 @@ func (a *cliApp) downloadSetupScript(destPath string) error {
 }
 
 func (a *cliApp) cmdUpdate(args []string) int {
+	fs := flag.NewFlagSet("update", flag.ContinueOnError)
+	fs.SetOutput(a.stderr)
+	var plainFlag bool
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color or animation")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	r := a.uiRenderer(plainFlag)
+	rErr := a.uiStderrRenderer(plainFlag)
+
 	setupPath := filepath.Join(a.homeDir, "blorple-setup.sh")
-	fmt.Fprintf(a.stdout, "Downloading latest setup script from %s...\n", a.setupURL)
-	if err := a.downloadSetupScript(setupPath); err != nil {
-		fmt.Fprintf(a.stderr, "Update failed: could not download setup script (%v). Local copy was not run.\n", err)
+	sp := r.StartSpinner("Downloading setup script")
+	err := a.downloadSetupScript(setupPath)
+	sp.Stop()
+	if err != nil {
+		fmt.Fprintln(a.stderr, rErr.ErrorLine(fmt.Sprintf("Update failed: could not download setup script (%v). Local copy was not run.", err)))
 		return 1
 	}
 	bashBin := "bash"
@@ -1677,8 +1750,12 @@ func (a *cliApp) cmdUpdate(args []string) int {
 			bashBin = p
 		}
 	}
-	if err := a.runInteractive(bashBin, setupPath, "--update"); err != nil {
-		fmt.Fprintf(a.stderr, "Update failed: %v\n", err)
+	runArgs := []string{setupPath, "--update"}
+	if plainFlag || a.forcePlain {
+		runArgs = append(runArgs, "--plain")
+	}
+	if err := a.runInteractive(bashBin, runArgs...); err != nil {
+		fmt.Fprintln(a.stderr, rErr.ErrorLine(fmt.Sprintf("Update failed: %v", err)))
 		return 1
 	}
 	return 0
@@ -1778,35 +1855,33 @@ func (a *cliApp) cmdUninstall(args []string) int {
 func (a *cliApp) cmdDoctor(args []string) int {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	fs.SetOutput(a.stderr)
-	var configDirFlag string
+	var (
+		configDirFlag string
+		plainFlag     bool
+	)
 	fs.StringVar(&configDirFlag, "config-dir", "", "Config directory override")
+	fs.BoolVar(&plainFlag, "plain", false, "Plain text output without color")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	r := a.uiRenderer(plainFlag)
 
 	cfgDir := a.resolveConfigDir(configDirFlag)
 	cfg := loadBridgeConfig(cfgDir, a.homeDir)
 	tokPath := defaultTokenFile(cfgDir)
 	problems := 0
+	var items []ui.DoctorItem
 
 	ok := func(label, detail string) {
-		fmt.Fprintf(a.stdout, "  [OK]   %-16s %s\n", label, detail)
+		items = append(items, ui.DoctorItem{Kind: ui.DoctorOK, Label: label, Detail: detail})
 	}
 	warn := func(label, detail, fix string) {
-		fmt.Fprintf(a.stdout, "  [WARN] %-16s %s\n", label, detail)
-		if fix != "" {
-			fmt.Fprintf(a.stdout, "         Fix: %s\n", fix)
-		}
+		items = append(items, ui.DoctorItem{Kind: ui.DoctorWarn, Label: label, Detail: detail, Fix: fix})
 	}
 	fail := func(label, detail, fix string) {
 		problems++
-		fmt.Fprintf(a.stdout, "  [FAIL] %-16s %s\n", label, detail)
-		if fix != "" {
-			fmt.Fprintf(a.stdout, "         Fix: %s\n", fix)
-		}
+		items = append(items, ui.DoctorItem{Kind: ui.DoctorFail, Label: label, Detail: detail, Fix: fix})
 	}
-
-	fmt.Fprintf(a.stdout, "Blorple doctor (bridge %s, backend=%s)\n\n", bridgeVersion, cfg.Backend)
 
 	// 1. Proot check
 	if a.isProot != nil && a.isProot() {
@@ -1960,10 +2035,9 @@ func (a *cliApp) cmdDoctor(args []string) int {
 		}
 	}
 
+	fmt.Fprint(a.stdout, r.FormatDoctor(bridgeVersion, cfg.Backend, items, problems))
 	if problems > 0 {
-		fmt.Fprintf(a.stdout, "\nFound %d problem(s).\n", problems)
 		return 1
 	}
-	fmt.Fprintln(a.stdout, "\nAll critical checks passed.")
 	return 0
 }

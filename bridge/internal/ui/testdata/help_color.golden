@@ -1,0 +1,24 @@
+[1m[38;2;155;124;235mB[38;2;161;123;229ml[38;2;167;123;224mo[38;2;173;123;218mr[38;2;179;123;213mp[38;2;185;122;208ml[38;2;191;122;202me [38;2;203;122;192mb[38;2;209;122;186mr[38;2;205;123;187mi[38;2;193;127;193md[38;2;180;130;199mg[38;2;168;133;205me [38;2;143;140;217m1[38;2;131;143;223m.[38;2;118;147;229m3[38;2;106;150;235m.[38;2;94;154;242m0[0m[38;2;138;134;153m: connects the Blorple app to Termux.[0m
+
+[38;2;138;134;153mUsage: [0m[1mblorple <command> [options][0m
+
+[1m[38;2;155;124;235mEveryday[0m
+  [1m[38;2;94;154;242mstart[0m            Start the bridge
+  [1m[38;2;94;154;242mstop[0m             Stop the bridge
+  [1m[38;2;94;154;242mrestart[0m          Stop, then start
+  [1m[38;2;94;154;242mstatus[0m           Is it running? Version, port, jobs
+  [1m[38;2;94;154;242mlogs [-f][0m        Show the log (-f to follow)
+  [1m[38;2;94;154;242mpair[0m             Open Blorple and pair again
+
+[1m[38;2;155;124;235mSetup[0m
+  [1m[38;2;94;154;242magents[0m           Add or change coding agents
+  [1m[38;2;94;154;242mupdate[0m           Install the newest bridge
+  [1m[38;2;94;154;242mautostart on|off[0m Start after reboot (needs Termux:Boot)
+  [1m[38;2;94;154;242mdoctor[0m           Check setup and fix common problems
+  [1m[38;2;94;154;242mtoken rotate[0m     New access key (pair again after)
+  [1m[38;2;94;154;242muninstall[0m        Remove the bridge (keeps your workspace)
+
+  [1m[38;2;94;154;242mhelp [command][0m   This list, or help for one command
+  [1m[38;2;94;154;242mversion[0m          Show the version
+
+[38;2;138;134;153mExample: [0m[1m[38;2;47;168;118mblorple start[0m

@@ -1,0 +1,11 @@
+◆ Blorple doctor (v1.3.0 · termux)
+
+ ✔ Environment  termux
+ ✔ PATH  ~/.local/bin is on PATH
+ ✔ Access key  blrp_1a2b…9f8e7d (mode 0600)
+ ! Autostart  Off
+   └ Fix: Run: blorple autostart on
+ ✖ Bridge port  127.0.0.1:8765 is held by another program
+   └ Fix: Stop the other program or run: blorple start --port 8766
+
+ ✖ Found 1 problem(s).

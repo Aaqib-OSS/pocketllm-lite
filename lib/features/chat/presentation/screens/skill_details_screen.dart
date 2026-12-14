@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/providers.dart';
 import '../../../../l10n/app_localizations.dart';
 
@@ -67,17 +68,10 @@ class SkillDetailsScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: AppIcon(
-                              AppIcons.extensionRounded,
-                              color: colorScheme.primary,
-                              size: 28,
-                            ),
+                          InkfolkAvatar(
+                            seed: skill.id,
+                            size: 52,
+                            semanticLabel: '${skill.title} avatar',
                           ),
                           const SizedBox(width: 16),
                           Expanded(

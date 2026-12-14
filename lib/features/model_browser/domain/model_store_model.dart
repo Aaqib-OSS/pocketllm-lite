@@ -37,6 +37,9 @@ class ModelStoreModel {
   /// Offered first in onboarding.
   final bool featured;
 
+  /// Text-only Q4 starter model of 1B parameters or fewer shown in Lite mode.
+  final bool liteEligible;
+
   const ModelStoreModel({
     required this.id,
     required this.name,
@@ -53,6 +56,7 @@ class ModelStoreModel {
     this.sha256,
     this.description,
     this.featured = false,
+    this.liteEligible = false,
     this.sizeBytes,
     this.companionFilename,
     this.companionUrl,

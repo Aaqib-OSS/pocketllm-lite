@@ -8,6 +8,7 @@ import 'package:llamadart/llamadart.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/presets/performance_preset.dart';
 import 'error_log_service.dart';
 import 'gguf_header_parser.dart';
 import 'inference_service.dart';
@@ -219,6 +220,7 @@ class LlamaCppInferenceService implements InferenceService {
   KvCacheType _cacheTypeK;
   KvCacheType _cacheTypeV;
   ComputeDevice _computeDevice;
+  PerformancePreset _performancePreset;
   final Future<Directory> Function()? _modelsDirectoryOverride;
   final LlamaConfiguredEngineLoader _loader;
   LoadRecoveryGuard? _recoveryGuard;
@@ -227,14 +229,22 @@ class LlamaCppInferenceService implements InferenceService {
   LlamaEngine? _engine;
   String? _loadedModelId;
   bool _loadedIsLiteRtLm = false;
+  PerformancePreset? _loadedPreset;
   bool _isGenerating = false;
   bool _visionReady = false;
   bool _audioReady = false;
 
-  int get contextSize => _contextSize;
+  /// Effective context size after applying [_performancePreset].
+  int get contextSize =>
+      _performancePreset.effectiveContextLength(_contextSize);
+
+  /// Configured context size before preset caps (restored when Lite turns off).
+  int get configuredContextSize => _contextSize;
   KvCacheType get cacheTypeK => _cacheTypeK;
   KvCacheType get cacheTypeV => _cacheTypeV;
   ComputeDevice get computeDevice => _computeDevice;
+  PerformancePreset get performancePreset => _performancePreset;
+  PerformancePreset? get loadedPreset => _loadedPreset;
   String? get loadedModelId => _loadedModelId;
   bool get loadedIsLiteRtLm => _loadedIsLiteRtLm;
   LoadRecoveryEvent? get lastRecoveryEvent => _lastRecoveryEvent;
@@ -262,6 +272,7 @@ class LlamaCppInferenceService implements InferenceService {
     KvCacheType cacheTypeK = KvCacheType.q8_0,
     KvCacheType cacheTypeV = KvCacheType.q8_0,
     ComputeDevice computeDevice = ComputeDevice.auto,
+    PerformancePreset performancePreset = PerformancePreset.standard,
     Future<Directory> Function()? modelsDirectory,
     LoadRecoveryGuard? recoveryGuard,
     LlamaEngineLoader? loader,
@@ -271,6 +282,7 @@ class LlamaCppInferenceService implements InferenceService {
         _cacheTypeK = cacheTypeK,
         _cacheTypeV = cacheTypeV,
         _computeDevice = computeDevice,
+        _performancePreset = performancePreset,
         _modelsDirectoryOverride = modelsDirectory,
         _recoveryGuard = recoveryGuard,
         _loader = configuredLoader ??
@@ -307,6 +319,7 @@ class LlamaCppInferenceService implements InferenceService {
     KvCacheType? cacheTypeK,
     KvCacheType? cacheTypeV,
     ComputeDevice? computeDevice,
+    PerformancePreset? performancePreset,
   }) {
     if (contextSize != null && contextSize >= 512) {
       _contextSize = contextSize;
@@ -314,6 +327,13 @@ class LlamaCppInferenceService implements InferenceService {
     if (cacheTypeK != null) _cacheTypeK = cacheTypeK;
     if (cacheTypeV != null) _cacheTypeV = cacheTypeV;
     if (computeDevice != null) _computeDevice = computeDevice;
+    if (performancePreset != null) _performancePreset = performancePreset;
+  }
+
+  /// Updates the active [PerformancePreset] without overwriting the user's
+  /// configured context size.
+  void setPerformancePreset(PerformancePreset preset) {
+    _performancePreset = preset;
   }
 
   /// Applies new context / KV cache / accelerator settings and reloads [modelId]
@@ -562,8 +582,10 @@ class LlamaCppInferenceService implements InferenceService {
             backend: InferenceBackend.local,
             sizeBytes: model.totalBytes,
             isDownloaded: true,
-            supportsVision: model.projector != null ||
-                (model.isLiteRtLm && _looksMultimodalLiteRt(model.file.path)),
+            supportsVision: _performancePreset.loadVisionProjector &&
+                (model.projector != null ||
+                    (model.isLiteRtLm &&
+                        _looksMultimodalLiteRt(model.file.path))),
             supportsAudio:
                 model.isLiteRtLm && _looksAudioCapableLiteRt(model.file.path),
             quantizationBits: _quantizationBitsFromName(model.file.path),
@@ -597,6 +619,7 @@ class LlamaCppInferenceService implements InferenceService {
   @override
   Future<void> loadModel(String modelId, {ProgressCallback? onProgress}) async {
     if (_engine != null &&
+        _loadedPreset == _performancePreset &&
         (_loadedModelId == modelId ||
             _loadedModelId?.toLowerCase() == modelId.toLowerCase())) {
       onProgress?.call(
@@ -633,18 +656,22 @@ class LlamaCppInferenceService implements InferenceService {
         );
       }
       guard = await _resolveRecoveryGuard();
+      final targetContext = contextSize;
       final plan = guard.beginLoad(
         modelId: modelId,
-        contextSize: _contextSize,
+        contextSize: targetContext,
         kvCacheType: _cacheTypeK,
         computeDevice: _computeDevice,
         isLiteRtLm: location.isLiteRtLm,
       );
       _lastRecoveryEvent = plan.recoveryEvent;
-      final loadContext = plan.contextSize;
+      final loadContext =
+          _performancePreset.effectiveContextLength(plan.contextSize);
       final loadKv = plan.kvCacheType;
       final loadDevice = plan.computeDevice;
-      _contextSize = loadContext;
+      if (_performancePreset == PerformancePreset.standard) {
+        _contextSize = loadContext;
+      }
       if (!location.isLiteRtLm) {
         _cacheTypeK = loadKv;
         _cacheTypeV = loadKv;
@@ -659,7 +686,8 @@ class LlamaCppInferenceService implements InferenceService {
       await _disposeEngine();
       _visionReady = false;
       _audioReady = false;
-      final projector = location.projector;
+      final projector =
+          _performancePreset.loadVisionProjector ? location.projector : null;
       if (!location.isLiteRtLm && projector != null) {
         // A projector that fails to load must not take the whole model down:
         // log it and load the text model alone.
@@ -689,7 +717,8 @@ class LlamaCppInferenceService implements InferenceService {
             computeDevice: loadDevice,
             isLiteRtLm: location.isLiteRtLm,
           );
-          if (location.isLiteRtLm &&
+          if (_performancePreset.loadVisionProjector &&
+              location.isLiteRtLm &&
               _looksMultimodalLiteRt(location.file.path)) {
             _visionReady = true;
           }
@@ -714,7 +743,8 @@ class LlamaCppInferenceService implements InferenceService {
               computeDevice: ComputeDevice.auto,
               isLiteRtLm: location.isLiteRtLm,
             );
-            if (location.isLiteRtLm &&
+            if (_performancePreset.loadVisionProjector &&
+                location.isLiteRtLm &&
                 _looksMultimodalLiteRt(location.file.path)) {
               _visionReady = true;
             }
@@ -754,6 +784,7 @@ class LlamaCppInferenceService implements InferenceService {
       }
       _loadedModelId = modelId;
       _loadedIsLiteRtLm = location.isLiteRtLm;
+      _loadedPreset = _performancePreset;
       guard.markLoadSucceeded(modelId);
       onProgress?.call(
         const InferenceProgress(progress: 1, status: 'Model loaded'),
@@ -1147,7 +1178,7 @@ class LlamaCppInferenceService implements InferenceService {
                     throw ContextExhaustedError(
                       'Tool call "$name" was truncated because the context window filled up.',
                       partialOutput: emittedBuffer.toString(),
-                      currentContextSize: _contextSize,
+                      currentContextSize: contextSize,
                       truncatedToolCall: true,
                       truncatedToolName: name,
                     );
@@ -1214,7 +1245,7 @@ class LlamaCppInferenceService implements InferenceService {
               _computeDevice = ComputeDevice.cpu;
               _engine = await _loader(
                 location.file.path,
-                _contextSize,
+                contextSize,
                 null,
                 cacheTypeK: _cacheTypeK,
                 cacheTypeV: _cacheTypeV,
@@ -1223,7 +1254,9 @@ class LlamaCppInferenceService implements InferenceService {
               );
               _loadedModelId = request.modelId;
               _loadedIsLiteRtLm = true;
-              if (_looksMultimodalLiteRt(location.file.path)) {
+              _loadedPreset = _performancePreset;
+              if (_performancePreset.loadVisionProjector &&
+                  _looksMultimodalLiteRt(location.file.path)) {
                 _visionReady = true;
               }
               if (_looksAudioCapableLiteRt(location.file.path)) {
@@ -1365,6 +1398,7 @@ class LlamaCppInferenceService implements InferenceService {
     _engine = null;
     _loadedModelId = null;
     _loadedIsLiteRtLm = false;
+    _loadedPreset = null;
     _visionReady = false;
     _audioReady = false;
     if (engine != null) await engine.dispose();
@@ -1418,9 +1452,9 @@ class LlamaCppInferenceService implements InferenceService {
         text.contains('kv cache is full') ||
         text.contains('prompt is too long')) {
       return ContextExhaustedError(
-        'The conversation reached the active $_contextSize-token context window.',
+        'The conversation reached the active $contextSize-token context window.',
         partialOutput: partialOutput,
-        currentContextSize: _contextSize,
+        currentContextSize: contextSize,
         cause: error,
       );
     }

@@ -778,4 +778,290 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatGptSignOut => 'Cerrar sesión';
+
+  @override
+  String get backgroundTasksAgentCommands => 'Comandos del agente';
+
+  @override
+  String get backgroundTasksStop => 'Detener';
+
+  @override
+  String get backgroundTasksStopTurn => 'Detener turno';
+
+  @override
+  String get backgroundTasksStopTurnTitle => '¿Detener turno del agente?';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return 'Esto detiene el turno actual de $agent, no solo este comando.';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude =>
+      'En segundo plano (gestionado por Claude)';
+
+  @override
+  String get backgroundTasksInterrupted => 'Interrumpido';
+
+  @override
+  String get backgroundTasksUnknown => 'Estado desconocido';
+
+  @override
+  String get backgroundTasksOpenInChat => 'Abrir en el chat';
+
+  @override
+  String get backgroundTasksOutputTruncated =>
+      'Mostrando los últimos 512 KiB de salida.';
+
+  @override
+  String get bridgeStartButton => 'Iniciar puente';
+
+  @override
+  String get bridgeStartCopied => 'Copiado `blorple start`';
+
+  @override
+  String get bridgeUpdateRunCommand =>
+      'Actualizar puente: ejecuta `blorple update`';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'Actualizar puente: ejecuta el comando de instalación (antes de 1.3.0 no existe `blorple update`)';
+
+  @override
+  String get bridgeUpdateCopyButton => 'Copiar comando';
+
+  @override
+  String get bridgeUpdateCopied => 'Comando de actualización copiado';
+
+  @override
+  String get bridgeCommandsDocTitle => 'Comandos del puente (blorple)';
+
+  @override
+  String get liteModeTitle => 'Modo ligero';
+
+  @override
+  String get liteSuggestionTitle => 'Probar el modo ligero';
+
+  @override
+  String get liteSuggestionTurnOn => 'Activar';
+
+  @override
+  String get liteSuggestionDismiss => 'Ahora no';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'No hay ningún modelo local instalado. ¿Obtener $model?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => 'Obtener';
+
+  @override
+  String get handoffSnapshotTitle => 'Resumen';
+
+  @override
+  String get handoffGoal => 'Objetivo';
+
+  @override
+  String get handoffConstraints => 'Restricciones';
+
+  @override
+  String get handoffDecisions => 'Decisiones';
+
+  @override
+  String get handoffProgress => 'Progreso';
+
+  @override
+  String get handoffOpenQuestions => 'Preguntas abiertas';
+
+  @override
+  String get handoffSave => 'Guardar';
+
+  @override
+  String get loadToolsWhenNeededTitle =>
+      'Cargar herramientas cuando se necesiten';
+
+  @override
+  String get mcpToolPinnedBadge => 'Fijada';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '$tokens tokens de herramientas ahorrados';
+  }
+
+  @override
+  String get projectsTitle => 'Proyectos';
+
+  @override
+  String get projectNew => 'Nuevo proyecto';
+
+  @override
+  String get projectEdit => 'Editar proyecto';
+
+  @override
+  String get projectDelete => 'Eliminar proyecto';
+
+  @override
+  String get projectDeleteTitle => '¿Eliminar proyecto?';
+
+  @override
+  String get projectDeleteChats => 'Eliminar chats';
+
+  @override
+  String get projectDeleteFiles => 'Eliminar archivos';
+
+  @override
+  String get projectTabChats => 'Chats';
+
+  @override
+  String get projectTabFiles => 'Archivos';
+
+  @override
+  String get projectTabMemory => 'Memoria';
+
+  @override
+  String get projectNewChat => 'Nuevo chat en proyecto';
+
+  @override
+  String get projectMoveChat => 'Mover a proyecto';
+
+  @override
+  String get projectNoneOption => 'Sin proyecto';
+
+  @override
+  String get projectNameLabel => 'Nombre del proyecto';
+
+  @override
+  String get projectPersonaLabel => 'Persona';
+
+  @override
+  String get projectModelLabel => 'Modelo predeterminado';
+
+  @override
+  String get projectNoDefault => 'Predeterminado';
+
+  @override
+  String get projectRerollAvatar => 'Cambiar avatar';
+
+  @override
+  String get projectAddFile => 'Añadir archivo';
+
+  @override
+  String get projectAssignExistingFile => 'Vincular archivo';
+
+  @override
+  String get projectRemoveFromProject => 'Quitar del proyecto';
+
+  @override
+  String get projectNoChats => 'Aún no hay chats';
+
+  @override
+  String get projectNoFiles => 'Aún no hay archivos';
+
+  @override
+  String get projectMemoryHint => 'Memoria del proyecto…';
+
+  @override
+  String get projectSave => 'Guardar';
+
+  @override
+  String get projectCreate => 'Crear';
+
+  @override
+  String get automationsTitle => 'Automatizaciones';
+
+  @override
+  String get automationNew => 'Nueva automatización';
+
+  @override
+  String get automationEdit => 'Editar automatización';
+
+  @override
+  String get automationDelete => 'Eliminar automatización';
+
+  @override
+  String get automationDeleteTitle => '¿Eliminar automatización?';
+
+  @override
+  String get automationEmpty => 'Aún no hay automatizaciones';
+
+  @override
+  String get automationNameLabel => 'Nombre';
+
+  @override
+  String get automationSourceLabel => 'Fuente';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'Feed';
+
+  @override
+  String get automationSourceProjectFiles => 'Archivos de proyecto';
+
+  @override
+  String get automationSourceNotes => 'Notas';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'Todas las notas';
+
+  @override
+  String get automationNoteLabel => 'Nota';
+
+  @override
+  String get automationPromptLabel => 'Instrucción';
+
+  @override
+  String get automationScheduleLabel => 'Horario';
+
+  @override
+  String get automationScheduleHourly => '1h';
+
+  @override
+  String get automationScheduleSixHours => '6h';
+
+  @override
+  String get automationScheduleDaily => 'Diario';
+
+  @override
+  String get automationWifiOnly => 'Solo con Wi-Fi';
+
+  @override
+  String get automationAutoRun => 'Ejecutar al abrir';
+
+  @override
+  String get automationCheckNow => 'Comprobar';
+
+  @override
+  String get automationRunNow => 'Ejecutar';
+
+  @override
+  String get automationOpenChat => 'Abrir chat';
+
+  @override
+  String get automationHistory => 'Historial';
+
+  @override
+  String get automationNoHistory => 'Sin comprobaciones';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count en cola';
+  }
+
+  @override
+  String get automationStatusUnchanged => 'Sin cambios';
+
+  @override
+  String get automationStatusBlocked => 'Sin conexión';
+
+  @override
+  String get automationStatusError => 'Error';
+
+  @override
+  String get automationStatusDone => 'Listo';
 }

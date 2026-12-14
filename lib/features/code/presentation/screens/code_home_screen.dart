@@ -12,6 +12,7 @@ import '../../../../core/providers.dart';
 import '../../../../core/widgets/ascii_art_engine/ascii_art_engine.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../chat/presentation/widgets/pocket_glass_sidebar.dart';
 import '../../../settings/presentation/providers/appearance_provider.dart';
 import '../../domain/code_models.dart';
@@ -156,7 +157,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     final showAsciiAnimations = ref.watch(
       appearanceProvider.select((s) => s.asciiAnimations),
     );
-    final runningJobs = devicesState.runningJobsCount;
+    final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
     final filteredSessions = sessionsState.sessions.where((s) {
       if (_query.isEmpty) return true;
@@ -174,7 +175,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
 
     Widget buildAppBarTitle() {
       const letters = ['C', 'o', 'd', 'e'];
-      final baseStyle = theme.textTheme.titleSmall?.copyWith(
+      final baseStyle = theme.textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
         color: colors.onSurface,
@@ -299,6 +300,10 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
       appBar: LiquidGlassDetachedAppBar(
         title: 'Code',
         titleWidget: buildAppBarTitle(),
+        centerTitle: false,
+        bareTitle: true,
+        groupActions: false,
+        actionSpacing: 6,
         leading: AnimatedBuilder(
           animation: _puppyController,
           builder: (context, child) {
@@ -322,7 +327,8 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
               }
               _sidebarController.toggle();
             },
-            icon: const Icon(LucideIcons.alignLeft, size: 19),
+            icon:
+                Icon(LucideIcons.alignLeft, size: 19, color: colors.onSurface),
           ),
         ),
         actions: [
@@ -366,6 +372,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
               icon: Icon(
                 _searching ? LucideIcons.x : LucideIcons.search,
                 size: 19,
+                color: colors.onSurface,
               ),
             ),
           ),
@@ -385,11 +392,18 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                   );
                 }
               },
+              onOpenAgentSession: (task) {
+                if (task.sessionId.isEmpty || task.sessionId == 'chat') return;
+                final query = task.toolCallId != null
+                    ? '?toolCallId=${Uri.encodeQueryComponent(task.toolCallId!)}'
+                    : '';
+                context.push('/code/session/${task.sessionId}$query');
+              },
             ),
           ),
           GlassMenuButton<String>(
             tooltip: 'More',
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: Icon(LucideIcons.ellipsis, size: 19, color: colors.onSurface),
             itemBuilder: (_) => [
               const GlassMenuItem(
                 value: 'tasks',
@@ -421,7 +435,30 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
             onSelected: (value) {
               switch (value) {
                 case 'tasks':
-                  showBackgroundTasksSheet(context);
+                  showBackgroundTasksSheet(
+                    context,
+                    onJumpToTerminal: (job) {
+                      final dev = devicesState.devices
+                          .where((d) => d.id == job.deviceId)
+                          .firstOrNull;
+                      if (dev != null) {
+                        showMultiTerminalSheet(
+                          context,
+                          device: dev,
+                          initialSessionId: job.sessionId,
+                        );
+                      }
+                    },
+                    onOpenAgentSession: (task) {
+                      if (task.sessionId.isEmpty || task.sessionId == 'chat') {
+                        return;
+                      }
+                      final query = task.toolCallId != null
+                          ? '?toolCallId=${Uri.encodeQueryComponent(task.toolCallId!)}'
+                          : '';
+                      context.push('/code/session/${task.sessionId}$query');
+                    },
+                  );
                 case 'terminal':
                   _openTerminalForActiveDevice();
                 case 'refresh':
@@ -600,8 +637,84 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                   );
                                 },
                               ),
+                            if (devicesState.activeDevice != null &&
+                                !devicesState.activeDevice!.isConnected)
+                              FilledButton.icon(
+                                onPressed: () => copyAndStartBridge(
+                                  context,
+                                  ref,
+                                  devicesState.activeDevice!,
+                                ),
+                                icon: const Icon(LucideIcons.play, size: 14),
+                                label: Text(
+                                  Localizations.of<AppLocalizations>(
+                                        context,
+                                        AppLocalizations,
+                                      )?.bridgeStartButton ??
+                                      'Start bridge',
+                                ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: colors.onSurface,
+                                  foregroundColor: colors.surface,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
                           ],
                         ),
+                      if (devicesState.activeDevice != null &&
+                          devicesState.activeDevice!.hasBridgeUpdate()) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Icon(
+                              LucideIcons.arrowUpCircle,
+                              size: 16,
+                              color: tokens.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                bridgeUpdateHintFor(
+                                  context,
+                                  devicesState.activeDevice!,
+                                ),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () => copyBridgeUpdateCommand(
+                                context,
+                                ref,
+                                devicesState.activeDevice!,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colors.onSurface,
+                                side: BorderSide(color: colors.outlineVariant),
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                Localizations.of<AppLocalizations>(
+                                      context,
+                                      AppLocalizations,
+                                    )?.bridgeUpdateCopyButton ??
+                                    'Copy update',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
 
                       const SizedBox(height: 24),
 

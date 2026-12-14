@@ -165,6 +165,21 @@ func TestAgentAllowListAndHealthCapabilities(t *testing.T) {
 	_ = resp.Body.Close()
 }
 
+func TestVersionProbeSucceedsWhenAChildKeepsOutputOpen(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX sh mock requires Unix")
+	}
+	script := filepath.Join(t.TempDir(), "forks.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 5 &\necho 1.2.3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	ver, diag, ok := probeCommandVersionWithEnv(10*time.Second, script, nil)
+	if !ok || ver != "1.2.3" {
+		t.Fatalf("expected version 1.2.3, got ok=%v version=%q diagnostic=%q", ok, ver, diag)
+	}
+}
+
 func TestAgentRelayLineFramingReplayGapAndProcessGroupCleanup(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX sh mock and process group cleanup require Unix")
@@ -406,7 +421,7 @@ func TestEgressFilterSetsHTTPAndHTTPSProxyEnvVars(t *testing.T) {
 	scriptDir := t.TempDir()
 	envOut := filepath.Join(scriptDir, "env.txt")
 	var bin string
-	var args []string
+	var args, versionArgs []string
 	if runtime.GOOS == "windows" {
 		bin = "cmd.exe"
 		batPath := filepath.Join(scriptDir, "dump-env.cmd")
@@ -418,6 +433,8 @@ func TestEgressFilterSetsHTTPAndHTTPSProxyEnvVars(t *testing.T) {
 	} else {
 		mockScript := filepath.Join(scriptDir, "dump-env.sh")
 		scriptBody := fmt.Sprintf(`#!/usr/bin/env sh
+# The version check runs without the proxy; it must not write the output.
+[ "$1" = --version ] && exit 0
 printf 'HTTP_PROXY=%%s\nhttp_proxy=%%s\nHTTPS_PROXY=%%s\nhttps_proxy=%%s\n' "$HTTP_PROXY" "$http_proxy" "$HTTPS_PROXY" "$https_proxy" > %q
 sleep 5
 `, envOut)
@@ -425,6 +442,7 @@ sleep 5
 			t.Fatal(err)
 		}
 		bin = mockScript
+		versionArgs = []string{"--version"}
 	}
 
 	bridge.agents.testSpecOverride = map[string]agentAllowSpec{
@@ -434,6 +452,7 @@ sleep 5
 			protocol:     "codex_app_server",
 			binary:       bin,
 			args:         args,
+			versionArgs:  versionArgs,
 			allowedHosts: []string{"api.openai.com"},
 		},
 	}

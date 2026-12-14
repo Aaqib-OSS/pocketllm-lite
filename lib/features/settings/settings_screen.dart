@@ -13,9 +13,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/constants/legal_constants.dart';
 import '../../core/localization/language_picker.dart';
+import '../../core/presets/performance_preset.dart';
 import '../../core/providers.dart';
 import '../../core/utils/url_validator.dart';
 import '../../l10n/app_localizations.dart';
+import '../../models/local_model.dart';
+import '../../providers/model_manager_provider.dart';
 import '../chat/presentation/widgets/trace_style_sheet.dart';
 import '../profile/presentation/providers/profile_provider.dart';
 import 'presentation/screens/settings_category_screens.dart';
@@ -69,7 +72,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final profile = ref.watch(profileProvider);
+    final preset = ref.watch(performancePresetProvider);
     final l10n = AppLocalizations.of(context);
+    final monochromeToggleStyle = LiquidGlassToggleStyle.compact.copyWith(
+      activeColor: colors.onSurface,
+      thumbColor: colors.surface,
+      glyphOnColor: colors.surface,
+    );
 
     final displayName =
         profile.name.trim().isNotEmpty ? profile.name.trim() : 'Blorple User';
@@ -198,6 +207,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: LucideIcons.cpu,
                     title: 'Providers',
                     onTap: () => _openScreen(const ProvidersSettingsScreen()),
+                  ),
+                  LiquidGlassToggleListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    secondary: Icon(
+                      LucideIcons.feather,
+                      size: 20,
+                      color: colors.onSurface,
+                    ),
+                    title: Text(
+                      l10n.liteModeTitle,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 15.5,
+                      ),
+                    ),
+                    style: monochromeToggleStyle,
+                    value: preset.isLite,
+                    onChanged: (enabled) async {
+                      HapticFeedback.selectionClick();
+                      await ref
+                          .read(performancePresetProvider.notifier)
+                          .toggleLite(enabled);
+                      if (!enabled || !context.mounted) return;
+                      final installedIds = ref
+                          .read(modelManagerProvider)
+                          .models
+                          .values
+                          .where((m) => m.status == DownloadStatus.downloaded)
+                          .map((m) => m.id);
+                      final smallest = suggestedLiteModelWhenNoneInstalled(
+                        preset: PerformancePreset.lite,
+                        installedModelIds: installedIds,
+                      );
+                      if (smallest == null) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n.liteOfferSmallestModel(smallest.name),
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                          action: SnackBarAction(
+                            label: l10n.liteOfferDownloadAction,
+                            onPressed: () {
+                              if (mounted) _open('/settings/model-catalog');
+                            },
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   _SettingsArrowTile(
                     icon: LucideIcons.bookOpen,

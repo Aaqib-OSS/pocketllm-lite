@@ -35,6 +35,9 @@ class ChatSession {
   @HiveField(9)
   final String? systemPromptId;
 
+  @HiveField(10)
+  final String? projectId;
+
   ChatSession({
     required this.id,
     required this.title,
@@ -46,6 +49,7 @@ class ChatSession {
     this.topP,
     this.topK,
     this.systemPromptId,
+    this.projectId,
   });
 
   ChatSession copyWith({
@@ -59,6 +63,7 @@ class ChatSession {
     double? topP,
     int? topK,
     Object? systemPromptId = _chatSessionUnset,
+    Object? projectId = _chatSessionUnset,
   }) {
     return ChatSession(
       id: id ?? this.id,
@@ -75,6 +80,9 @@ class ChatSession {
       systemPromptId: identical(systemPromptId, _chatSessionUnset)
           ? this.systemPromptId
           : systemPromptId as String?,
+      projectId: identical(projectId, _chatSessionUnset)
+          ? this.projectId
+          : projectId as String?,
     );
   }
 }

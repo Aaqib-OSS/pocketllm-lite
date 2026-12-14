@@ -770,4 +770,289 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get chatGptSignOut => 'साइन आउट';
+
+  @override
+  String get backgroundTasksAgentCommands => 'एजेंट कमांड';
+
+  @override
+  String get backgroundTasksStop => 'रोकें';
+
+  @override
+  String get backgroundTasksStopTurn => 'टर्न रोकें';
+
+  @override
+  String get backgroundTasksStopTurnTitle => 'एजेंट टर्न रोकें?';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return 'इससे केवल यह कमांड ही नहीं, बल्कि $agent का मौजूदा टर्न रुक जाएगा।';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude =>
+      'बैकग्राउंड (Claude द्वारा प्रबंधित)';
+
+  @override
+  String get backgroundTasksInterrupted => 'बाधित';
+
+  @override
+  String get backgroundTasksUnknown => 'स्थिति अज्ञात';
+
+  @override
+  String get backgroundTasksOpenInChat => 'चैट में खोलें';
+
+  @override
+  String get backgroundTasksOutputTruncated =>
+      'आउटपुट का अंतिम 512 KiB दिखाया जा रहा है।';
+
+  @override
+  String get bridgeStartButton => 'ब्रिज शुरू करें';
+
+  @override
+  String get bridgeStartCopied => '`blorple start` कॉपी किया गया';
+
+  @override
+  String get bridgeUpdateRunCommand =>
+      'ब्रिज अपडेट करें: `blorple update` चलाएं';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'ब्रिज अपडेट करें: सेटअप कमांड चलाएं (1.3.0 से पहले `blorple update` नहीं है)';
+
+  @override
+  String get bridgeUpdateCopyButton => 'अपडेट कॉपी करें';
+
+  @override
+  String get bridgeUpdateCopied => 'अपडेट कमांड कॉपी किया गया';
+
+  @override
+  String get bridgeCommandsDocTitle => 'ब्रिज कमांड (blorple)';
+
+  @override
+  String get liteModeTitle => 'लाइट मोड';
+
+  @override
+  String get liteSuggestionTitle => 'लाइट मोड आज़माएं';
+
+  @override
+  String get liteSuggestionTurnOn => 'चालू करें';
+
+  @override
+  String get liteSuggestionDismiss => 'अभी नहीं';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'कोई स्थानीय मॉडल इंस्टॉल नहीं है। $model प्राप्त करें?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => 'प्राप्त करें';
+
+  @override
+  String get handoffSnapshotTitle => 'स्नैपशॉट';
+
+  @override
+  String get handoffGoal => 'लक्ष्य';
+
+  @override
+  String get handoffConstraints => 'प्रतिबंध';
+
+  @override
+  String get handoffDecisions => 'निर्णय';
+
+  @override
+  String get handoffProgress => 'प्रगति';
+
+  @override
+  String get handoffOpenQuestions => 'खुले प्रश्न';
+
+  @override
+  String get handoffSave => 'सहेजें';
+
+  @override
+  String get loadToolsWhenNeededTitle => 'जरूरत पड़ने पर टूल लोड करें';
+
+  @override
+  String get mcpToolPinnedBadge => 'पिन किया गया';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '$tokens टूल टोकन बचाए गए';
+  }
+
+  @override
+  String get projectsTitle => 'प्रोजेक्ट्स';
+
+  @override
+  String get projectNew => 'नया प्रोजेक्ट';
+
+  @override
+  String get projectEdit => 'प्रोजेक्ट संपादित करें';
+
+  @override
+  String get projectDelete => 'प्रोजेक्ट हटाएं';
+
+  @override
+  String get projectDeleteTitle => 'प्रोजेक्ट हटाएं?';
+
+  @override
+  String get projectDeleteChats => 'चैट हटाएं';
+
+  @override
+  String get projectDeleteFiles => 'फ़ाइलें हटाएं';
+
+  @override
+  String get projectTabChats => 'चैट';
+
+  @override
+  String get projectTabFiles => 'फ़ाइलें';
+
+  @override
+  String get projectTabMemory => 'मेमोरी';
+
+  @override
+  String get projectNewChat => 'प्रोजेक्ट में नई चैट';
+
+  @override
+  String get projectMoveChat => 'प्रोजेक्ट में ले जाएं';
+
+  @override
+  String get projectNoneOption => 'कोई प्रोजेक्ट नहीं';
+
+  @override
+  String get projectNameLabel => 'प्रोजेक्ट का नाम';
+
+  @override
+  String get projectPersonaLabel => 'पर्सोना';
+
+  @override
+  String get projectModelLabel => 'डिफ़ॉल्ट मॉडल';
+
+  @override
+  String get projectNoDefault => 'डिफ़ॉल्ट';
+
+  @override
+  String get projectRerollAvatar => 'अवतार बदलें';
+
+  @override
+  String get projectAddFile => 'फ़ाइल जोड़ें';
+
+  @override
+  String get projectAssignExistingFile => 'फ़ाइल लिंक करें';
+
+  @override
+  String get projectRemoveFromProject => 'प्रोजेक्ट से हटाएं';
+
+  @override
+  String get projectNoChats => 'अभी कोई चैट नहीं';
+
+  @override
+  String get projectNoFiles => 'अभी कोई फ़ाइल नहीं';
+
+  @override
+  String get projectMemoryHint => 'प्रोजेक्ट मेमोरी…';
+
+  @override
+  String get projectSave => 'सहेजें';
+
+  @override
+  String get projectCreate => 'बनाएं';
+
+  @override
+  String get automationsTitle => 'ऑटोमेशन';
+
+  @override
+  String get automationNew => 'नया ऑटोमेशन';
+
+  @override
+  String get automationEdit => 'ऑटोमेशन संपादित करें';
+
+  @override
+  String get automationDelete => 'ऑटोमेशन हटाएं';
+
+  @override
+  String get automationDeleteTitle => 'ऑटोमेशन हटाएं?';
+
+  @override
+  String get automationEmpty => 'अभी कोई ऑटोमेशन नहीं';
+
+  @override
+  String get automationNameLabel => 'नाम';
+
+  @override
+  String get automationSourceLabel => 'स्रोत';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'फ़ीड';
+
+  @override
+  String get automationSourceProjectFiles => 'प्रोजेक्ट फ़ाइलें';
+
+  @override
+  String get automationSourceNotes => 'नोट्स';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'सभी नोट्स';
+
+  @override
+  String get automationNoteLabel => 'नोट';
+
+  @override
+  String get automationPromptLabel => 'निर्देश';
+
+  @override
+  String get automationScheduleLabel => 'शेड्यूल';
+
+  @override
+  String get automationScheduleHourly => '1 घंटा';
+
+  @override
+  String get automationScheduleSixHours => '6 घंटे';
+
+  @override
+  String get automationScheduleDaily => 'दैनिक';
+
+  @override
+  String get automationWifiOnly => 'केवल Wi-Fi पर';
+
+  @override
+  String get automationAutoRun => 'ऐप खुलने पर चलाएं';
+
+  @override
+  String get automationCheckNow => 'अभी जांचें';
+
+  @override
+  String get automationRunNow => 'अभी चलाएं';
+
+  @override
+  String get automationOpenChat => 'चैट खोलें';
+
+  @override
+  String get automationHistory => 'इतिहास';
+
+  @override
+  String get automationNoHistory => 'अभी कोई जांच नहीं';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count कतार में';
+  }
+
+  @override
+  String get automationStatusUnchanged => 'कोई बदलाव नहीं';
+
+  @override
+  String get automationStatusBlocked => 'ऑफ़लाइन';
+
+  @override
+  String get automationStatusError => 'त्रुटि';
+
+  @override
+  String get automationStatusDone => 'पूर्ण';
 }

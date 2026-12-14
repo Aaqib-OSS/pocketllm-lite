@@ -1,0 +1,10 @@
+Status:   running
+PID:      4210
+Uptime:   14m 32s
+Port:     127.0.0.1:8765
+Version:  1.3.0
+Health:   ok
+Jobs:     2 running
+Agents:   1 sessions
+WakeLock: active
+Battery:  Set Termux Battery to Unrestricted so Android does not pause the bridge.

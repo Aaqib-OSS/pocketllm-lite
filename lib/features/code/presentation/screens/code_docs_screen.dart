@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../widgets/device_setup_sheet.dart';
 
 /// In-app documentation explaining Blorple Code Mode, Termux & Android Linux
@@ -76,6 +77,31 @@ class CodeDocsScreen extends ConsumerWidget {
             codeSnippet: blorpleSetupCommand,
           ),
           const SizedBox(height: 12),
+          _CommandTableCard(
+            icon: LucideIcons.terminal,
+            title: Localizations.of<AppLocalizations>(
+                  context,
+                  AppLocalizations,
+                )?.bridgeCommandsDocTitle ??
+                'Bridge commands (blorple)',
+            rows: const [
+              ('blorple start', 'Start the bridge'),
+              ('blorple stop', 'Stop the bridge'),
+              ('blorple restart', 'Stop, then start'),
+              ('blorple status', 'Is it running? Version, port, jobs'),
+              ('blorple logs [-f]', 'Show the log (-f to follow)'),
+              ('blorple pair', 'Open Blorple and pair again'),
+              ('blorple agents', 'Add or change coding agents'),
+              ('blorple update', 'Install the newest bridge'),
+              ('blorple autostart on|off', 'Start after reboot (Termux:Boot)'),
+              ('blorple doctor', 'Check setup and fix common problems'),
+              ('blorple token rotate', 'New access key (pair again after)'),
+              ('blorple uninstall', 'Remove the bridge (keeps workspace)'),
+              ('blorple help [command]', 'Command list or help for one'),
+              ('blorple version', 'Show the version'),
+            ],
+          ),
+          const SizedBox(height: 12),
           _DocCard(
             icon: LucideIcons.cpu,
             title: 'Connect Android Linux Terminal (AVF)',
@@ -92,7 +118,7 @@ class CodeDocsScreen extends ConsumerWidget {
             bullets: const [
               'Every Code session runs its agent in its own isolated terminal session and workspace directory (~/blorple_workspace/sessions/...).',
               'Tap the Shell pill above the composer and press + New terminal anytime to open your own independent shell without interrupting the agent.',
-              'Long commands run in Background Tasks (available in the sidebar and top bar) where you can inspect live logs, jump to the terminal, or Stop runaway processes.',
+              'Background Tasks (available in the top bar and menu) shows both Blorple\'s own shell commands and commands run by cloud coding agents, with output logs and navigation back to the terminal or chat. Bridge jobs, Codex background terminals, and cancellable ACP terminals support direct Stop; other agent commands show Stop turn, which stops the agent\'s current turn.',
             ],
           ),
           const SizedBox(height: 12),
@@ -229,6 +255,84 @@ class _DocCard extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CommandTableCard extends StatelessWidget {
+  const _CommandTableCard({
+    required this.icon,
+    required this.title,
+    required this.rows,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<(String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return GlassPanel(
+      radius: 24,
+      density: GlassDensity.thin,
+      shadow: false,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 19, color: colors.onSurface),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < rows.length; i++) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  SizedBox(
+                    width: 158,
+                    child: Text(
+                      rows[i].$1,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      rows[i].$2,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface.withValues(alpha: 0.85),
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (i != rows.length - 1) const SizedBox(height: 6),
             ],
           ],
         ),

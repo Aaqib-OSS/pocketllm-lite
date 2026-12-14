@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 /// conversation lives on the composer's voice button, so it is not here.
 enum ChatMenuAction {
   contextWindow,
+  moveToProject,
   chatSettings,
   mediaGallery,
   appSettings,
@@ -36,6 +37,11 @@ class ChatOverflowMenu extends StatelessWidget {
           value: ChatMenuAction.contextWindow,
           label: 'Context',
           icon: LucideIcons.gauge,
+        ),
+        GlassMenuItem(
+          value: ChatMenuAction.moveToProject,
+          label: l10n.projectMoveChat,
+          icon: LucideIcons.folderInput,
         ),
         GlassMenuItem(
           value: ChatMenuAction.chatSettings,

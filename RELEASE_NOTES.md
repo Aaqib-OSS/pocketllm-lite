@@ -1,3 +1,24 @@
+# Blorple v1.0.68: Projects, automations, Lite mode
+
+## Highlights
+
+- **Projects:** keep related chats, documents, a persona, a model and project notes together.
+- **Automations:** watch a page, feed, project or your notes, and get a summary only when something changed.
+- **Lite mode:** one switch in Settings for phones with little memory.
+- **Lighter tool use:** MCP tools load only when a turn needs them.
+- **Hand-off snapshot:** read and edit what a long chat carries forward.
+- **Code mode:** `blorple` commands in Termux, a **Start bridge** button, cloud agent commands in Background Tasks and a matching header.
+- **Inkfolk portraits** for skills and subagents.
+
+## Install notes
+
+- APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.
+- Most phones need `arm64-v8a`.
+- For Code mode, update the bridge to v1.3.0: rerun the setup command from the Code screen in Termux.
+- Some phones delay automation checks to save battery.
+
+---
+
 # Blorple v1.0.67: ChatGPT, coding agents in chat, MCP
 
 ## Highlights

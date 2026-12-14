@@ -770,4 +770,287 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatGptSignOut => 'Sign out';
+
+  @override
+  String get backgroundTasksAgentCommands => 'Agent commands';
+
+  @override
+  String get backgroundTasksStop => 'Stop';
+
+  @override
+  String get backgroundTasksStopTurn => 'Stop turn';
+
+  @override
+  String get backgroundTasksStopTurnTitle => 'Stop agent turn?';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return 'This stops the current turn for $agent, not only this command.';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude => 'Background (managed by Claude)';
+
+  @override
+  String get backgroundTasksInterrupted => 'Interrupted';
+
+  @override
+  String get backgroundTasksUnknown => 'Status unknown';
+
+  @override
+  String get backgroundTasksOpenInChat => 'Open in chat';
+
+  @override
+  String get backgroundTasksOutputTruncated =>
+      'Showing the last 512 KiB of output.';
+
+  @override
+  String get bridgeStartButton => 'Start bridge';
+
+  @override
+  String get bridgeStartCopied => 'Copied `blorple start`';
+
+  @override
+  String get bridgeUpdateRunCommand => 'Update bridge: run `blorple update`';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)';
+
+  @override
+  String get bridgeUpdateCopyButton => 'Copy update';
+
+  @override
+  String get bridgeUpdateCopied => 'Update command copied';
+
+  @override
+  String get bridgeCommandsDocTitle => 'Bridge commands (blorple)';
+
+  @override
+  String get liteModeTitle => 'Lite mode';
+
+  @override
+  String get liteSuggestionTitle => 'Try Lite mode';
+
+  @override
+  String get liteSuggestionTurnOn => 'Turn on';
+
+  @override
+  String get liteSuggestionDismiss => 'Not now';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'No local model installed. Get $model?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => 'Get';
+
+  @override
+  String get handoffSnapshotTitle => 'Snapshot';
+
+  @override
+  String get handoffGoal => 'Goal';
+
+  @override
+  String get handoffConstraints => 'Constraints';
+
+  @override
+  String get handoffDecisions => 'Decisions';
+
+  @override
+  String get handoffProgress => 'Progress';
+
+  @override
+  String get handoffOpenQuestions => 'Open questions';
+
+  @override
+  String get handoffSave => 'Save';
+
+  @override
+  String get loadToolsWhenNeededTitle => 'Load tools when needed';
+
+  @override
+  String get mcpToolPinnedBadge => 'Pinned';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return 'Saved $tokens tool tokens';
+  }
+
+  @override
+  String get projectsTitle => 'Projects';
+
+  @override
+  String get projectNew => 'New project';
+
+  @override
+  String get projectEdit => 'Edit project';
+
+  @override
+  String get projectDelete => 'Delete project';
+
+  @override
+  String get projectDeleteTitle => 'Delete project?';
+
+  @override
+  String get projectDeleteChats => 'Delete chats';
+
+  @override
+  String get projectDeleteFiles => 'Delete files';
+
+  @override
+  String get projectTabChats => 'Chats';
+
+  @override
+  String get projectTabFiles => 'Files';
+
+  @override
+  String get projectTabMemory => 'Memory';
+
+  @override
+  String get projectNewChat => 'New chat in project';
+
+  @override
+  String get projectMoveChat => 'Move to project';
+
+  @override
+  String get projectNoneOption => 'No project';
+
+  @override
+  String get projectNameLabel => 'Project name';
+
+  @override
+  String get projectPersonaLabel => 'Persona';
+
+  @override
+  String get projectModelLabel => 'Default model';
+
+  @override
+  String get projectNoDefault => 'Default';
+
+  @override
+  String get projectRerollAvatar => 'Reroll avatar';
+
+  @override
+  String get projectAddFile => 'Add file';
+
+  @override
+  String get projectAssignExistingFile => 'Link file';
+
+  @override
+  String get projectRemoveFromProject => 'Remove from project';
+
+  @override
+  String get projectNoChats => 'No chats yet';
+
+  @override
+  String get projectNoFiles => 'No files yet';
+
+  @override
+  String get projectMemoryHint => 'Project memory…';
+
+  @override
+  String get projectSave => 'Save';
+
+  @override
+  String get projectCreate => 'Create';
+
+  @override
+  String get automationsTitle => 'Automations';
+
+  @override
+  String get automationNew => 'New automation';
+
+  @override
+  String get automationEdit => 'Edit automation';
+
+  @override
+  String get automationDelete => 'Delete automation';
+
+  @override
+  String get automationDeleteTitle => 'Delete automation?';
+
+  @override
+  String get automationEmpty => 'No automations yet';
+
+  @override
+  String get automationNameLabel => 'Name';
+
+  @override
+  String get automationSourceLabel => 'Source';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'Feed';
+
+  @override
+  String get automationSourceProjectFiles => 'Project files';
+
+  @override
+  String get automationSourceNotes => 'Notes';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'All notes';
+
+  @override
+  String get automationNoteLabel => 'Note';
+
+  @override
+  String get automationPromptLabel => 'Instruction';
+
+  @override
+  String get automationScheduleLabel => 'Schedule';
+
+  @override
+  String get automationScheduleHourly => '1h';
+
+  @override
+  String get automationScheduleSixHours => '6h';
+
+  @override
+  String get automationScheduleDaily => 'Daily';
+
+  @override
+  String get automationWifiOnly => 'Only on Wi-Fi';
+
+  @override
+  String get automationAutoRun => 'Run when open';
+
+  @override
+  String get automationCheckNow => 'Check now';
+
+  @override
+  String get automationRunNow => 'Run now';
+
+  @override
+  String get automationOpenChat => 'Open chat';
+
+  @override
+  String get automationHistory => 'History';
+
+  @override
+  String get automationNoHistory => 'No checks yet';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count queued';
+  }
+
+  @override
+  String get automationStatusUnchanged => 'Unchanged';
+
+  @override
+  String get automationStatusBlocked => 'Offline';
+
+  @override
+  String get automationStatusError => 'Error';
+
+  @override
+  String get automationStatusDone => 'Done';
 }

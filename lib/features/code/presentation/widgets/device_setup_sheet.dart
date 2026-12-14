@@ -7,11 +7,79 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/code_models.dart';
 import '../../providers/code_providers.dart';
 
+const String blorpleStartCommand = 'blorple start';
+const String blorpleUpdateCommand = 'blorple update';
 const String blorpleSetupCommand =
     'curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh';
+
+/// Returns the command to update [device]'s bridge: `blorple update` for
+/// bridges v1.3.0+, or the one-line setup command for older bridges that lack
+/// the `blorple` CLI.
+String bridgeUpdateCommandFor(BridgeDevice device) =>
+    device.supportsBlorpleCli ? blorpleUpdateCommand : blorpleSetupCommand;
+
+/// Returns the localized update notice for [device] when its bridge version is
+/// older than [BridgeDevice.latestBridgeVersion].
+String bridgeUpdateHintFor(BuildContext context, BridgeDevice device) {
+  final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+  if (device.supportsBlorpleCli) {
+    return l10n?.bridgeUpdateRunCommand ??
+        'Update bridge: run `blorple update`';
+  }
+  return l10n?.bridgeUpdateUseSetup ??
+      'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)';
+}
+
+/// Copies `blorple start` to the clipboard and opens Termux (for Termux
+/// devices). Never requests or uses Termux's `RUN_COMMAND` permission.
+Future<void> copyAndStartBridge(
+  BuildContext context,
+  WidgetRef ref,
+  BridgeDevice device,
+) async {
+  HapticFeedback.lightImpact();
+  await Clipboard.setData(const ClipboardData(text: blorpleStartCommand));
+  if (context.mounted) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n?.bridgeStartCopied ?? 'Copied `blorple start`'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+  if (device.backend == ShellBackendType.termux) {
+    await ref.read(bridgePairingChannelProvider).openTermux();
+  }
+}
+
+/// Copies the appropriate bridge update command for [device] and opens Termux
+/// when applicable.
+Future<void> copyBridgeUpdateCommand(
+  BuildContext context,
+  WidgetRef ref,
+  BridgeDevice device,
+) async {
+  HapticFeedback.lightImpact();
+  final cmd = bridgeUpdateCommandFor(device);
+  await Clipboard.setData(ClipboardData(text: cmd));
+  if (context.mounted) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n?.bridgeUpdateCopied ?? 'Update command copied'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+  if (device.backend == ShellBackendType.termux) {
+    await ref.read(bridgePairingChannelProvider).openTermux();
+  }
+}
 
 /// Bottom sheet listing all paired devices (matching ModelPickerChip's glass
 /// style) plus an "+ Add device" action.
@@ -19,20 +87,28 @@ Future<String?> showDevicePickerSheet(
   BuildContext context,
   WidgetRef ref, {
   String? selectedDeviceId,
+  String targetBridgeVersion = BridgeDevice.latestBridgeVersion,
 }) {
   return showGlassSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (sheetCtx) => _DevicePickerSheet(
+    builder: (sheetCtx) => DevicePickerSheetContent(
       selectedDeviceId: selectedDeviceId,
+      targetBridgeVersion: targetBridgeVersion,
     ),
   );
 }
 
-class _DevicePickerSheet extends ConsumerWidget {
-  const _DevicePickerSheet({this.selectedDeviceId});
+/// Body of the Devices bottom sheet (exported for widget tests).
+class DevicePickerSheetContent extends ConsumerWidget {
+  const DevicePickerSheetContent({
+    super.key,
+    this.selectedDeviceId,
+    this.targetBridgeVersion = BridgeDevice.latestBridgeVersion,
+  });
 
   final String? selectedDeviceId;
+  final String targetBridgeVersion;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -151,87 +227,174 @@ class _DevicePickerSheet extends ConsumerWidget {
                         },
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Stack(
-                                clipBehavior: Clip.none,
+                              Row(
                                 children: [
-                                  LiquidGlassIconBadge(
-                                    icon: device.backend ==
-                                            ShellBackendType.termux
-                                        ? LucideIcons.smartphone
-                                        : device.backend ==
-                                                ShellBackendType.avfLinux
-                                            ? LucideIcons.cpu
-                                            : LucideIcons.laptop,
-                                    tone: GlassIconTone.neutral,
-                                    size: 42,
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      LiquidGlassIconBadge(
+                                        icon: device.backend ==
+                                                ShellBackendType.termux
+                                            ? LucideIcons.smartphone
+                                            : device.backend ==
+                                                    ShellBackendType.avfLinux
+                                                ? LucideIcons.cpu
+                                                : LucideIcons.laptop,
+                                        tone: GlassIconTone.neutral,
+                                        size: 42,
+                                      ),
+                                      Positioned(
+                                        right: -2,
+                                        top: -2,
+                                        child: Container(
+                                          width: 11,
+                                          height: 11,
+                                          decoration: BoxDecoration(
+                                            color: dotColor,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: colors.surface,
+                                              width: 2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Positioned(
-                                    right: -2,
-                                    top: -2,
-                                    child: Container(
-                                      width: 11,
-                                      height: 11,
-                                      decoration: BoxDecoration(
-                                        color: dotColor,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: colors.surface,
-                                          width: 2,
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          device.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          meta,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Remove device',
+                                    icon: Icon(
+                                      LucideIcons.trash2,
+                                      size: 16,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                    onPressed: () {
+                                      HapticFeedback.lightImpact();
+                                      ref
+                                          .read(codeDevicesProvider.notifier)
+                                          .removeDevice(device.id);
+                                    },
+                                  ),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 20,
+                                      color: colors.onSurface,
+                                    ),
+                                ],
+                              ),
+                              if (!device.isConnected) ...[
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FilledButton.icon(
+                                    onPressed: () => copyAndStartBridge(
+                                      context,
+                                      ref,
+                                      device,
+                                    ),
+                                    icon:
+                                        const Icon(LucideIcons.play, size: 14),
+                                    label: Text(
+                                      Localizations.of<AppLocalizations>(
+                                            context,
+                                            AppLocalizations,
+                                          )?.bridgeStartButton ??
+                                          'Start bridge',
+                                    ),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: colors.onSurface,
+                                      foregroundColor: colors.surface,
+                                      minimumSize: const Size(0, 38),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                  ),
+                                ),
+                              ] else if (device.hasBridgeUpdate(
+                                targetVersion: targetBridgeVersion,
+                              )) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.arrowUpCircle,
+                                      size: 15,
+                                      color: tokens.warning,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        bridgeUpdateHintFor(context, device),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: colors.onSurface,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      device.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
+                                    const SizedBox(width: 8),
+                                    OutlinedButton(
+                                      onPressed: () => copyBridgeUpdateCommand(
+                                        context,
+                                        ref,
+                                        device,
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      meta,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color: colors.onSurfaceVariant,
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: colors.onSurface,
+                                        side: BorderSide(
+                                          color: colors.outlineVariant,
+                                        ),
+                                        minimumSize: const Size(0, 34),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      child: Text(
+                                        Localizations.of<AppLocalizations>(
+                                              context,
+                                              AppLocalizations,
+                                            )?.bridgeUpdateCopyButton ??
+                                            'Copy update',
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: 'Remove device',
-                                icon: Icon(
-                                  LucideIcons.trash2,
-                                  size: 16,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                                onPressed: () {
-                                  HapticFeedback.lightImpact();
-                                  ref
-                                      .read(codeDevicesProvider.notifier)
-                                      .removeDevice(device.id);
-                                },
-                              ),
-                              if (isSelected)
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  size: 20,
-                                  color: colors.onSurface,
-                                ),
+                              ],
                             ],
                           ),
                         ),

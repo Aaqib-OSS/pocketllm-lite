@@ -758,4 +758,286 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatGptSignOut => 'サインアウト';
+
+  @override
+  String get backgroundTasksAgentCommands => 'エージェントコマンド';
+
+  @override
+  String get backgroundTasksStop => '停止';
+
+  @override
+  String get backgroundTasksStopTurn => 'ターンを停止';
+
+  @override
+  String get backgroundTasksStopTurnTitle => 'エージェントのターンを停止しますか？';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return 'このコマンドだけでなく、$agent の現在のターンが停止されます。';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude => 'バックグラウンド（Claude が管理）';
+
+  @override
+  String get backgroundTasksInterrupted => '中断されました';
+
+  @override
+  String get backgroundTasksUnknown => '状態不明';
+
+  @override
+  String get backgroundTasksOpenInChat => 'チャットで開く';
+
+  @override
+  String get backgroundTasksOutputTruncated => '出力の末尾 512 KiB を表示しています。';
+
+  @override
+  String get bridgeStartButton => 'ブリッジを起動';
+
+  @override
+  String get bridgeStartCopied => '`blorple start` をコピーしました';
+
+  @override
+  String get bridgeUpdateRunCommand => 'ブリッジを更新：`blorple update` を実行';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      'ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）';
+
+  @override
+  String get bridgeUpdateCopyButton => '更新コマンドをコピー';
+
+  @override
+  String get bridgeUpdateCopied => '更新コマンドをコピーしました';
+
+  @override
+  String get bridgeCommandsDocTitle => 'ブリッジコマンド (blorple)';
+
+  @override
+  String get liteModeTitle => 'ライトモード';
+
+  @override
+  String get liteSuggestionTitle => 'ライトモードを試す';
+
+  @override
+  String get liteSuggestionTurnOn => 'オンにする';
+
+  @override
+  String get liteSuggestionDismiss => '今はしない';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return 'ローカルモデルがありません。$model を入手しますか？';
+  }
+
+  @override
+  String get liteOfferDownloadAction => '入手';
+
+  @override
+  String get handoffSnapshotTitle => 'スナップショット';
+
+  @override
+  String get handoffGoal => '目標';
+
+  @override
+  String get handoffConstraints => '制約';
+
+  @override
+  String get handoffDecisions => '決定事項';
+
+  @override
+  String get handoffProgress => '進捗';
+
+  @override
+  String get handoffOpenQuestions => '未解決の質問';
+
+  @override
+  String get handoffSave => '保存';
+
+  @override
+  String get loadToolsWhenNeededTitle => '必要なときだけツールを読み込む';
+
+  @override
+  String get mcpToolPinnedBadge => '固定済み';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return 'ツールトークンを $tokens 節約';
+  }
+
+  @override
+  String get projectsTitle => 'プロジェクト';
+
+  @override
+  String get projectNew => '新規プロジェクト';
+
+  @override
+  String get projectEdit => 'プロジェクトを編集';
+
+  @override
+  String get projectDelete => 'プロジェクトを削除';
+
+  @override
+  String get projectDeleteTitle => 'プロジェクトを削除しますか？';
+
+  @override
+  String get projectDeleteChats => 'チャットを削除';
+
+  @override
+  String get projectDeleteFiles => 'ファイルを削除';
+
+  @override
+  String get projectTabChats => 'チャット';
+
+  @override
+  String get projectTabFiles => 'ファイル';
+
+  @override
+  String get projectTabMemory => 'メモリ';
+
+  @override
+  String get projectNewChat => 'プロジェクトで新規チャット';
+
+  @override
+  String get projectMoveChat => 'プロジェクトへ移動';
+
+  @override
+  String get projectNoneOption => 'プロジェクトなし';
+
+  @override
+  String get projectNameLabel => 'プロジェクト名';
+
+  @override
+  String get projectPersonaLabel => 'ペルソナ';
+
+  @override
+  String get projectModelLabel => 'デフォルトモデル';
+
+  @override
+  String get projectNoDefault => 'デフォルト';
+
+  @override
+  String get projectRerollAvatar => 'アバターを変更';
+
+  @override
+  String get projectAddFile => 'ファイルを追加';
+
+  @override
+  String get projectAssignExistingFile => 'ファイルをリンク';
+
+  @override
+  String get projectRemoveFromProject => 'プロジェクトから外す';
+
+  @override
+  String get projectNoChats => 'チャットはありません';
+
+  @override
+  String get projectNoFiles => 'ファイルはありません';
+
+  @override
+  String get projectMemoryHint => 'プロジェクトメモリ…';
+
+  @override
+  String get projectSave => '保存';
+
+  @override
+  String get projectCreate => '作成';
+
+  @override
+  String get automationsTitle => 'オートメーション';
+
+  @override
+  String get automationNew => '新規オートメーション';
+
+  @override
+  String get automationEdit => 'オートメーションを編集';
+
+  @override
+  String get automationDelete => 'オートメーションを削除';
+
+  @override
+  String get automationDeleteTitle => 'オートメーションを削除しますか？';
+
+  @override
+  String get automationEmpty => 'オートメーションはありません';
+
+  @override
+  String get automationNameLabel => '名前';
+
+  @override
+  String get automationSourceLabel => 'ソース';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => 'フィード';
+
+  @override
+  String get automationSourceProjectFiles => 'プロジェクトファイル';
+
+  @override
+  String get automationSourceNotes => 'メモ';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => 'すべてのメモ';
+
+  @override
+  String get automationNoteLabel => 'メモ';
+
+  @override
+  String get automationPromptLabel => '指示';
+
+  @override
+  String get automationScheduleLabel => 'スケジュール';
+
+  @override
+  String get automationScheduleHourly => '1時間';
+
+  @override
+  String get automationScheduleSixHours => '6時間';
+
+  @override
+  String get automationScheduleDaily => '毎日';
+
+  @override
+  String get automationWifiOnly => 'Wi-Fi のみ';
+
+  @override
+  String get automationAutoRun => '起動時に実行';
+
+  @override
+  String get automationCheckNow => '今すぐ確認';
+
+  @override
+  String get automationRunNow => '今すぐ実行';
+
+  @override
+  String get automationOpenChat => 'チャットを開く';
+
+  @override
+  String get automationHistory => '履歴';
+
+  @override
+  String get automationNoHistory => '確認履歴はありません';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count 件待機中';
+  }
+
+  @override
+  String get automationStatusUnchanged => '変更なし';
+
+  @override
+  String get automationStatusBlocked => 'オフライン';
+
+  @override
+  String get automationStatusError => 'エラー';
+
+  @override
+  String get automationStatusDone => '完了';
 }

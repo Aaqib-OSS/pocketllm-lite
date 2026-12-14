@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/avatar/pixel_orb_seed.dart';
@@ -521,6 +522,10 @@ class _TimelineStepRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 1),
+                    if (record.hasSubagentIdentity) ...[
+                      _SubagentIdentityRow(record: record),
+                      const SizedBox(height: 3),
+                    ],
                     Row(
                       children: [
                         Flexible(
@@ -577,6 +582,89 @@ class _TimelineStepRow extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _SubagentIdentityRow extends StatelessWidget {
+  const _SubagentIdentityRow({required this.record});
+
+  final ToolCallRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final seed =
+        (record.subagentSeed != null && record.subagentSeed!.trim().isNotEmpty)
+            ? record.subagentSeed!.trim()
+            : (record.targetPersonaId != null &&
+                    record.targetPersonaId!.trim().isNotEmpty
+                ? record.targetPersonaId!.trim()
+                : null);
+    final name =
+        (record.targetName != null && record.targetName!.trim().isNotEmpty)
+            ? record.targetName!.trim()
+            : (record.targetPersonaId != null &&
+                    record.targetPersonaId!.trim().isNotEmpty
+                ? record.targetPersonaId!.trim()
+                : null);
+    final model =
+        (record.targetModel != null && record.targetModel!.trim().isNotEmpty)
+            ? record.targetModel!.trim()
+            : null;
+    if (seed == null && name == null && model == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (seed != null) ...[
+            InkfolkAvatar(
+              seed: seed,
+              size: 18,
+              semanticLabel: name != null ? '$name avatar' : 'Subagent avatar',
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (name != null)
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          if (model != null) ...[
+            if (name != null) const SizedBox(width: 6),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  model,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

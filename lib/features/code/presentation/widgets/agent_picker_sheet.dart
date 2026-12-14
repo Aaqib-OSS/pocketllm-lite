@@ -447,6 +447,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
     final is32BitArm = liveDevice?.is32BitArm == true;
     final needsBridgeUpdate =
         liveDevice != null && liveDevice.needsBridgeUpdate;
+    final hasBridgeUpdate = liveDevice != null && liveDevice.hasBridgeUpdate();
     final bridgeConnected = liveDevice != null && liveDevice.isConnected;
     final isTermux = liveDevice?.backend == ShellBackendType.termux;
 
@@ -531,7 +532,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
               ),
             ],
 
-            if (needsBridgeUpdate) ...[
+            if (needsBridgeUpdate || hasBridgeUpdate) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
@@ -556,7 +557,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Update blorple-bridge to v1.2.2',
+                            bridgeUpdateHintFor(context, liveDevice),
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -578,7 +579,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                       onTap: () => _runInBridgeTerminal(
                         device: liveDevice,
                         kind: CodeEngineKind.local,
-                        command: '$blorpleSetupCommand --no-agents',
+                        command: liveDevice.supportsBlorpleCli
+                            ? blorpleUpdateCommand
+                            : '$blorpleSetupCommand --no-agents',
                         actionLabel: 'Update',
                       ),
                     ),

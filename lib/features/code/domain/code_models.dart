@@ -5,6 +5,7 @@ import '../../chat/domain/models/chat_message.dart';
 import 'agent_models.dart';
 
 export 'agent_models.dart';
+export 'code_task_item.dart';
 
 enum ShellBackendType {
   termux,
@@ -122,11 +123,40 @@ class BridgeDevice {
 
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
+  /// Latest recommended `blorple-bridge` version shipped with this release.
+  static const String latestBridgeVersion = '1.3.0';
+
+  /// First bridge version that ships the `blorple` CLI (`start`, `update`, etc.).
+  static const String blorpleCliMinVersion = '1.3.0';
+
   /// True when the connected bridge predates v1.2.2 (missing Termux agent
   /// detection fixes and Claude sign-in detection).
   bool get needsBridgeUpdate =>
       isConnected &&
       (!supportsAgentRelay || !_meetsMinVersion(bridgeVersion, 1, 2, 2));
+
+  /// True when the connected bridge includes the `blorple` CLI subcommands
+  /// (v1.3.0+).
+  bool get supportsBlorpleCli => _meetsMinVersion(bridgeVersion, 1, 3, 0);
+
+  /// True when the connected bridge reports a version older than
+  /// [targetVersion] (defaults to [latestBridgeVersion]).
+  bool hasBridgeUpdate({String targetVersion = latestBridgeVersion}) =>
+      isConnected && !meetsVersion(bridgeVersion, targetVersion);
+
+  /// Compares [raw] against [requiredVersion] (`major.minor.patch`).
+  static bool meetsVersion(String? raw, String requiredVersion) {
+    final reqParts = requiredVersion
+        .trim()
+        .replaceFirst(RegExp(r'^v'), '')
+        .split('-')
+        .first
+        .split('.');
+    final reqMaj = reqParts.isNotEmpty ? (int.tryParse(reqParts[0]) ?? 0) : 0;
+    final reqMin = reqParts.length > 1 ? (int.tryParse(reqParts[1]) ?? 0) : 0;
+    final reqPat = reqParts.length > 2 ? (int.tryParse(reqParts[2]) ?? 0) : 0;
+    return _meetsMinVersion(raw, reqMaj, reqMin, reqPat);
+  }
 
   static bool _meetsMinVersion(
       String? raw, int reqMaj, int reqMin, int reqPatch) {
@@ -238,6 +268,8 @@ class TerminalSessionInfo {
   final int cols;
   final int rows;
   final DateTime createdAt;
+  final String? model;
+  final String? seed;
 
   const TerminalSessionInfo({
     required this.id,
@@ -250,6 +282,8 @@ class TerminalSessionInfo {
     this.cols = 80,
     this.rows = 24,
     required this.createdAt,
+    this.model,
+    this.seed,
   });
 
   bool get isAgent => ownerType == 'agent';
@@ -269,6 +303,8 @@ class TerminalSessionInfo {
       createdAt: json['createdAt'] is String
           ? (DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now())
           : DateTime.now(),
+      model: json['model'] as String?,
+      seed: json['seed'] as String?,
     );
   }
 }
@@ -289,6 +325,9 @@ class BridgeJobInfo {
   final DateTime startedAt;
   final DateTime? finishedAt;
   final int durationMs;
+  final String? model;
+  final String? seed;
+  final String? subagentName;
 
   const BridgeJobInfo({
     required this.id,
@@ -306,6 +345,9 @@ class BridgeJobInfo {
     required this.startedAt,
     this.finishedAt,
     required this.durationMs,
+    this.model,
+    this.seed,
+    this.subagentName,
   });
 
   bool get isRunning => status == 'running';
@@ -344,6 +386,9 @@ class BridgeJobInfo {
           ? DateTime.tryParse(json['finishedAt'] as String)
           : null,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      model: json['model'] as String?,
+      seed: json['seed'] as String?,
+      subagentName: json['subagentName'] as String?,
     );
   }
 }

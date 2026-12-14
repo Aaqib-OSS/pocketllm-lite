@@ -97,6 +97,7 @@ class McpToolServerConfig {
   final String authHeader;
   final bool enabled;
   final List<McpToolDescriptor> cachedTools;
+  final List<String> pinnedTools;
 
   const McpToolServerConfig({
     required this.id,
@@ -106,7 +107,20 @@ class McpToolServerConfig {
     this.authHeader = 'Authorization',
     this.enabled = true,
     this.cachedTools = const [],
+    this.pinnedTools = const [],
   });
+
+  /// Registered tool IDs (`mcp__<server>__<tool>`) pinned on this server.
+  Set<String> get pinnedRegisteredToolIds {
+    final serverSlug = McpToolDescriptor.sanitizeSlug(id);
+    return {
+      for (final name in pinnedTools)
+        if (name.trim().isNotEmpty)
+          name.startsWith('mcp__')
+              ? name
+              : 'mcp__${serverSlug}__${McpToolDescriptor.sanitizeSlug(name)}',
+    };
+  }
 
   String get host => Uri.tryParse(url)?.host ?? url;
 
@@ -127,6 +141,7 @@ class McpToolServerConfig {
     String? authHeader,
     bool? enabled,
     List<McpToolDescriptor>? cachedTools,
+    List<String>? pinnedTools,
   }) =>
       McpToolServerConfig(
         id: id,
@@ -136,6 +151,7 @@ class McpToolServerConfig {
         authHeader: authHeader ?? this.authHeader,
         enabled: enabled ?? this.enabled,
         cachedTools: cachedTools ?? this.cachedTools,
+        pinnedTools: pinnedTools ?? this.pinnedTools,
       );
 
   Map<String, dynamic> toJson() => {
@@ -146,6 +162,7 @@ class McpToolServerConfig {
         'authHeader': authHeader,
         'enabled': enabled,
         'cachedTools': [for (final tool in cachedTools) tool.toJson()],
+        if (pinnedTools.isNotEmpty) 'pinnedTools': pinnedTools,
       };
 
   factory McpToolServerConfig.fromJson(Map<String, dynamic> json) {
@@ -165,6 +182,15 @@ class McpToolServerConfig {
             .where((t) => t.toolName.isNotEmpty)
             .toList()
         : const <McpToolDescriptor>[];
+    final rawPinned = json['pinnedTools'];
+    final pinned = rawPinned is List
+        ? rawPinned
+            .whereType<String>()
+            .map((name) => name.trim())
+            .where((name) => name.isNotEmpty)
+            .toSet()
+            .toList(growable: false)
+        : const <String>[];
     return McpToolServerConfig(
       id: id,
       name: name,
@@ -173,6 +199,7 @@ class McpToolServerConfig {
       authHeader: json['authHeader'] as String? ?? 'Authorization',
       enabled: json['enabled'] as bool? ?? true,
       cachedTools: tools,
+      pinnedTools: pinned,
     );
   }
 }
@@ -766,6 +793,16 @@ class McpToolRegistry {
       for (final tool in server.cachedTools) {
         ids.add(tool.registeredName);
       }
+    }
+    return ids;
+  }
+
+  /// Returns all pinned registered MCP tool IDs across enabled servers.
+  Set<String> pinnedToolIds() {
+    final ids = <String>{};
+    for (final server in listServers()) {
+      if (!server.enabled) continue;
+      ids.addAll(server.pinnedRegisteredToolIds);
     }
     return ids;
   }

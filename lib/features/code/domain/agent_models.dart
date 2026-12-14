@@ -401,12 +401,24 @@ class AgentPlanEntry {
   final String content;
   final String priority;
   final String status; // pending | in_progress | completed
+  final String? ownerSubagentId;
+  final String? ownerSubagentName;
+  final String? ownerSubagentModel;
+  final String? ownerAvatarSeed;
 
   const AgentPlanEntry({
     required this.content,
     this.priority = 'medium',
     this.status = 'pending',
+    this.ownerSubagentId,
+    this.ownerSubagentName,
+    this.ownerSubagentModel,
+    this.ownerAvatarSeed,
   });
+
+  bool get hasSubagentOwner =>
+      (ownerAvatarSeed != null && ownerAvatarSeed!.trim().isNotEmpty) ||
+      (ownerSubagentId != null && ownerSubagentId!.trim().isNotEmpty);
 }
 
 class AgentSlashCommand {
@@ -439,6 +451,14 @@ class AgentToolCallEvent extends AgentTurnEvent {
   final String status; // pending | in_progress | completed | failed | cancelled
   final Map<String, dynamic> input;
   final String? output;
+  final bool appendOutput;
+  final String? command;
+  final String? cwd;
+  final String? processId;
+  final int? exitCode;
+  final int? durationMs;
+  final bool isBackground;
+  final bool canCancelIndividually;
   final String? diffPath;
   final String? diffOldText;
   final String? diffNewText;
@@ -453,6 +473,14 @@ class AgentToolCallEvent extends AgentTurnEvent {
     required this.status,
     this.input = const {},
     this.output,
+    this.appendOutput = false,
+    this.command,
+    this.cwd,
+    this.processId,
+    this.exitCode,
+    this.durationMs,
+    this.isBackground = false,
+    this.canCancelIndividually = false,
     this.diffPath,
     this.diffOldText,
     this.diffNewText,

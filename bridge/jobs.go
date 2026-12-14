@@ -1,16 +1,25 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+)
+
+const (
+	maxJobHistoryEntries    = 100
+	maxPersistedJobLogBytes = 64 * 1024
 )
 
 type JobInfo struct {
@@ -21,11 +30,16 @@ type JobInfo struct {
 	OwnerType  string     `json:"ownerType"`
 	OwnerID    string     `json:"ownerId"`
 	Cwd        string     `json:"cwd"`
-	Status     string     `json:"status"` // "running" | "completed" | "failed" | "stopped"
+	Status     string     `json:"status"` // "running" | "completed" | "failed" | "stopped" | "interrupted"
 	ExitCode   *int       `json:"exitCode,omitempty"`
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 	DurationMs int64      `json:"durationMs"`
+}
+
+type persistedJobRecord struct {
+	JobInfo
+	Logs string `json:"logs,omitempty"`
 }
 
 type managedJob struct {
@@ -70,20 +84,159 @@ func (j *managedJob) Logs() string {
 }
 
 type JobManager struct {
-	mu         sync.RWMutex
-	maxRunning int
-	jobs       map[string]*managedJob
-	order      []string
+	mu          sync.RWMutex
+	persistMu   sync.Mutex
+	maxRunning  int
+	historyPath string
+	jobs        map[string]*managedJob
+	order       []string
 }
 
 func NewJobManager(maxRunning int) *JobManager {
+	return NewJobManagerWithHistory(maxRunning, "")
+}
+
+func NewJobManagerWithHistory(maxRunning int, historyPath string) *JobManager {
 	if maxRunning <= 0 {
 		maxRunning = 12
 	}
-	return &JobManager{
-		maxRunning: maxRunning,
-		jobs:       make(map[string]*managedJob),
+	jm := &JobManager{
+		maxRunning:  maxRunning,
+		historyPath: strings.TrimSpace(historyPath),
+		jobs:        make(map[string]*managedJob),
 	}
+	if jm.historyPath != "" {
+		jm.loadHistory()
+	}
+	return jm
+}
+
+func tailBytesUTF8(s string, maxBytes int) string {
+	if maxBytes <= 0 || len(s) <= maxBytes {
+		return s
+	}
+	start := len(s) - maxBytes
+	for start < len(s) && !utf8.RuneStart(s[start]) {
+		start++
+	}
+	return s[start:]
+}
+
+func (jm *JobManager) loadHistory() {
+	f, err := os.Open(jm.historyPath)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	jm.mu.Lock()
+	defer jm.mu.Unlock()
+
+	reader := bufio.NewReaderSize(f, 64*1024)
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) > 0 {
+			var rec persistedJobRecord
+			if json.Unmarshal(trimmed, &rec) == nil && strings.TrimSpace(rec.ID) != "" {
+				if rec.Status == "running" {
+					rec.Status = "interrupted"
+				}
+				rec.Logs = tailBytesUTF8(rec.Logs, maxPersistedJobLogBytes)
+				job := &managedJob{
+					info: rec.JobInfo,
+				}
+				if rec.Logs != "" {
+					job.logs.WriteString(rec.Logs)
+				}
+				if _, exists := jm.jobs[rec.ID]; !exists {
+					jm.order = append(jm.order, rec.ID)
+				}
+				jm.jobs[rec.ID] = job
+			}
+		}
+		if readErr != nil {
+			break
+		}
+	}
+
+	if len(jm.order) > maxJobHistoryEntries {
+		drop := jm.order[:len(jm.order)-maxJobHistoryEntries]
+		jm.order = append([]string(nil), jm.order[len(jm.order)-maxJobHistoryEntries:]...)
+		for _, id := range drop {
+			delete(jm.jobs, id)
+		}
+	}
+}
+
+func (jm *JobManager) persistHistory() {
+	if jm.historyPath == "" {
+		return
+	}
+
+	jm.persistMu.Lock()
+	defer jm.persistMu.Unlock()
+
+	jm.mu.RLock()
+	order := jm.order
+	if len(order) > maxJobHistoryEntries {
+		order = order[len(order)-maxJobHistoryEntries:]
+	}
+	records := make([]persistedJobRecord, 0, len(order))
+	for _, id := range order {
+		job, ok := jm.jobs[id]
+		if !ok {
+			continue
+		}
+		records = append(records, persistedJobRecord{
+			JobInfo: job.Snapshot(),
+			Logs:    tailBytesUTF8(job.Logs(), maxPersistedJobLogBytes),
+		})
+	}
+	jm.mu.RUnlock()
+
+	var buf bytes.Buffer
+	for _, rec := range records {
+		encoded, err := json.Marshal(rec)
+		if err != nil {
+			continue
+		}
+		buf.Write(encoded)
+		buf.WriteByte('\n')
+	}
+
+	dir := filepath.Dir(jm.historyPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	tmp, err := os.CreateTemp(dir, ".jobs-*.jsonl.tmp")
+	if err != nil {
+		return
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	_ = tmp.Chmod(0o600)
+	if _, err := tmp.Write(buf.Bytes()); err != nil {
+		_ = tmp.Close()
+		return
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return
+	}
+	if err := tmp.Close(); err != nil {
+		return
+	}
+	if err := os.Rename(tmpPath, jm.historyPath); err != nil {
+		return
+	}
+	cleanup = false
 }
 
 type ExecRequest struct {
@@ -168,6 +321,7 @@ func (jm *JobManager) Stop(id string) (JobInfo, error) {
 	job.mu.Unlock()
 
 	killProcessTree(cmd)
+	jm.persistHistory()
 	return snap, nil
 }
 
@@ -181,6 +335,37 @@ func (jm *JobManager) StopAll() {
 	for _, id := range ids {
 		_, _ = jm.Stop(id)
 	}
+}
+
+// Shutdown terminates any still-running jobs during bridge shutdown, marks
+// them "interrupted", and flushes job history to disk.
+func (jm *JobManager) Shutdown() {
+	jm.mu.RLock()
+	jobs := make([]*managedJob, 0, len(jm.jobs))
+	for _, j := range jm.jobs {
+		jobs = append(jobs, j)
+	}
+	jm.mu.RUnlock()
+
+	now := time.Now().UTC()
+	var cmds []*exec.Cmd
+	for _, job := range jobs {
+		job.mu.Lock()
+		if job.info.Status == "running" {
+			job.info.Status = "interrupted"
+			finished := now
+			job.info.FinishedAt = &finished
+			job.info.DurationMs = now.Sub(job.info.StartedAt).Milliseconds()
+			if job.cmd != nil {
+				cmds = append(cmds, job.cmd)
+			}
+		}
+		job.mu.Unlock()
+	}
+	for _, cmd := range cmds {
+		killProcessTree(cmd)
+	}
+	jm.persistHistory()
 }
 
 type sessionEchoWriter struct {
@@ -244,7 +429,7 @@ func (jm *JobManager) Execute(
 	jm.mu.Lock()
 	jm.jobs[jobID] = job
 	jm.order = append(jm.order, jobID)
-	if len(jm.order) > 100 {
+	if len(jm.order) > maxJobHistoryEntries {
 		oldest := jm.order[0]
 		jm.order = jm.order[1:]
 		if j, ok := jm.jobs[oldest]; ok && j.Snapshot().Status != "running" {
@@ -282,8 +467,10 @@ func (jm *JobManager) Execute(
 		job.info.DurationMs = end.Sub(job.info.StartedAt).Milliseconds()
 		job.logs.WriteString(err.Error() + "\n")
 		job.mu.Unlock()
+		jm.persistHistory()
 		return ExecResponse{}, err
 	}
+	jm.persistHistory()
 
 	waitAndFinalize := func() int {
 		err := cmd.Wait()
@@ -308,6 +495,7 @@ func (jm *JobManager) Execute(
 			job.info.DurationMs = end.Sub(job.info.StartedAt).Milliseconds()
 		}
 		job.mu.Unlock()
+		jm.persistHistory()
 		return code
 	}
 
@@ -348,6 +536,7 @@ func (jm *JobManager) Execute(
 		_, _ = jm.Stop(jobID)
 		exitCode = 124
 		job.WriteLog([]byte(fmt.Sprintf("\n[timeout after %ds]\n", timeoutSec)))
+		jm.persistHistory()
 	}
 
 	raw := job.Logs()

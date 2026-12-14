@@ -48,6 +48,8 @@ class PiEngine implements AgentEngine {
   List<AgentSlashCommand> _commands = const [];
   bool _turnActive = false;
   Timer? _agentEndFallbackTimer;
+  final Map<String, ({String name, String kind, String? command, String? cwd})>
+      _toolMeta = {};
 
   @override
   CodeEngineKind get kind => CodeEngineKind.pi;
@@ -247,6 +249,13 @@ class PiEngine implements AgentEngine {
       _emit(const AgentTurnCompleted('cancelled'));
     }
   }
+
+  @override
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async =>
+      false;
 
   @override
   Future<void> answerPermission(
@@ -475,40 +484,75 @@ class PiEngine implements AgentEngine {
         final args = record['args'] is Map
             ? Map<String, dynamic>.from(record['args'] as Map)
             : const <String, dynamic>{};
+        final lower = name.toLowerCase();
+        final isBash = lower == 'bash';
+        final toolKind = isBash
+            ? 'execute'
+            : (lower == 'read'
+                ? 'read'
+                : (lower == 'edit' || lower == 'write' ? 'edit' : 'other'));
+        final command = isBash ? args['command'] as String? : null;
+        final cwd = args['cwd'] as String?;
+        _toolMeta[id] = (
+          name: name,
+          kind: toolKind,
+          command: command,
+          cwd: cwd,
+        );
         _emit(AgentToolCallEvent(
           id: id,
           toolName: name,
-          title: args['command'] as String? ?? args['path'] as String? ?? name,
+          title: command ?? args['path'] as String? ?? name,
+          kind: toolKind,
           status: 'in_progress',
           input: args,
+          command: command,
+          cwd: cwd,
         ));
 
       case 'tool_execution_update':
         final id = record['toolCallId'] as String? ?? '';
         if (id.isEmpty) return;
-        final name = record['toolName'] as String? ?? 'tool';
-        final partial = record['partialResult']?.toString();
+        final meta = _toolMeta[id];
+        final name = record['toolName'] as String? ?? meta?.name ?? 'tool';
+        final partial = record['partialResult'] != null
+            ? _extractPiToolResult(record['partialResult'])
+            : null;
+        final toolKind =
+            meta?.kind ?? (name.toLowerCase() == 'bash' ? 'execute' : 'other');
         _emit(AgentToolCallEvent(
           id: id,
           toolName: name,
-          title: name,
+          title: meta?.command ?? name,
+          kind: toolKind,
           status: 'in_progress',
+          command: meta?.command,
+          cwd: meta?.cwd,
           output: partial,
         ));
 
       case 'tool_execution_end':
         final id = record['toolCallId'] as String? ?? '';
         if (id.isEmpty) return;
-        final name = record['toolName'] as String? ?? 'tool';
+        final meta = _toolMeta.remove(id);
+        final name = record['toolName'] as String? ?? meta?.name ?? 'tool';
         final isErr = record['isError'] == true;
         final resultText = _extractPiToolResult(record['result']);
+        final exitCode = _extractPiExitCode(record);
+        final toolKind =
+            meta?.kind ?? (name.toLowerCase() == 'bash' ? 'execute' : 'other');
+        final failed = isErr || (exitCode != null && exitCode != 0);
         _emit(AgentToolCallEvent(
           id: id,
           toolName: name,
-          title: name,
-          status: isErr ? 'failed' : 'completed',
+          title: meta?.command ?? name,
+          kind: toolKind,
+          status: failed ? 'failed' : 'completed',
+          command: meta?.command,
+          cwd: meta?.cwd,
+          exitCode: exitCode,
           output: resultText,
-          error: isErr ? resultText : null,
+          error: failed ? resultText : null,
         ));
 
       case 'extension_ui_request':
@@ -638,6 +682,22 @@ class PiEngine implements AgentEngine {
         ),
       ));
     } catch (_) {}
+  }
+
+  int? _extractPiExitCode(Map<String, dynamic> record) {
+    final top = record['exitCode'] ?? record['exit_code'];
+    if (top is num) return top.toInt();
+    final res = record['result'];
+    if (res is Map) {
+      final direct = res['exitCode'] ?? res['exit_code'];
+      if (direct is num) return direct.toInt();
+      final details = res['details'];
+      if (details is Map) {
+        final det = details['exitCode'] ?? details['exit_code'];
+        if (det is num) return det.toInt();
+      }
+    }
+    return null;
   }
 
   String _extractPiToolResult(dynamic result) {

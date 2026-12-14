@@ -33,6 +33,8 @@ import 'package:cactus/cactus.dart' as cactus;
 import 'services/network_policy_service.dart';
 import 'services/local_memory_service.dart';
 import 'services/app_secret_service.dart';
+import 'services/automation_isolate_bridge.dart';
+import 'services/automation_scheduler.dart';
 import 'services/background_task_service.dart';
 
 bool _isUpdateDialogOpen = false;
@@ -57,8 +59,19 @@ void main() async {
     );
   });
 
+  // Inkfolk's MIT licence asks to be shipped with the app. Registering it here
+  // makes it appear on the Open-source licenses page.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['Inkfolk (deterministic SVG portraits)'],
+      await rootBundle.loadString('third_party/inkfolk/LICENSE'),
+    );
+  });
+
   cactus.CactusConfig.isTelemetryEnabled = false;
 
+  // A background automation check may be using the boxes; wait for it.
+  await AutomationIsolateBridge.claimForApp();
   final storageService = StorageService();
   await storageService.init();
   // A reply that was being written when the app last stopped is saved to its
@@ -79,6 +92,15 @@ void main() async {
 
   NetworkPolicyService().init(storageService);
 
+  final automationScheduler = AutomationScheduler();
+  unawaited(
+    automationScheduler
+        .syncAll(storageService.getAutomations())
+        .catchError((Object e) {
+      debugPrint('Automation scheduler init skipped: $e');
+    }),
+  );
+
   final errorLogService = ErrorLogService();
   await errorLogService.init();
   _installErrorLogging(errorLogService);
@@ -89,6 +111,7 @@ void main() async {
         storageServiceProvider.overrideWithValue(storageService),
         backgroundTaskServiceProvider.overrideWithValue(backgroundTaskService),
         errorLogServiceProvider.overrideWithValue(errorLogService),
+        automationSchedulerProvider.overrideWithValue(automationScheduler),
       ],
       child: const PocketLLMApp(),
     ),
@@ -167,6 +190,30 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initForegroundAutomations());
+    });
+  }
+
+  Future<void> _initForegroundAutomations() async {
+    AutomationIsolateBridge.listen(_runHandedOffCheck);
+    try {
+      final launchAutomationId =
+          await ref.read(automationNotifierProvider).initializeForForeground(
+        onSelectAutomation: (id) {
+          ref.read(routerProvider).push('/automations/$id');
+        },
+      );
+      if (launchAutomationId != null && mounted) {
+        ref.read(routerProvider).push('/automations/$launchAutomationId');
+      }
+      Future.delayed(const Duration(seconds: 4), () {
+        if (!mounted) return;
+        unawaited(ref.read(automationServiceProvider).runPendingWhenOpen());
+      });
+    } catch (e) {
+      debugPrint('Automation foreground setup skipped: $e');
+    }
   }
 
   @override
@@ -178,12 +225,38 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    unawaited(_syncAutomationsOnResume());
     if (!BuildConfig.updaterAvailable ||
         NetworkPolicyService().isStrictOfflineMode ||
         !NetworkPolicyService().isAutoUpdateCheckEnabled) {
       return;
     }
     unawaited(_maybeRecheckOnResume());
+  }
+
+  Future<void> _runHandedOffCheck(String? automationId) async {
+    if (!mounted) return;
+    try {
+      final service = ref.read(automationServiceProvider);
+      if (automationId == null) {
+        await service.checkAllEnabled();
+      } else {
+        await service.checkNow(automationId, notifyIfChanged: true);
+      }
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        await service.runPendingWhenOpen();
+      }
+    } catch (e) {
+      debugPrint('Automation check skipped: $e');
+    }
+  }
+
+  Future<void> _syncAutomationsOnResume() async {
+    try {
+      await ref.read(automationServiceProvider).runPendingWhenOpen();
+    } catch (e) {
+      debugPrint('Automation resume sync skipped: $e');
+    }
   }
 
   Future<void> _maybeRecheckOnResume() async {

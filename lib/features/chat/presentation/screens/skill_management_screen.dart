@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/providers.dart';
 import '../../domain/models/skill.dart';
 import '../dialogs/skill_pack_dialogs.dart';
@@ -107,20 +108,10 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                   padding: const EdgeInsets.all(12.0),
                   child: Row(
                     children: [
-                      AppShapeContainer(
-                        AppShape.circle,
-                        width: 48,
-                        height: 48,
-                        color: colorScheme.primaryContainer.withValues(
-                          alpha: 0.4,
-                        ),
-                        child: Center(
-                          child: AppIcon(
-                            AppIcons.extensionRounded,
-                            color: colorScheme.primary,
-                            size: 24,
-                          ),
-                        ),
+                      InkfolkAvatar(
+                        seed: skill.id,
+                        size: 48,
+                        semanticLabel: '${skill.title} avatar',
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -650,20 +641,37 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Title: ${skill.title}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'ID / Slug: /${skill.id}',
-                style: TextStyle(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                ),
+              Row(
+                children: [
+                  InkfolkAvatar(
+                    seed: skill.id,
+                    size: 44,
+                    semanticLabel: '${skill.title} avatar',
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          skill.title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '/${skill.id}',
+                          style: TextStyle(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Text(

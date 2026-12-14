@@ -57,6 +57,16 @@ abstract class AgentEngine {
 
   Future<void> cancel();
 
+  /// Stops a single running command/terminal when the protocol supports it
+  /// (e.g. Codex `thread/backgroundTerminals/terminate` or ACP v2
+  /// `terminal/cancel`). Returns `true` if that individual command was
+  /// terminated, `false` if unsupported so callers can fall back to turn stop.
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async =>
+      false;
+
   /// Answers a pending permission request.
   ///
   /// Security rule: any unanswered, timed-out, cancelled, or disconnected

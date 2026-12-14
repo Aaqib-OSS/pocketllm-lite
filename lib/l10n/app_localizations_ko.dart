@@ -758,4 +758,286 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatGptSignOut => '로그아웃';
+
+  @override
+  String get backgroundTasksAgentCommands => '에이전트 명령';
+
+  @override
+  String get backgroundTasksStop => '중지';
+
+  @override
+  String get backgroundTasksStopTurn => '턴 중지';
+
+  @override
+  String get backgroundTasksStopTurnTitle => '에이전트 턴을 중지할까요?';
+
+  @override
+  String backgroundTasksStopTurnBody(String agent) {
+    return '이 명령뿐만 아니라 $agent의 현재 턴이 중지됩니다.';
+  }
+
+  @override
+  String get backgroundTasksManagedByClaude => '백그라운드 (Claude 관리)';
+
+  @override
+  String get backgroundTasksInterrupted => '중단됨';
+
+  @override
+  String get backgroundTasksUnknown => '상태 알 수 없음';
+
+  @override
+  String get backgroundTasksOpenInChat => '채팅에서 열기';
+
+  @override
+  String get backgroundTasksOutputTruncated => '출력의 마지막 512 KiB를 표시합니다.';
+
+  @override
+  String get bridgeStartButton => '브릿지 시작';
+
+  @override
+  String get bridgeStartCopied => '`blorple start` 복사됨';
+
+  @override
+  String get bridgeUpdateRunCommand => '브릿지 업데이트: `blorple update` 실행';
+
+  @override
+  String get bridgeUpdateUseSetup =>
+      '브릿지 업데이트: 설치 명령을 실행하세요 (1.3.0 이전에는 `blorple update`가 없습니다)';
+
+  @override
+  String get bridgeUpdateCopyButton => '업데이트 복사';
+
+  @override
+  String get bridgeUpdateCopied => '업데이트 명령이 복사되었습니다';
+
+  @override
+  String get bridgeCommandsDocTitle => '브릿지 명령 (blorple)';
+
+  @override
+  String get liteModeTitle => '라이트 모드';
+
+  @override
+  String get liteSuggestionTitle => '라이트 모드 사용해 보기';
+
+  @override
+  String get liteSuggestionTurnOn => '켜기';
+
+  @override
+  String get liteSuggestionDismiss => '나중에';
+
+  @override
+  String liteOfferSmallestModel(String model) {
+    return '설치된 로컬 모델이 없습니다. $model을(를) 받을까요?';
+  }
+
+  @override
+  String get liteOfferDownloadAction => '받기';
+
+  @override
+  String get handoffSnapshotTitle => '스냅샷';
+
+  @override
+  String get handoffGoal => '목표';
+
+  @override
+  String get handoffConstraints => '제약 조건';
+
+  @override
+  String get handoffDecisions => '결정 사항';
+
+  @override
+  String get handoffProgress => '진행 상황';
+
+  @override
+  String get handoffOpenQuestions => '열린 질문';
+
+  @override
+  String get handoffSave => '저장';
+
+  @override
+  String get loadToolsWhenNeededTitle => '필요할 때만 도구 불러오기';
+
+  @override
+  String get mcpToolPinnedBadge => '고정됨';
+
+  @override
+  String contextToolTokensSaved(String tokens) {
+    return '도구 토큰 $tokens개 절약';
+  }
+
+  @override
+  String get projectsTitle => '프로젝트';
+
+  @override
+  String get projectNew => '새 프로젝트';
+
+  @override
+  String get projectEdit => '프로젝트 편집';
+
+  @override
+  String get projectDelete => '프로젝트 삭제';
+
+  @override
+  String get projectDeleteTitle => '프로젝트를 삭제할까요?';
+
+  @override
+  String get projectDeleteChats => '채팅 삭제';
+
+  @override
+  String get projectDeleteFiles => '파일 삭제';
+
+  @override
+  String get projectTabChats => '채팅';
+
+  @override
+  String get projectTabFiles => '파일';
+
+  @override
+  String get projectTabMemory => '메모리';
+
+  @override
+  String get projectNewChat => '프로젝트에서 새 채팅';
+
+  @override
+  String get projectMoveChat => '프로젝트로 이동';
+
+  @override
+  String get projectNoneOption => '프로젝트 없음';
+
+  @override
+  String get projectNameLabel => '프로젝트 이름';
+
+  @override
+  String get projectPersonaLabel => '페르소나';
+
+  @override
+  String get projectModelLabel => '기본 모델';
+
+  @override
+  String get projectNoDefault => '기본값';
+
+  @override
+  String get projectRerollAvatar => '아바타 다시 뽑기';
+
+  @override
+  String get projectAddFile => '파일 추가';
+
+  @override
+  String get projectAssignExistingFile => '파일 연결';
+
+  @override
+  String get projectRemoveFromProject => '프로젝트에서 제거';
+
+  @override
+  String get projectNoChats => '채팅 없음';
+
+  @override
+  String get projectNoFiles => '파일 없음';
+
+  @override
+  String get projectMemoryHint => '프로젝트 메모리…';
+
+  @override
+  String get projectSave => '저장';
+
+  @override
+  String get projectCreate => '만들기';
+
+  @override
+  String get automationsTitle => '자동화';
+
+  @override
+  String get automationNew => '새 자동화';
+
+  @override
+  String get automationEdit => '자동화 편집';
+
+  @override
+  String get automationDelete => '자동화 삭제';
+
+  @override
+  String get automationDeleteTitle => '자동화를 삭제할까요?';
+
+  @override
+  String get automationEmpty => '자동화 없음';
+
+  @override
+  String get automationNameLabel => '이름';
+
+  @override
+  String get automationSourceLabel => '소스';
+
+  @override
+  String get automationSourceUrl => 'URL';
+
+  @override
+  String get automationSourceRss => '피드';
+
+  @override
+  String get automationSourceProjectFiles => '프로젝트 파일';
+
+  @override
+  String get automationSourceNotes => '메모';
+
+  @override
+  String get automationUrlLabel => 'URL';
+
+  @override
+  String get automationAllNotes => '모든 메모';
+
+  @override
+  String get automationNoteLabel => '메모';
+
+  @override
+  String get automationPromptLabel => '지시사항';
+
+  @override
+  String get automationScheduleLabel => '일정';
+
+  @override
+  String get automationScheduleHourly => '1시간';
+
+  @override
+  String get automationScheduleSixHours => '6시간';
+
+  @override
+  String get automationScheduleDaily => '매일';
+
+  @override
+  String get automationWifiOnly => 'Wi-Fi만 사용';
+
+  @override
+  String get automationAutoRun => '앱 열릴 때 실행';
+
+  @override
+  String get automationCheckNow => '지금 확인';
+
+  @override
+  String get automationRunNow => '지금 실행';
+
+  @override
+  String get automationOpenChat => '채팅 열기';
+
+  @override
+  String get automationHistory => '기록';
+
+  @override
+  String get automationNoHistory => '확인 기록 없음';
+
+  @override
+  String automationStatusQueued(int count) {
+    return '$count개 대기 중';
+  }
+
+  @override
+  String get automationStatusUnchanged => '변경 없음';
+
+  @override
+  String get automationStatusBlocked => '오프라인';
+
+  @override
+  String get automationStatusError => '오류';
+
+  @override
+  String get automationStatusDone => '완료';
 }

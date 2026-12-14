@@ -20,6 +20,10 @@ import '../services/device_telemetry_service.dart';
 import '../services/external_navigation_service.dart';
 import '../services/local_app_connector_service.dart';
 import '../services/mcp_client_service.dart';
+import '../services/automation_checker.dart';
+import '../services/automation_runner.dart';
+import '../services/automation_scheduler.dart';
+import '../services/project_service.dart';
 import '../services/rag_service.dart';
 import '../services/tool_permission_store.dart';
 import '../services/background_task_service.dart';
@@ -30,9 +34,18 @@ import '../services/model_store_service.dart';
 import '../services/network_gateway.dart';
 import '../services/network_policy_service.dart';
 import '../services/search/search_module.dart';
+import '../features/chat/presentation/providers/chat_provider.dart';
 import '../features/code/providers/code_providers.dart';
 import '../features/code/services/code_bridge_tools.dart';
 import 'constants/app_constants.dart';
+import 'presets/performance_preset_provider.dart';
+
+export 'presets/performance_preset_provider.dart'
+    show
+        LiteSuggestionDismissedNotifier,
+        PerformancePresetNotifier,
+        liteSuggestionDismissedProvider,
+        performancePresetProvider;
 
 final storageServiceProvider = Provider<StorageService>((ref) {
   throw UnimplementedError('StorageService must be initialized in main.dart');
@@ -172,6 +185,51 @@ final mcpToolRegistryProvider = Provider<McpToolRegistry>((ref) {
   );
 });
 
+final projectServiceProvider = Provider<ProjectService>((ref) {
+  return ProjectService(
+    storage: ref.watch(storageServiceProvider),
+    vectorStore: ref.watch(vectorStoreServiceProvider),
+    ragService: ref.watch(ragServiceProvider),
+  );
+});
+
+final automationNotifierProvider = Provider<LocalAutomationNotifier>((ref) {
+  return LocalAutomationNotifier();
+});
+
+final automationSchedulerProvider = Provider<AutomationScheduler>((ref) {
+  return AutomationScheduler();
+});
+
+final automationCheckerProvider = Provider<AutomationChecker>((ref) {
+  final gateway = NetworkGateway();
+  ref.onDispose(gateway.close);
+  return AutomationChecker(
+    gateway: gateway,
+    storage: ref.watch(storageServiceProvider),
+    vectorStore: ref.watch(vectorStoreServiceProvider),
+  );
+});
+
+final automationServiceProvider = Provider<AutomationService>((ref) {
+  final service = AutomationService(
+    storage: ref.watch(storageServiceProvider),
+    checker: ref.watch(automationCheckerProvider),
+    scheduler: ref.watch(automationSchedulerProvider),
+    notifier: ref.watch(automationNotifierProvider),
+    pipeline: ref.watch(generationPipelineProvider),
+    fallbackModelProvider: () => ref.read(chatProvider).selectedModel,
+    isChatBusyProvider: () => ref.read(chatProvider).isGenerating,
+    presetProvider: () => ref.read(performancePresetProvider),
+    readThermalState: () async => (await ref
+            .read(deviceSpecServiceProvider)
+            .getHardwareProfile(refresh: true))
+        .thermalState,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
 final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
   final storage = ref.watch(storageServiceProvider);
   final rag = ref.watch(ragServiceProvider);
@@ -185,7 +243,17 @@ final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
       storage: storage,
     ),
     ragSearchHandler: (query) async {
-      final retrieved = await rag.retrieveContext(query, topK: 4);
+      final preset = ref.read(performancePresetProvider);
+      final projectId = ref.read(chatProvider).currentProjectId;
+      final project = projectId == null ? null : storage.getProject(projectId);
+      final retrieved = await rag.retrieveContext(
+        query,
+        topK: preset.ragTopK,
+        projectId: project?.id,
+        filterDocIds: project == null || project.documentIds.isEmpty
+            ? null
+            : project.documentIds.toSet(),
+      );
       if (retrieved.isEmpty) {
         return 'No matching excerpts found in local Knowledge Base.';
       }

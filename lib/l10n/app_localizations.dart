@@ -1457,6 +1457,552 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out'**
   String get chatGptSignOut;
+
+  /// No description provided for @backgroundTasksAgentCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent commands'**
+  String get backgroundTasksAgentCommands;
+
+  /// No description provided for @backgroundTasksStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get backgroundTasksStop;
+
+  /// No description provided for @backgroundTasksStopTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop turn'**
+  String get backgroundTasksStopTurn;
+
+  /// No description provided for @backgroundTasksStopTurnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop agent turn?'**
+  String get backgroundTasksStopTurnTitle;
+
+  /// No description provided for @backgroundTasksStopTurnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops the current turn for {agent}, not only this command.'**
+  String backgroundTasksStopTurnBody(String agent);
+
+  /// No description provided for @backgroundTasksManagedByClaude.
+  ///
+  /// In en, this message translates to:
+  /// **'Background (managed by Claude)'**
+  String get backgroundTasksManagedByClaude;
+
+  /// No description provided for @backgroundTasksInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get backgroundTasksInterrupted;
+
+  /// No description provided for @backgroundTasksUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unknown'**
+  String get backgroundTasksUnknown;
+
+  /// No description provided for @backgroundTasksOpenInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in chat'**
+  String get backgroundTasksOpenInChat;
+
+  /// No description provided for @backgroundTasksOutputTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last 512 KiB of output.'**
+  String get backgroundTasksOutputTruncated;
+
+  /// No description provided for @bridgeStartButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Start bridge'**
+  String get bridgeStartButton;
+
+  /// No description provided for @bridgeStartCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied `blorple start`'**
+  String get bridgeStartCopied;
+
+  /// No description provided for @bridgeUpdateRunCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Update bridge: run `blorple update`'**
+  String get bridgeUpdateRunCommand;
+
+  /// No description provided for @bridgeUpdateUseSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)'**
+  String get bridgeUpdateUseSetup;
+
+  /// No description provided for @bridgeUpdateCopyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy update'**
+  String get bridgeUpdateCopyButton;
+
+  /// No description provided for @bridgeUpdateCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Update command copied'**
+  String get bridgeUpdateCopied;
+
+  /// No description provided for @bridgeCommandsDocTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bridge commands (blorple)'**
+  String get bridgeCommandsDocTitle;
+
+  /// No description provided for @liteModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lite mode'**
+  String get liteModeTitle;
+
+  /// No description provided for @liteSuggestionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Lite mode'**
+  String get liteSuggestionTitle;
+
+  /// No description provided for @liteSuggestionTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get liteSuggestionTurnOn;
+
+  /// No description provided for @liteSuggestionDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get liteSuggestionDismiss;
+
+  /// No description provided for @liteOfferSmallestModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No local model installed. Get {model}?'**
+  String liteOfferSmallestModel(String model);
+
+  /// No description provided for @liteOfferDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Get'**
+  String get liteOfferDownloadAction;
+
+  /// No description provided for @handoffSnapshotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot'**
+  String get handoffSnapshotTitle;
+
+  /// No description provided for @handoffGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get handoffGoal;
+
+  /// No description provided for @handoffConstraints.
+  ///
+  /// In en, this message translates to:
+  /// **'Constraints'**
+  String get handoffConstraints;
+
+  /// No description provided for @handoffDecisions.
+  ///
+  /// In en, this message translates to:
+  /// **'Decisions'**
+  String get handoffDecisions;
+
+  /// No description provided for @handoffProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress'**
+  String get handoffProgress;
+
+  /// No description provided for @handoffOpenQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open questions'**
+  String get handoffOpenQuestions;
+
+  /// No description provided for @handoffSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get handoffSave;
+
+  /// No description provided for @loadToolsWhenNeededTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Load tools when needed'**
+  String get loadToolsWhenNeededTitle;
+
+  /// No description provided for @mcpToolPinnedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get mcpToolPinnedBadge;
+
+  /// No description provided for @contextToolTokensSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {tokens} tool tokens'**
+  String contextToolTokensSaved(String tokens);
+
+  /// No description provided for @projectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Projects'**
+  String get projectsTitle;
+
+  /// No description provided for @projectNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New project'**
+  String get projectNew;
+
+  /// No description provided for @projectEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit project'**
+  String get projectEdit;
+
+  /// No description provided for @projectDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete project'**
+  String get projectDelete;
+
+  /// No description provided for @projectDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete project?'**
+  String get projectDeleteTitle;
+
+  /// No description provided for @projectDeleteChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete chats'**
+  String get projectDeleteChats;
+
+  /// No description provided for @projectDeleteFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete files'**
+  String get projectDeleteFiles;
+
+  /// No description provided for @projectTabChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get projectTabChats;
+
+  /// No description provided for @projectTabFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get projectTabFiles;
+
+  /// No description provided for @projectTabMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get projectTabMemory;
+
+  /// No description provided for @projectNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat in project'**
+  String get projectNewChat;
+
+  /// No description provided for @projectMoveChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to project'**
+  String get projectMoveChat;
+
+  /// No description provided for @projectNoneOption.
+  ///
+  /// In en, this message translates to:
+  /// **'No project'**
+  String get projectNoneOption;
+
+  /// No description provided for @projectNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Project name'**
+  String get projectNameLabel;
+
+  /// No description provided for @projectPersonaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get projectPersonaLabel;
+
+  /// No description provided for @projectModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default model'**
+  String get projectModelLabel;
+
+  /// No description provided for @projectNoDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get projectNoDefault;
+
+  /// No description provided for @projectRerollAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Reroll avatar'**
+  String get projectRerollAvatar;
+
+  /// No description provided for @projectAddFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add file'**
+  String get projectAddFile;
+
+  /// No description provided for @projectAssignExistingFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Link file'**
+  String get projectAssignExistingFile;
+
+  /// No description provided for @projectRemoveFromProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from project'**
+  String get projectRemoveFromProject;
+
+  /// No description provided for @projectNoChats.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats yet'**
+  String get projectNoChats;
+
+  /// No description provided for @projectNoFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No files yet'**
+  String get projectNoFiles;
+
+  /// No description provided for @projectMemoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Project memory…'**
+  String get projectMemoryHint;
+
+  /// No description provided for @projectSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get projectSave;
+
+  /// No description provided for @projectCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get projectCreate;
+
+  /// No description provided for @automationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automations'**
+  String get automationsTitle;
+
+  /// No description provided for @automationNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New automation'**
+  String get automationNew;
+
+  /// No description provided for @automationEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit automation'**
+  String get automationEdit;
+
+  /// No description provided for @automationDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete automation'**
+  String get automationDelete;
+
+  /// No description provided for @automationDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete automation?'**
+  String get automationDeleteTitle;
+
+  /// No description provided for @automationEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No automations yet'**
+  String get automationEmpty;
+
+  /// No description provided for @automationNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get automationNameLabel;
+
+  /// No description provided for @automationSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get automationSourceLabel;
+
+  /// No description provided for @automationSourceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get automationSourceUrl;
+
+  /// No description provided for @automationSourceRss.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed'**
+  String get automationSourceRss;
+
+  /// No description provided for @automationSourceProjectFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Project files'**
+  String get automationSourceProjectFiles;
+
+  /// No description provided for @automationSourceNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get automationSourceNotes;
+
+  /// No description provided for @automationUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get automationUrlLabel;
+
+  /// No description provided for @automationAllNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'All notes'**
+  String get automationAllNotes;
+
+  /// No description provided for @automationNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get automationNoteLabel;
+
+  /// No description provided for @automationPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction'**
+  String get automationPromptLabel;
+
+  /// No description provided for @automationScheduleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get automationScheduleLabel;
+
+  /// No description provided for @automationScheduleHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'1h'**
+  String get automationScheduleHourly;
+
+  /// No description provided for @automationScheduleSixHours.
+  ///
+  /// In en, this message translates to:
+  /// **'6h'**
+  String get automationScheduleSixHours;
+
+  /// No description provided for @automationScheduleDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get automationScheduleDaily;
+
+  /// No description provided for @automationWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on Wi-Fi'**
+  String get automationWifiOnly;
+
+  /// No description provided for @automationAutoRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run when open'**
+  String get automationAutoRun;
+
+  /// No description provided for @automationCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get automationCheckNow;
+
+  /// No description provided for @automationRunNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Run now'**
+  String get automationRunNow;
+
+  /// No description provided for @automationOpenChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get automationOpenChat;
+
+  /// No description provided for @automationHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get automationHistory;
+
+  /// No description provided for @automationNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No checks yet'**
+  String get automationNoHistory;
+
+  /// No description provided for @automationStatusQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} queued'**
+  String automationStatusQueued(int count);
+
+  /// No description provided for @automationStatusUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged'**
+  String get automationStatusUnchanged;
+
+  /// No description provided for @automationStatusBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get automationStatusBlocked;
+
+  /// No description provided for @automationStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get automationStatusError;
+
+  /// No description provided for @automationStatusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get automationStatusDone;
 }
 
 class _AppLocalizationsDelegate

@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../core/presets/performance_preset.dart';
 import '../features/chat/domain/models/chat_message.dart';
+import '../features/chat/domain/models/handoff_snapshot.dart';
 import 'context_budget_manager.dart';
 import 'context_compactor.dart';
 import 'hybrid_retrieval_service.dart';
@@ -11,12 +13,14 @@ import 'llama_cpp_inference_service.dart';
 import 'local_inference_service.dart';
 import 'local_memory_service.dart';
 import 'local_runtime_router.dart';
+import 'network_policy_service.dart';
 import 'ollama_inference_service.dart';
 import 'openai_compatible_inference_service.dart';
 import 'prompt_composer.dart';
 import 'tiny_tool_router_service.dart';
 import 'tool_calling_service.dart';
 import 'tool_permission_store.dart';
+import 'tool_selector.dart';
 
 class GenerationCancelledError implements Exception {
   const GenerationCancelledError();
@@ -95,6 +99,7 @@ class GenerationOptions {
   /// Placed in the stable system prefix; models call `load_skill` on demand.
   final Iterable<String> skillIndexEntries;
   final Iterable<String> skillInstructions;
+  final String? projectMemory;
   final String? documentContext;
 
   /// Ephemeral per-turn runtime context (date/time/device telemetry) attached
@@ -113,6 +118,28 @@ class GenerationOptions {
   /// used for fast first-pass tool selection before the main chat model writes
   /// the final answer.
   final String? toolRouterModelId;
+
+  /// Active performance preset (Standard or Lite). Lite overrides context
+  /// window (2048), max output tokens (512), and disables tools without
+  /// modifying saved session settings.
+  final PerformancePreset performancePreset;
+
+  /// Enables on-demand MCP tool discovery (`ToolSelector` + `find_tools`).
+  /// Defaults to `true`; setting `false` sends all permitted MCP tools
+  /// immediately, restoring legacy behaviour.
+  final bool onDemandTools;
+
+  /// Registered MCP tool IDs (`mcp__<server>__<tool>`) pinned by the user so
+  /// they are always included when permitted.
+  final Set<String> pinnedTools;
+
+  /// Optional cap on initially selected MCP tools per turn (`null` uses 6 in
+  /// Standard mode and 3 in Lite mode).
+  final int? maxOnDemandMcpTools;
+
+  /// Optional callback fired once per turn with the selected/deferred tools
+  /// and estimated token savings.
+  final void Function(ToolSelectionResult selection)? onToolSelection;
 
   final GenerationCancellationToken? cancellationToken;
   final void Function(CompactionEvent event)? onCompactionEvent;
@@ -133,17 +160,34 @@ class GenerationOptions {
     this.modelInstructions,
     this.skillIndexEntries = const [],
     this.skillInstructions = const [],
+    this.projectMemory,
     this.documentContext,
     this.runtimeContext,
     this.forceCompaction = false,
     this.maxSearchCallsPerTurn,
     this.toolRouterModelId,
+    this.performancePreset = PerformancePreset.standard,
+    this.onDemandTools = true,
+    this.pinnedTools = const {},
+    this.maxOnDemandMcpTools,
+    this.onToolSelection,
     this.cancellationToken,
     this.onCompactionEvent,
     this.onToolEvent,
     this.confirmTool,
     this.toolPolicyResolver,
   });
+
+  /// Effective tool-calling flag after applying [performancePreset].
+  bool get effectiveEnableTools => enableTools && performancePreset.allowTools;
+
+  /// Effective context length cap for a given runtime context window.
+  int effectiveContextLengthFor(int runtimeContext) =>
+      performancePreset.effectiveContextLength(contextLength ?? runtimeContext);
+
+  /// Effective maximum output tokens for a requested [requestedMaxTokens].
+  int effectiveMaxTokensFor(int requestedMaxTokens) =>
+      performancePreset.effectiveMaxOutputTokens(requestedMaxTokens);
 }
 
 class GenerationResult {
@@ -167,12 +211,14 @@ class PreparedGeneration {
   final List<UserMemoryEntry> memoriesUsed;
   final String? rollingSummary;
   final CompactionResult? compaction;
+  final ToolSelectionResult? toolSelection;
 
   const PreparedGeneration(
     this.request,
     this.memoriesUsed, {
     this.rollingSummary,
     this.compaction,
+    this.toolSelection,
   });
 }
 
@@ -191,6 +237,8 @@ class GenerationPipeline {
   final ContextCompactor _compactor;
   final PromptComposer _promptComposer;
   final RollingSummaryRepository? _summaryRepository;
+  final ToolSelector _toolSelector;
+  final NetworkPolicyService _networkPolicy;
 
   GenerationPipeline({
     InferenceServiceFactory? inferenceFactory,
@@ -202,6 +250,8 @@ class GenerationPipeline {
     ContextCompactor? compactor,
     PromptComposer? promptComposer,
     RollingSummaryRepository? summaryRepository,
+    ToolSelector? toolSelector,
+    NetworkPolicyService? networkPolicy,
   })  : assert(inferenceFactory != null || resolveInference != null),
         _resolveInference =
             resolveInference ?? inferenceFactory!.chooseForModel,
@@ -214,7 +264,9 @@ class GenerationPipeline {
               budgetManager: contextBudgetManager ?? ContextBudgetManager(),
             ),
         _promptComposer = promptComposer ?? const PromptComposer(),
-        _summaryRepository = summaryRepository;
+        _summaryRepository = summaryRepository,
+        _toolSelector = toolSelector ?? const ToolSelector(),
+        _networkPolicy = networkPolicy ?? NetworkPolicyService();
 
   Future<PreparedGeneration> prepare(
     ChatRequest request, {
@@ -230,9 +282,11 @@ class GenerationPipeline {
     String modelId,
     GenerationOptions options,
   ) async {
+    int cap(int runtimeContext) =>
+        options.effectiveContextLengthFor(runtimeContext);
     if (service is LlamaCppInferenceService) {
       return (
-        contextLength: options.contextLength ?? service.contextSize,
+        contextLength: cap(service.contextSize),
         usesNativeToolSchemas: true,
       );
     }
@@ -240,42 +294,41 @@ class GenerationPipeline {
       final runtime = await service.runtimeFor(modelId);
       if (runtime == LocalRuntime.cactus) {
         return (
-          contextLength: options.contextLength ?? service.cactus.contextSize,
+          contextLength: cap(service.cactus.contextSize),
           usesNativeToolSchemas: false,
         );
       }
       return (
-        contextLength: options.contextLength ?? service.llama.contextSize,
+        contextLength: cap(service.llama.contextSize),
         usesNativeToolSchemas: true,
       );
     }
     if (service is LocalInferenceService) {
       return (
-        contextLength: options.contextLength ?? service.contextSize,
+        contextLength: cap(service.contextSize),
         usesNativeToolSchemas: false,
       );
     }
     if (service is OpenAiCompatibleInferenceService) {
       return (
-        contextLength: options.contextLength ?? service.config.contextLength,
+        contextLength: cap(service.config.contextLength),
         usesNativeToolSchemas: false,
       );
     }
     if (service is OllamaInferenceService) {
       return (
-        contextLength: options.contextLength ?? 8192,
+        contextLength: cap(8192),
         usesNativeToolSchemas: false,
       );
     }
     if (service is ContextWindowHint) {
       return (
-        contextLength: options.contextLength ??
-            (service as ContextWindowHint).contextWindow,
+        contextLength: cap((service as ContextWindowHint).contextWindow),
         usesNativeToolSchemas: false,
       );
     }
     return (
-      contextLength: options.contextLength ?? 4096,
+      contextLength: cap(4096),
       usesNativeToolSchemas: false,
     );
   }
@@ -324,21 +377,54 @@ class GenerationPipeline {
     String? currentMemoryContext = memories.isEmpty
         ? null
         : memories.map((memory) => '- ${memory.fact}').join('\n');
+    final rawProjectMemory = options.projectMemory?.trim();
+    String? currentProjectMemory =
+        (rawProjectMemory == null || rawProjectMemory.isEmpty)
+            ? null
+            : (rawProjectMemory.length > 1600
+                ? '${rawProjectMemory.substring(0, 1600)}…'
+                : rawProjectMemory);
     String? currentDocumentContext = options.documentContext;
 
-    final nativeToolSchemas = options.enableTools
-        ? (_toolService?.toolSchemas(allowedTools: options.allowedTools) ??
+    final toolsEnabled = options.effectiveEnableTools;
+    final toolService = _toolService;
+    ToolSelectionResult? toolSelection;
+    Set<String>? effectiveAllowedTools = options.allowedTools;
+    if (toolsEnabled && toolService != null) {
+      toolSelection = _toolSelector.selectWithTokenEstimate(
+        availableTools: toolService.getAvailableTools(),
+        toolService: toolService,
+        budgetManager: _contextBudgetManager,
+        query: query ?? '',
+        modelId: request.modelId,
+        usesNativeToolSchemas: runtimeInfo.usesNativeToolSchemas,
+        allowedTools: options.allowedTools,
+        pinnedTools: options.pinnedTools,
+        onDemandEnabled: options.onDemandTools,
+        performancePreset: options.performancePreset,
+        maxMcpTools: options.maxOnDemandMcpTools,
+        strictOffline: _networkPolicy.isStrictOfflineMode,
+        policyResolver: options.toolPolicyResolver,
+      );
+      if (options.onDemandTools) {
+        effectiveAllowedTools = toolSelection.selectedToolSet;
+      }
+      options.onToolSelection?.call(toolSelection);
+    }
+
+    final nativeToolSchemas = toolsEnabled
+        ? (toolService?.toolSchemas(allowedTools: effectiveAllowedTools) ??
             const <ToolSchema>[])
         : const <ToolSchema>[];
     String? toolInstructions;
-    if (options.enableTools && nativeToolSchemas.isNotEmpty) {
+    if (toolsEnabled && nativeToolSchemas.isNotEmpty) {
       if (runtimeInfo.usesNativeToolSchemas) {
         // llama.cpp injects structured schemas via the chat template; keep
         // instructions brief so models actively invoke available tools without
         // duplicating schemas.
-        final isCodeShellTurn = options.allowedTools != null &&
-            (options.allowedTools!.contains('shell_exec') ||
-                options.allowedTools!.contains('workspace_write'));
+        final isCodeShellTurn = effectiveAllowedTools != null &&
+            (effectiveAllowedTools.contains('shell_exec') ||
+                effectiveAllowedTools.contains('workspace_write'));
         final parts = <String>[
           if (isCodeShellTurn)
             'Tools are connected to the user\'s live shell and workspace. '
@@ -349,8 +435,10 @@ class GenerationPipeline {
                 'never call a tool for greetings, small talk, opinions, explanations, writing or code. '
                 'Call at most one tool at a time with exactly the arguments it needs, then answer from its result in plain language. '
                 'If no tool fits, just answer.',
-          if (options.allowedTools == null ||
-              options.allowedTools!.contains('web_search'))
+          if (toolSelection?.includesFindTools == true)
+            'If you need an MCP tool that is not listed, call find_tools with keywords to enable matching tools for the next step.',
+          if (effectiveAllowedTools == null ||
+              effectiveAllowedTools.contains('web_search'))
             'When using web_search, cite facts inline with [1], [2] matching '
                 'the [Source N] numbers (or markdown links [Title](URL)) '
                 'using ONLY URLs returned in tool results—never invent links. '
@@ -359,8 +447,8 @@ class GenerationPipeline {
         ];
         toolInstructions = parts.join(' ');
       } else {
-        toolInstructions = _toolService?.getToolSystemInstructions(
-          allowedTools: options.allowedTools,
+        toolInstructions = toolService?.getToolSystemInstructions(
+          allowedTools: effectiveAllowedTools,
         );
       }
     }
@@ -373,6 +461,7 @@ class GenerationPipeline {
           skills: options.skillInstructions,
           toolInstructions: toolInstructions,
           memoryContext: currentMemoryContext,
+          projectMemory: currentProjectMemory,
           documentContext: currentDocumentContext,
         );
 
@@ -391,7 +480,25 @@ class GenerationPipeline {
       previousCheckpoint =
           await _summaryRepository.loadCheckpoint(options.conversationId!);
     }
-    final previousSummary = previousCheckpoint?.summary;
+    // A stored snapshot is re-rendered for the current window so a smaller
+    // window never injects more than its token budget. Checkpoints written
+    // before snapshots existed keep injecting their text unchanged until the
+    // next compaction produces a snapshot.
+    final handoffBudget =
+        HandoffSnapshot.tokenBudgetForWindow(runtimeInfo.contextLength);
+    final previousSnapshot = previousCheckpoint?.snapshot;
+    final previousSummary = previousSnapshot == null
+        ? previousCheckpoint?.summary
+        : _nullIfEmpty(
+            previousSnapshot.renderForPrompt(
+              maxTokens: handoffBudget,
+              estimateTokens: (text) => _contextBudgetManager.estimateTokens(
+                text,
+                modelId: request.modelId,
+              ),
+            ),
+          );
+    HandoffSnapshot? compactedSnapshot;
 
     final nativeToolTokens =
         (runtimeInfo.usesNativeToolSchemas && nativeToolSchemas.isNotEmpty)
@@ -455,8 +562,9 @@ class GenerationPipeline {
     }
     if (estimateStaticTokens(composed) + newestTokens + minReplyHeadroom >=
             availableWithoutTools &&
-        currentMemoryContext != null) {
+        (currentMemoryContext != null || currentProjectMemory != null)) {
       currentMemoryContext = null;
+      currentProjectMemory = null;
       memories = const [];
       composed = composePrompt();
     }
@@ -477,11 +585,12 @@ class GenerationPipeline {
           previousSummary ?? '',
           modelId: request.modelId,
         );
-    var effectiveMaxTokens = request.maxTokens;
+    final requestedMaxTokens = options.effectiveMaxTokensFor(request.maxTokens);
+    var effectiveMaxTokens = requestedMaxTokens;
     final maxSafeReservation =
         availableForBudgetManager - staticTokens - newestTokens - 16;
     if (effectiveMaxTokens > maxSafeReservation && maxSafeReservation >= 128) {
-      effectiveMaxTokens = maxSafeReservation.clamp(128, request.maxTokens);
+      effectiveMaxTokens = maxSafeReservation.clamp(128, requestedMaxTokens);
     }
 
     final compaction = await _compactor.compact(
@@ -499,13 +608,20 @@ class GenerationPipeline {
             runtimeInfo.usesNativeToolSchemas ? 0 : nativeToolSchemas.length,
         force: options.forceCompaction,
       ),
-      summarizer: (older, existing) => _summarizeConversation(
-        service,
-        request,
-        older,
-        existing,
-        options.cancellationToken,
-      ),
+      summarizer: (older, existing) async {
+        final merged = await _compactToSnapshot(
+          service,
+          request,
+          older,
+          existing,
+          previousCheckpoint?.effectiveSnapshot,
+          options.cancellationToken,
+          tokenBudget: handoffBudget,
+          windowTokens: availableForBudgetManager,
+        );
+        compactedSnapshot = merged.snapshot;
+        return merged.rendered;
+      },
       onEvent: options.onCompactionEvent,
     );
 
@@ -525,6 +641,9 @@ class GenerationPipeline {
             modelId: request.modelId,
           ),
           updatedAt: DateTime.now().toUtc(),
+          snapshot: compaction.status == CompactionStatus.compacted
+              ? (compactedSnapshot ?? previousSnapshot)
+              : previousSnapshot,
         ),
       );
     }
@@ -573,11 +692,12 @@ class GenerationPipeline {
         groundingRegion: request.groundingRegion,
         enableThinking: request.enableThinking,
         thinkingBudgetTokens: request.thinkingBudgetTokens,
-        requireToolCall: request.requireToolCall,
+        requireToolCall: toolsEnabled && request.requireToolCall,
       ),
       memories,
       rollingSummary: compaction.rollingSummary,
       compaction: compaction,
+      toolSelection: toolSelection,
     );
   }
 
@@ -587,7 +707,7 @@ class GenerationPipeline {
   }) async* {
     final service = await _resolveInference(request.modelId);
     final prepared = await _prepareWithService(request, service, options);
-    if (!options.enableTools) {
+    if (!options.effectiveEnableTools) {
       await for (final token in service.chatStream(prepared.request)) {
         options.cancellationToken?.throwIfCancelled();
         yield token;
@@ -595,7 +715,12 @@ class GenerationPipeline {
       await _extractMemories(service, request, options);
       return;
     }
-    yield* _streamAgentLoop(service, prepared.request, options);
+    yield* _streamAgentLoop(
+      service,
+      prepared.request,
+      options,
+      toolSelection: prepared.toolSelection,
+    );
     await _extractMemories(service, request, options);
   }
 
@@ -605,8 +730,13 @@ class GenerationPipeline {
   }) async {
     final service = await _resolveInference(request.modelId);
     final prepared = await _prepareWithService(request, service, options);
-    final output = options.enableTools
-        ? await _runAgentLoop(service, prepared.request, options)
+    final output = options.effectiveEnableTools
+        ? await _runAgentLoop(
+            service,
+            prepared.request,
+            options,
+            toolSelection: prepared.toolSelection,
+          )
         : _AgentOutput(
             await _collect(service.chatStream(prepared.request), options),
             const [],
@@ -624,8 +754,9 @@ class GenerationPipeline {
   Stream<ChatToken> _streamAgentLoop(
     InferenceService service,
     ChatRequest initialRequest,
-    GenerationOptions options,
-  ) async* {
+    GenerationOptions options, {
+    ToolSelectionResult? toolSelection,
+  }) async* {
     final toolService = _toolService;
     if (toolService == null) {
       throw StateError('Tool execution was requested but no registry exists.');
@@ -633,10 +764,19 @@ class GenerationPipeline {
     final messages = [...initialRequest.messages];
     final maxSearchCalls = options.maxSearchCallsPerTurn;
     var searchCallsUsed = 0;
+    final turnTools = _TurnToolState(
+      toolService: toolService,
+      toolSelector: _toolSelector,
+      networkPolicy: _networkPolicy,
+      options: options,
+      initialSchemas: initialRequest.tools,
+      selection: toolSelection,
+    );
     final preflight = await _runTinyRouterPreflight(
       initialRequest: initialRequest,
       messages: messages,
       toolService: toolService,
+      turnTools: turnTools,
       options: options,
       maxSearchCalls: maxSearchCalls,
     );
@@ -659,7 +799,7 @@ class GenerationPipeline {
           topP: initialRequest.topP,
           topK: initialRequest.topK,
           maxTokens: initialRequest.maxTokens,
-          tools: initialRequest.tools,
+          tools: turnTools.currentSchemas,
           webGrounding: initialRequest.webGrounding,
           groundingRegion: initialRequest.groundingRegion,
           enableThinking: initialRequest.enableThinking,
@@ -769,12 +909,7 @@ class GenerationPipeline {
           result = budgetBlocked;
         } else {
           if (_isSearchBudgetTool(call.name)) searchCallsUsed++;
-          result = await toolService.execute(
-            call,
-            allowedTools: options.allowedTools,
-            confirm: options.confirmTool,
-            policyResolver: options.toolPolicyResolver,
-          );
+          result = await turnTools.executeCall(call);
         }
         await options.onToolEvent?.call(
           GenerationToolEvent.result(call, result),
@@ -796,6 +931,7 @@ class GenerationPipeline {
     required ChatRequest initialRequest,
     required List<ChatRequestMessage> messages,
     required ToolCallingService toolService,
+    required _TurnToolState turnTools,
     required GenerationOptions options,
     required int? maxSearchCalls,
   }) async {
@@ -805,9 +941,9 @@ class GenerationPipeline {
         routerModelId == initialRequest.modelId) {
       return (results: const <ToolExecutionResult>[], searchCallsUsed: 0);
     }
-    final schemas = initialRequest.tools.isNotEmpty
-        ? initialRequest.tools
-        : toolService.toolSchemas(allowedTools: options.allowedTools);
+    final schemas = turnTools.currentSchemas.isNotEmpty
+        ? turnTools.currentSchemas
+        : toolService.toolSchemas(allowedTools: turnTools.activeAllowedTools);
     if (schemas.isEmpty) {
       return (results: const <ToolExecutionResult>[], searchCallsUsed: 0);
     }
@@ -820,7 +956,7 @@ class GenerationPipeline {
         toolService: toolService,
         conversationMessages: messages,
         tools: schemas,
-        allowedTools: options.allowedTools,
+        allowedTools: turnTools.activeAllowedTools,
       );
       if (calls.isEmpty) {
         return (results: const <ToolExecutionResult>[], searchCallsUsed: 0);
@@ -840,12 +976,7 @@ class GenerationPipeline {
           result = budgetBlocked;
         } else {
           if (_isSearchBudgetTool(call.name)) searchUsed++;
-          result = await toolService.execute(
-            call,
-            allowedTools: options.allowedTools,
-            confirm: options.confirmTool,
-            policyResolver: options.toolPolicyResolver,
-          );
+          result = await turnTools.executeCall(call);
         }
         results.add(result);
         await options.onToolEvent
@@ -895,8 +1026,9 @@ class GenerationPipeline {
   Future<_AgentOutput> _runAgentLoop(
     InferenceService service,
     ChatRequest initialRequest,
-    GenerationOptions options,
-  ) async {
+    GenerationOptions options, {
+    ToolSelectionResult? toolSelection,
+  }) async {
     final toolService = _toolService;
     if (toolService == null) {
       throw StateError('Tool execution was requested but no registry exists.');
@@ -905,10 +1037,19 @@ class GenerationPipeline {
     final results = <ToolExecutionResult>[];
     final maxSearchCalls = options.maxSearchCallsPerTurn;
     var searchCallsUsed = 0;
+    final turnTools = _TurnToolState(
+      toolService: toolService,
+      toolSelector: _toolSelector,
+      networkPolicy: _networkPolicy,
+      options: options,
+      initialSchemas: initialRequest.tools,
+      selection: toolSelection,
+    );
     final preflight = await _runTinyRouterPreflight(
       initialRequest: initialRequest,
       messages: messages,
       toolService: toolService,
+      turnTools: turnTools,
       options: options,
       maxSearchCalls: maxSearchCalls,
     );
@@ -927,7 +1068,7 @@ class GenerationPipeline {
             topP: initialRequest.topP,
             topK: initialRequest.topK,
             maxTokens: initialRequest.maxTokens,
-            tools: initialRequest.tools,
+            tools: turnTools.currentSchemas,
             webGrounding: initialRequest.webGrounding,
             groundingRegion: initialRequest.groundingRegion,
             enableThinking: initialRequest.enableThinking,
@@ -973,12 +1114,7 @@ class GenerationPipeline {
           result = budgetBlocked;
         } else {
           if (_isSearchBudgetTool(call.name)) searchCallsUsed++;
-          result = await toolService.execute(
-            call,
-            allowedTools: options.allowedTools,
-            confirm: options.confirmTool,
-            policyResolver: options.toolPolicyResolver,
-          );
+          result = await turnTools.executeCall(call);
         }
         results.add(result);
         await options.onToolEvent?.call(
@@ -1064,6 +1200,123 @@ class GenerationPipeline {
 
   /// Maximum source tokens handed to the rolling conversation summarizer.
   static const int maxSummarizerSourceTokens = 100000;
+
+  static String? _nullIfEmpty(String value) => value.isEmpty ? null : value;
+
+  /// Folds [older] turns into the hand-off snapshot.
+  ///
+  /// Asks the model for the structured snapshot JSON first. When the model
+  /// output is not valid JSON for the schema, or the request fails, it falls
+  /// back to the old summary prompt and migrates that result, so compaction
+  /// still works with models that cannot follow the schema. Fields the user
+  /// edited are never overwritten (see [HandoffSnapshot.mergeFromCompaction]).
+  Future<({HandoffSnapshot snapshot, String rendered})> _compactToSnapshot(
+    InferenceService service,
+    ChatRequest original,
+    List<ChatMessage> older,
+    String? existingSummary,
+    HandoffSnapshot? previous,
+    GenerationCancellationToken? cancellation, {
+    required int tokenBudget,
+    required int windowTokens,
+  }) async {
+    cancellation?.throwIfCancelled();
+    final now = DateTime.now().toUtc();
+    HandoffSnapshot? incoming;
+    try {
+      incoming = await _requestSnapshot(
+        service,
+        original,
+        older,
+        previous,
+        existingSummary,
+        cancellation,
+        windowTokens: windowTokens,
+        updatedAt: now,
+      );
+    } on GenerationCancelledError {
+      rethrow;
+    } catch (_) {
+      if (cancellation?.isCancelled == true) rethrow;
+      incoming = null;
+    }
+    incoming ??= HandoffSnapshot.fromLegacySummary(
+      await _summarizeConversation(
+        service,
+        original,
+        older,
+        existingSummary,
+        cancellation,
+      ),
+      updatedAt: now,
+    );
+    final merged = (previous ?? HandoffSnapshot.empty(updatedAt: now))
+        .mergeFromCompaction(incoming, updatedAt: now);
+    final rendered = merged.renderForPrompt(
+      maxTokens: tokenBudget,
+      estimateTokens: (text) => _contextBudgetManager.estimateTokens(
+        text,
+        modelId: original.modelId,
+      ),
+    );
+    if (rendered.isEmpty) {
+      throw const ContextSummaryError(
+        'The local summarizer returned an empty hand-off snapshot.',
+      );
+    }
+    return (snapshot: merged, rendered: rendered);
+  }
+
+  /// One model call asking for the snapshot JSON. Returns null when the
+  /// output does not validate.
+  Future<HandoffSnapshot?> _requestSnapshot(
+    InferenceService service,
+    ChatRequest original,
+    List<ChatMessage> older,
+    HandoffSnapshot? previous,
+    String? existingSummary,
+    GenerationCancellationToken? cancellation, {
+    required int windowTokens,
+    required DateTime updatedAt,
+  }) async {
+    var transcript = older
+        .map((message) => '${message.role}: ${message.content}')
+        .join('\n');
+    const maxChars = maxSummarizerSourceTokens * 3;
+    if (transcript.length > maxChars) {
+      transcript =
+          '${transcript.substring(0, maxChars)}\n…(earlier text clipped)';
+    }
+    final request = ChatRequest(
+      modelId: original.modelId,
+      systemPrompt: HandoffSnapshotPrompt.systemPrompt(),
+      messages: [
+        ChatRequestMessage(
+          role: 'user',
+          content: HandoffSnapshotPrompt.userPrompt(
+            transcript: transcript,
+            previousSnapshot: previous,
+            previousSummary: existingSummary,
+          ),
+        ),
+      ],
+      temperature: 0.1,
+      topP: 0.8,
+      topK: 20,
+      maxTokens: math.min(640, math.max(256, windowTokens ~/ 4)),
+      enableThinking: false,
+      responseFormat: HandoffSnapshotSchema.responseFormat(),
+    );
+    final raw = await _collect(
+      service.chatStream(request),
+      GenerationOptions(cancellationToken: cancellation),
+    );
+    return HandoffSnapshotParser.parseModelOutput(
+      raw,
+      isSensitive: _memoryService.isSensitive,
+      updatedAt: updatedAt,
+    );
+  }
 
   Future<String> _summarizeConversation(
     InferenceService service,
@@ -1249,4 +1502,126 @@ class GenerationPipeline {
 
 extension<T> on Iterable<T> {
   T? get lastOrNull => isEmpty ? null : last;
+}
+
+/// Per-turn active tool set and append-only schema list for on-demand tool
+/// discovery.
+///
+/// Initial schemas start sorted by name. When `find_tools` reveals additional
+/// permitted MCP tools mid-turn, their schemas are appended in deterministic
+/// sorted order without reordering previously exposed schemas, keeping the
+/// prompt/KV prefix stable within the turn.
+class _TurnToolState {
+  final ToolCallingService _toolService;
+  final ToolSelector _toolSelector;
+  final NetworkPolicyService _networkPolicy;
+  final GenerationOptions _options;
+  final ToolSelectionResult? _selection;
+  final Set<String>? activeAllowedTools;
+  final List<ToolSchema> _schemas;
+  final Set<String> _schemaNames;
+
+  _TurnToolState({
+    required ToolCallingService toolService,
+    required ToolSelector toolSelector,
+    required NetworkPolicyService networkPolicy,
+    required GenerationOptions options,
+    required List<ToolSchema> initialSchemas,
+    required ToolSelectionResult? selection,
+  })  : _toolService = toolService,
+        _toolSelector = toolSelector,
+        _networkPolicy = networkPolicy,
+        _options = options,
+        _selection = selection,
+        activeAllowedTools = (options.onDemandTools && selection != null)
+            ? Set<String>.from(selection.selectedTools)
+            : (options.allowedTools == null
+                ? null
+                : Set<String>.from(options.allowedTools!)),
+        _schemas = List<ToolSchema>.from(initialSchemas),
+        _schemaNames = {for (final s in initialSchemas) s.name};
+
+  List<ToolSchema> get currentSchemas =>
+      List<ToolSchema>.unmodifiable(_schemas);
+
+  Future<ToolExecutionResult> executeCall(ParsedToolCall call) async {
+    final selection = _selection;
+    if (call.name == ToolSelector.findToolsName &&
+        selection != null &&
+        selection.onDemandActive &&
+        (activeAllowedTools?.contains(ToolSelector.findToolsName) ?? false)) {
+      return _executeFindTools(call, selection);
+    }
+    return _toolService.execute(
+      call,
+      allowedTools: activeAllowedTools,
+      confirm: _options.confirmTool,
+      policyResolver: _options.toolPolicyResolver,
+    );
+  }
+
+  ToolExecutionResult _executeFindTools(
+    ParsedToolCall call,
+    ToolSelectionResult selection,
+  ) {
+    final stopwatch = Stopwatch()..start();
+    final def = ToolSelector.findToolsDefinition();
+    final validation = _toolService.validateArguments(def, call.arguments);
+    if (validation != null) {
+      return ToolExecutionResult(
+        call: call,
+        success: false,
+        error: 'Tool validation failed: $validation',
+        durationMs: stopwatch.elapsedMilliseconds,
+      );
+    }
+
+    final query = (call.arguments['query'] as String).trim();
+    final strictOffline = _networkPolicy.isStrictOfflineMode;
+    final currentlyEligible = <ToolDefinition>[
+      for (final name in selection.eligibleMcpTools)
+        if (_toolService.getTool(name) case final tool?)
+          if (ToolSelector.isEligibleMcpTool(
+            tool,
+            strictOffline: strictOffline,
+            policyResolver: _options.toolPolicyResolver,
+          ))
+            tool,
+    ];
+
+    final maxResults = _options.maxOnDemandMcpTools ??
+        _options.performancePreset.maxOnDemandMcpTools;
+    final matches = _toolSelector.findTools(
+      query: query,
+      eligibleMcpTools: currentlyEligible,
+      maxResults: maxResults,
+    );
+
+    final newlyAddedNames = <String>[];
+    final newlyAddedDefs = <ToolDefinition>[];
+    for (final tool in matches) {
+      if (activeAllowedTools != null && activeAllowedTools!.add(tool.name)) {
+        newlyAddedNames.add(tool.name);
+        newlyAddedDefs.add(tool);
+      }
+    }
+    newlyAddedNames.sort();
+    newlyAddedDefs.sort((a, b) => a.name.compareTo(b.name));
+    for (final tool in newlyAddedDefs) {
+      if (_schemaNames.add(tool.name)) {
+        _schemas.add(_toolService.schemaForDefinition(tool));
+      }
+    }
+
+    return ToolExecutionResult(
+      call: call,
+      success: true,
+      output: ToolSelector.formatFindToolsOutput(
+        query: query,
+        matches: matches,
+        newlyAddedNames: newlyAddedNames,
+      ),
+      durationMs: stopwatch.elapsedMilliseconds,
+    );
+  }
 }

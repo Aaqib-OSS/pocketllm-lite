@@ -7,9 +7,11 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../services/mcp_client_service.dart';
 import '../../../../services/network_policy_service.dart';
 import '../../../../services/tool_calling_service.dart';
+import '../../../../services/tool_permission_store.dart';
 import 'web_search_connectors.dart' show glassFieldDecoration;
 
 ToolCallingService? tryReadToolCallingService(WidgetRef ref) {
@@ -52,6 +54,7 @@ McpToolServerConfig buildMcpServerDraftConfig({
   String? rawAuthHeader,
   bool? enabled,
   List<McpToolDescriptor>? cachedTools,
+  List<String>? pinnedTools,
 }) {
   final url = rawUrl.trim();
   final trimmedName = rawName.trim();
@@ -70,6 +73,7 @@ McpToolServerConfig buildMcpServerDraftConfig({
         : trimmedHeader,
     enabled: enabled ?? existing?.enabled ?? true,
     cachedTools: cachedTools ?? existing?.cachedTools ?? const [],
+    pinnedTools: pinnedTools ?? existing?.pinnedTools ?? const [],
   );
 }
 
@@ -191,8 +195,17 @@ class _McpToolServersSectionState extends ConsumerState<McpToolServersSection> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final registry = ref.watch(mcpToolRegistryProvider);
+    final storage = ref.watch(storageServiceProvider);
+    final permissionStore = ToolPermissionStore(storage);
+    final onDemandTools = permissionStore.isOnDemandToolsEnabled;
     final strictOffline = NetworkPolicyService().isStrictOfflineMode;
     final servers = registry.listServers();
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final monochromeToggleStyle = LiquidGlassToggleStyle.compact.copyWith(
+      activeColor: colors.onSurface,
+      thumbColor: colors.surface,
+      glyphOnColor: colors.surface,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,6 +216,27 @@ class _McpToolServersSectionState extends ConsumerState<McpToolServersSection> {
         ),
         AppGroup(
           children: [
+            LiquidGlassToggleListTile(
+              key: const ValueKey('on-demand-tools-toggle'),
+              secondary: const LiquidGlassIconBadge(
+                icon: LucideIcons.layers,
+                size: 36,
+              ),
+              title: Text(
+                l10n?.loadToolsWhenNeededTitle ?? 'Load tools when needed',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              style: monochromeToggleStyle,
+              value: onDemandTools,
+              onChanged: (val) async {
+                HapticFeedback.selectionClick();
+                await permissionStore.setOnDemandToolsEnabled(val);
+                if (mounted) {
+                  setState(() {});
+                  widget.onChanged();
+                }
+              },
+            ),
             for (final server in servers)
               ListTile(
                 onTap: () async {
@@ -360,6 +394,7 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
   late final TextEditingController _tokenCtrl;
   late McpTransportMode _transport;
   late List<McpToolDescriptor> _tools;
+  late Set<String> _pinnedTools;
   bool _discovering = false;
   String? _statusMessage;
   bool _statusIsError = false;
@@ -374,6 +409,7 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
     _tokenCtrl = TextEditingController();
     _transport = e?.transport ?? McpTransportMode.auto;
     _tools = List.of(e?.cachedTools ?? const []);
+    _pinnedTools = Set<String>.from(e?.pinnedTools ?? const []);
     if (e != null) {
       ref.read(mcpToolRegistryProvider).readAuthToken(e.id).then((token) {
         if (mounted && token != null && token.isNotEmpty) {
@@ -400,6 +436,7 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
         rawAuthHeader: _headerCtrl.text,
         enabled: widget.existing?.enabled ?? true,
         cachedTools: _tools,
+        pinnedTools: _pinnedTools.toList()..sort(),
       );
 
   Future<void> _discoverTools() async {
@@ -598,11 +635,31 @@ class _McpToolServerSheetState extends ConsumerState<_McpToolServerSheet> {
           ),
           for (final tool in _tools)
             LiquidGlassSheetTile(
+              key: ValueKey('mcp-tool-pin-${tool.toolName}'),
               title: tool.toolName,
-              icon: LucideIcons.wrench,
-              iconTone: GlassIconTone.tertiary,
+              icon: _pinnedTools.contains(tool.toolName)
+                  ? LucideIcons.pin
+                  : LucideIcons.wrench,
+              iconTone: GlassIconTone.neutral,
               showChevron: false,
-              badge: 'MCP',
+              selected: _pinnedTools.contains(tool.toolName),
+              badge: _pinnedTools.contains(tool.toolName)
+                  ? (Localizations.of<AppLocalizations>(
+                        context,
+                        AppLocalizations,
+                      )?.mcpToolPinnedBadge ??
+                      'Pinned')
+                  : null,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  if (_pinnedTools.contains(tool.toolName)) {
+                    _pinnedTools.remove(tool.toolName);
+                  } else {
+                    _pinnedTools.add(tool.toolName);
+                  }
+                });
+              },
             ),
         ],
         const SizedBox(height: 4),

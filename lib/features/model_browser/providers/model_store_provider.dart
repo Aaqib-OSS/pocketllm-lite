@@ -14,6 +14,10 @@ import '../domain/model_store_model.dart';
 /// Cactus catalog. A Cactus catalog outage no longer empties the store.
 final modelStoreCatalogProvider =
     FutureProvider<List<ModelStoreModel>>((ref) async {
+  final preset = ref.watch(performancePresetProvider);
+  if (preset.isLite) {
+    return ggufStarterStoreModels(liteOnly: true);
+  }
   var remote = const <ModelStoreModel>[];
   try {
     remote = await ref.watch(modelStoreServiceProvider).fetchCatalog();

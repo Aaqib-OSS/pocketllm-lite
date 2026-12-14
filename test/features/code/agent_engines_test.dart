@@ -147,6 +147,13 @@ class _DeferredStartAgentEngine implements AgentEngine {
   Future<void> cancel() async {}
 
   @override
+  Future<bool> stopCommand({
+    required String toolCallId,
+    String? processId,
+  }) async =>
+      false;
+
+  @override
   Future<void> answerPermission(
     String requestId, {
     String? selectedOptionId,

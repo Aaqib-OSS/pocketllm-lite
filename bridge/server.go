@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -14,7 +15,7 @@ import (
 	"time"
 )
 
-const bridgeVersion = "1.2.3"
+const bridgeVersion = "1.3.0"
 
 type BridgeServer struct {
 	token          string
@@ -36,14 +37,24 @@ func NewBridgeServer(
 	wakeLockActive, allowBroad bool,
 	maxSessions, maxJobs int,
 ) *BridgeServer {
+	configDir := defaultConfigDir()
+	if configDir == "" {
+		configDir = filepath.Join(workspaceRoot, ".blorple-bridge-runtime")
+	}
+	return NewBridgeServerWithConfigDir(token, workspaceRoot, configDir, backend, wakeLockActive, allowBroad, maxSessions, maxJobs)
+}
+
+func NewBridgeServerWithConfigDir(
+	token, workspaceRoot, configDir, backend string,
+	wakeLockActive, allowBroad bool,
+	maxSessions, maxJobs int,
+) *BridgeServer {
 	host, _ := os.Hostname()
 	if host == "" {
 		host = "local-device"
 	}
-	homeDir, _ := os.UserHomeDir()
-	configDir := filepath.Join(workspaceRoot, ".blorple-bridge-runtime")
-	if homeDir != "" {
-		configDir = filepath.Join(homeDir, ".config", "blorple-bridge")
+	if strings.TrimSpace(configDir) == "" {
+		configDir = filepath.Join(workspaceRoot, ".blorple-bridge-runtime")
 	}
 	s := &BridgeServer{
 		token:          token,
@@ -55,7 +66,7 @@ func NewBridgeServer(
 		allowBroad:     allowBroad,
 		startedAt:      time.Now().UTC(),
 		sessions:       NewSessionManager(workspaceRoot, maxSessions, allowBroad),
-		jobs:           NewJobManager(maxJobs),
+		jobs:           NewJobManagerWithHistory(maxJobs, defaultJobsHistoryFile(configDir)),
 		agents:         NewAgentManager(workspaceRoot, configDir, backend, allowBroad, 6),
 		mux:            http.NewServeMux(),
 	}
@@ -69,7 +80,7 @@ func (s *BridgeServer) Handler() http.Handler {
 
 func (s *BridgeServer) Close() {
 	s.agents.CloseAll()
-	s.jobs.StopAll()
+	s.jobs.Shutdown()
 	s.sessions.CloseAll()
 }
 
@@ -103,9 +114,11 @@ func (s *BridgeServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	procCount := sameUIDProcessCount()
+	payload := map[string]any{
 		"ok":             true,
 		"version":        bridgeVersion,
+		"pid":            os.Getpid(),
 		"backend":        s.backend,
 		"os":             runtime.GOOS,
 		"arch":           runtime.GOARCH,
@@ -118,8 +131,17 @@ func (s *BridgeServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"activeSessions": s.sessions.ActiveCount(),
 		"activeJobs":     s.jobs.ActiveCount(),
 		"activeAgents":   s.agents.ActiveCount(),
+		"processCount":   procCount,
 		"uptimeSeconds":  int64(time.Since(s.startedAt).Seconds()),
-	})
+	}
+	if procCount >= phantomProcessWarnThreshold {
+		payload["processCountWarning"] = fmt.Sprintf(
+			"%d processes running under this UID (Android 12+ phantom process limit is %d)",
+			procCount,
+			phantomProcessLimit,
+		)
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (s *BridgeServer) handleSessions(w http.ResponseWriter, r *http.Request) {

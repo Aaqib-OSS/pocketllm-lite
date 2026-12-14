@@ -13,6 +13,7 @@ import 'device_telemetry_service.dart';
 import 'app_secret_service.dart';
 import 'device_tool_action_service.dart';
 import 'tool_permission_store.dart';
+import 'tool_selector.dart';
 import 'search/search_module.dart';
 
 enum ToolRiskLevel { low, medium, high }
@@ -1067,21 +1068,33 @@ class ToolCallingService {
     return text;
   }
 
-  /// The allowed tools as plain schemas, sorted deterministically by name so
-  /// prompt/KV prefix caches stay warm across turns.
-  List<ToolSchema> toolSchemas({Set<String>? allowedTools}) {
+  /// Builds a single compact [ToolSchema] matching [toolSchemas] formatting.
+  ToolSchema schemaForDefinition(ToolDefinition tool) => ToolSchema(
+        name: tool.name,
+        description: _compactDescription(tool.description),
+        parameters: tool.parameters,
+      );
+
+  List<ToolDefinition> _matchingTools({Set<String>? allowedTools}) {
     final matching = _tools.values
         .where(
             (tool) => allowedTools == null || allowedTools.contains(tool.name))
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
+        .toList();
+    if (allowedTools != null &&
+        allowedTools.contains(ToolSelector.findToolsName) &&
+        !_tools.containsKey(ToolSelector.findToolsName)) {
+      matching.add(ToolSelector.findToolsDefinition());
+    }
+    matching.sort((a, b) => a.name.compareTo(b.name));
+    return matching;
+  }
+
+  /// The allowed tools as plain schemas, sorted deterministically by name so
+  /// prompt/KV prefix caches stay warm across turns.
+  List<ToolSchema> toolSchemas({Set<String>? allowedTools}) {
+    final matching = _matchingTools(allowedTools: allowedTools);
     return [
-      for (final tool in matching)
-        ToolSchema(
-          name: tool.name,
-          description: _compactDescription(tool.description),
-          parameters: tool.parameters,
-        ),
+      for (final tool in matching) schemaForDefinition(tool),
     ];
   }
 
@@ -1092,11 +1105,7 @@ class ToolCallingService {
   /// System instruction block to give models capability to call registered tools.
   /// Sorted deterministically by tool name for prompt-prefix stability.
   String getToolSystemInstructions({Set<String>? allowedTools}) {
-    final exposed = _tools.values
-        .where(
-            (tool) => allowedTools == null || allowedTools.contains(tool.name))
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final exposed = _matchingTools(allowedTools: allowedTools);
     final buffer = StringBuffer();
     buffer.writeln('### TOOLS');
     buffer.writeln(
@@ -1202,11 +1211,14 @@ class ToolCallingService {
     return null;
   }
 
+  bool _isKnownToolName(String name) =>
+      _tools.containsKey(name) || name == ToolSelector.findToolsName;
+
   List<ParsedToolCall> parseToolCalls(String text) {
     final ending = _objectEndingThought(text);
     if (ending != null) {
       return parseToolCalls(ending)
-          .where((call) => _tools.containsKey(call.name))
+          .where((call) => _isKnownToolName(call.name))
           .toList();
     }
     final cleaned = _stripThinkingBlocks(text);
@@ -1231,7 +1243,7 @@ class ToolCallingService {
             matchedName = canonicalName;
           } else if (hermesName is String &&
               hermesName.isNotEmpty &&
-              (_tools.containsKey(hermesName) ||
+              (_isKnownToolName(hermesName) ||
                   _isInsideToolCallTag(cleaned, start))) {
             matchedName = hermesName;
           }

@@ -142,6 +142,7 @@ class DeviceModelFitService {
     String? excludeModelId,
     int maxSuggestions = 3,
     int contextSize = 4096,
+    bool liteMode = false,
   }) {
     final ceilingGb = dynamicWeightCeilingGb(profile);
     final excludeLower = excludeModelId?.toLowerCase();
@@ -183,8 +184,10 @@ class DeviceModelFitService {
 
     // 2. Score starter catalog entries dynamically against this device's RAM
     //    and CPU ceiling so every phone gets hardware-appropriate picks.
+    final catalogPool =
+        liteMode ? ggufLiteStarterCatalog() : ggufStarterCatalog;
     final scoredCatalog = <(GgufStarterModel, double, MemoryFitVerdict)>[];
-    for (final entry in ggufStarterCatalog) {
+    for (final entry in catalogPool) {
       if (excludeLower != null && entry.id.toLowerCase() == excludeLower) {
         continue;
       }
@@ -209,7 +212,7 @@ class DeviceModelFitService {
     // If the device is extremely constrained and nothing passed the strict
     // filter, always offer the smallest starter model dynamically.
     if (scoredCatalog.isEmpty && suggestions.isEmpty) {
-      final smallest = [...ggufStarterCatalog]
+      final smallest = [...catalogPool]
         ..sort((a, b) => a.sizeBytes.compareTo(b.sizeBytes));
       if (smallest.isNotEmpty) {
         final pick = smallest.first;
@@ -266,6 +269,7 @@ class DeviceModelFitService {
     KvCacheType cacheTypeV = KvCacheType.f16,
     List<LLMModel> installedModels = const [],
     bool isAlreadyLoaded = false,
+    bool liteMode = false,
   }) {
     final deviceSummary = profile.hardwareSummary;
 
@@ -279,6 +283,7 @@ class DeviceModelFitService {
         installedModels: installedModels,
         excludeModelId: modelId ?? modelName,
         contextSize: contextSize,
+        liteMode: liteMode,
       );
       return ModelFitAssessment(
         decision: ModelFitDecision.block,
@@ -334,6 +339,7 @@ class DeviceModelFitService {
         installedModels: installedModels,
         excludeModelId: modelId ?? modelName,
         contextSize: contextSize,
+        liteMode: liteMode,
       );
       final totalStr = totalRam != null
           ? '${totalRam.toStringAsFixed(1)} GB total RAM'
@@ -363,6 +369,7 @@ class DeviceModelFitService {
         installedModels: installedModels,
         excludeModelId: modelId ?? modelName,
         contextSize: contextSize,
+        liteMode: liteMode,
       );
       return ModelFitAssessment(
         decision: ModelFitDecision.warn,
@@ -400,12 +407,14 @@ class DeviceModelFitService {
     int? modelBytes,
     String? modelId,
     List<LLMModel> installedModels = const [],
+    bool liteMode = false,
   }) {
     final deviceSummary = profile.hardwareSummary;
     final suggestions = suggestModelsForDevice(
       profile: profile,
       installedModels: installedModels,
       excludeModelId: modelId ?? modelName,
+      liteMode: liteMode,
     );
 
     if (error is ModelFormatUnsupportedError) {

@@ -34,6 +34,7 @@ import '../services/model_store_service.dart';
 import '../services/network_gateway.dart';
 import '../services/network_policy_service.dart';
 import '../services/search/search_module.dart';
+import '../features/automations/domain/automation.dart';
 import '../features/chat/presentation/providers/chat_provider.dart';
 import '../features/code/providers/code_providers.dart';
 import '../features/code/services/code_bridge_tools.dart';
@@ -236,7 +237,9 @@ final automationServiceProvider = Provider<AutomationService>((ref) {
   return service;
 });
 
-final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
+// Typed explicitly: its handlers reach providers that are built on top of it.
+final Provider<ToolCallingService> toolCallingServiceProvider =
+    Provider<ToolCallingService>((ref) {
   final storage = ref.watch(storageServiceProvider);
   final rag = ref.watch(ragServiceProvider);
   final mcpRegistry = ref.watch(mcpToolRegistryProvider);
@@ -248,6 +251,45 @@ final toolCallingServiceProvider = Provider<ToolCallingService>((ref) {
     deviceActions: PlatformDeviceToolActionService(
       storage: storage,
     ),
+    automationHandler: (args) async {
+      final chat = ref.container.read(chatProvider);
+      final personas = storage.getPersonas();
+      final source = switch (args['source']) {
+        'feed' => AutomationSourceType.rssFeed,
+        'notes' => AutomationSourceType.notes,
+        _ => AutomationSourceType.url,
+      };
+      final instruction = (args['instruction'] as String? ?? '').trim();
+      final created =
+          await ref.container.read(automationServiceProvider).createAutomation(
+                name: args['name'] as String,
+                personaId: chat.activePersonaId ?? personas.first.id,
+                projectId: chat.currentProjectId,
+                source: AutomationSource(
+                  type: source,
+                  url: source.usesNetwork
+                      ? (args['url'] as String? ?? '').trim()
+                      : null,
+                  prompt: instruction.isEmpty ? null : instruction,
+                ),
+                schedule: AutomationSchedule(
+                  preset: switch (args['schedule']) {
+                    'hourly' => AutomationSchedulePreset.hourly,
+                    'daily' => AutomationSchedulePreset.daily,
+                    _ => AutomationSchedulePreset.every6Hours,
+                  },
+                ),
+              );
+      return jsonEncode({'created': true, 'id': created.id});
+    },
+    projectHandler: (args) async {
+      final created =
+          await ref.container.read(projectServiceProvider).createProject(
+                name: args['name'] as String,
+                memory: (args['notes'] as String? ?? '').trim(),
+              );
+      return jsonEncode({'created': true, 'id': created.id});
+    },
     ragSearchHandler: (query) async {
       final preset = ref.read(performancePresetProvider);
       final projectId = ref.read(chatProvider).currentProjectId;

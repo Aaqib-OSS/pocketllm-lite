@@ -184,12 +184,16 @@ class PocketGlassSidebarBody extends ConsumerWidget {
     required this.controller,
     required this.filterController,
     this.toolsTileKey,
+    this.automationsTileKey,
+    this.projectsHeaderKey,
     this.isCodeActive = false,
   });
 
   final LiquidGlassSidebarController controller;
   final PocketSidebarFilterController filterController;
   final GlobalKey? toolsTileKey;
+  final GlobalKey? automationsTileKey;
+  final GlobalKey? projectsHeaderKey;
   final bool isCodeActive;
 
   void _navigateAndClose(BuildContext context, String route) {
@@ -385,10 +389,13 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               trailing: const BetaBadge(),
               onTap: () => _navigateAndClose(context, '/image-studio'),
             ),
-            LiquidGlassSidebarTile(
-              leading: const Icon(LucideIcons.clock),
-              title: l10n?.automationsTitle ?? 'Automations',
-              onTap: () => _navigateAndClose(context, '/automations'),
+            KeyedSubtree(
+              key: automationsTileKey,
+              child: LiquidGlassSidebarTile(
+                leading: const Icon(LucideIcons.clock),
+                title: l10n?.automationsTitle ?? 'Automations',
+                onTap: () => _navigateAndClose(context, '/automations'),
+              ),
             ),
             LiquidGlassSidebarTile(
               leading: const Icon(LucideIcons.star),
@@ -398,6 +405,7 @@ class PocketGlassSidebarBody extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Padding(
+              key: projectsHeaderKey,
               padding: const EdgeInsets.fromLTRB(18, 0, 8, 2),
               child: Row(
                 children: [

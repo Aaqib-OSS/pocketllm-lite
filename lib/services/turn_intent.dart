@@ -97,6 +97,15 @@ class TurnIntentClassifier {
       r'\b(calendar|schedule|book|add (an? )?(event|meeting|appointment)|set up a meeting)\b',
       caseSensitive: false,
     ),
+    'create_automation': RegExp(
+      r'\b(automat\w*|monitor|keep (an )?eye on|watch (this|that|the|my|for)|'
+      r'(tell|notify|alert) me (when|if)|every (day|morning|week|hour|\d+ ?h(ours?)?))\b',
+      caseSensitive: false,
+    ),
+    'create_project': RegExp(
+      r'\b(create|new|start|set ?up|make)\b.{0,30}\bproject\b',
+      caseSensitive: false,
+    ),
     'search_contacts': RegExp(
       r"\b(contacts?|phone number|number of|'s number|email address of|call\b)",
       caseSensitive: false,
@@ -155,6 +164,21 @@ class TurnIntentClassifier {
     caseSensitive: false,
   );
 
+  // A plain request to make one, not a question about how.
+  static final RegExp _automationRequest = RegExp(
+    r'\b(set ?up|create|make|add|schedule|start)\b.{0,30}\bautomation\b',
+    caseSensitive: false,
+  );
+  static final RegExp _projectRequest = RegExp(
+    r'\b(set ?up|create|make|add|start)\s+(me\s+)?((a|an)\s+)?(new\s+)?project\b'
+    r'(?!\s+(plan|proposal|folder|structure|idea))',
+    caseSensitive: false,
+  );
+  static final RegExp _howQuestion = RegExp(
+    r'^\s*(how|what|why|where|when|which|is|are|does|do i)\b',
+    caseSensitive: false,
+  );
+
   static final RegExp _nonLatin = RegExp(r'[^\x00-\x7FÀ-ɏ]');
 
   /// Classifies [message]. When it is a short "yes, do it" reply,
@@ -203,6 +227,12 @@ class TurnIntentClassifier {
       forcedTool = 'set_alarm';
     } else if (_arithmetic.hasMatch(text) && text.length <= 160) {
       forcedTool = 'calculator';
+    } else if (!_howQuestion.hasMatch(text) && !_code.hasMatch(text)) {
+      if (_automationRequest.hasMatch(text)) {
+        forcedTool = 'create_automation';
+      } else if (_projectRequest.hasMatch(text)) {
+        forcedTool = 'create_project';
+      }
     }
     if (forcedTool != null) tools.add(forcedTool);
     return TurnIntent(

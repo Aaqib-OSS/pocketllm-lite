@@ -325,16 +325,11 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
         return Scaffold(
           extendBodyBehindAppBar: true,
           appBar: LiquidGlassDetachedAppBar(
-            title: project.name,
+            title: l10n.projectsTitle,
             onBack: () =>
                 context.canPop() ? context.pop() : context.go('/chat'),
             groupActions: false,
             actions: [
-              IconButton(
-                tooltip: l10n.projectNewChat,
-                icon: const Icon(LucideIcons.squarePen, size: 19),
-                onPressed: () => _startNewChat(project),
-              ),
               IconButton(
                 tooltip: l10n.projectEdit,
                 icon: const Icon(LucideIcons.slidersHorizontal, size: 19),
@@ -342,7 +337,7 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
               ),
               IconButton(
                 tooltip: l10n.projectDelete,
-                icon: Icon(LucideIcons.trash2, size: 19, color: colors.error),
+                icon: const Icon(LucideIcons.trash2, size: 19),
                 onPressed: () => _deleteProject(project),
               ),
             ],
@@ -409,16 +404,10 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        FilledButton.icon(
+                        PocketActionButton(
+                          label: l10n.projectNewChat,
+                          icon: LucideIcons.squarePen,
                           onPressed: () => _startNewChat(project),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.onSurface,
-                            foregroundColor: colors.surface,
-                            minimumSize: const Size.fromHeight(44),
-                            shape: const StadiumBorder(),
-                          ),
-                          icon: const Icon(LucideIcons.squarePen, size: 17),
-                          label: Text(l10n.projectNewChat),
                         ),
                       ],
                     ),
@@ -522,10 +511,6 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
   ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final secondaryBg = isDark
-        ? colors.onSurface.withValues(alpha: 0.14)
-        : colors.surfaceBright;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -533,41 +518,21 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
         Row(
           children: [
             Expanded(
-              child: FilledButton.icon(
-                onPressed: _ingestingFile ? null : () => _addFile(project),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.onSurface,
-                  foregroundColor: colors.surface,
-                  minimumSize: const Size.fromHeight(44),
-                  shape: const StadiumBorder(),
-                ),
-                icon: _ingestingFile
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.surface,
-                        ),
-                      )
-                    : const Icon(LucideIcons.filePlus, size: 17),
-                label: Text(l10n.projectAddFile),
+              child: PocketActionButton(
+                label: l10n.projectAddFile,
+                icon: LucideIcons.filePlus,
+                loading: _ingestingFile,
+                onPressed: () => _addFile(project),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: OutlinedButton.icon(
+              child: PocketActionButton(
+                label: l10n.projectAssignExistingFile,
+                variant: PocketButtonVariant.secondary,
+                icon: LucideIcons.link2,
                 onPressed:
                     _ingestingFile ? null : () => _linkExistingFile(project),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: secondaryBg,
-                  foregroundColor: colors.onSurface,
-                  side: BorderSide(color: colors.outlineVariant),
-                  minimumSize: const Size.fromHeight(44),
-                  shape: const StadiumBorder(),
-                ),
-                icon: const Icon(LucideIcons.link2, size: 17),
-                label: Text(l10n.projectAssignExistingFile),
               ),
             ),
           ],
@@ -636,9 +601,6 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     AppLocalizations l10n,
     Project project,
   ) {
-    final colors = Theme.of(context).colorScheme;
-    final hasChanges = _memoryController.text.trim() != _loadedMemory.trim();
-
     return GlassPanel(
       radius: 24,
       density: GlassDensity.regular,
@@ -647,38 +609,23 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            PocketMinimalField(
+              label: '',
               controller: _memoryController,
+              hintText: l10n.projectMemoryHint,
               minLines: 6,
               maxLines: 12,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: l10n.projectMemoryHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide(color: colors.outlineVariant),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide(
-                    color: colors.primary.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                ),
-              ),
             ),
             const SizedBox(height: 14),
-            FilledButton(
-              onPressed: (!hasChanges || _savingMemory)
-                  ? null
-                  : () => _saveMemory(project),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.onSurface,
-                foregroundColor: colors.surface,
-                minimumSize: const Size.fromHeight(46),
-                shape: const StadiumBorder(),
+            ListenableBuilder(
+              listenable: _memoryController,
+              builder: (context, _) => PocketActionButton(
+                label: l10n.projectSave,
+                loading: _savingMemory,
+                onPressed: _memoryController.text.trim() == _loadedMemory.trim()
+                    ? null
+                    : () => _saveMemory(project),
               ),
-              child: Text(l10n.projectSave),
             ),
           ],
         ),

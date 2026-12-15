@@ -90,4 +90,17 @@ void main() {
     expect(classifier.classify('tell me about the 1990s').forcedTool, isNull);
     expect(classifier.classify('hello').forcedTool, isNull);
   });
+
+  test('a plain request to set something up must call its tool', () {
+    const classifier = TurnIntentClassifier();
+    String? forced(String text) => classifier.classify(text).forcedTool;
+
+    expect(
+      forced('Can you setup a automation that checks example.com daily'),
+      'create_automation',
+    );
+    expect(forced('create a new project for my trip'), 'create_project');
+    expect(forced('how do I create an automation?'), isNull);
+    expect(forced('make a project plan for the launch'), isNull);
+  });
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
@@ -27,24 +26,21 @@ Future<bool> showDeleteAutomationDialog(
   Automation automation,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final colors = Theme.of(context).colorScheme;
   final confirmed = await showGlassDialog<bool>(
     context: context,
     builder: (dialogCtx) => GlassDialog.alert(
       title: Text(l10n.automationDeleteTitle),
       content: Text(automation.name),
       actions: [
-        TextButton(
+        PocketActionButton(
+          label: l10n.cancel,
+          variant: PocketButtonVariant.secondary,
           onPressed: () => Navigator.of(dialogCtx).pop(false),
-          child: Text(l10n.cancel),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-          ),
+        PocketActionButton(
+          label: l10n.historyDelete,
+          variant: PocketButtonVariant.danger,
           onPressed: () => Navigator.of(dialogCtx).pop(true),
-          child: Text(l10n.historyDelete),
         ),
       ],
     ),
@@ -102,7 +98,11 @@ class _AutomationEditorSheetState
         existing?.schedule.preset ?? AutomationSchedulePreset.every6Hours;
     _wifiOnly = existing?.schedule.wifiOnly ?? false;
     _autoRunWhenOpen = existing?.schedule.autoRunWhenOpen ?? true;
+    _nameController.addListener(_onTyped);
+    _urlController.addListener(_onTyped);
   }
+
+  void _onTyped() => setState(() {});
 
   @override
   void dispose() {
@@ -190,21 +190,24 @@ class _AutomationEditorSheetState
     }
   }
 
-  InputDecoration _pillDecoration(ColorScheme colors, String label) {
-    return InputDecoration(
-      labelText: label,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
-        borderSide: BorderSide(color: colors.outlineVariant),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
-        borderSide: BorderSide(
-          color: colors.primary.withValues(alpha: 0.3),
-          width: 1.5,
-        ),
-      ),
+  /// The app's picker sheet, wrapped so "no choice" can be picked too.
+  Future<void> _pick(
+    String title,
+    List<(String?, String)> choices,
+    String? selected,
+    ValueChanged<String?> onPicked,
+  ) async {
+    FocusScope.of(context).unfocus();
+    final picked = await PocketGlassPickerSheet.show<(String?,)>(
+      context: context,
+      title: title,
+      selectedValue: (selected,),
+      items: [
+        for (final (value, label) in choices)
+          PocketPickerItem(value: (value,), title: label),
+      ],
     );
+    if (picked != null && mounted) setState(() => onPicked(picked.$1));
   }
 
   @override
@@ -233,259 +236,200 @@ class _AutomationEditorSheetState
       glyphOnColor: colors.surface,
     );
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      isEdit ? l10n.automationEdit : l10n.automationNew,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
+    final personaName = personas
+            .where((p) => p.id == validPersonaId)
+            .map((p) => p.name)
+            .firstOrNull ??
+        '';
+    String projectName(String? id, String fallback) =>
+        projects.where((p) => p.id == id).map((p) => p.name).firstOrNull ??
+        fallback;
+
+    // The sheet frame already lifts this above the keyboard.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isEdit ? l10n.automationEdit : l10n.automationNew,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
                     ),
                   ),
-                  IconButton(
-                    tooltip: l10n.cancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(LucideIcons.x, size: 20),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _nameController,
-                autofocus: !isEdit,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() {}),
-                decoration: _pillDecoration(colors, l10n.automationNameLabel),
+                ),
+                AppIconButton(
+                  icon: AppIcons.closeRounded,
+                  tooltip: l10n.cancel,
+                  size: 20,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            PocketMinimalField(
+              label: l10n.automationNameLabel,
+              controller: _nameController,
+              autofocus: !isEdit,
+              maxLines: 1,
+            ),
+            const SizedBox(height: 14),
+            if (personas.isNotEmpty) ...[
+              PocketGlassSelectRow(
+                label: l10n.projectPersonaLabel,
+                value: personaName,
+                onTap: () => _pick(
+                  l10n.projectPersonaLabel,
+                  [for (final p in personas) (p.id, p.name)],
+                  validPersonaId,
+                  (id) => _personaId = id ?? _personaId,
+                ),
               ),
               const SizedBox(height: 14),
-              if (personas.isNotEmpty) ...[
-                DropdownButtonFormField<String>(
-                  initialValue: validPersonaId,
-                  isExpanded: true,
-                  decoration: _pillDecoration(colors, l10n.projectPersonaLabel),
-                  items: [
-                    for (final persona in personas)
-                      DropdownMenuItem<String>(
-                        value: persona.id,
-                        child: Text(
-                          persona.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _personaId = value);
-                  },
-                ),
-                const SizedBox(height: 14),
-              ],
-              Text(
+            ],
+            PocketGlassSelectRow(
+              label: l10n.automationSourceLabel,
+              value: _sourceTypeLabel(l10n, _sourceType),
+              onTap: () => _pick(
                 l10n.automationSourceLabel,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final type in AutomationSourceType.values)
-                    ChoiceChip(
-                      label: Text(_sourceTypeLabel(l10n, type)),
-                      selected: _sourceType == type,
-                      showCheckmark: false,
-                      selectedColor: colors.onSurface,
-                      labelStyle: theme.textTheme.labelLarge?.copyWith(
-                        color: _sourceType == type
-                            ? colors.surface
-                            : colors.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      side: BorderSide(color: colors.outlineVariant),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _sourceType = type);
-                      },
-                    ),
+                [
+                  for (final t in AutomationSourceType.values)
+                    (t.name, _sourceTypeLabel(l10n, t)),
                 ],
+                _sourceType.name,
+                (name) => _sourceType =
+                    AutomationSourceType.values.byName(name ?? 'url'),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_sourceType.usesNetwork) ...[
+              PocketMinimalField(
+                label: l10n.automationUrlLabel,
+                controller: _urlController,
+                keyboardType: TextInputType.url,
+                hintText: 'https://',
+                maxLines: 1,
               ),
               const SizedBox(height: 14),
-              if (_sourceType.usesNetwork) ...[
-                TextField(
-                  controller: _urlController,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  onChanged: (_) => setState(() {}),
-                  decoration: _pillDecoration(colors, l10n.automationUrlLabel),
-                ),
-                const SizedBox(height: 14),
-              ] else if (_sourceType == AutomationSourceType.projectFiles) ...[
-                DropdownButtonFormField<String?>(
-                  initialValue: validSourceProjectId,
-                  isExpanded: true,
-                  decoration: _pillDecoration(colors, l10n.projectsTitle),
-                  items: [
-                    for (final project in projects)
-                      DropdownMenuItem<String?>(
-                        value: project.id,
-                        child: Text(
-                          project.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _sourceProjectId = value;
-                      _projectId ??= value;
-                    });
+            ] else if (_sourceType == AutomationSourceType.projectFiles) ...[
+              PocketGlassSelectRow(
+                label: l10n.projectsTitle,
+                value: projectName(validSourceProjectId, ''),
+                onTap: () => _pick(
+                  l10n.projectsTitle,
+                  [for (final p in projects) (p.id, p.name)],
+                  validSourceProjectId,
+                  (id) {
+                    _sourceProjectId = id;
+                    _projectId ??= id;
                   },
                 ),
-                const SizedBox(height: 14),
-              ] else if (_sourceType == AutomationSourceType.notes) ...[
-                DropdownButtonFormField<String?>(
-                  initialValue: validNoteId,
-                  isExpanded: true,
-                  decoration: _pillDecoration(colors, l10n.automationNoteLabel),
-                  items: [
-                    DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text(l10n.automationAllNotes),
-                    ),
-                    for (final note in notes)
-                      DropdownMenuItem<String?>(
-                        value: note['id'] as String?,
-                        child: Text(
-                          (note['title'] as String? ?? '').trim(),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+              ),
+              const SizedBox(height: 14),
+            ] else if (_sourceType == AutomationSourceType.notes) ...[
+              PocketGlassSelectRow(
+                label: l10n.automationNoteLabel,
+                value: notes
+                        .where((n) => n['id'] == validNoteId)
+                        .map((n) => (n['title'] as String? ?? '').trim())
+                        .firstOrNull ??
+                    l10n.automationAllNotes,
+                onTap: () => _pick(
+                  l10n.automationNoteLabel,
+                  [
+                    (null, l10n.automationAllNotes),
+                    for (final n in notes)
+                      (
+                        n['id'] as String?,
+                        (n['title'] as String? ?? '').trim()
                       ),
                   ],
-                  onChanged: (value) => setState(() => _noteId = value),
+                  validNoteId,
+                  (id) => _noteId = id,
                 ),
-                const SizedBox(height: 14),
-              ],
-              if (projects.isNotEmpty &&
-                  _sourceType != AutomationSourceType.projectFiles) ...[
-                DropdownButtonFormField<String?>(
-                  initialValue: validProjectId,
-                  isExpanded: true,
-                  decoration: _pillDecoration(colors, l10n.projectsTitle),
-                  items: [
-                    DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text(l10n.projectNoneOption),
-                    ),
-                    for (final project in projects)
-                      DropdownMenuItem<String?>(
-                        value: project.id,
-                        child: Text(
-                          project.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (projects.isNotEmpty &&
+                _sourceType != AutomationSourceType.projectFiles) ...[
+              PocketGlassSelectRow(
+                label: l10n.projectsTitle,
+                value: projectName(validProjectId, l10n.projectNoneOption),
+                onTap: () => _pick(
+                  l10n.projectsTitle,
+                  [
+                    (null, l10n.projectNoneOption),
+                    for (final p in projects) (p.id, p.name),
                   ],
-                  onChanged: (value) => setState(() => _projectId = value),
+                  validProjectId,
+                  (id) => _projectId = id,
                 ),
-                const SizedBox(height: 14),
+              ),
+              const SizedBox(height: 14),
+            ],
+            PocketMinimalField(
+              label: l10n.automationPromptLabel,
+              controller: _promptController,
+              maxLines: 3,
+            ),
+            const SizedBox(height: 14),
+            PocketGlassSegmentedControl<AutomationSchedulePreset>(
+              selected: _schedulePreset,
+              onChanged: (value) => setState(() => _schedulePreset = value),
+              options: [
+                PocketSegmentOption(
+                  value: AutomationSchedulePreset.hourly,
+                  label: l10n.automationScheduleHourly,
+                ),
+                PocketSegmentOption(
+                  value: AutomationSchedulePreset.every6Hours,
+                  label: l10n.automationScheduleSixHours,
+                ),
+                PocketSegmentOption(
+                  value: AutomationSchedulePreset.daily,
+                  label: l10n.automationScheduleDaily,
+                ),
               ],
-              TextField(
-                controller: _promptController,
-                minLines: 1,
-                maxLines: 3,
-                decoration: _pillDecoration(colors, l10n.automationPromptLabel),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.automationScheduleLabel,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              PocketGlassSegmentedControl<AutomationSchedulePreset>(
-                selected: _schedulePreset,
-                onChanged: (value) => setState(() => _schedulePreset = value),
-                options: [
-                  PocketSegmentOption(
-                    value: AutomationSchedulePreset.hourly,
-                    label: l10n.automationScheduleHourly,
-                  ),
-                  PocketSegmentOption(
-                    value: AutomationSchedulePreset.every6Hours,
-                    label: l10n.automationScheduleSixHours,
-                  ),
-                  PocketSegmentOption(
-                    value: AutomationSchedulePreset.daily,
-                    label: l10n.automationScheduleDaily,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (_sourceType.usesNetwork)
-                LiquidGlassToggleListTile(
-                  value: _wifiOnly,
-                  onChanged: (value) => setState(() => _wifiOnly = value),
-                  title: Text(l10n.automationWifiOnly),
-                  style: toggleStyle,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
+            ),
+            const SizedBox(height: 8),
+            if (_sourceType.usesNetwork)
               LiquidGlassToggleListTile(
-                value: _autoRunWhenOpen,
-                onChanged: (value) => setState(() => _autoRunWhenOpen = value),
-                title: Text(l10n.automationAutoRun),
+                value: _wifiOnly,
+                onChanged: (value) => setState(() => _wifiOnly = value),
+                title: Text(l10n.automationWifiOnly),
                 style: toggleStyle,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.error,
-                  ),
+            LiquidGlassToggleListTile(
+              value: _autoRunWhenOpen,
+              onChanged: (value) => setState(() => _autoRunWhenOpen = value),
+              title: Text(l10n.automationAutoRun),
+              style: toggleStyle,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.error,
                 ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _canSubmit ? _submit : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.onSurface,
-                  foregroundColor: colors.surface,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: const StadiumBorder(),
-                ),
-                child: _saving
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.surface,
-                        ),
-                      )
-                    : Text(isEdit ? l10n.projectSave : l10n.projectCreate),
               ),
             ],
-          ),
+            const SizedBox(height: 12),
+            PocketActionButton(
+              label: isEdit ? l10n.projectSave : l10n.projectCreate,
+              loading: _saving,
+              height: 48,
+              onPressed: _canSubmit ? _submit : null,
+            ),
+          ],
         ),
       ),
     );

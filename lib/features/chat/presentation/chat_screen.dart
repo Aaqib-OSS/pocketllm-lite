@@ -63,6 +63,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final GlobalKey _menuBtnKey = GlobalKey(debugLabel: 'tour_menu_btn');
   final GlobalKey _composerKey = GlobalKey(debugLabel: 'tour_composer');
   final GlobalKey _enhanceBtnKey = GlobalKey(debugLabel: 'tour_enhance_btn');
+  final GlobalKey _automationsKey = GlobalKey(debugLabel: 'tour_automations');
+  final GlobalKey _projectsKey = GlobalKey(debugLabel: 'tour_projects');
   final GlobalKey _sidebarToolsKey =
       GlobalKey(debugLabel: 'tour_sidebar_tools');
   final GlobalKey _modelPickerKey = GlobalKey(debugLabel: 'tour_model_picker');
@@ -78,6 +80,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         enhanceButtonKey: _enhanceBtnKey,
         menuButtonKey: _menuBtnKey,
         sidebarToolsKey: _sidebarToolsKey,
+        automationsKey: _automationsKey,
+        projectsKey: _projectsKey,
         modelPickerKey: _modelPickerKey,
         onOpenSidebar: _sidebarController.open,
         onCloseSidebar: _sidebarController.close,
@@ -231,6 +235,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             controller: _sidebarController,
             filterController: _sidebarFilterController,
             toolsTileKey: _sidebarToolsKey,
+            automationsTileKey: _automationsKey,
+            projectsHeaderKey: _projectsKey,
           ),
           body: Scaffold(
             backgroundColor: isDark

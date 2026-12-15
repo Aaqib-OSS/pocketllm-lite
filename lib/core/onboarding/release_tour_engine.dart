@@ -111,6 +111,8 @@ class ReleaseTourRegistry {
     required GlobalKey enhanceButtonKey,
     required GlobalKey menuButtonKey,
     required GlobalKey sidebarToolsKey,
+    GlobalKey? automationsKey,
+    GlobalKey? projectsKey,
     GlobalKey? modelPickerKey,
     VoidCallback? onOpenSidebar,
     VoidCallback? onCloseSidebar,
@@ -119,34 +121,38 @@ class ReleaseTourRegistry {
       '1.0.68': ReleaseTourDefinition(
         version: '1.0.68',
         badgeLabel: "What's New · v1.0.68",
-        presentationMode: ReleasePresentationMode.notification,
-        notificationTitle: 'Projects and automations',
-        notificationSummary:
-            'Group work into projects, let automations watch for changes, and turn on Lite mode for smaller phones.',
         steps: [
           ReleaseTourStep(
-            targetKey: sidebarToolsKey,
-            title: 'Projects and Automations',
+            targetKey: projectsKey ?? sidebarToolsKey,
+            title: 'Projects',
             description:
-                'Projects keep chats, documents, a persona and notes together. Automations watch a page, feed, project or your notes and summarise only what changed.',
-            tip: 'A background check never runs a model.',
-            spotlightRadius: 16,
+                'Keep chats, documents, a persona and notes together. Tap + to start one.',
             onBeforeEnter: onOpenSidebar,
+            settleDelay: const Duration(milliseconds: 380),
+          ),
+          ReleaseTourStep(
+            targetKey: automationsKey ?? sidebarToolsKey,
+            title: 'Automations',
+            description:
+                'Watch a page, feed, project or your notes and get a summary of what changed.',
+            tip: 'A background check never runs a model.',
+            onBeforeEnter: onOpenSidebar,
+            settleDelay: const Duration(milliseconds: 380),
+          ),
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'Drafts and previews',
+            description:
+                'Ask for an email or text and edit it in a card before it opens. HTML replies have a Preview button.',
+            spotlightRadius: 28,
+            onBeforeEnter: onCloseSidebar,
+            settleDelay: const Duration(milliseconds: 380),
           ),
           ReleaseTourStep(
             targetKey: menuButtonKey,
             title: 'Lite mode',
             description:
-                'On a phone with little memory, turn on Lite mode in Settings for shorter context and replies and small models.',
-            spotlightRadius: 16,
-            onBeforeEnter: onCloseSidebar,
-          ),
-          ReleaseTourStep(
-            targetKey: composerKey,
-            title: 'Longer chats, fewer tokens',
-            description:
-                'MCP tools now load only when needed. In the context sheet you can read and edit the snapshot a long chat carries forward.',
-            spotlightRadius: 28,
+                'On a phone with little memory, turn it on in Settings for shorter context and small models.',
           ),
         ],
       ),
@@ -696,6 +702,16 @@ class ReleaseTourController extends ChangeNotifier {
       await Future<void>.delayed(step.settleDelay);
     }
     if (!isVisible) return;
+
+    // A target further down a list has to be on screen before it is measured.
+    final target = step.targetKey.currentContext;
+    if (target != null &&
+        target.mounted &&
+        Scrollable.maybeOf(target) != null) {
+      await Scrollable.ensureVisible(target, alignment: 0.5);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!isVisible) return;
+    }
 
     final isOverlayMounted = _overlayRootKey?.currentContext != null;
     final rect = _computeTargetRect(step, _overlayRootKey);

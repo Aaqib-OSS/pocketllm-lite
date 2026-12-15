@@ -126,6 +126,8 @@ class ToolCallingService {
   final Future<String> Function(String query)? _ragSearchHandler;
   final Future<String> Function(String personaId, String task)? _handoffHandler;
   final Future<String> Function(String skillId)? _skillLoaderHandler;
+  final Future<String> Function(Map<String, dynamic> args)? _automationHandler;
+  final Future<String> Function(Map<String, dynamic> args)? _projectHandler;
 
   /// Routes `web_search`, `fetch_url`, `wikipedia_search` and
   /// `arxiv_search` across the configured providers with fallback.
@@ -143,6 +145,8 @@ class ToolCallingService {
     Future<String> Function(String query)? ragSearchHandler,
     Future<String> Function(String personaId, String task)? handoffHandler,
     Future<String> Function(String skillId)? skillLoaderHandler,
+    Future<String> Function(Map<String, dynamic> args)? automationHandler,
+    Future<String> Function(Map<String, dynamic> args)? projectHandler,
     SearchRouter? searchRouter,
   })  : _intents = intents ?? PlatformIntentActionService(),
         _network = network ?? NetworkGateway(),
@@ -154,7 +158,9 @@ class ToolCallingService {
         _deviceActions = deviceActions ?? PlatformDeviceToolActionService(),
         _ragSearchHandler = ragSearchHandler,
         _handoffHandler = handoffHandler,
-        _skillLoaderHandler = skillLoaderHandler {
+        _skillLoaderHandler = skillLoaderHandler,
+        _automationHandler = automationHandler,
+        _projectHandler = projectHandler {
     this.searchRouter = searchRouter ??
         buildSearchRouter(
           gateway: _network,
@@ -167,6 +173,71 @@ class ToolCallingService {
     _registerSearchTools();
     _registerIntentTools();
     _registerConnectorTools();
+    _registerWorkspaceTools();
+  }
+
+  /// Tools that add something to the person's own workspace. Each one shows an
+  /// editable card and waits for Create.
+  void _registerWorkspaceTools() {
+    registerTool(
+      ToolDefinition(
+        name: 'create_automation',
+        description:
+            'Watch a page or feed for changes. Input format: {"name":"Release watch","source":"url","url":"https://example.com","instruction":"report new versions","schedule":"daily"}',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'name': {'type': 'string'},
+            'url': {'type': 'string'},
+            'schedule': {
+              'type': 'string',
+              'enum': ['hourly', '6h', 'daily'],
+            },
+            'source': {
+              'type': 'string',
+              'enum': ['url', 'feed', 'notes'],
+            },
+            'instruction': {'type': 'string'},
+          },
+          'required': ['name'],
+        },
+        requiresConfirmation: true,
+        riskLevel: ToolRiskLevel.medium,
+        deviceScope: 'app-workspace:write',
+        handler: (args) {
+          final create = _automationHandler;
+          if (create == null) {
+            throw StateError('Automations are not available here.');
+          }
+          return create(args);
+        },
+      ),
+    );
+    registerTool(
+      ToolDefinition(
+        name: 'create_project',
+        description:
+            'New project. Input format: {"name":"Trip to Japan","notes":"dates and budget"}',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'name': {'type': 'string'},
+            'notes': {'type': 'string'},
+          },
+          'required': ['name'],
+        },
+        requiresConfirmation: true,
+        riskLevel: ToolRiskLevel.medium,
+        deviceScope: 'app-workspace:write',
+        handler: (args) {
+          final create = _projectHandler;
+          if (create == null) {
+            throw StateError('Projects are not available here.');
+          }
+          return create(args);
+        },
+      ),
+    );
   }
 
   /// Tools that open another app for the person to finish. They are not

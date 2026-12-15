@@ -601,7 +601,6 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     AppLocalizations l10n,
     Project project,
   ) {
-
     return GlassPanel(
       radius: 24,
       density: GlassDensity.regular,

@@ -1693,14 +1693,17 @@ class ChatNotifier extends Notifier<ChatState> {
     String? existingTitle;
     if (state.currentSessionId != null) {
       for (final s in storage.getChatSessions()) {
-        if (s.id == id && s.title.trim().isNotEmpty) {
+        // 'New chat' is a placeholder until the person has typed something.
+        if (s.id == id &&
+            s.title.trim().isNotEmpty &&
+            s.title.trim() != 'New chat') {
           existingTitle = s.title.trim();
           break;
         }
       }
     }
 
-    String title = existingTitle ?? 'Chat ${state.selectedModel}';
+    String title = existingTitle ?? 'New chat';
     if (existingTitle == null) {
       final userMsg = state.messages.firstWhere(
         (m) => m.role == 'user',

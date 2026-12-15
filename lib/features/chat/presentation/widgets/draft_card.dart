@@ -276,12 +276,9 @@ class _DraftCardState extends State<DraftCard>
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        Opacity(
-                          opacity: _valid ? 1 : 0.4,
-                          child: PocketActionButton(
-                            label: _actionLabel,
-                            onPressed: _valid ? _confirm : null,
-                          ),
+                        PocketActionButton(
+                          label: _actionLabel,
+                          onPressed: _valid ? _confirm : null,
                         ),
                         PocketActionButton(
                           label: 'Cancel',

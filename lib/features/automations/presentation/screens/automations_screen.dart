@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -172,17 +173,11 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
                       title: l10n.automationEmpty,
                     ),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
+                    PocketActionButton(
+                      label: l10n.automationNew,
+                      icon: LucideIcons.plus,
+                      height: 48,
                       onPressed: _createAutomation,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.onSurface,
-                        foregroundColor: colors.surface,
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 22),
-                        shape: const StadiumBorder(),
-                      ),
-                      icon: const Icon(LucideIcons.plus, size: 18),
-                      label: Text(l10n.automationNew),
                     ),
                   ],
                 ),
@@ -397,7 +392,6 @@ class _AutomationDetailScreenState
     final storage = ref.watch(storageServiceProvider);
     final service = ref.watch(automationServiceProvider);
     final topInset = LiquidGlassDetachedAppBar.bodyInset(context);
-    final isDark = theme.brightness == Brightness.dark;
     final toggleStyle = LiquidGlassToggleStyle.compact.copyWith(
       activeColor: colors.onSurface,
       thumbColor: colors.surface,
@@ -435,9 +429,6 @@ class _AutomationDetailScreenState
         final running = service.isRunning(automation.id);
         final status = _statusLabel(l10n, automation);
         final latestChatId = automation.lastResult?.chatSessionId;
-        final secondaryBg = isDark
-            ? colors.onSurface.withValues(alpha: 0.14)
-            : colors.surfaceBright;
 
         return Scaffold(
           extendBodyBehindAppBar: true,
@@ -554,53 +545,23 @@ class _AutomationDetailScreenState
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed:
-                                    _checking || running ? null : _checkNow,
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: secondaryBg,
-                                  foregroundColor: colors.onSurface,
-                                  side:
-                                      BorderSide(color: colors.outlineVariant),
-                                  minimumSize: const Size.fromHeight(48),
-                                  shape: const StadiumBorder(),
-                                ),
-                                icon: _checking
-                                    ? SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: colors.onSurface,
-                                        ),
-                                      )
-                                    : const Icon(LucideIcons.refreshCw,
-                                        size: 17),
-                                label: Text(l10n.automationCheckNow),
+                              child: PocketActionButton(
+                                label: l10n.automationCheckNow,
+                                variant: PocketButtonVariant.secondary,
+                                icon: LucideIcons.refreshCw,
+                                height: 48,
+                                loading: _checking,
+                                onPressed: running ? null : _checkNow,
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: FilledButton.icon(
-                                onPressed:
-                                    running || _checking ? null : _runNow,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: colors.onSurface,
-                                  foregroundColor: colors.surface,
-                                  minimumSize: const Size.fromHeight(48),
-                                  shape: const StadiumBorder(),
-                                ),
-                                icon: running
-                                    ? SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: colors.surface,
-                                        ),
-                                      )
-                                    : const Icon(LucideIcons.play, size: 17),
-                                label: Text(l10n.automationRunNow),
+                              child: PocketActionButton(
+                                label: l10n.automationRunNow,
+                                icon: LucideIcons.play,
+                                height: 48,
+                                loading: running,
+                                onPressed: _checking ? null : _runNow,
                               ),
                             ),
                           ],
@@ -608,18 +569,11 @@ class _AutomationDetailScreenState
                         if (latestChatId != null &&
                             storage.getChatSession(latestChatId) != null) ...[
                           const SizedBox(height: 10),
-                          OutlinedButton.icon(
+                          PocketActionButton(
+                            label: l10n.automationOpenChat,
+                            variant: PocketButtonVariant.secondary,
+                            icon: LucideIcons.messageSquare,
                             onPressed: () => _openChat(latestChatId),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: secondaryBg,
-                              foregroundColor: colors.onSurface,
-                              side: BorderSide(color: colors.outlineVariant),
-                              minimumSize: const Size.fromHeight(44),
-                              shape: const StadiumBorder(),
-                            ),
-                            icon:
-                                const Icon(LucideIcons.messageSquare, size: 17),
-                            label: Text(l10n.automationOpenChat),
                           ),
                         ],
                       ],

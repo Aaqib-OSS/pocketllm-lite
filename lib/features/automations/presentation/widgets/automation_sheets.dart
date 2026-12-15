@@ -26,24 +26,21 @@ Future<bool> showDeleteAutomationDialog(
   Automation automation,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final colors = Theme.of(context).colorScheme;
   final confirmed = await showGlassDialog<bool>(
     context: context,
     builder: (dialogCtx) => GlassDialog.alert(
       title: Text(l10n.automationDeleteTitle),
       content: Text(automation.name),
       actions: [
-        TextButton(
+        PocketActionButton(
+          label: l10n.cancel,
+          variant: PocketButtonVariant.secondary,
           onPressed: () => Navigator.of(dialogCtx).pop(false),
-          child: Text(l10n.cancel),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-          ),
+        PocketActionButton(
+          label: l10n.historyDelete,
+          variant: PocketButtonVariant.danger,
           onPressed: () => Navigator.of(dialogCtx).pop(true),
-          child: Text(l10n.historyDelete),
         ),
       ],
     ),

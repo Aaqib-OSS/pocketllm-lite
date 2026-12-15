@@ -467,20 +467,17 @@ class _DeleteProjectDialogState extends State<_DeleteProjectDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        PocketActionButton(
+          label: l10n.cancel,
+          variant: PocketButtonVariant.secondary,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-            shape: const StadiumBorder(),
-          ),
+        PocketActionButton(
+          label: l10n.projectDelete,
+          variant: PocketButtonVariant.danger,
           onPressed: () => Navigator.of(context).pop(
             (deleteChats: _deleteChats, deleteFiles: _deleteFiles),
           ),
-          child: Text(l10n.projectDelete),
         ),
       ],
     );

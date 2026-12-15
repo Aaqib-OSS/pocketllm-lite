@@ -695,6 +695,52 @@ void main() {
       expect(
           warmContainer.read(chatProvider).messages.last.content, 'warm reply');
     });
+
+    test('a switched-off tool is offered, then turned on by the person',
+        () async {
+      const modelId = 'qwen3-0.6b-q4_k_m';
+      final storage = _MemoryStorage();
+      final recorder = _RecordingLocalService();
+      final container = ProviderContainer(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          deviceSpecServiceProvider.overrideWithValue(
+            _StaticDeviceSpecService(_profile(thermalState: 'none')),
+          ),
+          inferenceServiceFactoryProvider.overrideWithValue(
+            _TestInferenceFactory(
+              recordingLocal: recorder,
+              testLlama: LlamaCppInferenceService(),
+            ),
+          ),
+          modelManagerProvider.overrideWith(
+            () => _SeededModelManager({
+              modelId: LocalModel(
+                id: modelId,
+                name: 'Qwen3 0.6B',
+                downloadUrl: '',
+                fileSizeInBytes: 396705472,
+                localPath: '/models/$modelId/model.gguf',
+                status: DownloadStatus.downloaded,
+              ),
+            }),
+          ),
+          generationPipelineProvider.overrideWithValue(
+            GenerationPipeline(resolveInference: (_) async => recorder),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final chat = container.read(chatProvider.notifier)..setModel(modelId);
+      if (container.read(chatProvider).useTools) chat.toggleTools();
+
+      await chat.sendMessage('Set a timer for 5 minutes');
+      expect(container.read(chatProvider).offToolId, 'set_timer');
+
+      await chat.turnOnOffTool();
+      expect(container.read(chatProvider).useTools, isTrue);
+      expect(container.read(chatProvider).offToolId, isNull);
+    });
   });
 
   group('One-time < 6 GB RAM Lite suggestion', () {

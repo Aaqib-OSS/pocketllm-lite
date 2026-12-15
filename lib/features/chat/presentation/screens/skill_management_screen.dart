@@ -1,3 +1,4 @@
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,13 +37,13 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
         title: 'Agent Skills',
         onBack: () => context.pop(),
         actions: [
-          IconButton(
-            icon: const AppIcon(AppIcons.addRounded),
+          AppIconButton(
+            icon: AppIcons.addRounded,
             tooltip: 'Create Skill',
             onPressed: () => _showSkillDialog(context, null),
           ),
-          IconButton(
-            icon: const AppIcon(AppIcons.downloadRounded),
+          AppIconButton(
+            icon: AppIcons.downloadRounded,
             tooltip: 'Install from GitHub',
             onPressed: () => _showGitHubInstallDialog(context),
           ),
@@ -79,10 +80,11 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
               child: M3EmptyState(
                 icon: Icons.extension_rounded,
                 title: 'No Skills Installed',
-                action: FilledButton.icon(
+                action: PocketActionButton(
+                  label: 'Install from GitHub',
+                  icon: AppIcons.downloadRounded.material,
+                  variant: PocketButtonVariant.primary,
                   onPressed: () => _showGitHubInstallDialog(context),
-                  icon: const AppIcon(AppIcons.downloadRounded),
-                  label: const Text('Install from GitHub'),
                 ),
               ),
             );
@@ -94,174 +96,181 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
             itemBuilder: (context, index) {
               final skill = skills[index];
 
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                elevation: 0,
-                color: colorScheme.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.15),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Row(
-                    children: [
-                      InkfolkAvatar(
-                        seed: skill.id,
-                        size: 48,
-                        semanticLabel: '${skill.title} avatar',
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            context
-                                .push('/settings/skills/details/${skill.id}');
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      skill.title,
-                                      style:
-                                          theme.textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.secondaryContainer,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      '/${skill.id}',
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: colorScheme.onSecondaryContainer,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 10,
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                skill.description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Icon(
-                                    skill.githubUrl != null
-                                        ? Icons.cloud_download_outlined
-                                        : Icons.edit_note_outlined,
-                                    size: 14,
-                                    color: colorScheme.secondary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    skill.githubUrl != null
-                                        ? 'GitHub'
-                                        : 'Manual',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Column(
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GlassPanel(
+                  radius: 22,
+                  density: GlassDensity.regular,
+                  shadow: false,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Row(
                         children: [
-                          LiquidGlassToggle(
-                            value: skill.isEnabled,
-                            style: LiquidGlassToggleStyle.compact,
-                            onChanged: (val) {
-                              HapticFeedback.selectionClick();
-                              final updated = skill.copyWith(isEnabled: val);
-                              storage.saveSkill(updated);
-                            },
+                          InkfolkAvatar(
+                            seed: skill.id,
+                            size: 48,
+                            semanticLabel: '${skill.title} avatar',
                           ),
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const AppIcon(AppIcons.editOutlined,
-                                    size: 20),
-                                tooltip: 'Edit Skill',
-                                onPressed: () =>
-                                    _showSkillDialog(context, skill),
-                              ),
-                              IconButton(
-                                icon: AppIcon(
-                                  AppIcons.deleteOutlineRounded,
-                                  color: colorScheme.error,
-                                  size: 20,
-                                ),
-                                tooltip: 'Delete Skill',
-                                onPressed: () async {
-                                  final confirm = await showGlassDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => GlassDialog.alert(
-                                      title: const Text('Delete Skill?'),
-                                      content: Text(
-                                        'Are you sure you want to delete "${skill.title}"?',
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, false),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, true),
-                                          style: FilledButton.styleFrom(
-                                            backgroundColor: colorScheme.error,
-                                            foregroundColor:
-                                                colorScheme.onError,
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                context.push(
+                                  '/settings/skills/details/${skill.id}',
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          skill.title,
+                                          style: theme.textTheme.titleMedium
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.bold,
                                           ),
-                                          child: const Text('Delete'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      ],
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.onSurface
+                                              .withValues(alpha: 0.08),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '/${skill.id}',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colorScheme.onSurface,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 10,
+                                            fontFamily: 'monospace',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    skill.description,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontSize: 13,
                                     ),
-                                  );
-                                  if (confirm == true) {
-                                    HapticFeedback.mediumImpact();
-                                    storage.deleteSkill(skill.id);
-                                  }
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        skill.githubUrl != null
+                                            ? Icons.cloud_download_outlined
+                                            : Icons.edit_note_outlined,
+                                        size: 14,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        skill.githubUrl != null
+                                            ? 'GitHub'
+                                            : 'Manual',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            children: [
+                              LiquidGlassToggle(
+                                value: skill.isEnabled,
+                                style: LiquidGlassToggleStyle.compact.copyWith(
+                                  activeColor: colorScheme.onSurface,
+                                  thumbColor: colorScheme.surface,
+                                  glyphOnColor: colorScheme.surface,
+                                ),
+                                onChanged: (val) {
+                                  HapticFeedback.selectionClick();
+                                  final updated =
+                                      skill.copyWith(isEnabled: val);
+                                  storage.saveSkill(updated);
                                 },
+                              ),
+                              Row(
+                                children: [
+                                  AppIconButton(
+                                    icon: AppIcons.editOutlined,
+                                    size: 20,
+                                    tooltip: 'Edit Skill',
+                                    onPressed: () =>
+                                        _showSkillDialog(context, skill),
+                                  ),
+                                  AppIconButton(
+                                    icon: AppIcons.deleteOutlineRounded,
+                                    color: colorScheme.error,
+                                    size: 20,
+                                    tooltip: 'Delete Skill',
+                                    onPressed: () async {
+                                      final confirm =
+                                          await showGlassDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => GlassDialog.alert(
+                                          title: const Text('Delete Skill?'),
+                                          content: Text(
+                                            'Are you sure you want to delete "${skill.title}"?',
+                                          ),
+                                          actions: [
+                                            PocketActionButton(
+                                              label: 'Cancel',
+                                              variant:
+                                                  PocketButtonVariant.secondary,
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                            ),
+                                            PocketActionButton(
+                                              label: 'Delete',
+                                              variant:
+                                                  PocketButtonVariant.danger,
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirm == true) {
+                                        HapticFeedback.mediumImpact();
+                                        storage.deleteSkill(skill.id);
+                                      }
+                                    },
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               );
@@ -286,16 +295,12 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
     showGlassSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: colorScheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (ctx, setModalState) => SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               20,
-              20,
+              10,
               20,
               MediaQuery.of(sheetContext).viewInsets.bottom + 20,
             ),
@@ -304,17 +309,6 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   Text(
                     isEdit ? 'Edit Skill' : 'Create Agent Skill',
                     style: theme.textTheme.headlineSmall?.copyWith(
@@ -340,7 +334,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(28),
                         borderSide: BorderSide(
-                          color: colorScheme.primary.withValues(alpha: 0.3),
+                          color: colorScheme.onSurface.withValues(alpha: 0.3),
                           width: 2.0,
                         ),
                       ),
@@ -365,7 +359,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(28),
                         borderSide: BorderSide(
-                          color: colorScheme.primary.withValues(alpha: 0.3),
+                          color: colorScheme.onSurface.withValues(alpha: 0.3),
                           width: 2.0,
                         ),
                       ),
@@ -392,7 +386,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(28),
                         borderSide: BorderSide(
-                          color: colorScheme.primary.withValues(alpha: 0.3),
+                          color: colorScheme.onSurface.withValues(alpha: 0.3),
                           width: 2.0,
                         ),
                       ),
@@ -421,7 +415,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(20),
                         borderSide: BorderSide(
-                          color: colorScheme.primary.withValues(alpha: 0.3),
+                          color: colorScheme.onSurface.withValues(alpha: 0.3),
                           width: 2.0,
                         ),
                       ),
@@ -433,8 +427,10 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                   // Save Action
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
+                    child: PocketActionButton(
+                      label: isEdit ? 'Save Changes' : 'Create Skill',
+                      height: 52,
+                      variant: PocketButtonVariant.primary,
                       onPressed: () {
                         final id = idController.text.trim();
                         final title = titleController.text.trim();
@@ -484,12 +480,6 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                         storage.saveSkill(newSkill);
                         Navigator.pop(sheetContext);
                       },
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                      ),
-                      child: Text(isEdit ? 'Save Changes' : 'Create Skill'),
                     ),
                   ),
                 ],
@@ -513,7 +503,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
         builder: (ctx, setDialogState) => GlassDialog.alert(
           icon: AppIcon(
             AppIcons.cloudDownloadOutlined,
-            color: colorScheme.primary,
+            color: colorScheme.onSurface,
           ),
           title: const Text('Install from GitHub'),
           content: Column(
@@ -550,12 +540,16 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
             ],
           ),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'Cancel',
+              variant: PocketButtonVariant.secondary,
               onPressed:
                   _isImporting ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
+            PocketActionButton(
+              label: 'Fetch',
+              variant: PocketButtonVariant.primary,
+              loading: _isImporting,
               onPressed: _isImporting
                   ? null
                   : () async {
@@ -583,7 +577,6 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                         );
                       }
                     },
-              child: const Text('Fetch'),
             ),
           ],
         ),
@@ -663,7 +656,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                         Text(
                           '/${skill.id}',
                           style: TextStyle(
-                            color: colorScheme.primary,
+                            color: colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'monospace',
                           ),
@@ -710,11 +703,14 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
           ),
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: 'Cancel',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: 'Install',
+            variant: PocketButtonVariant.primary,
             onPressed: () {
               final storage = ref.read(storageServiceProvider);
               HapticFeedback.heavyImpact();
@@ -728,7 +724,6 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                 ),
               );
             },
-            child: const Text('Install'),
           ),
         ],
       ),

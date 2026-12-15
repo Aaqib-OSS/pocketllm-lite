@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
+import 'package:pocketllm_lite/core/design_system/pocket_design_system.dart';
 import 'package:pocketllm_lite/features/chat/presentation/providers/models_provider.dart';
 import 'package:pocketllm_lite/features/sharing/presentation/share_receiver_screen.dart';
 import 'package:pocketllm_lite/features/sharing/providers/share_provider.dart';
@@ -77,8 +78,8 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('does not open web pages'), findsOneWidget);
-      final save =
-          tester.widget<OutlinedButton>(find.byKey(const Key('share-save')));
+      final save = tester
+          .widget<PocketActionButton>(find.byKey(const Key('share-save')));
       expect(save.onPressed, isNull);
     });
 

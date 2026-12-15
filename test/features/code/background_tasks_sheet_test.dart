@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketllm_lite/core/design_system/pocket_design_system.dart';
 import 'package:pocketllm_lite/features/code/domain/code_models.dart';
 import 'package:pocketllm_lite/features/code/presentation/widgets/background_tasks_sheet.dart';
 import 'package:pocketllm_lite/features/code/providers/code_providers.dart';
@@ -186,7 +187,8 @@ void main() {
         expect(sessionsNotifier.stoppedTurnSessions, isEmpty);
 
         // Confirm in dialog -> calls stopAgentTurn.
-        await tester.tap(find.widgetWithText(FilledButton, 'Stop turn'));
+        await tester
+            .tap(find.widgetWithText(PocketActionButton, 'Stop turn').last);
         await tester.pumpAndSettle();
         expect(sessionsNotifier.stoppedTurnSessions, ['sess_opencode']);
 

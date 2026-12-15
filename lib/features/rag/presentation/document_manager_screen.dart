@@ -69,12 +69,14 @@ class DocumentManagerScreen extends ConsumerWidget {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PocketActionButton(
+        label: 'Add document',
+        icon: AppIcons.add.material,
+        height: 52,
+        variant: PocketButtonVariant.primary,
         onPressed: !state.isLoading
             ? () => _startAddDocument(context, ref, setup)
             : null,
-        icon: const AppIcon(AppIcons.add),
-        label: const Text('Add document'),
       ),
     );
   }
@@ -186,37 +188,50 @@ class _SetupCard extends ConsumerWidget {
               ),
               if (mode.requiresEmbedding) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue:
-                      selectedModel ?? supportedEmbeddingModels.first.id,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Embedding model',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(28)),
-                    ),
-                  ),
-                  items: supportedEmbeddingModels
-                      .map(
-                        (model) => DropdownMenuItem(
-                          value: model.id,
-                          child: Text(
-                            '${model.name} · ${model.catalogSizeMb} MB',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(growable: false),
-                  onChanged: isLoading
-                      ? null
-                      : (modelId) {
-                          if (modelId != null) {
-                            ref.read(ragDocumentsProvider.notifier).configure(
-                                  mode: mode,
-                                  embeddingModelId: modelId,
-                                );
-                          }
-                        },
+                Builder(
+                  builder: (context) {
+                    final activeId =
+                        selectedModel ?? supportedEmbeddingModels.first.id;
+                    final activeModel = supportedEmbeddingModels.firstWhere(
+                      (m) => m.id == activeId,
+                      orElse: () => supportedEmbeddingModels.first,
+                    );
+                    return PocketGlassSelectRow(
+                      label: 'Embedding model',
+                      value: activeModel.name,
+                      metaBadge: '${activeModel.catalogSizeMb} MB',
+                      onTap: isLoading
+                          ? null
+                          : () async {
+                              final modelId =
+                                  await PocketGlassPickerSheet.show<String>(
+                                context: context,
+                                title: 'Embedding model',
+                                selectedValue: activeId,
+                                items: supportedEmbeddingModels
+                                    .map(
+                                      (model) => PocketPickerItem<String>(
+                                        value: model.id,
+                                        title: model.name,
+                                        trailingMeta:
+                                            '${model.catalogSizeMb} MB',
+                                        icon: AppIcons.memoryRounded.material,
+                                        iconTone: GlassIconTone.neutral,
+                                      ),
+                                    )
+                                    .toList(growable: false),
+                              );
+                              if (modelId != null) {
+                                ref
+                                    .read(ragDocumentsProvider.notifier)
+                                    .configure(
+                                      mode: mode,
+                                      embeddingModelId: modelId,
+                                    );
+                              }
+                            },
+                    );
+                  },
                 ),
                 if (!(setup?.embeddingModelInstalled ?? false)) ...[
                   const SizedBox(height: 12),
@@ -224,29 +239,22 @@ class _SetupCard extends ConsumerWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.onSurface,
-                          foregroundColor: colors.surface,
-                          shape: const StadiumBorder(),
-                        ),
+                      PocketActionButton(
+                        label: 'Download & continue',
+                        icon: AppIcons.downloadOutlined.material,
+                        variant: PocketButtonVariant.primary,
                         onPressed: () => _downloadRequiredModel(
                           context,
                           ref,
                           selectedModel ?? supportedEmbeddingModels.first.id,
                         ),
-                        icon: const AppIcon(AppIcons.downloadOutlined),
-                        label: const Text('Download & continue'),
                       ),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.onSurface,
-                          shape: const StadiumBorder(),
-                        ),
+                      PocketActionButton(
+                        label: 'Choose another',
+                        variant: PocketButtonVariant.secondary,
                         onPressed: () => context.push(
                           '/settings/model-catalog?query=Embeddings',
                         ),
-                        child: const Text('Choose another'),
                       ),
                     ],
                   ),
@@ -418,15 +426,20 @@ class _DocumentCard extends ConsumerWidget {
                 ),
               Text('Indexed: ${document.ingestedAt.toLocal()}'),
               const SizedBox(height: 20),
-              FilledButton.tonalIcon(
-                onPressed: () async {
-                  Navigator.pop(sheetContext);
-                  await ref
-                      .read(ragDocumentsProvider.notifier)
-                      .deleteDocument(document.id);
-                },
-                icon: const AppIcon(AppIcons.deleteOutline),
-                label: const Text('Delete local index'),
+              SizedBox(
+                width: double.infinity,
+                child: PocketActionButton(
+                  label: 'Delete local index',
+                  icon: AppIcons.deleteOutline.material,
+                  height: 48,
+                  variant: PocketButtonVariant.danger,
+                  onPressed: () async {
+                    Navigator.pop(sheetContext);
+                    await ref
+                        .read(ragDocumentsProvider.notifier)
+                        .deleteDocument(document.id);
+                  },
+                ),
               ),
             ],
           ),
@@ -443,14 +456,19 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Card.filled(
-      color: colors.errorContainer,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          '$message\nReview setup or retry the last task.',
-          style: TextStyle(color: colors.onErrorContainer),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: GlassPanel(
+        radius: 22,
+        density: GlassDensity.regular,
+        shadow: false,
+        child: Container(
+          color: colors.errorContainer.withValues(alpha: 0.7),
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            '$message\nReview setup or retry the last task.',
+            style: TextStyle(color: colors.onErrorContainer),
+          ),
         ),
       ),
     );

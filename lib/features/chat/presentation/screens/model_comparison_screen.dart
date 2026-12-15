@@ -1,3 +1,4 @@
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -152,7 +153,10 @@ class _ModelComparisonScreenState extends ConsumerState<ModelComparisonScreen> {
           return ListView(
             padding: EdgeInsets.fromLTRB(16, topInset + 16, 16, 24),
             children: [
-              Card.filled(
+              GlassPanel(
+                radius: 26,
+                density: GlassDensity.regular,
+                shadow: false,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -180,23 +184,17 @@ class _ModelComparisonScreenState extends ConsumerState<ModelComparisonScreen> {
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton.icon(
+                        child: PocketActionButton(
+                          label: _isComparing
+                              ? 'Running real inference…'
+                              : 'Compare models',
+                          icon: AppIcons.compareArrowsRounded.material,
+                          loading: _isComparing,
+                          height: 48,
+                          variant: PocketButtonVariant.primary,
                           onPressed: _isComparing || _modelA == _modelB
                               ? null
                               : _runComparison,
-                          icon: _isComparing
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const AppIcon(AppIcons.compareArrowsRounded),
-                          label: Text(
-                            _isComparing
-                                ? 'Running real inference…'
-                                : 'Compare models',
-                          ),
                         ),
                       ),
                     ],
@@ -224,41 +222,64 @@ class _ModelComparisonScreenState extends ConsumerState<ModelComparisonScreen> {
     List<UnifiedModel> models,
     ValueChanged<String> onChanged,
   ) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      decoration: InputDecoration(labelText: label),
-      items: models
-          .map(
-            (model) => DropdownMenuItem(
-              value: model.id,
-              child: Text('${model.name} · ${model.backend}'),
-            ),
-          )
-          .toList(growable: false),
-      onChanged: _isComparing
+    UnifiedModel? current;
+    for (final m in models) {
+      if (m.id == value) {
+        current = m;
+        break;
+      }
+    }
+    final displayValue =
+        current != null ? '${current.name} · ${current.backend}' : value;
+    return PocketGlassSelectRow(
+      label: label,
+      value: displayValue,
+      onTap: _isComparing
           ? null
-          : (next) {
-              if (next != null) onChanged(next);
+          : () async {
+              final picked = await PocketGlassPickerSheet.show<String>(
+                context: context,
+                title: label,
+                selectedValue: value,
+                items: models
+                    .map(
+                      (model) => PocketPickerItem<String>(
+                        value: model.id,
+                        title: model.name,
+                        trailingMeta: model.backend,
+                        icon: model.isLocal
+                            ? AppIcons.phoneAndroid.material
+                            : AppIcons.cloudOutlined.material,
+                        iconTone: GlassIconTone.neutral,
+                      ),
+                    )
+                    .toList(growable: false),
+              );
+              if (picked != null) onChanged(picked);
             },
     );
   }
 
   Widget _resultCard(ComparisonResult result, ThemeData theme, String label) {
+    final colors = theme.colorScheme;
     final selected = _selectedWinner == result.modelId;
     final metrics = result.metrics;
     final tokenLabel = metrics.completionTokens <= 0
         ? 'Output tokens: unavailable'
         : 'Output tokens: ${metrics.completionTokens}${metrics.tokenCountsEstimated ? ' (estimated)' : ''}';
-    return Card.outlined(
-      color: selected ? theme.colorScheme.primaryContainer : null,
-      child: Padding(
+    return GlassPanel(
+      radius: 24,
+      density: selected ? GlassDensity.thick : GlassDensity.regular,
+      shadow: false,
+      child: Container(
+        color: selected ? colors.onSurface.withValues(alpha: 0.06) : null,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Chip(label: Text('Model $label')),
+                AppInfoChip(label: 'Model $label'),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -270,6 +291,7 @@ class _ModelComparisonScreenState extends ConsumerState<ModelComparisonScreen> {
                 if (selected) const AppIcon(AppIcons.emojiEventsRounded),
               ],
             ),
+            const SizedBox(height: 8),
             Text('Total latency: ${result.elapsed.inMilliseconds} ms'),
             Text(
               metrics.tokensPerSecond > 0
@@ -277,7 +299,7 @@ class _ModelComparisonScreenState extends ConsumerState<ModelComparisonScreen> {
                   : 'Output rate: unavailable',
             ),
             Text(tokenLabel),
-            const Divider(),
+            const SizedBox(height: 12),
             SelectableText(
               result.error == null
                   ? (result.responseText.isEmpty
@@ -286,12 +308,16 @@ class _ModelComparisonScreenState extends ConsumerState<ModelComparisonScreen> {
                   : 'Inference failed: ${result.error}',
               maxLines: 12,
             ),
-            const SizedBox(height: 8),
-            OutlinedButton(
+            const SizedBox(height: 12),
+            PocketActionButton(
+              label: selected ? 'Preferred result' : 'Prefer this result',
+              height: 40,
+              variant: selected
+                  ? PocketButtonVariant.primary
+                  : PocketButtonVariant.secondary,
               onPressed: result.error == null
                   ? () => setState(() => _selectedWinner = result.modelId)
                   : null,
-              child: Text(selected ? 'Preferred result' : 'Prefer this result'),
             ),
           ],
         ),

@@ -454,7 +454,7 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
           }
         },
         actions: [
-          IconButton(
+          AppIconButton(
             onPressed: () {
               setState(() {
                 _showSearch = !_showSearch;
@@ -464,15 +464,14 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                 }
               });
             },
-            icon: Icon(
-              _showSearch ? LucideIcons.x : LucideIcons.search,
-              size: 19,
-            ),
+            icon: _showSearch ? AppIcons.close : AppIcons.search,
+            size: 19,
             tooltip: 'Search models',
           ),
-          IconButton(
+          AppIconButton(
             onPressed: _showStoreOptionsSheet,
-            icon: const Icon(LucideIcons.slidersHorizontal, size: 19),
+            icon: AppIcons.tuneRounded,
+            size: 19,
             tooltip: 'Options',
           ),
         ],
@@ -495,12 +494,14 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                       prefixIcon: const Icon(LucideIcons.search, size: 18),
                       suffixIcon: _search.text.isEmpty
                           ? null
-                          : IconButton(
+                          : AppIconButton(
                               onPressed: () {
                                 _search.clear();
                                 _onQueryChanged('');
                               },
-                              icon: const Icon(LucideIcons.x, size: 16),
+                              icon: AppIcons.close,
+                              tooltip: 'Clear search',
+                              size: 16,
                             ),
                       filled: true,
                       fillColor: isDark
@@ -726,43 +727,50 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
               padding: const EdgeInsets.only(bottom: 10),
               child: GlassPanel(
                 radius: 22,
-                child: ListTile(
-                  leading: const LiquidGlassIconBadge(
-                    icon: LucideIcons.imagePlus,
-                    size: 36,
-                  ),
-                  title: Text(
-                    img.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text('${img.sizeGb.toStringAsFixed(2)} GB · SD'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: () => context.push('/image-studio'),
-                        child: const Text('Open'),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete',
-                        icon: Icon(LucideIcons.trash2,
-                            size: 18, color: colors.error),
-                        onPressed: () async {
-                          final ok = await showAppConfirm(
-                            context: context,
-                            title: 'Delete ${img.name}?',
-                            message: 'Removes this image model from storage.',
-                            confirmLabel: 'Delete',
-                            destructive: true,
-                          );
-                          if (!ok || !mounted) return;
-                          await File(img.filePath).delete();
-                          await _refreshAuxiliaryInstalled();
-                        },
-                      ),
-                    ],
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const LiquidGlassIconBadge(
+                      icon: LucideIcons.imagePlus,
+                      tone: GlassIconTone.neutral,
+                      size: 36,
+                    ),
+                    title: Text(
+                      img.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text('${img.sizeGb.toStringAsFixed(2)} GB · SD'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PocketActionButton(
+                          label: 'Open',
+                          variant: PocketButtonVariant.secondary,
+                          height: 34,
+                          onPressed: () => context.push('/image-studio'),
+                        ),
+                        AppIconButton(
+                          tooltip: 'Delete',
+                          icon: AppIcons.deleteOutlineRounded,
+                          size: 18,
+                          color: colors.error,
+                          onPressed: () async {
+                            final ok = await showAppConfirm(
+                              context: context,
+                              title: 'Delete ${img.name}?',
+                              message: 'Removes this image model from storage.',
+                              confirmLabel: 'Delete',
+                              destructive: true,
+                            );
+                            if (!ok || !mounted) return;
+                            await File(img.filePath).delete();
+                            await _refreshAuxiliaryInstalled();
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -775,54 +783,62 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
               padding: const EdgeInsets.only(bottom: 10),
               child: GlassPanel(
                 radius: 22,
-                child: ListTile(
-                  leading: const LiquidGlassIconBadge(
-                    icon: LucideIcons.volume2,
-                    size: 36,
-                  ),
-                  title: Text(
-                    tts.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(tts.adapter.name),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: () async {
-                          await ref
-                              .read(neuralTtsServiceProvider)
-                              .setSelectedModel(tts.id);
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${tts.name} set as active voice.'),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
-                        child: const Text('Use'),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete',
-                        icon: Icon(LucideIcons.trash2,
-                            size: 18, color: colors.error),
-                        onPressed: () async {
-                          final ok = await showAppConfirm(
-                            context: context,
-                            title: 'Delete ${tts.name}?',
-                            message: 'Removes this voice model from storage.',
-                            confirmLabel: 'Delete',
-                            destructive: true,
-                          );
-                          if (!ok || !mounted) return;
-                          await File(tts.modelPath).delete();
-                          await _refreshAuxiliaryInstalled();
-                        },
-                      ),
-                    ],
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const LiquidGlassIconBadge(
+                      icon: LucideIcons.volume2,
+                      tone: GlassIconTone.neutral,
+                      size: 36,
+                    ),
+                    title: Text(
+                      tts.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(tts.adapter.name),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PocketActionButton(
+                          label: 'Use',
+                          variant: PocketButtonVariant.secondary,
+                          height: 34,
+                          onPressed: () async {
+                            await ref
+                                .read(neuralTtsServiceProvider)
+                                .setSelectedModel(tts.id);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content:
+                                    Text('${tts.name} set as active voice.'),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          },
+                        ),
+                        AppIconButton(
+                          tooltip: 'Delete',
+                          icon: AppIcons.deleteOutlineRounded,
+                          size: 18,
+                          color: colors.error,
+                          onPressed: () async {
+                            final ok = await showAppConfirm(
+                              context: context,
+                              title: 'Delete ${tts.name}?',
+                              message: 'Removes this voice model from storage.',
+                              confirmLabel: 'Delete',
+                              destructive: true,
+                            );
+                            if (!ok || !mounted) return;
+                            await File(tts.modelPath).delete();
+                            await _refreshAuxiliaryInstalled();
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -835,44 +851,51 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
               padding: const EdgeInsets.only(bottom: 10),
               child: GlassPanel(
                 radius: 22,
-                child: ListTile(
-                  leading: const LiquidGlassIconBadge(
-                    icon: LucideIcons.languages,
-                    size: 36,
-                  ),
-                  title: Text(
-                    OfflineTranslatorService.displayNameFor(code),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: () => context.push('/translator'),
-                        child: const Text('Open'),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete pack',
-                        icon: Icon(LucideIcons.trash2,
-                            size: 18, color: colors.error),
-                        onPressed: () async {
-                          final name =
-                              OfflineTranslatorService.displayNameFor(code);
-                          final ok = await showAppConfirm(
-                            context: context,
-                            title: 'Delete $name pack?',
-                            message: 'You can re-download it later.',
-                            confirmLabel: 'Delete',
-                            destructive: true,
-                          );
-                          if (!ok || !mounted) return;
-                          await ref
-                              .read(offlineTranslatorServiceProvider)
-                              .deleteLanguagePack(code);
-                          await _refreshAuxiliaryInstalled();
-                        },
-                      ),
-                    ],
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const LiquidGlassIconBadge(
+                      icon: LucideIcons.languages,
+                      tone: GlassIconTone.neutral,
+                      size: 36,
+                    ),
+                    title: Text(
+                      OfflineTranslatorService.displayNameFor(code),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PocketActionButton(
+                          label: 'Open',
+                          variant: PocketButtonVariant.secondary,
+                          height: 34,
+                          onPressed: () => context.push('/translator'),
+                        ),
+                        AppIconButton(
+                          tooltip: 'Delete pack',
+                          icon: AppIcons.deleteOutlineRounded,
+                          size: 18,
+                          color: colors.error,
+                          onPressed: () async {
+                            final name =
+                                OfflineTranslatorService.displayNameFor(code);
+                            final ok = await showAppConfirm(
+                              context: context,
+                              title: 'Delete $name pack?',
+                              message: 'You can re-download it later.',
+                              confirmLabel: 'Delete',
+                              destructive: true,
+                            );
+                            if (!ok || !mounted) return;
+                            await ref
+                                .read(offlineTranslatorServiceProvider)
+                                .deleteLanguagePack(code);
+                            await _refreshAuxiliaryInstalled();
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -935,10 +958,11 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
+                  AppIconButton(
                     tooltip: 'Delete model',
-                    icon:
-                        Icon(LucideIcons.trash2, size: 18, color: colors.error),
+                    icon: AppIcons.deleteOutlineRounded,
+                    size: 18,
+                    color: colors.error,
                     onPressed: () =>
                         _confirmAndDeleteModel(local.id, local.name),
                   ),
@@ -1034,10 +1058,11 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
+                  AppIconButton(
                     tooltip: 'Delete model',
-                    icon:
-                        Icon(LucideIcons.trash2, size: 18, color: colors.error),
+                    icon: AppIcons.deleteOutlineRounded,
+                    size: 18,
+                    color: colors.error,
                     onPressed: () =>
                         _confirmAndDeleteModel(model.id, model.name),
                   ),
@@ -1210,17 +1235,21 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: GlassPanel(
               radius: 22,
-              child: ListTile(
-                leading: const LiquidGlassIconBadge(
-                  icon: LucideIcons.languages,
-                  size: 36,
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  leading: const LiquidGlassIconBadge(
+                    icon: LucideIcons.languages,
+                    tone: GlassIconTone.neutral,
+                    size: 36,
+                  ),
+                  title: const Text(
+                    'ML Kit Offline Packs (59 Languages)',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                  onTap: () => context.push('/translator'),
                 ),
-                title: const Text(
-                  'ML Kit Offline Packs (59 Languages)',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: () => context.push('/translator'),
               ),
             ),
           ),
@@ -1873,55 +1902,58 @@ class _ModelProductDetailPageState
           ),
         ),
         const SizedBox(width: 10),
-        SizedBox(
-          height: 50,
-          child: OutlinedButton(
-            onPressed: () async {
-              final notifier = ref.read(modelManagerProvider.notifier);
-              if (isLoaded) {
-                notifier.unloadActiveModel();
-              } else {
-                final loc = await ref
-                    .read(inferenceServiceFactoryProvider)
-                    .llamaCpp()
-                    .findLocation(modelId);
-                if (loc != null) {
-                  final allowed = await _guardDeviceFit(
-                    modelName: displayName,
-                    modelId: loc.id,
-                    filePath: loc.file.path,
-                    sizeBytes: loc.totalBytes,
-                    forDownload: false,
-                  );
-                  if (!allowed) return;
-                }
-                await notifier.loadModelToRAM(modelId);
-              }
-            },
-            style: OutlinedButton.styleFrom(
-              shape: const StadiumBorder(),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.55),
-              ),
-              foregroundColor: colors.onSurface,
-            ),
-            child: Icon(
-              isLoaded ? LucideIcons.powerOff : LucideIcons.zap,
+        GlassPanel(
+          radius: 999,
+          shadow: false,
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: AppIconButton(
+              icon: isLoaded
+                  ? AppIcons.powerSettingsNewRounded
+                  : AppIcons.boltRounded,
+              tooltip: isLoaded ? 'Offload' : 'Load',
               size: 18,
+              color: colors.onSurface,
+              onPressed: () async {
+                final notifier = ref.read(modelManagerProvider.notifier);
+                if (isLoaded) {
+                  notifier.unloadActiveModel();
+                } else {
+                  final loc = await ref
+                      .read(inferenceServiceFactoryProvider)
+                      .llamaCpp()
+                      .findLocation(modelId);
+                  if (loc != null) {
+                    final allowed = await _guardDeviceFit(
+                      modelName: displayName,
+                      modelId: loc.id,
+                      filePath: loc.file.path,
+                      sizeBytes: loc.totalBytes,
+                      forDownload: false,
+                    );
+                    if (!allowed) return;
+                  }
+                  await notifier.loadModelToRAM(modelId);
+                }
+              },
             ),
           ),
         ),
         const SizedBox(width: 8),
-        SizedBox(
-          height: 50,
-          child: OutlinedButton(
-            onPressed: () => _confirmAndDeleteInstalled(modelId, displayName),
-            style: OutlinedButton.styleFrom(
-              shape: const StadiumBorder(),
-              side: BorderSide(color: colors.error.withValues(alpha: 0.45)),
-              foregroundColor: colors.error,
+        GlassPanel(
+          radius: 999,
+          shadow: false,
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: AppIconButton(
+              icon: AppIcons.deleteOutlineRounded,
+              tooltip: 'Delete',
+              size: 18,
+              color: colors.error,
+              onPressed: () => _confirmAndDeleteInstalled(modelId, displayName),
             ),
-            child: const Icon(LucideIcons.trash2, size: 18),
           ),
         ),
       ],
@@ -1947,34 +1979,37 @@ class _ModelProductDetailPageState
           ),
         ),
         const SizedBox(width: 10),
-        SizedBox(
-          height: 50,
-          child: OutlinedButton(
-            onPressed: () async {
-              final ok = await showAppConfirm(
-                context: context,
-                title: 'Delete $displayName?',
-                message: 'Removes this model from device storage.',
-                confirmLabel: 'Delete',
-                destructive: true,
-                icon: AppIcons.deleteOutlineRounded,
-              );
-              if (!ok || !mounted) return;
-              await onDeleteFile();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('$displayName deleted.'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            style: OutlinedButton.styleFrom(
-              shape: const StadiumBorder(),
-              side: BorderSide(color: colors.error.withValues(alpha: 0.45)),
-              foregroundColor: colors.error,
+        GlassPanel(
+          radius: 999,
+          shadow: false,
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: AppIconButton(
+              icon: AppIcons.deleteOutlineRounded,
+              tooltip: 'Delete',
+              size: 18,
+              color: colors.error,
+              onPressed: () async {
+                final ok = await showAppConfirm(
+                  context: context,
+                  title: 'Delete $displayName?',
+                  message: 'Removes this model from device storage.',
+                  confirmLabel: 'Delete',
+                  destructive: true,
+                  icon: AppIcons.deleteOutlineRounded,
+                );
+                if (!ok || !mounted) return;
+                await onDeleteFile();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('$displayName deleted.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
             ),
-            child: const Icon(LucideIcons.trash2, size: 18),
           ),
         ),
       ],
@@ -2558,9 +2593,10 @@ class _HfVariantTile extends StatelessWidget {
                   ),
                 ),
               if (ollamaCommand != null)
-                IconButton(
+                AppIconButton(
                   tooltip: 'Copy Ollama command',
-                  icon: const Icon(LucideIcons.terminal, size: 17),
+                  icon: AppIcons.terminalRounded,
+                  size: 17,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: ollamaCommand!));
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -2588,48 +2624,50 @@ class _ActiveDownloadBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: 0.35),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: GlassPanel(
+        radius: 18,
+        shadow: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: task.progress,
+                        minHeight: 5,
+                        color: colors.onSurface,
+                        backgroundColor: colors.surfaceContainerHighest,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppIconButton(
+                onPressed: () => ref
+                    .read(modelDownloadServiceProvider)
+                    .cancelManagedDownload(task.id),
+                icon: AppIcons.close,
+                size: 18,
+                tooltip: 'Cancel download',
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge,
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: task.progress,
-                    minHeight: 5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: () => ref
-                .read(modelDownloadServiceProvider)
-                .cancelManagedDownload(task.id),
-            icon: const Icon(LucideIcons.x, size: 18),
-            tooltip: 'Cancel download',
-          ),
-        ],
       ),
     );
   }

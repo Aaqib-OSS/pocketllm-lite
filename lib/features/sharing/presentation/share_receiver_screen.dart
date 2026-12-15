@@ -1,3 +1,4 @@
+import '../../../core/design_system/pocket_design_system.dart';
 import '../../../design_system/design_system.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -91,13 +92,15 @@ class _ShareReceiverScreenState extends ConsumerState<ShareReceiverScreen> {
           'yet. Download an on-device model or connect a server first.',
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: 'Not now',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Not now'),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: 'Set up a model',
+            variant: PocketButtonVariant.primary,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Set up a model'),
           ),
         ],
       ),
@@ -231,11 +234,13 @@ class _ShareReceiverScreenState extends ConsumerState<ShareReceiverScreen> {
                     _PreviewCard(content: content),
                   if (content.rejected.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Card.filled(
-                      color: colors.errorContainer,
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
+                    GlassPanel(
+                      radius: 22,
+                      density: GlassDensity.regular,
+                      shadow: false,
+                      child: Container(
+                        color: colors.errorContainer.withValues(alpha: 0.7),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -277,8 +282,12 @@ class _ShareReceiverScreenState extends ConsumerState<ShareReceiverScreen> {
                           ),
                         ),
                       ),
-                    FilledButton.icon(
+                    PocketActionButton(
                       key: const Key('share-summarize'),
+                      label: 'Summarize',
+                      icon: AppIcons.summarizeRounded.material,
+                      height: 48,
+                      variant: PocketButtonVariant.primary,
                       onPressed: _busy
                           ? null
                           : () => _sendToModel(
@@ -286,8 +295,6 @@ class _ShareReceiverScreenState extends ConsumerState<ShareReceiverScreen> {
                                 'Summarize the following shared content. '
                                 'Be concise and note anything unclear.',
                               ),
-                      icon: const AppIcon(AppIcons.summarizeRounded),
-                      label: const Text('Summarize'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -304,20 +311,24 @@ class _ShareReceiverScreenState extends ConsumerState<ShareReceiverScreen> {
                       onSubmitted: (_) => _ask(content),
                     ),
                     const SizedBox(height: 8),
-                    FilledButton.tonalIcon(
+                    PocketActionButton(
                       key: const Key('share-ask'),
+                      label: 'Ask',
+                      icon: AppIcons.questionAnswerRounded.material,
+                      height: 48,
+                      variant: PocketButtonVariant.secondary,
                       onPressed: _busy ? null : () => _ask(content),
-                      icon: const AppIcon(AppIcons.questionAnswerRounded),
-                      label: const Text('Ask'),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
+                    PocketActionButton(
                       key: const Key('share-save'),
+                      label: 'Save to knowledge base',
+                      icon: AppIcons.libraryAddRounded.material,
+                      height: 48,
+                      variant: PocketButtonVariant.secondary,
                       onPressed: _busy || content.isLinkOnly
                           ? null
                           : () => _saveToKnowledge(content),
-                      icon: const AppIcon(AppIcons.libraryAddRounded),
-                      label: const Text('Save to knowledge base'),
                     ),
                   ],
                   if (_status != null) ...[
@@ -379,47 +390,52 @@ class _PreviewCard extends StatelessWidget {
     final theme = Theme.of(context);
     String excerpt(String value) =>
         value.length <= 600 ? value : '${value.substring(0, 600)}…';
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (content.subject != null && content.subject!.trim().isNotEmpty)
-              Text(content.subject!, style: theme.textTheme.titleMedium),
-            if (content.hasText) ...[
-              const SizedBox(height: 8),
-              Text(
-                excerpt(content.text!.trim()),
-                key: const Key('share-preview-text'),
-                style: theme.textTheme.bodyMedium,
-              ),
-            ],
-            if (content.links.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              for (final link in content.links.take(3))
+    return GlassPanel(
+      radius: 22,
+      density: GlassDensity.regular,
+      shadow: false,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (content.subject != null && content.subject!.trim().isNotEmpty)
+                Text(content.subject!, style: theme.textTheme.titleMedium),
+              if (content.hasText) ...[
+                const SizedBox(height: 8),
                 Text(
-                  link,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
+                  excerpt(content.text!.trim()),
+                  key: const Key('share-preview-text'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+              if (content.links.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final link in content.links.take(3))
+                  Text(
+                    link,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
+              ],
+              for (final file in content.files)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    file.kind == SharedFileKind.pdf
+                        ? Icons.picture_as_pdf_rounded
+                        : Icons.description_outlined,
+                  ),
+                  title: Text(file.name, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(_formatSize(file.sizeBytes)),
                 ),
             ],
-            for (final file in content.files)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: Icon(
-                  file.kind == SharedFileKind.pdf
-                      ? Icons.picture_as_pdf_rounded
-                      : Icons.description_outlined,
-                ),
-                title: Text(file.name, overflow: TextOverflow.ellipsis),
-                subtitle: Text(_formatSize(file.sizeBytes)),
-              ),
-          ],
+          ),
         ),
       ),
     );

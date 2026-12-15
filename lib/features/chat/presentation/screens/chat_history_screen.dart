@@ -1,3 +1,4 @@
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -190,7 +191,7 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
       snippet,
       query,
       defaultStyle,
-      theme.colorScheme.primary,
+      theme.colorScheme.onSurface,
     );
   }
 
@@ -232,9 +233,10 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                   color: theme.colorScheme.onSurface,
                 ),
               ),
-              leading: IconButton(
-                icon: const AppIcon(AppIcons.arrowBack),
+              leading: AppIconButton(
+                icon: AppIcons.arrowBack,
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                size: 19,
                 onPressed: () {
                   setState(() {
                     _isSearching = false;
@@ -245,9 +247,10 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
               ),
               actions: [
                 if (_searchQuery.isNotEmpty)
-                  IconButton(
-                    icon: const AppIcon(AppIcons.clear),
+                  AppIconButton(
+                    icon: AppIcons.clear,
                     tooltip: 'Clear search',
+                    size: 19,
                     onPressed: () {
                       _searchController.clear();
                     },
@@ -260,10 +263,11 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                       .historySelectedCount(_selectedIds.length)
                   : AppLocalizations.of(context).historyTitle,
               leading: _isSelectionMode
-                  ? IconButton(
-                      icon: const AppIcon(AppIcons.close),
+                  ? AppIconButton(
+                      icon: AppIcons.close,
                       tooltip:
                           AppLocalizations.of(context).historyCancelSelection,
+                      size: 19,
                       onPressed: () {
                         HapticFeedback.lightImpact();
                         setState(() {
@@ -276,35 +280,38 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
               showBack: !_isSelectionMode,
               actions: [
                 if (_isSelectionMode) ...[
-                  IconButton(
-                    icon: const AppIcon(AppIcons.label),
+                  AppIconButton(
+                    icon: AppIcons.label,
                     tooltip: AppLocalizations.of(context).historyTagSelected,
+                    size: 19,
                     onPressed: _selectedIds.isEmpty ? null : _showBulkTagDialog,
                   ),
-                  IconButton(
-                    icon: const AppIcon(AppIcons.archiveOutlined),
+                  AppIconButton(
+                    icon: AppIcons.archiveOutlined,
                     tooltip:
                         AppLocalizations.of(context).historyArchiveSelected,
+                    size: 19,
                     onPressed:
                         _selectedIds.isEmpty ? null : _archiveSelectedChats,
                   ),
-                  IconButton(
-                    icon: const AppIcon(AppIcons.download),
+                  AppIconButton(
+                    icon: AppIcons.download,
                     tooltip: AppLocalizations.of(context).historyExportSelected,
+                    size: 19,
                     onPressed: _selectedIds.isEmpty ? null : _exportSelected,
                   ),
-                  IconButton(
-                    icon: AppIcon(
-                      AppIcons.deleteOutline,
-                      color: theme.colorScheme.error,
-                    ),
+                  AppIconButton(
+                    icon: AppIcons.deleteOutline,
+                    color: theme.colorScheme.error,
                     tooltip: AppLocalizations.of(context).historyDeleteSelected,
+                    size: 19,
                     onPressed: _selectedIds.isEmpty ? null : _deleteSelected,
                   ),
                 ] else ...[
-                  IconButton(
-                    icon: const AppIcon(AppIcons.search),
+                  AppIconButton(
+                    icon: AppIcons.search,
                     tooltip: AppLocalizations.of(context).historySearchChats,
+                    size: 19,
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       setState(() {
@@ -312,26 +319,27 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                       });
                     },
                   ),
-                  IconButton(
-                    icon: AppIcon(
-                      AppIcons.filterList,
-                      color: (_selectedModelFilter != null ||
-                              _selectedDateFilter != null ||
-                              _selectedTagFilter != null)
-                          ? theme.colorScheme.primary
-                          : null,
-                    ),
+                  AppIconButton(
+                    icon: AppIcons.filterList,
+                    color: (_selectedModelFilter != null ||
+                            _selectedDateFilter != null ||
+                            _selectedTagFilter != null)
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
                     tooltip: AppLocalizations.of(context).historyFilterChats,
+                    size: 19,
                     onPressed: () => _showFilterDialog(storage),
                   ),
-                  IconButton(
-                    icon: const AppIcon(AppIcons.archiveOutlined),
+                  AppIconButton(
+                    icon: AppIcons.archiveOutlined,
                     tooltip: AppLocalizations.of(context).historyArchivedChats,
+                    size: 19,
                     onPressed: _handleViewArchived,
                   ),
-                  IconButton(
-                    icon: const AppIcon(AppIcons.checklist),
+                  AppIconButton(
+                    icon: AppIcons.checklist,
                     tooltip: AppLocalizations.of(context).historyManageChats,
+                    size: 19,
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       setState(() {
@@ -353,7 +361,15 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                 color: theme.colorScheme.surfaceContainer,
                 child: Row(
                   children: [
-                    TextButton.icon(
+                    PocketActionButton(
+                      label: _selectedIds.isNotEmpty
+                          ? AppLocalizations.of(context).historyDeselectAll
+                          : AppLocalizations.of(context).historySelectAll,
+                      icon: _selectedIds.isNotEmpty
+                          ? Icons.deselect
+                          : Icons.select_all,
+                      variant: PocketButtonVariant.secondary,
+                      height: 36,
                       onPressed: () {
                         HapticFeedback.lightImpact();
                         final box = storage.chatBoxListenable.value;
@@ -365,16 +381,6 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                           }
                         });
                       },
-                      icon: Icon(
-                        _selectedIds.isNotEmpty
-                            ? Icons.deselect
-                            : Icons.select_all,
-                      ),
-                      label: Text(
-                        _selectedIds.isNotEmpty
-                            ? AppLocalizations.of(context).historyDeselectAll
-                            : AppLocalizations.of(context).historySelectAll,
-                      ),
                     ),
                   ],
                 ),
@@ -392,36 +398,30 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                       if (_selectedModelFilter != null)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: Chip(
-                            label: Text(
-                              AppLocalizations.of(context)
-                                  .historyModelFilter(_selectedModelFilter!),
-                            ),
-                            onDeleted: () =>
-                                setState(() => _selectedModelFilter = null),
+                          child: _buildActiveFilterPill(
+                            theme,
+                            AppLocalizations.of(context)
+                                .historyModelFilter(_selectedModelFilter!),
+                            () => setState(() => _selectedModelFilter = null),
                           ),
                         ),
                       if (_selectedTagFilter != null)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: Chip(
-                            label: Text(
-                              AppLocalizations.of(context)
-                                  .historyTagFilter(_selectedTagFilter!),
-                            ),
-                            onDeleted: () =>
-                                setState(() => _selectedTagFilter = null),
+                          child: _buildActiveFilterPill(
+                            theme,
+                            AppLocalizations.of(context)
+                                .historyTagFilter(_selectedTagFilter!),
+                            () => setState(() => _selectedTagFilter = null),
                           ),
                         ),
                       if (_selectedDateFilter != null)
-                        Chip(
-                          label: Text(
-                            AppLocalizations.of(context).historyAfterFilter(
-                              _formatDate(_selectedDateFilter!).split(' ')[0],
-                            ),
+                        _buildActiveFilterPill(
+                          theme,
+                          AppLocalizations.of(context).historyAfterFilter(
+                            _formatDate(_selectedDateFilter!).split(' ')[0],
                           ),
-                          onDeleted: () =>
-                              setState(() => _selectedDateFilter = null),
+                          () => setState(() => _selectedDateFilter = null),
                         ),
                     ],
                   ),
@@ -453,11 +453,10 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                     return _EmptyHistoryState(
                       icon: Icons.chat_bubble_outline,
                       title: AppLocalizations.of(context).historyNoChatTitle,
-                      action: FilledButton.icon(
+                      action: PocketActionButton(
                         onPressed: _handleNewChat,
-                        icon: const AppIcon(AppIcons.add),
-                        label: Text(
-                            AppLocalizations.of(context).historyStartNewChat),
+                        icon: Icons.add,
+                        label: AppLocalizations.of(context).historyStartNewChat,
                       ),
                     );
                   }
@@ -504,11 +503,11 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                     return _EmptyHistoryState(
                       icon: Icons.inventory_2_outlined,
                       title: AppLocalizations.of(context).historyNoActiveTitle,
-                      action: TextButton.icon(
+                      action: PocketActionButton(
                         onPressed: _handleViewArchived,
-                        icon: const AppIcon(AppIcons.archiveOutlined),
-                        label: Text(
-                            AppLocalizations.of(context).historyViewArchived),
+                        icon: Icons.archive_outlined,
+                        variant: PocketButtonVariant.secondary,
+                        label: AppLocalizations.of(context).historyViewArchived,
                       ),
                     );
                   }
@@ -527,7 +526,7 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.primary,
+                                color: theme.colorScheme.onSurfaceVariant,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -598,13 +597,48 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                   return const SizedBox.shrink();
                 }
 
-                return FloatingActionButton.extended(
+                return PocketActionButton(
                   onPressed: _handleNewChat,
-                  label: Text(AppLocalizations.of(context).historyNewChat),
-                  icon: const AppIcon(AppIcons.add),
+                  label: AppLocalizations.of(context).historyNewChat,
+                  icon: Icons.add,
+                  height: 48,
                 );
               },
             ),
+    );
+  }
+
+  Widget _buildActiveFilterPill(
+    ThemeData theme,
+    String label,
+    VoidCallback onDeleted,
+  ) {
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.only(left: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.onSurface,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          AppIconButton(
+            icon: AppIcons.closeRounded,
+            tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+            size: 16,
+            color: colors.onSurfaceVariant,
+            onPressed: onDeleted,
+          ),
+        ],
+      ),
     );
   }
 
@@ -613,6 +647,7 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   }
 
   void _showFilterDialog(dynamic storage) {
+    const allSentinel = '__all__';
     showGlassDialog(
       context: context,
       builder: (context) {
@@ -620,139 +655,132 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
         String? tempModel = _selectedModelFilter;
         DateTime? tempDate = _selectedDateFilter;
         String? tempTag = _selectedTagFilter;
-        final models = storage.getAvailableModels();
-        final tags = storage.getAllTags();
+        final models =
+            List<String>.from(storage.getAvailableModels() as Iterable);
+        final tags = List<String>.from(storage.getAllTags() as Iterable);
 
         return StatefulBuilder(
           builder: (context, setState) {
+            final l10n = AppLocalizations.of(context);
+            final selectedDateRange = tempDate == null
+                ? 0
+                : (tempDate!.difference(DateTime.now()).inDays.abs() < 8
+                    ? 7
+                    : 30);
+
             return GlassDialog.alert(
-              title: Text(AppLocalizations.of(context).historyFilterTitle),
+              title: Text(l10n.historyFilterTitle),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    AppLocalizations.of(context).historyDateRange,
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    l10n.historyDateRange,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label:
-                            Text(AppLocalizations.of(context).historyAnytime),
-                        selected: tempDate == null,
-                        onSelected: (val) => setState(() => tempDate = null),
+                  PocketGlassSegmentedControl<int>(
+                    height: 40,
+                    selected: selectedDateRange,
+                    options: [
+                      PocketSegmentOption(
+                        value: 0,
+                        label: l10n.historyAnytime,
                       ),
-                      ChoiceChip(
-                        label:
-                            Text(AppLocalizations.of(context).historyLast7Days),
-                        selected: tempDate != null &&
-                            tempDate!.difference(DateTime.now()).inDays.abs() <
-                                8,
-                        onSelected: (val) {
-                          if (val) {
-                            setState(
-                              () => tempDate = DateTime.now().subtract(
-                                const Duration(days: 7),
-                              ),
-                            );
-                          }
-                        },
+                      PocketSegmentOption(
+                        value: 7,
+                        label: l10n.historyLast7Days,
                       ),
-                      ChoiceChip(
-                        label: Text(
-                            AppLocalizations.of(context).historyLast30Days),
-                        selected: tempDate != null &&
-                            tempDate!.difference(DateTime.now()).inDays.abs() >
-                                8,
-                        onSelected: (val) {
-                          if (val) {
-                            setState(
-                              () => tempDate = DateTime.now().subtract(
-                                const Duration(days: 30),
-                              ),
-                            );
-                          }
-                        },
+                      PocketSegmentOption(
+                        value: 30,
+                        label: l10n.historyLast30Days,
                       ),
                     ],
+                    onChanged: (days) {
+                      setState(() {
+                        tempDate = days == 0
+                            ? null
+                            : DateTime.now().subtract(Duration(days: days));
+                      });
+                    },
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    AppLocalizations.of(context).historyModelLabel,
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: tempModel,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
-                    hint: Text(AppLocalizations.of(context).historyAllModels),
-                    items: [
-                      DropdownMenuItem<String>(
-                        value: null,
-                        child:
-                            Text(AppLocalizations.of(context).historyAllModels),
-                      ),
-                      ...models.map(
-                        (m) =>
-                            DropdownMenuItem<String>(value: m, child: Text(m)),
-                      ),
-                    ],
-                    onChanged: (val) {
-                      setState(() => tempModel = val);
+                  PocketGlassSelectRow(
+                    label: l10n.historyModelLabel,
+                    value: tempModel ?? l10n.historyAllModels,
+                    onTap: () async {
+                      final picked = await PocketGlassPickerSheet.show<String>(
+                        context: context,
+                        title: l10n.historyModelLabel,
+                        selectedValue: tempModel ?? allSentinel,
+                        items: [
+                          PocketPickerItem<String>(
+                            value: allSentinel,
+                            title: l10n.historyAllModels,
+                            icon: Icons.layers_outlined,
+                          ),
+                          ...models.map(
+                            (m) => PocketPickerItem<String>(
+                              value: m,
+                              title: m,
+                              icon: Icons.memory_rounded,
+                            ),
+                          ),
+                        ],
+                      );
+                      if (picked != null) {
+                        setState(
+                          () =>
+                              tempModel = picked == allSentinel ? null : picked,
+                        );
+                      }
                     },
                   ),
                   if (tags.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(
-                      AppLocalizations.of(context).historyTagLabel,
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: tempTag,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      hint: Text(AppLocalizations.of(context).historyAllTags),
-                      items: [
-                        DropdownMenuItem<String>(
-                          value: null,
-                          child:
-                              Text(AppLocalizations.of(context).historyAllTags),
-                        ),
-                        ...tags.map(
-                          (t) => DropdownMenuItem<String>(
-                            value: t,
-                            child: Text(t),
-                          ),
-                        ),
-                      ],
-                      onChanged: (val) {
-                        setState(() => tempTag = val);
+                    PocketGlassSelectRow(
+                      label: l10n.historyTagLabel,
+                      value: tempTag ?? l10n.historyAllTags,
+                      onTap: () async {
+                        final picked =
+                            await PocketGlassPickerSheet.show<String>(
+                          context: context,
+                          title: l10n.historyTagLabel,
+                          selectedValue: tempTag ?? allSentinel,
+                          items: [
+                            PocketPickerItem<String>(
+                              value: allSentinel,
+                              title: l10n.historyAllTags,
+                              icon: Icons.label_outline,
+                            ),
+                            ...tags.map(
+                              (t) => PocketPickerItem<String>(
+                                value: t,
+                                title: t,
+                                icon: Icons.label_outline,
+                              ),
+                            ),
+                          ],
+                        );
+                        if (picked != null) {
+                          setState(
+                            () =>
+                                tempTag = picked == allSentinel ? null : picked,
+                          );
+                        }
                       },
                     ),
                   ],
                 ],
               ),
               actions: [
-                TextButton(
+                PocketActionButton(
+                  label: l10n.cancel,
+                  variant: PocketButtonVariant.secondary,
                   onPressed: () => Navigator.pop(context),
-                  child: Text(AppLocalizations.of(context).cancel),
                 ),
-                FilledButton(
+                PocketActionButton(
+                  label: l10n.historyApply,
                   onPressed: () {
                     this.setState(() {
                       _selectedModelFilter = tempModel;
@@ -761,7 +789,6 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                     });
                     Navigator.pop(context);
                   },
-                  child: Text(AppLocalizations.of(context).historyApply),
                 ),
               ],
             );
@@ -900,17 +927,11 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                 });
               },
             )
-          : CircleAvatar(
-              backgroundColor: isPinned
-                  ? theme.colorScheme.primaryContainer
-                  : theme.colorScheme.surfaceContainerHighest,
-              child: Icon(
-                isPinned ? Icons.push_pin : Icons.chat_bubble_outline,
-                size: 20,
-                color: isPinned
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
+          : LiquidGlassIconBadge(
+              icon:
+                  isPinned ? Icons.push_pin_rounded : Icons.chat_bubble_outline,
+              tone: GlassIconTone.neutral,
+              size: 40,
             ),
       title: Text(
         session.title,
@@ -938,15 +959,14 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.secondaryContainer
-                                .withValues(alpha: 0.5),
+                            color: theme.colorScheme.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             tag,
                             style: TextStyle(
                               fontSize: 10,
-                              color: theme.colorScheme.onSecondaryContainer,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -959,8 +979,8 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
         ],
       ),
       trailing: !_isSelectionMode
-          ? IconButton(
-              icon: const AppIcon(AppIcons.chevronRight),
+          ? AppIconButton(
+              icon: AppIcons.chevronRight,
               tooltip: AppLocalizations.of(context).historyOpenChat,
               onPressed: () => _loadSession(session),
             )
@@ -1004,11 +1024,13 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
           ),
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).cancel,
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context),
-            child: Text(AppLocalizations.of(context).cancel),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).historySave,
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
                 final storage = ref.read(storageServiceProvider);
@@ -1018,7 +1040,6 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
               }
               Navigator.pop(context);
             },
-            child: Text(AppLocalizations.of(context).historySave),
           ),
         ],
       ),
@@ -1026,24 +1047,21 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   }
 
   Future<void> _deleteSession(String id) async {
-    final theme = Theme.of(context);
     final confirm = await showGlassDialog<bool>(
       context: context,
       builder: (context) => GlassDialog.alert(
         title: Text(AppLocalizations.of(context).historyDeleteChatTitle),
         content: Text(AppLocalizations.of(context).historyDeleteChatBody),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).cancel,
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(AppLocalizations.of(context).cancel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-            ),
+          PocketActionButton(
+            label: AppLocalizations.of(context).historyDelete,
+            variant: PocketButtonVariant.danger,
             onPressed: () => Navigator.pop(context, true),
-            child: Text(AppLocalizations.of(context).historyDelete),
           ),
         ],
       ),
@@ -1081,7 +1099,6 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   Future<void> _deleteSelected() async {
     if (_selectedIds.isEmpty) return;
 
-    final theme = Theme.of(context);
     final confirm = await showGlassDialog<bool>(
       context: context,
       builder: (context) => GlassDialog.alert(
@@ -1091,17 +1108,15 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
               .historyDeleteSelectedBody(_selectedIds.length),
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).cancel,
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(AppLocalizations.of(context).cancel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-            ),
+          PocketActionButton(
+            label: AppLocalizations.of(context).historyDeleteAll,
+            variant: PocketButtonVariant.danger,
             onPressed: () => Navigator.pop(context, true),
-            child: Text(AppLocalizations.of(context).historyDeleteAll),
           ),
         ],
       ),
@@ -1175,10 +1190,13 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: tags
                     .map(
-                      (tag) => ActionChip(
-                        label: Text(tag),
+                      (tag) => PocketActionButton(
+                        label: tag,
+                        variant: PocketButtonVariant.secondary,
+                        height: 32,
                         onPressed: () => controller.text = tag,
                       ),
                     )
@@ -1188,17 +1206,19 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
           ],
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).cancel,
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context),
-            child: Text(AppLocalizations.of(context).cancel),
           ),
-          TextButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).historyRemoveTag,
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, 'remove'),
-            child: Text(AppLocalizations.of(context).historyRemoveTag),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: AppLocalizations.of(context).historyAddTag,
             onPressed: () => Navigator.pop(context, 'add'),
-            child: Text(AppLocalizations.of(context).historyAddTag),
           ),
         ],
       ),
@@ -1247,12 +1267,10 @@ class _EmptyHistoryState extends StatelessWidget {
       Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.5,
-          ),
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 48, color: theme.colorScheme.primary),
+        child: Icon(icon, size: 48, color: theme.colorScheme.onSurface),
       ),
       const SizedBox(height: 24),
       Text(

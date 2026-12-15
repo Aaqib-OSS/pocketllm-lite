@@ -473,7 +473,11 @@ class _WebSearchRow extends StatelessWidget {
               IgnorePointer(
                 child: LiquidGlassToggle(
                   value: on,
-                  style: LiquidGlassToggleStyle.compact,
+                  style: LiquidGlassToggleStyle.compact.copyWith(
+                    activeColor: colors.onSurface,
+                    thumbColor: colors.surface,
+                    glyphOnColor: colors.surface,
+                  ),
                   enabled: enabled,
                   onChanged: enabled ? (_) {} : null,
                 ),
@@ -545,7 +549,7 @@ class _PersonaCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: active
-                      ? colors.primaryContainer
+                      ? colors.onSurface
                       : colors.surfaceContainerHighest.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(99),
                 ),
@@ -553,9 +557,7 @@ class _PersonaCard extends StatelessWidget {
                   '${persona.temperature.toStringAsFixed(1)}°',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontSize: 10,
-                    color: active
-                        ? colors.onPrimaryContainer
-                        : colors.onSurfaceVariant,
+                    color: active ? colors.surface : colors.onSurfaceVariant,
                   ),
                 ),
               ),

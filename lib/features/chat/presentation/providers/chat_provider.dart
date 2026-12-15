@@ -189,6 +189,9 @@ class ChatState {
   final int lastToolTokensSaved;
   final int? lastSelectedToolTokens;
 
+  /// A tool the last message needed that is switched off.
+  final String? offToolId;
+
   ChatState({
     required this.messages,
     required this.isGenerating,
@@ -221,6 +224,7 @@ class ChatState {
     this.modelFitAlert,
     this.lastToolTokensSaved = 0,
     this.lastSelectedToolTokens,
+    this.offToolId,
   });
 
   ChatState copyWith({
@@ -255,6 +259,7 @@ class ChatState {
     Object? modelFitAlert = _chatStateUnset,
     int? lastToolTokensSaved,
     Object? lastSelectedToolTokens = _chatStateUnset,
+    Object? offToolId = _chatStateUnset,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
@@ -300,6 +305,9 @@ class ChatState {
           ? this.modelFitAlert
           : modelFitAlert as ModelFitAssessment?,
       lastToolTokensSaved: lastToolTokensSaved ?? this.lastToolTokensSaved,
+      offToolId: identical(offToolId, _chatStateUnset)
+          ? this.offToolId
+          : offToolId as String?,
       lastSelectedToolTokens: identical(lastSelectedToolTokens, _chatStateUnset)
           ? this.lastSelectedToolTokens
           : lastSelectedToolTokens as int?,
@@ -730,6 +738,26 @@ class ChatNotifier extends Notifier<ChatState> {
     );
   }
 
+  void dismissOffTool() => state = state.copyWith(offToolId: null);
+
+  /// Switches on what the last request needed and answers it again.
+  Future<void> turnOnOffTool() async {
+    final id = state.offToolId;
+    if (id == null || state.isGenerating) return;
+    state = state.copyWith(offToolId: null);
+    if (ToolPermissionStore.webSearchToolIds.contains(id)) {
+      if (!state.useWebSearch) toggleWebSearch();
+    } else {
+      await ToolPermissionStore(ref.read(storageServiceProvider))
+          .setToolEnabled(id, true);
+      if (!state.useTools) toggleTools();
+    }
+    final last = state.messages.lastOrNull;
+    if (last != null && last.role == 'assistant') {
+      await regenerateMessage(last);
+    }
+  }
+
   Future<void> regenerateMessage(ChatMessage assistantMessage) async {
     if (state.isGenerating) return;
 
@@ -1038,6 +1066,15 @@ class ChatNotifier extends Notifier<ChatState> {
         }
       }
 
+      // A small local model will otherwise announce a search it cannot make.
+      if (isLocalModel && intent.wantsWeb && !effectiveUseWebSearch) {
+        runtimeContext = [
+          if (runtimeContext != null) runtimeContext,
+          'You cannot browse the web in this reply. Do not say you will fetch '
+              'anything and do not cite web sources.',
+        ].join('\n');
+      }
+
       final mcpRegistry = ref.read(mcpToolRegistryProvider);
       final mcpToolIds = mcpRegistry.enabledToolIds();
       final pinnedMcpToolIds = mcpRegistry.pinnedToolIds();
@@ -1049,6 +1086,25 @@ class ChatNotifier extends Notifier<ChatState> {
         strictOffline: strictOffline,
         dynamicNetworkToolIds: mcpToolIds,
       );
+      // Say so when what the message needs is switched off here.
+      String? offTool;
+      if (preset.allowTools &&
+          !intent.chitChat &&
+          !intent.tools.any(permittedTools.contains)) {
+        for (final id in intent.tools) {
+          if (!ToolCatalog.byId.containsKey(id)) continue;
+          final isWeb = ToolPermissionStore.webSearchToolIds.contains(id);
+          final off = isWeb
+              ? !state.useWebSearch && !strictOffline
+              : !state.useTools || !permissionStore.isToolEnabled(id);
+          if (off) {
+            offTool = id;
+            break;
+          }
+        }
+      }
+      state = state.copyWith(offToolId: offTool);
+
       // Offer only what the message asks for. Web search, when the person
       // switched it on, joins any factual or current question. When enabled
       // SKILL.md skills exist, expose `load_skill` for progressive disclosure.

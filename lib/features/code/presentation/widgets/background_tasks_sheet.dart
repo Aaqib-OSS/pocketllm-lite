@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/avatar/inkfolk/inkfolk.dart';
-import '../../../../core/design_system/pocket_design_tokens.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/code_models.dart';
@@ -147,28 +147,25 @@ class _BackgroundTasksSheetContentState
     CodeTaskItem task,
   ) async {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
-    final colors = Theme.of(context).colorScheme;
     final agentName = task.agentKind?.displayName ?? 'Agent';
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
+      builder: (dialogCtx) => GlassDialog.alert(
         title: Text(l10n?.backgroundTasksStopTurnTitle ?? 'Stop agent turn?'),
         content: Text(
           l10n?.backgroundTasksStopTurnBody(agentName) ??
               'This stops the current turn for $agentName, not only this command.',
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: l10n?.cancel ?? 'Cancel',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(dialogCtx, false),
-            child: Text(l10n?.cancel ?? 'Cancel'),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: l10n?.backgroundTasksStopTurn ?? 'Stop turn',
+            variant: PocketButtonVariant.danger,
             onPressed: () => Navigator.pop(dialogCtx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.error,
-              foregroundColor: colors.onError,
-            ),
-            child: Text(l10n?.backgroundTasksStopTurn ?? 'Stop turn'),
           ),
         ],
       ),
@@ -247,8 +244,10 @@ class _BackgroundTasksSheetContentState
                   ),
                 ),
               ),
-              IconButton(
+              AppIconButton(
+                icon: AppIcons.refreshRounded,
                 tooltip: 'Refresh tasks',
+                size: 18,
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   unawaited(
@@ -260,7 +259,6 @@ class _BackgroundTasksSheetContentState
                         .refreshAgentBackgroundTasks(),
                   );
                 },
-                icon: const Icon(LucideIcons.refreshCw, size: 18),
               ),
             ],
           ),
@@ -391,7 +389,6 @@ class _BackgroundTasksSheetContentState
     ColorScheme colors,
   ) {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
-    final tokens = PocketDesignTokens.of(context);
     final statusLabel = _formatDetailStatus(task, l10n);
     final baseTitle = task.isAgentCommand
         ? (task.agentKind?.displayName ?? 'Agent')
@@ -468,7 +465,7 @@ class _BackgroundTasksSheetContentState
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: task.isRunning
-                            ? tokens.accent
+                            ? colors.onSurface
                             : colors.onSurfaceVariant,
                       ),
                     ),
@@ -476,16 +473,11 @@ class _BackgroundTasksSheetContentState
                 ),
               ),
               if (task.isRunning && task.stopMode != CodeTaskStopMode.none)
-                OutlinedButton(
+                PocketActionButton(
+                  label: stopLabel,
+                  height: 36,
+                  variant: PocketButtonVariant.danger,
                   onPressed: () => _handleStopTask(context, task),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colors.error,
-                    side:
-                        BorderSide(color: colors.error.withValues(alpha: 0.5)),
-                    shape: const StadiumBorder(),
-                    minimumSize: const Size(0, 36),
-                  ),
-                  child: Text(stopLabel),
                 ),
             ],
           ),
@@ -530,9 +522,10 @@ class _BackgroundTasksSheetContentState
                       ),
                     ),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
+                  AppIconButton(
+                    icon: AppIcons.copyRounded,
                     tooltip: 'Copy command',
+                    size: 16,
                     onPressed: () {
                       Clipboard.setData(
                         ClipboardData(text: task.displayTitle),
@@ -544,7 +537,6 @@ class _BackgroundTasksSheetContentState
                         ),
                       );
                     },
-                    icon: const Icon(LucideIcons.copy, size: 16),
                   ),
                 ],
               ),
@@ -629,18 +621,17 @@ class _BackgroundTasksSheetContentState
             widget.onJumpToTerminal != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                widget.onJumpToTerminal!(task.bridgeJob!);
-              },
-              icon: const Icon(LucideIcons.terminal, size: 18),
-              label: const Text('Open in Terminal'),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.onSurface,
-                foregroundColor: colors.surface,
-                minimumSize: const Size(0, 48),
-                shape: const StadiumBorder(),
+            child: SizedBox(
+              width: double.infinity,
+              child: PocketActionButton(
+                label: 'Open in Terminal',
+                icon: LucideIcons.terminal,
+                height: 48,
+                variant: PocketButtonVariant.primary,
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onJumpToTerminal!(task.bridgeJob!);
+                },
               ),
             ),
           )
@@ -649,18 +640,17 @@ class _BackgroundTasksSheetContentState
             task.sessionId != 'chat')
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                widget.onOpenAgentSession!(task);
-              },
-              icon: const Icon(LucideIcons.messageSquare, size: 18),
-              label: Text(l10n?.backgroundTasksOpenInChat ?? 'Open in chat'),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.onSurface,
-                foregroundColor: colors.surface,
-                minimumSize: const Size(0, 48),
-                shape: const StadiumBorder(),
+            child: SizedBox(
+              width: double.infinity,
+              child: PocketActionButton(
+                label: l10n?.backgroundTasksOpenInChat ?? 'Open in chat',
+                icon: LucideIcons.messageSquare,
+                height: 48,
+                variant: PocketButtonVariant.primary,
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onOpenAgentSession!(task);
+                },
               ),
             ),
           ),
@@ -878,28 +868,11 @@ class _TaskCard extends StatelessWidget {
               ),
               if (onStop != null) ...[
                 const SizedBox(width: 8),
-                OutlinedButton(
+                PocketActionButton(
+                  label: stopLabel,
+                  height: 34,
+                  variant: PocketButtonVariant.danger,
                   onPressed: onStop,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colors.error,
-                    side: BorderSide(
-                      color: colors.error.withValues(alpha: 0.45),
-                    ),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 0,
-                    ),
-                    minimumSize: const Size(0, 34),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    stopLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ] else
                 Icon(

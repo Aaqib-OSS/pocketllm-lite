@@ -1,3 +1,4 @@
+import '../../../core/design_system/pocket_design_system.dart';
 import '../../../design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,13 +29,13 @@ class _ErrorLogScreenState extends ConsumerState<ErrorLogScreen> {
       appBar: LiquidGlassDetachedAppBar(
         title: 'Error Log',
         actions: [
-          IconButton(
-            icon: const AppIcon(AppIcons.iosShareRounded),
+          AppIconButton(
+            icon: AppIcons.iosShareRounded,
             tooltip: 'Export log',
             onPressed: _exportLog,
           ),
-          IconButton(
-            icon: const AppIcon(AppIcons.deleteOutlineRounded),
+          AppIconButton(
+            icon: AppIcons.deleteOutlineRounded,
             tooltip: 'Clear log',
             onPressed: _confirmClear,
           ),
@@ -77,17 +78,15 @@ class _ErrorLogScreenState extends ConsumerState<ErrorLogScreen> {
         title: const Text('Clear Error Log?'),
         content: const Text('This removes all saved diagnostic entries.'),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: 'Cancel',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: 'Clear',
+            variant: PocketButtonVariant.danger,
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            child: const Text('Clear'),
           ),
         ],
       ),
@@ -131,19 +130,22 @@ class _ErrorLogList extends ConsumerWidget {
         return ListView(
           padding: EdgeInsets.fromLTRB(16, topInset + 16, 16, 16),
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                FilterChip(
-                  label: Text(severityFilter?.label ?? 'All Severities'),
-                  selected: severityFilter != null,
-                  onSelected: (_) => _showSeverityMenu(context),
+                Expanded(
+                  child: PocketGlassSelectRow(
+                    label: 'Severity',
+                    value: severityFilter?.label ?? 'All Severities',
+                    onTap: () => _showSeverityMenu(context),
+                  ),
                 ),
-                FilterChip(
-                  label: Text(categoryFilter?.name ?? 'All Categories'),
-                  selected: categoryFilter != null,
-                  onSelected: (_) => _showCategoryMenu(context),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PocketGlassSelectRow(
+                    label: 'Category',
+                    value: categoryFilter?.name ?? 'All Categories',
+                    onTap: () => _showCategoryMenu(context),
+                  ),
                 ),
               ],
             ),
@@ -158,7 +160,7 @@ class _ErrorLogList extends ConsumerWidget {
                     AppIcon(
                       AppIcons.checkCircleOutlineRounded,
                       size: 56,
-                      color: theme.colorScheme.primary,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: 16),
                     Text('No errors logged', style: theme.textTheme.titleLarge),
@@ -182,63 +184,77 @@ class _ErrorLogList extends ConsumerWidget {
   }
 
   Future<void> _showSeverityMenu(BuildContext context) async {
-    final selected = await showGlassSheet<ErrorSeverity?>(
+    const allSentinel = '__all__';
+    final picked = await PocketGlassPickerSheet.show<String>(
       context: context,
-      builder: (context) => _FilterSheet<ErrorSeverity>(
-        title: 'Severity',
-        values: ErrorSeverity.values,
-        labelFor: (value) => value.label,
-      ),
+      title: 'Severity',
+      selectedValue: severityFilter?.name ?? allSentinel,
+      items: [
+        PocketPickerItem<String>(
+          value: allSentinel,
+          title: 'All',
+          icon: AppIcons.filterList.material,
+          iconTone: GlassIconTone.neutral,
+        ),
+        for (final value in ErrorSeverity.values)
+          PocketPickerItem<String>(
+            value: value.name,
+            title: value.label,
+            icon: AppIcons.errorOutlineRounded.material,
+            iconTone: GlassIconTone.neutral,
+          ),
+      ],
     );
-    onSeverityChanged?.call(selected);
+    if (picked == null) return;
+    if (picked == allSentinel) {
+      onSeverityChanged?.call(null);
+    } else {
+      ErrorSeverity? match;
+      for (final v in ErrorSeverity.values) {
+        if (v.name == picked) {
+          match = v;
+          break;
+        }
+      }
+      onSeverityChanged?.call(match);
+    }
   }
 
   Future<void> _showCategoryMenu(BuildContext context) async {
-    final selected = await showGlassSheet<ErrorCategory?>(
+    const allSentinel = '__all__';
+    final picked = await PocketGlassPickerSheet.show<String>(
       context: context,
-      builder: (context) => _FilterSheet<ErrorCategory>(
-        title: 'Category',
-        values: ErrorCategory.values,
-        labelFor: (value) => value.name,
-      ),
-    );
-    onCategoryChanged?.call(selected);
-  }
-}
-
-class _FilterSheet<T> extends StatelessWidget {
-  final String title;
-  final List<T> values;
-  final String Function(T value) labelFor;
-
-  const _FilterSheet({
-    required this.title,
-    required this.values,
-    required this.labelFor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 12),
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ListTile(
-            title: const Text('All'),
-            onTap: () => Navigator.pop(context, null),
+      title: 'Category',
+      selectedValue: categoryFilter?.name ?? allSentinel,
+      items: [
+        PocketPickerItem<String>(
+          value: allSentinel,
+          title: 'All',
+          icon: AppIcons.filterList.material,
+          iconTone: GlassIconTone.neutral,
+        ),
+        for (final value in ErrorCategory.values)
+          PocketPickerItem<String>(
+            value: value.name,
+            title: value.name,
+            icon: AppIcons.labelOutline.material,
+            iconTone: GlassIconTone.neutral,
           ),
-          ...values.map(
-            (value) => ListTile(
-              title: Text(labelFor(value)),
-              onTap: () => Navigator.pop(context, value),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ),
+      ],
     );
+    if (picked == null) return;
+    if (picked == allSentinel) {
+      onCategoryChanged?.call(null);
+    } else {
+      ErrorCategory? match;
+      for (final v in ErrorCategory.values) {
+        if (v.name == picked) {
+          match = v;
+          break;
+        }
+      }
+      onCategoryChanged?.call(match);
+    }
   }
 }
 
@@ -252,22 +268,30 @@ class _ErrorEntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final color = _severityColor(theme.colorScheme, entry.severity);
 
-    return Card.outlined(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: Icon(_severityIcon(entry.severity), color: color),
-        title: Text(
-          entry.message,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassPanel(
+        radius: 22,
+        density: GlassDensity.regular,
+        shadow: false,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            leading: Icon(_severityIcon(entry.severity), color: color),
+            title: Text(
+              entry.message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '${entry.timestamp.toLocal()} - ${entry.category.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const AppIcon(AppIcons.chevronRightRounded),
+            onTap: () => _showDetails(context),
+          ),
         ),
-        subtitle: Text(
-          '${entry.timestamp.toLocal()} - ${entry.category.name}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: const AppIcon(AppIcons.chevronRightRounded),
-        onTap: () => _showDetails(context),
       ),
     );
   }
@@ -303,9 +327,10 @@ class _ErrorEntryTile extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: 'Close',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
           ),
         ],
       ),
@@ -314,7 +339,7 @@ class _ErrorEntryTile extends StatelessWidget {
 
   Color _severityColor(ColorScheme colorScheme, ErrorSeverity severity) {
     return switch (severity) {
-      ErrorSeverity.info => colorScheme.primary,
+      ErrorSeverity.info => colorScheme.onSurfaceVariant,
       ErrorSeverity.warning => colorScheme.tertiary,
       ErrorSeverity.error => colorScheme.error,
       ErrorSeverity.critical => colorScheme.error,
@@ -348,7 +373,7 @@ class _DetailRow extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.primary,
+              color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.bold,
             ),
           ),

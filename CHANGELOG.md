@@ -33,6 +33,9 @@ We use a specific versioning pattern:
 - **Set up from chat:** ask for an automation or a project and an editable card appears. Nothing is created until you tap Create.
 - **Guided tour:** 1.0.68 now walks you to Projects, Automations, the composer and Lite mode.
 - **Fixed:** the new project and automation forms no longer collapse when the keyboard opens.
+- **Tool is off:** when a request needs a switched-off tool, chat offers to turn it on and answers again.
+- **One look:** sub pages share the chat background, purple accents and stock widgets are gone, and tool cards are one family.
+- **Small local models:** told they cannot browse when web search is off.
 - **Web preview:** HTML code blocks have a Preview button. It opens the page full screen with a Preview | Code switch, plus Reload, Open in browser, Share file and Copy code. Under Strict Offline the page gets no network and no scripts.
 - **Draft cards:** an email or text the model writes now opens as a card you can edit (To, Subject, Message), copy, or open in your mail or messaging app. After that it says the draft was opened and not sent.
 - **Code mode headers** match the Chat header.

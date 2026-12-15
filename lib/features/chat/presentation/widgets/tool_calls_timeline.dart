@@ -341,11 +341,8 @@ class _TimelineThinkingStepState extends State<_TimelineThinkingStep> {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
+                  color: colors.onSurface.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: 0.4),
-                  ),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
@@ -405,23 +402,28 @@ class _TimelineThinkingStepState extends State<_TimelineThinkingStep> {
                       child: _open
                           ? Padding(
                               padding: const EdgeInsets.only(top: 8),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: colors.outlineVariant.withValues(
-                                      alpha: 0.4,
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 600),
+                                child: GlassPanel(
+                                  radius: 22,
+                                  density: GlassDensity.regular,
+                                  shadow: false,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      12,
+                                      16,
+                                      14,
                                     ),
-                                  ),
-                                ),
-                                child: SelectableText(
-                                  widget.thinking.trim(),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    height: 1.45,
+                                    child: SelectableText(
+                                      widget.thinking.trim(),
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                        height: 1.45,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -575,6 +577,12 @@ class _TimelineStepRow extends StatelessWidget {
                       _InlineConfirmationCard(
                         key: ValueKey('confirm_${record.id}'),
                         record: record,
+                        leading: _ToolStepIcon(
+                          record: record,
+                          connectors: connectors,
+                          size: 24,
+                          borderRadius: 7,
+                        ),
                         onConfirmStep: onConfirmStep!,
                       ),
                     if (record.isError && record.error != null)
@@ -586,6 +594,12 @@ class _TimelineStepRow extends StatelessWidget {
                       child: expanded && hasDetails
                           ? _StepPayloadDrawer(
                               record: record,
+                              leading: _ToolStepIcon(
+                                record: record,
+                                connectors: connectors,
+                                size: 24,
+                                borderRadius: 7,
+                              ),
                               sources: sources,
                               onOpenUrl: onOpenUrl,
                             )
@@ -782,18 +796,16 @@ class _ToolStepIconState extends State<_ToolStepIcon> {
       );
     }
 
-    // 3. Internal tool tinted vector container (or fallback when uninstalled)
-    final (iconData, tint, bg) = _vectorStyleFor(record, colors);
+    // 3. Internal tool flat vector badge (or fallback when uninstalled)
+    final iconData = _vectorIconFor(record);
+    final tint = record.isError ? colors.error : colors.onSurface;
+    final bg = tint.withValues(alpha: record.isError ? 0.10 : 0.07);
     return Container(
       width: widget.size,
       height: widget.size,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(widget.borderRadius),
-        border: Border.all(
-          color: tint.withValues(alpha: 0.25),
-          width: 1,
-        ),
       ),
       alignment: Alignment.center,
       child: Icon(
@@ -804,143 +816,138 @@ class _ToolStepIconState extends State<_ToolStepIcon> {
     );
   }
 
-  (IconData, Color, Color) _vectorStyleFor(
-    ToolCallRecord record,
-    ColorScheme colors,
-  ) {
-    if (record.isError) {
-      return (
-        LucideIcons.triangleAlert,
-        colors.error,
-        colors.errorContainer.withValues(alpha: 0.45),
-      );
-    }
+  IconData _vectorIconFor(ToolCallRecord record) {
+    if (record.isError) return LucideIcons.triangleAlert;
     switch (record.toolName) {
       case 'device_telemetry':
       case 'system_info':
-        return (
-          LucideIcons.cpu,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.cpu;
       case 'calculator':
-        return (
-          LucideIcons.calculator,
-          colors.tertiary,
-          colors.tertiaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.calculator;
       case 'notes':
-        return (
-          LucideIcons.notebookPen,
-          colors.secondary,
-          colors.secondaryContainer.withValues(alpha: 0.55),
-        );
+        return LucideIcons.notebookPen;
       case 'reminders':
-        return (
-          LucideIcons.bellRing,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.bellRing;
       case 'clipboard':
       case 'read_clipboard':
-        return (
-          LucideIcons.clipboard,
-          colors.secondary,
-          colors.secondaryContainer.withValues(alpha: 0.5),
-        );
+        return LucideIcons.clipboard;
       case 'local_rag_search':
-        return (
-          LucideIcons.bookOpen,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.bookOpen;
       case 'list_calendar_events':
       case 'create_calendar_event':
-        return (
-          LucideIcons.calendar,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.calendar;
       case 'draft_sms':
       case 'read_sms':
       case 'send_sms':
-        return (
-          LucideIcons.messageSquare,
-          colors.secondary,
-          colors.secondaryContainer.withValues(alpha: 0.5),
-        );
+        return LucideIcons.messageSquare;
       case 'set_alarm':
       case 'set_timer':
-        return (
-          LucideIcons.alarmClock,
-          colors.tertiary,
-          colors.tertiaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.alarmClock;
       case 'search_contacts':
-        return (
-          LucideIcons.users,
-          colors.secondary,
-          colors.secondaryContainer.withValues(alpha: 0.5),
-        );
+        return LucideIcons.users;
       case 'draft_email':
-        return (
-          LucideIcons.mail,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.mail;
       case 'search_maps':
-        return (
-          LucideIcons.mapPin,
-          colors.tertiary,
-          colors.tertiaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.mapPin;
       case 'dial_number':
-        return (
-          LucideIcons.phone,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.phone;
       case 'web_search':
       case 'wikipedia_search':
       case 'arxiv_search':
       case 'fetch_url':
       case 'open_url':
-        return (
-          LucideIcons.globe,
-          colors.primary,
-          colors.primaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.globe;
       case 'shell_exec':
-        return (
-          LucideIcons.terminal,
-          colors.onSurface,
-          colors.surfaceContainerHighest.withValues(alpha: 0.7),
-        );
+        return LucideIcons.terminal;
       case 'workspace_write':
-        return (
-          LucideIcons.filePenLine,
-          colors.onSurface,
-          colors.surfaceContainerHighest.withValues(alpha: 0.7),
-        );
+        return LucideIcons.filePenLine;
       case 'workspace_read':
-        return (
-          LucideIcons.fileCode,
-          colors.onSurfaceVariant,
-          colors.surfaceContainerHighest.withValues(alpha: 0.6),
-        );
+        return LucideIcons.fileCode;
       case 'surface_artifact':
-        return (
-          LucideIcons.paperclip,
-          colors.tertiary,
-          colors.tertiaryContainer.withValues(alpha: 0.45),
-        );
+        return LucideIcons.paperclip;
       default:
-        return (
-          LucideIcons.wrench,
-          colors.onSurfaceVariant,
-          colors.surfaceContainerHighest.withValues(alpha: 0.6),
-        );
+        return LucideIcons.wrench;
     }
+  }
+}
+
+/// Unified liquid-glass tool card shell matching [DraftCard]: one [GlassPanel]
+/// (radius 22, maxWidth 600, regular density, no shadow), a header row with a
+/// small app/tool icon and a titleSmall w700 title, content, and
+/// [PocketActionButton] actions.
+class _ToolCardShell extends StatelessWidget {
+  const _ToolCardShell({
+    required this.leading,
+    required this.title,
+    this.titleColor,
+    this.trailing,
+    this.children = const <Widget>[],
+    this.actions,
+  });
+
+  final Widget leading;
+  final String title;
+  final Color? titleColor;
+  final Widget? trailing;
+  final List<Widget> children;
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: GlassPanel(
+          radius: 22,
+          density: GlassDensity.regular,
+          shadow: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    leading,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: titleColor ?? colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 8),
+                      trailing!,
+                    ],
+                  ],
+                ),
+                if (children.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  ...children,
+                ],
+                if (actions != null && actions!.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: actions!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -948,10 +955,12 @@ class _InlineConfirmationCard extends StatefulWidget {
   const _InlineConfirmationCard({
     super.key,
     required this.record,
+    required this.leading,
     required this.onConfirmStep,
   });
 
   final ToolCallRecord record;
+  final Widget leading;
   final ToolStepConfirmCallback onConfirmStep;
 
   @override
@@ -960,6 +969,21 @@ class _InlineConfirmationCard extends StatefulWidget {
 }
 
 class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
   double? _timerMinutes;
   DateTime? _selectedDate;
   bool _editingShell = false;
@@ -971,35 +995,82 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
     super.dispose();
   }
 
-  PocketToolJacketTone _toneForTool(String name) {
-    switch (name) {
-      case 'search_contacts':
-      case 'dial_number':
-        return PocketToolJacketTone.contactsSky;
-      case 'create_calendar_event':
-      case 'list_calendar_events':
-        return PocketToolJacketTone.calendarCobalt;
-      case 'set_timer':
-      case 'set_alarm':
-        return PocketToolJacketTone.clockOrange;
-      case 'read_sms':
-        return PocketToolJacketTone.ragEmerald;
-      default:
-        return PocketToolJacketTone.tasksYellow;
-    }
+  static String _formatTimerDuration(double mins) {
+    final m = mins.round();
+    if (m <= 0) return '0m';
+    final h = m ~/ 60;
+    final rem = m % 60;
+    if (h == 0) return '${rem}m';
+    if (rem == 0) return '${h}h';
+    return '${h}h ${rem}m';
+  }
+
+  Widget _flatBadge(IconData icon, Color tint) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: 13.5, color: tint),
+    );
+  }
+
+  Widget _warningBox(BuildContext context, String warning) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.errorContainer.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        warning,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colors.error,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _monoBlock(BuildContext context, String text) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: SelectableText(
+        text,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 12,
+          color: colors.onSurface,
+          height: 1.4,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final record = widget.record;
-    final tokens = PocketDesignTokens.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     // Cloud agent permission request card (uses the agent's exact option list)
     final permOpts = record.permissionOptions;
     if (permOpts != null && permOpts.isNotEmpty) {
-      final colors = Theme.of(context).colorScheme;
-      final theme = Theme.of(context);
-      final warning = record.error;
+      final rawWarning = record.error;
+      final warning =
+          rawWarning != null && rawWarning.isNotEmpty ? rawWarning : null;
       final commandText = record.arguments['command']?.toString() ??
           record.arguments['cmd']?.toString();
       final detailText = record.outputSummary ??
@@ -1009,181 +1080,90 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
                   ? const JsonEncoder.withIndent('  ').convert(record.arguments)
                   : null));
 
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: GlassPanel(
-            radius: 22,
-            density: GlassDensity.regular,
-            shadow: false,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        warning != null
-                            ? LucideIcons.shieldAlert
-                            : LucideIcons.shieldCheck,
-                        size: 16,
-                        color:
-                            warning != null ? colors.error : colors.onSurface,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          record.humanSummary,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: warning != null
-                                ? colors.error
-                                : colors.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (warning != null && warning.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colors.errorContainer.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        warning,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (detailText != null && detailText.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerHighest
-                            .withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: SelectableText(
-                        detailText,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: colors.onSurface,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (record.hasDiff) ...[
-                    const SizedBox(height: 10),
-                    _DiffPreviewBox(
-                      path: record.diffPath,
-                      oldText: record.diffOldText,
-                      newText: record.diffNewText,
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final opt in permOpts)
-                        Builder(
-                          builder: (context) {
-                            final optId = opt['optionId']?.toString() ?? '';
-                            final optName = opt['name']?.toString() ?? optId;
-                            final optKind = opt['kind']?.toString() ?? '';
-                            final isReject =
-                                optKind.toLowerCase().contains('reject') ||
-                                    optKind.toLowerCase().contains('deny') ||
-                                    optKind.toLowerCase().contains('cancel') ||
-                                    optId == 'decline' ||
-                                    optId == 'deny';
-                            final isPrimaryAllow =
-                                optKind == 'allow_once' || optId == 'allow';
-                            if (isPrimaryAllow) {
-                              return FilledButton(
-                                onPressed: () {
-                                  HapticFeedback.mediumImpact();
-                                  widget.onConfirmStep(
-                                    record.id,
-                                    true,
-                                    editedArgs: {
-                                      'selectedOptionId': optId,
-                                      'optionKind': optKind,
-                                    },
-                                  );
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: colors.onSurface,
-                                  foregroundColor: colors.surface,
-                                  shape: const StadiumBorder(),
-                                  minimumSize: const Size(0, 40),
-                                ),
-                                child: Text(optName),
-                              );
-                            }
-                            if (isReject) {
-                              return TextButton(
-                                onPressed: () {
-                                  HapticFeedback.lightImpact();
-                                  widget.onConfirmStep(
-                                    record.id,
-                                    false,
-                                    editedArgs: {
-                                      'selectedOptionId': optId,
-                                      'optionKind': optKind,
-                                    },
-                                  );
-                                },
-                                style: TextButton.styleFrom(
-                                  foregroundColor: colors.error,
-                                  shape: const StadiumBorder(),
-                                  minimumSize: const Size(0, 40),
-                                ),
-                                child: Text(optName),
-                              );
-                            }
-                            return OutlinedButton(
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                widget.onConfirmStep(
-                                  record.id,
-                                  true,
-                                  editedArgs: {
-                                    'selectedOptionId': optId,
-                                    'optionKind': optKind,
-                                  },
-                                );
-                              },
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: colors.onSurface,
-                                side: BorderSide(color: colors.outlineVariant),
-                                shape: const StadiumBorder(),
-                                minimumSize: const Size(0, 40),
-                              ),
-                              child: Text(optName),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+      bool isRejectOption(Map<String, dynamic> opt) {
+        final optId = opt['optionId']?.toString() ?? '';
+        final optKind = (opt['kind']?.toString() ?? '').toLowerCase();
+        return optKind.contains('reject') ||
+            optKind.contains('deny') ||
+            optKind.contains('cancel') ||
+            optId == 'decline' ||
+            optId == 'deny';
+      }
+
+      bool isPrimaryAllowOption(Map<String, dynamic> opt) {
+        final optId = opt['optionId']?.toString() ?? '';
+        final optKind = opt['kind']?.toString() ?? '';
+        return optKind == 'allow_once' || optId == 'allow';
+      }
+
+      final orderedOpts = [
+        ...permOpts.where(isPrimaryAllowOption),
+        ...permOpts.where(
+          (o) => !isPrimaryAllowOption(o) && !isRejectOption(o),
         ),
+        ...permOpts.where(isRejectOption),
+      ];
+
+      return _ToolCardShell(
+        leading: warning != null
+            ? _flatBadge(LucideIcons.shieldAlert, colors.error)
+            : widget.leading,
+        title: record.humanSummary,
+        titleColor: warning != null ? colors.error : colors.onSurface,
+        actions: [
+          for (final opt in orderedOpts)
+            Builder(
+              builder: (context) {
+                final optId = opt['optionId']?.toString() ?? '';
+                final optName = opt['name']?.toString() ?? optId;
+                final optKind = opt['kind']?.toString() ?? '';
+                final isReject = isRejectOption(opt);
+                final isPrimaryAllow = isPrimaryAllowOption(opt);
+                return PocketActionButton(
+                  label: optName,
+                  variant: isPrimaryAllow
+                      ? (warning != null
+                          ? PocketButtonVariant.danger
+                          : PocketButtonVariant.primary)
+                      : PocketButtonVariant.secondary,
+                  onPressed: () {
+                    if (isPrimaryAllow) {
+                      HapticFeedback.mediumImpact();
+                    } else if (isReject) {
+                      HapticFeedback.lightImpact();
+                    } else {
+                      HapticFeedback.selectionClick();
+                    }
+                    widget.onConfirmStep(
+                      record.id,
+                      !isReject,
+                      editedArgs: {
+                        'selectedOptionId': optId,
+                        'optionKind': optKind,
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+        ],
+        children: [
+          if (warning != null) ...[
+            _warningBox(context, warning),
+            if ((detailText != null && detailText.isNotEmpty) || record.hasDiff)
+              const SizedBox(height: 10),
+          ],
+          if (detailText != null && detailText.isNotEmpty) ...[
+            _monoBlock(context, detailText),
+            if (record.hasDiff) const SizedBox(height: 10),
+          ],
+          if (record.hasDiff)
+            _DiffPreviewBox(
+              path: record.diffPath,
+              oldText: record.diffOldText,
+              newText: record.diffNewText,
+            ),
+        ],
       );
     }
 
@@ -1191,177 +1171,85 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
     if (record.toolName == 'shell_exec') {
       final rawCmd = record.arguments['command']?.toString() ?? '';
       _shellCmdController ??= TextEditingController(text: rawCmd);
-      final colors = Theme.of(context).colorScheme;
       final warning = record.error;
 
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: GlassPanel(
-            radius: 22,
-            density: GlassDensity.regular,
-            shadow: false,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        LucideIcons.terminal,
-                        size: 16,
-                        color:
-                            warning != null ? colors.error : colors.onSurface,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          warning != null
-                              ? 'Security check'
-                              : 'Approve command',
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: warning != null
-                                        ? colors.error
-                                        : colors.onSurface,
-                                  ),
-                        ),
-                      ),
-                      Text(
-                        record.arguments['background'] == true
-                            ? 'Background'
-                            : 'Shell',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
-                  ),
-                  if (warning != null) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colors.errorContainer.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        warning,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: colors.error,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  if (_editingShell)
-                    TextField(
-                      controller: _shellCmdController,
-                      maxLines: 3,
-                      minLines: 1,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12.5,
-                      ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: colors.surfaceContainerHighest
-                            .withValues(alpha: 0.55),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: colors.outlineVariant),
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerHighest
-                            .withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: SelectableText(
-                        '\$ ${_shellCmdController!.text}',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12.2,
-                          color: colors.onSurface,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () {
-                            HapticFeedback.mediumImpact();
-                            final edited =
-                                Map<String, dynamic>.from(record.arguments);
-                            edited['command'] =
-                                _shellCmdController!.text.trim();
-                            widget.onConfirmStep(
-                              record.id,
-                              true,
-                              editedArgs: edited,
-                            );
-                          },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: warning != null
-                                ? colors.error
-                                : colors.onSurface,
-                            foregroundColor: warning != null
-                                ? colors.onError
-                                : colors.surface,
-                            shape: const StadiumBorder(),
-                            minimumSize: const Size(0, 42),
-                          ),
-                          child: const Text('Allow'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _editingShell = !_editingShell);
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.onSurface,
-                          side: BorderSide(color: colors.outlineVariant),
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size(0, 42),
-                        ),
-                        child: Text(_editingShell ? 'Done' : 'Edit'),
-                      ),
-                      const SizedBox(width: 6),
-                      TextButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          widget.onConfirmStep(record.id, false);
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.error,
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size(0, 42),
-                        ),
-                        child: const Text('Deny'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+      return _ToolCardShell(
+        leading: warning != null
+            ? _flatBadge(LucideIcons.terminal, colors.error)
+            : widget.leading,
+        title: warning != null ? 'Security check' : 'Approve command',
+        titleColor: warning != null ? colors.error : colors.onSurface,
+        trailing: Text(
+          record.arguments['background'] == true ? 'Background' : 'Shell',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onSurfaceVariant,
           ),
         ),
+        actions: [
+          PocketActionButton(
+            label: 'Allow',
+            variant: warning != null
+                ? PocketButtonVariant.danger
+                : PocketButtonVariant.primary,
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              final edited = Map<String, dynamic>.from(record.arguments);
+              edited['command'] = _shellCmdController!.text.trim();
+              widget.onConfirmStep(
+                record.id,
+                true,
+                editedArgs: edited,
+              );
+            },
+          ),
+          PocketActionButton(
+            label: _editingShell ? 'Done' : 'Edit',
+            variant: PocketButtonVariant.secondary,
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              setState(() => _editingShell = !_editingShell);
+            },
+          ),
+          PocketActionButton(
+            label: 'Deny',
+            variant: PocketButtonVariant.secondary,
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              widget.onConfirmStep(record.id, false);
+            },
+          ),
+        ],
+        children: [
+          if (warning != null) ...[
+            _warningBox(context, warning),
+            const SizedBox(height: 10),
+          ],
+          if (_editingShell)
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextField(
+                controller: _shellCmdController,
+                maxLines: 3,
+                minLines: 1,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12.5,
+                  color: colors.onSurface,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.all(11),
+                ),
+              ),
+            )
+          else
+            _monoBlock(context, '\$ ${_shellCmdController!.text}'),
+        ],
       );
     }
 
@@ -1370,21 +1258,15 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
       final rawSeconds = (record.arguments['seconds'] as num?)?.toDouble() ??
           ((record.arguments['minutes'] as num?)?.toDouble() ?? 10.0) * 60.0;
       final minutes = _timerMinutes ?? (rawSeconds / 60.0).clamp(1.0, 120.0);
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: PocketClockScrubberCard(
-            title: record.arguments['label']?.toString() ?? 'Set Timer',
-            minutes: minutes,
-            maxMinutes: 120,
-            endLabel: '+2h',
-            onMinutesChanged: (v) => setState(() => _timerMinutes = v),
-            onCancel: () {
-              HapticFeedback.lightImpact();
-              widget.onConfirmStep(record.id, false);
-            },
-            onConfirm: () {
+
+      return _ToolCardShell(
+        leading: widget.leading,
+        title: record.arguments['label']?.toString() ?? 'Set Timer',
+        actions: [
+          PocketActionButton(
+            label: 'Set Timer',
+            variant: PocketButtonVariant.primary,
+            onPressed: () {
               HapticFeedback.mediumImpact();
               final updated = Map<String, dynamic>.from(record.arguments);
               if (updated.containsKey('seconds')) {
@@ -1395,7 +1277,27 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
               widget.onConfirmStep(record.id, true, editedArgs: updated);
             },
           ),
-        ),
+          PocketActionButton(
+            label: 'Cancel',
+            variant: PocketButtonVariant.secondary,
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              widget.onConfirmStep(record.id, false);
+            },
+          ),
+        ],
+        children: [
+          PocketOdometerScrubber(
+            value: minutes,
+            min: 0,
+            max: 120,
+            startLabel: 'Now',
+            endLabel: '+2h',
+            needleColor: colors.onSurface,
+            formatBadge: _formatTimerDuration,
+            onChanged: (v) => setState(() => _timerMinutes = v),
+          ),
+        ],
       );
     }
 
@@ -1408,23 +1310,27 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
             '',
       );
       final currentDate = _selectedDate ?? parsedStart ?? DateTime.now();
+      final year = currentDate.year;
+      final month = currentDate.month;
+      final daysInMonth = DateUtils.getDaysInMonth(year, month);
+      final firstWeekdayOffset = (DateTime(year, month, 1).weekday - 1) % 7;
       final hour = parsedStart?.hour ?? 9;
       final minute = (parsedStart?.minute ?? 0).toString().padLeft(2, '0');
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: PocketCalendarPickerCard(
-            eventTitle:
-                record.arguments['title']?.toString() ?? 'Calendar Event',
-            selectedDate: currentDate,
-            timeLabel: '$hour:$minute',
-            onDateChanged: (d) => setState(() => _selectedDate = d),
-            onCancel: () {
-              HapticFeedback.lightImpact();
-              widget.onConfirmStep(record.id, false);
-            },
-            onConfirm: () {
+
+      return _ToolCardShell(
+        leading: widget.leading,
+        title: record.arguments['title']?.toString() ?? 'Calendar Event',
+        trailing: Text(
+          '${_months[month - 1]} ${currentDate.day} · $hour:$minute',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        actions: [
+          PocketActionButton(
+            label: 'Confirm',
+            variant: PocketButtonVariant.primary,
+            onPressed: () {
               HapticFeedback.mediumImpact();
               final updated = Map<String, dynamic>.from(record.arguments);
               if (_selectedDate != null) {
@@ -1441,7 +1347,110 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
               widget.onConfirmStep(record.id, true, editedArgs: updated);
             },
           ),
-        ),
+          PocketActionButton(
+            label: 'Cancel',
+            variant: PocketButtonVariant.secondary,
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              widget.onConfirmStep(record.id, false);
+            },
+          ),
+        ],
+        children: [
+          Row(
+            children: [
+              Text(
+                '${_months[month - 1]} $year',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
+              const Spacer(),
+              AppIconButton(
+                icon: AppIcons.arrowBackRounded,
+                tooltip: 'Previous day',
+                size: 18,
+                color: colors.onSurfaceVariant,
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  setState(
+                    () => _selectedDate =
+                        currentDate.subtract(const Duration(days: 1)),
+                  );
+                },
+              ),
+              AppIconButton(
+                icon: AppIcons.arrowForwardRounded,
+                tooltip: 'Next day',
+                size: 18,
+                color: colors.onSurfaceVariant,
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  setState(
+                    () => _selectedDate =
+                        currentDate.add(const Duration(days: 1)),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final d in const ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'])
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      d,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 3,
+              crossAxisSpacing: 3,
+              childAspectRatio: 1.05,
+            ),
+            itemCount: firstWeekdayOffset + daysInMonth,
+            itemBuilder: (context, idx) {
+              if (idx < firstWeekdayOffset) return const SizedBox.shrink();
+              final day = idx - firstWeekdayOffset + 1;
+              final isSel = day == currentDate.day;
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selectedDate = DateTime(year, month, day));
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSel ? colors.onSurface : Colors.transparent,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$day',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                      color: isSel ? colors.surface : colors.onSurface,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       );
     }
 
@@ -1449,84 +1458,48 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
       record.arguments,
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: PocketToolJacketCard(
-          tone: _toneForTool(record.toolName),
-          title:
-              'Confirm · ${record.appName ?? ToolCallRecord.readableToolName(record.toolName)}',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (record.arguments.isNotEmpty) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: tokens.surface2,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: tokens.hairline),
-                  ),
-                  child: Text(
-                    prettyArgs,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      color: tokens.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  PocketActionButton(
-                    label: 'Confirm',
-                    variant: PocketButtonVariant.primary,
-                    height: 38,
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      widget.onConfirmStep(record.id, true);
-                    },
-                  ),
-                  PocketActionButton(
-                    label: 'Edit',
-                    variant: PocketButtonVariant.secondary,
-                    height: 38,
-                    onPressed: () async {
-                      final edited = await _showEditArgsDialog(
-                        context,
-                        record.arguments,
-                      );
-                      if (edited != null) {
-                        widget.onConfirmStep(
-                          record.id,
-                          true,
-                          editedArgs: edited,
-                        );
-                      }
-                    },
-                  ),
-                  PocketActionButton(
-                    label: 'Cancel',
-                    variant: PocketButtonVariant.secondary,
-                    height: 38,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      widget.onConfirmStep(record.id, false);
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
+    return _ToolCardShell(
+      leading: widget.leading,
+      title:
+          'Confirm · ${record.appName ?? ToolCallRecord.readableToolName(record.toolName)}',
+      actions: [
+        PocketActionButton(
+          label: 'Confirm',
+          variant: PocketButtonVariant.primary,
+          onPressed: () {
+            HapticFeedback.mediumImpact();
+            widget.onConfirmStep(record.id, true);
+          },
         ),
-      ),
+        PocketActionButton(
+          label: 'Edit',
+          variant: PocketButtonVariant.secondary,
+          onPressed: () async {
+            final edited = await _showEditArgsDialog(
+              context,
+              record.arguments,
+            );
+            if (edited != null) {
+              widget.onConfirmStep(
+                record.id,
+                true,
+                editedArgs: edited,
+              );
+            }
+          },
+        ),
+        PocketActionButton(
+          label: 'Cancel',
+          variant: PocketButtonVariant.secondary,
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            widget.onConfirmStep(record.id, false);
+          },
+        ),
+      ],
+      children: [
+        if (record.arguments.isNotEmpty) _monoBlock(context, prettyArgs),
+      ],
     );
   }
 
@@ -1542,30 +1515,24 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
       context: context,
       builder: (dialogContext) => GlassDialog.alert(
         title: const Text('Edit parameters'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final entry in controllers.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: entry.value,
-                    decoration: InputDecoration(
-                      labelText: entry.key,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final entry in controllers.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: PocketMinimalField(
+                  label: entry.key,
+                  controller: entry.value,
+                  maxLines: 3,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
+          PocketActionButton(
+            label: 'Confirm & Run',
+            variant: PocketButtonVariant.primary,
             onPressed: () {
               final updated = <String, dynamic>{};
               for (final entry in args.entries) {
@@ -1582,7 +1549,11 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
               }
               Navigator.pop(dialogContext, updated);
             },
-            child: const Text('Confirm & Run'),
+          ),
+          PocketActionButton(
+            label: 'Cancel',
+            variant: PocketButtonVariant.secondary,
+            onPressed: () => Navigator.pop(dialogContext),
           ),
         ],
       ),
@@ -1611,7 +1582,7 @@ class _ErrorQuickFixRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Wrap(
         spacing: 8,
-        runSpacing: 4,
+        runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
@@ -1619,22 +1590,17 @@ class _ErrorQuickFixRow extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
           ),
           if (isOfflineBlock || isPermission)
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              ),
+            PocketActionButton(
+              label: isOfflineBlock ? 'Network settings' : 'Fix permission',
+              icon: isOfflineBlock
+                  ? LucideIcons.shieldOff
+                  : LucideIcons.settings2,
+              variant: PocketButtonVariant.secondary,
+              height: 34,
               onPressed: () => context.push(
                 isOfflineBlock
                     ? '/settings/privacy-network'
                     : '/settings/tool-permissions',
-              ),
-              icon: Icon(
-                isOfflineBlock ? LucideIcons.shieldOff : LucideIcons.settings2,
-                size: 14,
-              ),
-              label: Text(
-                isOfflineBlock ? 'Network settings' : 'Fix permission',
               ),
             ),
         ],
@@ -1646,11 +1612,13 @@ class _ErrorQuickFixRow extends StatelessWidget {
 class _StepPayloadDrawer extends StatelessWidget {
   const _StepPayloadDrawer({
     required this.record,
+    required this.leading,
     required this.sources,
     this.onOpenUrl,
   });
 
   final ToolCallRecord record;
+  final Widget leading;
   final List<Uri> sources;
   final ValueChanged<Uri>? onOpenUrl;
 
@@ -1669,65 +1637,111 @@ class _StepPayloadDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final hasDiff = record.hasDiff;
+    final hasArgs = record.arguments.isNotEmpty;
+    final hasOutput = record.rawOutput != null || record.error != null;
+
+    var shownLeading = false;
+    Widget? takeLeading() {
+      if (shownLeading) return null;
+      shownLeading = true;
+      return leading;
+    }
+
+    final diffLeading = hasDiff ? takeLeading() : null;
+    final argsLeading = hasArgs ? takeLeading() : null;
+    final outputLeading = hasOutput ? takeLeading() : null;
+    final topHasIconButton = !hasDiff && (hasArgs || hasOutput);
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (record.hasDiff) ...[
-            _DiffPreviewBox(
-              path: record.diffPath,
-              oldText: record.diffOldText,
-              newText: record.diffNewText,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: GlassPanel(
+          radius: 22,
+          density: GlassDensity.regular,
+          shadow: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topHasIconButton ? 8 : 14,
+              16,
+              14,
             ),
-            if (record.arguments.isNotEmpty ||
-                record.rawOutput != null ||
-                record.error != null)
-              const SizedBox(height: 8),
-          ],
-          if (record.arguments.isNotEmpty)
-            _PayloadCodeBox(
-              title: 'Parameters',
-              text: _prettyJson(record.arguments),
-              borderColor: colors.tertiary,
-            ),
-          if (record.rawOutput != null || record.error != null) ...[
-            if (record.arguments.isNotEmpty) const SizedBox(height: 8),
-            _PayloadCodeBox(
-              title: record.isError ? 'Error' : 'Result',
-              text: _prettyJson(record.error ?? record.rawOutput),
-              borderColor: record.isError ? colors.error : colors.primary,
-            ),
-          ],
-          if (sources.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final uri in sources)
-                  ActionChip(
-                    avatar: Icon(
-                      LucideIcons.globe,
-                      size: 14,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    label: Text(
-                      uri.host.replaceFirst('www.', ''),
-                      style: theme.textTheme.labelSmall,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    shape: const StadiumBorder(),
-                    side: BorderSide(
-                      color: colors.outlineVariant.withValues(alpha: 0.6),
-                    ),
-                    onPressed: onOpenUrl == null ? null : () => onOpenUrl!(uri),
+                if (hasDiff) ...[
+                  Row(
+                    children: [
+                      if (diffLeading != null) ...[
+                        diffLeading,
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: Text(
+                          record.diffPath != null && record.diffPath!.isNotEmpty
+                              ? record.diffPath!
+                              : 'File diff',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 10),
+                  _DiffPreviewBox(
+                    path: record.diffPath,
+                    oldText: record.diffOldText,
+                    newText: record.diffNewText,
+                    showHeader: false,
+                  ),
+                  if (hasArgs || hasOutput) const SizedBox(height: 12),
+                ],
+                if (hasArgs) ...[
+                  _PayloadCodeBox(
+                    title: 'Parameters',
+                    text: _prettyJson(record.arguments),
+                    titleColor: colors.onSurface,
+                    leading: argsLeading,
+                  ),
+                  if (hasOutput) const SizedBox(height: 12),
+                ],
+                if (hasOutput)
+                  _PayloadCodeBox(
+                    title: record.isError ? 'Error' : 'Result',
+                    text: _prettyJson(record.error ?? record.rawOutput),
+                    titleColor:
+                        record.isError ? colors.error : colors.onSurface,
+                    leading: outputLeading,
+                  ),
+                if (sources.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final uri in sources)
+                        PocketActionButton(
+                          label: uri.host.replaceFirst('www.', ''),
+                          icon: LucideIcons.globe,
+                          variant: PocketButtonVariant.secondary,
+                          height: 34,
+                          onPressed:
+                              onOpenUrl == null ? null : () => onOpenUrl!(uri),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -1738,11 +1752,13 @@ class _DiffPreviewBox extends StatelessWidget {
     this.path,
     this.oldText,
     this.newText,
+    this.showHeader = true,
   });
 
   final String? path;
   final String? oldText;
   final String? newText;
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -1780,23 +1796,18 @@ class _DiffPreviewBox extends StatelessWidget {
       ));
     }
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 600),
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: colors.outlineVariant.withValues(alpha: 0.65),
-            width: 1.1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showHeader)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 5),
               child: Row(
                 children: [
                   Icon(
@@ -1820,114 +1831,116 @@ class _DiffPreviewBox extends StatelessWidget {
                 ],
               ),
             ),
-            if (previewLines.isNotEmpty)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final item in previewLines)
-                      Text(
-                        '${item.prefix} ${item.text}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
-                          fontSize: 11.5,
-                          height: 1.4,
-                          color: item.color,
-                        ),
+          if (previewLines.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.fromLTRB(11, showHeader ? 0 : 10, 11, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final item in previewLines)
+                    Text(
+                      '${item.prefix} ${item.text}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: item.color,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
-class _PayloadCodeBox extends StatelessWidget {
+class _PayloadCodeBox extends StatefulWidget {
   const _PayloadCodeBox({
     required this.title,
     required this.text,
-    required this.borderColor,
+    required this.titleColor,
+    this.leading,
   });
 
   final String title;
   final String text;
-  final Color borderColor;
+  final Color titleColor;
+  final Widget? leading;
+
+  @override
+  State<_PayloadCodeBox> createState() => _PayloadCodeBoxState();
+}
+
+class _PayloadCodeBoxState extends State<_PayloadCodeBox> {
+  bool _copied = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final lines = text.trimRight().split('\n');
+    final lines = widget.text.trimRight().split('\n');
     const maxLines = 18;
     final shown = lines.length > maxLines
         ? '${lines.take(maxLines).join('\n')}\n…'
-        : text;
+        : widget.text;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 600),
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: borderColor.withValues(alpha: 0.75),
-            width: 1.2,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: borderColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Copy',
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 15,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      Clipboard.setData(ClipboardData(text: text));
-                    },
-                    icon: Icon(
-                      LucideIcons.copy,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: SelectableText(
-                shown,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  height: 1.45,
-                  color: colors.onSurfaceVariant,
+            if (widget.leading != null) ...[
+              widget.leading!,
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Text(
+                widget.title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: widget.titleColor,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            AppIconButton(
+              icon: _copied ? AppIcons.checkRounded : AppIcons.copyRounded,
+              tooltip: _copied ? 'Copied' : 'Copy',
+              size: 18,
+              color: colors.onSurfaceVariant,
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                Clipboard.setData(ClipboardData(text: widget.text));
+                if (mounted) setState(() => _copied = true);
+              },
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 4),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(11),
+            child: SelectableText(
+              shown,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+                fontSize: 12,
+                height: 1.45,
+                color: colors.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

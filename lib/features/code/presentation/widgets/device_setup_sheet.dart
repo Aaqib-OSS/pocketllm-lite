@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/design_system/pocket_design_tokens.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -139,13 +139,14 @@ class DevicePickerSheetContent extends ConsumerWidget {
                     ),
                   ),
                 ),
-                IconButton(
+                AppIconButton(
+                  icon: AppIcons.refreshRounded,
                   tooltip: 'Refresh',
+                  size: 18,
                   onPressed: () {
                     HapticFeedback.selectionClick();
                     ref.read(codeDevicesProvider.notifier).refreshAll();
                   },
-                  icon: const Icon(LucideIcons.refreshCw, size: 18),
                 ),
                 GlassCloseCircleButton(
                   tooltip: 'Close',
@@ -292,13 +293,11 @@ class DevicePickerSheetContent extends ConsumerWidget {
                                       ],
                                     ),
                                   ),
-                                  IconButton(
+                                  AppIconButton(
+                                    icon: AppIcons.deleteOutlineRounded,
                                     tooltip: 'Remove device',
-                                    icon: Icon(
-                                      LucideIcons.trash2,
-                                      size: 16,
-                                      color: colors.onSurfaceVariant,
-                                    ),
+                                    size: 18,
+                                    color: colors.onSurfaceVariant,
                                     onPressed: () {
                                       HapticFeedback.lightImpact();
                                       ref
@@ -318,29 +317,19 @@ class DevicePickerSheetContent extends ConsumerWidget {
                                 const SizedBox(height: 10),
                                 Align(
                                   alignment: Alignment.centerLeft,
-                                  child: FilledButton.icon(
+                                  child: PocketActionButton(
+                                    label: Localizations.of<AppLocalizations>(
+                                          context,
+                                          AppLocalizations,
+                                        )?.bridgeStartButton ??
+                                        'Start bridge',
+                                    icon: LucideIcons.play,
+                                    height: 38,
+                                    variant: PocketButtonVariant.primary,
                                     onPressed: () => copyAndStartBridge(
                                       context,
                                       ref,
                                       device,
-                                    ),
-                                    icon:
-                                        const Icon(LucideIcons.play, size: 14),
-                                    label: Text(
-                                      Localizations.of<AppLocalizations>(
-                                            context,
-                                            AppLocalizations,
-                                          )?.bridgeStartButton ??
-                                          'Start bridge',
-                                    ),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: colors.onSurface,
-                                      foregroundColor: colors.surface,
-                                      minimumSize: const Size(0, 38),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                      ),
-                                      shape: const StadiumBorder(),
                                     ),
                                   ),
                                 ),
@@ -367,29 +356,18 @@ class DevicePickerSheetContent extends ConsumerWidget {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    OutlinedButton(
+                                    PocketActionButton(
+                                      label: Localizations.of<AppLocalizations>(
+                                            context,
+                                            AppLocalizations,
+                                          )?.bridgeUpdateCopyButton ??
+                                          'Copy update',
+                                      height: 34,
+                                      variant: PocketButtonVariant.secondary,
                                       onPressed: () => copyBridgeUpdateCommand(
                                         context,
                                         ref,
                                         device,
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: colors.onSurface,
-                                        side: BorderSide(
-                                          color: colors.outlineVariant,
-                                        ),
-                                        minimumSize: const Size(0, 34),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        shape: const StadiumBorder(),
-                                      ),
-                                      child: Text(
-                                        Localizations.of<AppLocalizations>(
-                                              context,
-                                              AppLocalizations,
-                                            )?.bridgeUpdateCopyButton ??
-                                            'Copy update',
                                       ),
                                     ),
                                   ],
@@ -408,22 +386,15 @@ class DevicePickerSheetContent extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
+              child: PocketActionButton(
+                label: 'Add device',
+                icon: Icons.add_rounded,
+                height: 52,
+                variant: PocketButtonVariant.primary,
                 onPressed: () async {
                   Navigator.pop(context);
                   await showConnectDeviceSheet(context, ref);
                 },
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Add device'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.onSurface,
-                  foregroundColor: colors.surface,
-                  minimumSize: const Size(0, 52),
-                  shape: const StadiumBorder(),
-                  textStyle: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               ),
             ),
           ),
@@ -599,26 +570,23 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
             ),
             const SizedBox(height: 14),
 
-            // Backend selector pills
-            Row(
-              children: [
-                for (final type in ShellBackendType.values) ...[
-                  Expanded(
-                    child: _BackendChip(
-                      label: type.shortLabel,
-                      icon: switch (type) {
-                        ShellBackendType.termux => LucideIcons.smartphone,
-                        ShellBackendType.avfLinux => LucideIcons.cpu,
-                        ShellBackendType.custom => LucideIcons.server,
-                      },
-                      selected: _backend == type,
-                      onTap: () => _selectBackend(type),
-                    ),
+            // Backend selector segmented control
+            PocketGlassSegmentedControl<ShellBackendType>(
+              selected: _backend,
+              height: 44,
+              options: [
+                for (final type in ShellBackendType.values)
+                  PocketSegmentOption(
+                    value: type,
+                    label: type.shortLabel,
+                    icon: switch (type) {
+                      ShellBackendType.termux => LucideIcons.smartphone,
+                      ShellBackendType.avfLinux => LucideIcons.cpu,
+                      ShellBackendType.custom => LucideIcons.server,
+                    },
                   ),
-                  if (type != ShellBackendType.values.last)
-                    const SizedBox(width: 8),
-                ],
               ],
+              onChanged: _selectBackend,
             ),
             const SizedBox(height: 14),
 
@@ -652,7 +620,11 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
                           ),
                         ),
                       ),
-                      FilledButton.icon(
+                      PocketActionButton(
+                        label: 'Copy',
+                        icon: LucideIcons.copy,
+                        height: 34,
+                        variant: PocketButtonVariant.primary,
                         onPressed: () {
                           HapticFeedback.lightImpact();
                           Clipboard.setData(
@@ -665,15 +637,6 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
                             ),
                           );
                         },
-                        icon: const Icon(LucideIcons.copy, size: 14),
-                        label: const Text('Copy'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.onSurface,
-                          foregroundColor: colors.surface,
-                          minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          shape: const StadiumBorder(),
-                        ),
                       ),
                     ],
                   ),
@@ -702,22 +665,22 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
                     children: [
                       if (_backend == ShellBackendType.termux &&
                           _termuxInstalled)
-                        OutlinedButton.icon(
+                        PocketActionButton(
+                          label: 'Open Termux',
+                          icon: LucideIcons.externalLink,
+                          height: 38,
+                          variant: PocketButtonVariant.secondary,
                           onPressed: () {
                             HapticFeedback.selectionClick();
                             ref.read(bridgePairingChannelProvider).openTermux();
                           },
-                          icon: const Icon(LucideIcons.externalLink, size: 14),
-                          label: const Text('Open Termux'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colors.onSurface,
-                            side: BorderSide(color: colors.outlineVariant),
-                            shape: const StadiumBorder(),
-                            minimumSize: const Size(0, 38),
-                          ),
                         )
                       else if (_backend == ShellBackendType.termux)
-                        OutlinedButton.icon(
+                        PocketActionButton(
+                          label: 'Install Termux (F-Droid)',
+                          icon: LucideIcons.bookOpen,
+                          height: 38,
+                          variant: PocketButtonVariant.secondary,
                           onPressed: () {
                             ref
                                 .read(externalNavigationServiceProvider)
@@ -726,31 +689,18 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
                                   trigger: 'termux_install_guide',
                                 );
                           },
-                          icon: const Icon(LucideIcons.bookOpen, size: 14),
-                          label: const Text('Install Termux (F-Droid)'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colors.onSurface,
-                            side: BorderSide(color: colors.outlineVariant),
-                            shape: const StadiumBorder(),
-                            minimumSize: const Size(0, 38),
-                          ),
                         ),
                       if (_backend == ShellBackendType.termux)
-                        OutlinedButton.icon(
+                        PocketActionButton(
+                          label: 'Unrestricted Battery',
+                          icon: LucideIcons.batteryCharging,
+                          height: 38,
+                          variant: PocketButtonVariant.secondary,
                           onPressed: () {
                             ref
                                 .read(bridgePairingChannelProvider)
                                 .openTermuxBatterySettings();
                           },
-                          icon:
-                              const Icon(LucideIcons.batteryCharging, size: 14),
-                          label: const Text('Unrestricted Battery'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colors.onSurface,
-                            side: BorderSide(color: colors.outlineVariant),
-                            shape: const StadiumBorder(),
-                            minimumSize: const Size(0, 38),
-                          ),
                         ),
                     ],
                   ),
@@ -861,79 +811,15 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
                 ),
               ],
               const SizedBox(height: 14),
-              FilledButton(
+              PocketActionButton(
+                label: 'Verify & Connect',
+                height: 50,
+                variant: PocketButtonVariant.primary,
+                loading: _connecting,
                 onPressed: _connecting ? null : _connectManual,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.onSurface,
-                  foregroundColor: colors.surface,
-                  minimumSize: const Size(0, 50),
-                  shape: const StadiumBorder(),
-                ),
-                child: _connecting
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.surface,
-                        ),
-                      )
-                    : const Text('Verify & Connect'),
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BackendChip extends StatelessWidget {
-  const _BackendChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Material(
-      color: selected
-          ? colors.onSurface
-          : colors.surfaceContainerHighest.withValues(alpha: 0.45),
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          child: Column(
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected ? colors.surface : colors.onSurface,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? colors.surface : colors.onSurface,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

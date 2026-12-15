@@ -483,9 +483,7 @@ class _ModelSheetState extends State<_ModelSheet>
       if (model.size > 0) _formatSize(model.size),
       if (model.isChatGptPlan)
         'Using ChatGPT plan'
-      else if (model.engine == 'agent')
-        'Coding agent'
-      else
+      else if (model.engine != 'agent')
         model.backend,
       if (model.supportsVision) 'Vision',
       if (statusBadge != null && !isStrictOffline) statusBadge,
@@ -580,40 +578,43 @@ class _ModelSheetState extends State<_ModelSheet>
                                     color: colors.onSurface,
                                   ),
                                 ),
-                                const SizedBox(height: 3),
-                                Row(
-                                  children: [
-                                    if (loaded) ...[
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          color: colors.tertiary,
-                                          shape: BoxShape.circle,
+                                if (loaded || details.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      if (loaded) ...[
+                                        Container(
+                                          width: 7,
+                                          height: 7,
+                                          decoration: BoxDecoration(
+                                            color: colors.tertiary,
+                                            shape: BoxShape.circle,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'Loaded',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                          color: colors.onSurface,
-                                          fontWeight: FontWeight.w700,
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          'Loaded',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colors.onSurface,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
-                                      ),
+                                        if (details.isNotEmpty)
+                                          Text('  ·  ', style: muted),
+                                      ],
                                       if (details.isNotEmpty)
-                                        Text('  ·  ', style: muted),
+                                        Expanded(
+                                          child: Text(
+                                            details,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: muted,
+                                          ),
+                                        ),
                                     ],
-                                    Expanded(
-                                      child: Text(
-                                        details,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

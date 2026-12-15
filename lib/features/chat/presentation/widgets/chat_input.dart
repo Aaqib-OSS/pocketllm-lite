@@ -33,6 +33,7 @@ import '../providers/audio_provider.dart';
 import '../../../../providers/model_manager_provider.dart';
 import '../../../../models/local_model.dart';
 import '../../../../services/remote_provider_registry.dart';
+import 'off_tool_card.dart';
 import '../../../settings/presentation/widgets/web_search_connectors.dart'
     show providerDisplayName, showWebSearchPickerSheet, webSearchViewProvider;
 
@@ -728,6 +729,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              const OffToolCard(),
               // Skills suggestions panel
               if (_suggestions.isNotEmpty)
                 Padding(
@@ -741,61 +743,58 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                         itemCount: _suggestions.length,
                         itemBuilder: (context, idx) {
                           final skill = _suggestions[idx];
-                          return Card(
-                            margin: const EdgeInsets.only(right: 8.0),
-                            elevation: 0,
-                            color: colorScheme.surfaceContainerHigh,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(
-                                color: colorScheme.outlineVariant
-                                    .withValues(alpha: 0.2),
-                              ),
-                            ),
-                            child: InkWell(
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                _applySuggestion(skill);
-                              },
-                              borderRadius: BorderRadius.circular(16),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16.0, vertical: 8.0),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    AppIcon(
-                                      AppIcons.extensionRounded,
-                                      size: 18,
-                                      color: colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          skill.title,
-                                          style: theme.textTheme.labelMedium
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.bold,
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: GlassPanel(
+                              radius: 16,
+                              density: GlassDensity.regular,
+                              shadow: false,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  _applySuggestion(skill);
+                                },
+                                borderRadius: BorderRadius.circular(16),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16.0, vertical: 8.0),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AppIcon(
+                                        AppIcons.extensionRounded,
+                                        size: 18,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            skill.title,
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
-                                        ),
-                                        Text(
-                                          '/${skill.id}',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                            color: colorScheme.primary,
-                                            fontFamily: 'monospace',
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
+                                          Text(
+                                            '/${skill.id}',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                              fontFamily: 'monospace',
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

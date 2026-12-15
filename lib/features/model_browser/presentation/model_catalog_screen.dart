@@ -1,3 +1,4 @@
+import '../../../core/design_system/pocket_design_system.dart';
 import '../../../design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,7 +59,6 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Imported "$name" successfully!'),
-            backgroundColor: Theme.of(context).colorScheme.primary,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -73,9 +73,9 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
           title: const Text('Import Failed'),
           content: Text(e.toString()),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'OK',
               onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
             ),
           ],
         ),
@@ -130,18 +130,20 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
         title: 'Local Files',
         onBack: () => context.pop(),
         actions: [
-          IconButton(
-            icon: const AppIcon(AppIcons.fileOpenRounded),
+          AppIconButton(
+            icon: AppIcons.fileOpenRounded,
             tooltip: 'Import model',
+            size: 19,
             onPressed: () {
               HapticFeedback.lightImpact();
               _handleCustomImport();
             },
           ),
           if (state.models.isNotEmpty)
-            IconButton(
-              icon: const AppIcon(AppIcons.deleteOutlineRounded),
+            AppIconButton(
+              icon: AppIcons.deleteOutlineRounded,
               tooltip: 'Delete all',
+              size: 19,
               onPressed: () async {
                 final confirmed = await showAppConfirm(
                   context: context,
@@ -170,20 +172,26 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: GlassPanel(
                 radius: 22,
-                child: ListTile(
-                  leading: const LiquidGlassIconBadge(
-                    icon: Icons.folder_open_rounded,
-                    size: 36,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const LiquidGlassIconBadge(
+                      icon: Icons.folder_open_rounded,
+                      tone: GlassIconTone.neutral,
+                      size: 36,
+                    ),
+                    title: const Text(
+                      'Import Local Model',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: PocketActionButton(
+                      label: 'Browse',
+                      variant: PocketButtonVariant.secondary,
+                      height: 34,
+                      onPressed: _handleCustomImport,
+                    ),
+                    onTap: _handleCustomImport,
                   ),
-                  title: const Text(
-                    'Import Local Model',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing: TextButton(
-                    onPressed: _handleCustomImport,
-                    child: const Text('Browse'),
-                  ),
-                  onTap: _handleCustomImport,
                 ),
               ),
             ),
@@ -242,171 +250,167 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
     final isDownloading = state.activeDownloadId == model.id;
     final isLoaded = state.activeLoadedId == model.id;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-      elevation: 0,
-      color: isLoaded
-          ? colorScheme.tertiaryContainer.withValues(alpha: 0.25)
-          : colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: isLoaded
-              ? colorScheme.tertiary
-              : colorScheme.outlineVariant.withValues(alpha: 0.5),
-          width: isLoaded ? 1.5 : 1.0,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          HapticFeedback.lightImpact();
-          _showModelDetailsSheet(context, model);
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+      child: GlassPanel(
+        radius: 22,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              _showModelDetailsSheet(context, model);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          model.name,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (model.isCustomImport) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  'Imported',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: colorScheme.onPrimaryContainer,
-                                    fontWeight: FontWeight.bold,
+                            Text(
+                              model.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                if (model.isCustomImport) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.onSurface
+                                          .withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      'Imported',
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: colorScheme.onSurface,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Text(
+                                  model.formattedSize,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Text(
-                              model.formattedSize,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      _buildActionWidget(context, model, state),
+                    ],
                   ),
-                  _buildActionWidget(context, model, state),
-                ],
-              ),
 
-              // Download progress bar
-              if (isDownloading) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: model.downloadProgress,
-                        borderRadius: BorderRadius.circular(4),
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      '${(model.downloadProgress * 100).toStringAsFixed(0)}%',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
+                  // Download progress bar
+                  if (isDownloading) ...[
+                    const SizedBox(height: 16),
                     Row(
                       children: [
-                        SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colorScheme.primary,
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: model.downloadProgress,
+                            borderRadius: BorderRadius.circular(4),
+                            backgroundColor:
+                                colorScheme.surfaceContainerHighest,
+                            color: colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 12),
                         Text(
-                          'Downloading components...',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.primary,
+                          '${(model.downloadProgress * 100).toStringAsFixed(0)}%',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text('Downloading components...',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurface,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PocketActionButton(
+                          label: 'Cancel',
+                          icon: Icons.cancel_rounded,
+                          variant: PocketButtonVariant.danger,
+                          height: 32,
+                          onPressed: model.isCustomImport
+                              ? () {
+                                  HapticFeedback.selectionClick();
+                                  ref
+                                      .read(modelManagerProvider.notifier)
+                                      .cancelActiveDownload();
+                                }
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ],
+
+                  // Active loading status chip
+                  if (isLoaded) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        AppIcon(
+                          AppIcons.boltRounded,
+                          color: colorScheme.onSurface,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Loaded in the active local runtime',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colorScheme.onSurface,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ],
                     ),
-                    TextButton.icon(
-                      onPressed: model.isCustomImport
-                          ? () {
-                              HapticFeedback.selectionClick();
-                              ref
-                                  .read(modelManagerProvider.notifier)
-                                  .cancelActiveDownload();
-                            }
-                          : null,
-                      icon: const AppIcon(AppIcons.cancelRounded, size: 16),
-                      label: const Text('Cancel'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: colorScheme.error,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(50, 30),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
                   ],
-                ),
-              ],
-
-              // Active loading status chip
-              if (isLoaded) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    AppIcon(
-                      AppIcons.boltRounded,
-                      color: colorScheme.tertiary,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Loaded in the active local runtime',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colorScheme.tertiary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -448,7 +452,7 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
     final isAnyDownloading = state.activeDownloadId != null;
 
     if (model.status == DownloadStatus.notDownloaded) {
-      return IconButton.filledTonal(
+      return AppIconButton(
         onPressed: isAnyDownloading
             ? null
             : () {
@@ -457,18 +461,22 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                     .read(modelManagerProvider.notifier)
                     .triggerDownload(model.id);
               },
-        icon: const AppIcon(AppIcons.downloadRounded),
+        icon: AppIcons.downloadRounded,
+        color: colorScheme.onSurface,
         tooltip: 'Download GGUF model',
       );
     }
 
     if (model.status == DownloadStatus.downloading) {
-      return const SizedBox(
+      return SizedBox(
         width: 40,
         height: 40,
         child: Padding(
-          padding: EdgeInsets.all(8.0),
-          child: CircularProgressIndicator(strokeWidth: 2),
+          padding: const EdgeInsets.all(8.0),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: colorScheme.onSurface,
+          ),
         ),
       );
     }
@@ -477,31 +485,28 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
+        AppIconButton(
           onPressed: () {
             HapticFeedback.lightImpact();
             _showTestModelDialog(context, model);
           },
-          icon:
-              AppIcon(AppIcons.offlineBoltOutlined, color: colorScheme.primary),
+          icon: AppIcons.offlineBoltOutlined,
+          color: colorScheme.onSurface,
           tooltip: 'Test model speed & completion',
         ),
         const SizedBox(width: 4),
         if (isLoaded)
-          IconButton.filled(
+          AppIconButton(
             onPressed: () {
               HapticFeedback.selectionClick();
               ref.read(modelManagerProvider.notifier).unloadActiveModel();
             },
-            style: IconButton.styleFrom(
-              backgroundColor: colorScheme.tertiary,
-              foregroundColor: colorScheme.onTertiary,
-            ),
-            icon: const AppIcon(AppIcons.powerSettingsNewRounded),
+            icon: AppIcons.powerSettingsNewRounded,
+            color: colorScheme.onSurface,
             tooltip: 'Unload from memory',
           )
         else
-          IconButton.filledTonal(
+          AppIconButton(
             onPressed: () async {
               HapticFeedback.selectionClick();
               final success = await ref
@@ -513,23 +518,23 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                   SnackBar(
                     content:
                         Text('"${model.name}" loaded in RAM successfully!'),
-                    backgroundColor: colorScheme.primary,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
               }
             },
-            icon: const AppIcon(AppIcons.powerRounded),
+            icon: AppIcons.powerRounded,
+            color: colorScheme.onSurface,
             tooltip: 'Load into memory',
           ),
         const SizedBox(width: 4),
-        IconButton(
+        AppIconButton(
           onPressed: () {
             HapticFeedback.selectionClick();
             _showDeleteConfirmDialog(context, model);
           },
-          icon:
-              AppIcon(AppIcons.deleteForeverRounded, color: colorScheme.error),
+          icon: AppIcons.deleteForeverRounded,
+          color: colorScheme.error,
           tooltip: 'Purge model from device',
         ),
       ],
@@ -552,20 +557,18 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
           'This will permanently delete "${model.name}" and release ${model.formattedSize} of disk space. You will have to redownload or re-import the file if needed again.',
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: 'Keep File',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep File'),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: 'Purge permanently',
+            variant: PocketButtonVariant.danger,
             onPressed: () {
               Navigator.pop(context);
               ref.read(modelManagerProvider.notifier).purgeModel(model.id);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
-            ),
-            child: const Text('Purge permanently'),
           ),
         ],
       ),
@@ -665,7 +668,7 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
 
             return GlassDialog.alert(
               icon: AppIcon(AppIcons.offlineBoltRounded,
-                  color: colorScheme.primary, size: 32),
+                  color: colorScheme.onSurface, size: 32),
               title: Text('Test "${model.name}"'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -701,10 +704,13 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       if (isTesting)
-                        const SizedBox(
+                        SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                     ],
                   ),
@@ -716,9 +722,6 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                     decoration: BoxDecoration(
                       color: colorScheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: colorScheme.outlineVariant
-                              .withValues(alpha: 0.5)),
                     ),
                     child: SingleChildScrollView(
                       child: Text(
@@ -739,8 +742,7 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer
-                            .withValues(alpha: 0.15),
+                        color: colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -750,14 +752,14 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                             'Latency: ${ttftMs}ms',
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
+                              color: colorScheme.onSurface,
                             ),
                           ),
                           Text(
                             'Speed: ${speedEstimated ? '≈' : ''}${tps.toStringAsFixed(1)} tokens/s',
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
+                              color: colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -767,17 +769,19 @@ class _ModelCatalogScreenState extends ConsumerState<ModelCatalogScreen> {
                 ],
               ),
               actions: [
-                TextButton(
+                PocketActionButton(
+                  label: 'Close',
+                  variant: PocketButtonVariant.secondary,
                   onPressed: () {
                     subscription?.cancel();
                     Navigator.pop(context);
                   },
-                  child: const Text('Close'),
                 ),
-                FilledButton.icon(
+                PocketActionButton(
+                  label: 'Run Inference Test',
+                  icon: Icons.play_arrow_rounded,
+                  loading: isTesting,
                   onPressed: isTesting ? null : startTest,
-                  icon: const AppIcon(AppIcons.playArrowRounded),
-                  label: const Text('Run Inference Test'),
                 ),
               ],
             );
@@ -827,17 +831,7 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20.0),
       child: Column(
         children: [
-          const SizedBox(height: 8),
-          // M3 Drag Handle
-          Container(
-            width: 32,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           // Content
           Expanded(
             child: ListView(
@@ -851,7 +845,7 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
+                        color: colorScheme.onSurface.withValues(alpha: 0.07),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       alignment: Alignment.center,
@@ -880,13 +874,14 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: colorScheme.secondaryContainer,
+                                    color: colorScheme.onSurface
+                                        .withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     model.provider!,
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      color: colorScheme.onSecondaryContainer,
+                                      color: colorScheme.onSurface,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -951,7 +946,7 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const Divider(height: 32),
+                const SizedBox(height: 20),
 
                 _buildCompatibilityEvidence(context, ref, model),
                 const SizedBox(height: 24),
@@ -994,13 +989,8 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.5),
+                          color: colorScheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: colorScheme.outlineVariant
-                                .withValues(alpha: 0.5),
-                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1008,7 +998,7 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
                             AppIcon(
                               AppIcons.checkCircleOutlineRounded,
                               size: 14,
-                              color: colorScheme.primary,
+                              color: colorScheme.onSurface,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -1030,7 +1020,7 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
           ),
 
           // Footer Action Area
-          const Divider(height: 1),
+          const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16.0),
             child: _buildFooterAction(context, ref, model, state),
@@ -1049,13 +1039,13 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: colorScheme.tertiaryContainer,
+          color: colorScheme.onSurface,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           'Active in RAM',
           style: theme.textTheme.labelSmall?.copyWith(
-            color: colorScheme.onTertiaryContainer,
+            color: colorScheme.surface,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -1067,7 +1057,7 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
+            color: colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
@@ -1082,13 +1072,13 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
+            color: colorScheme.onSurface.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             'Downloading',
             style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onPrimaryContainer,
+              color: colorScheme.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1098,13 +1088,13 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: colorScheme.secondaryContainer,
+            color: colorScheme.onSurface.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             statusLabel,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSecondaryContainer,
+              color: colorScheme.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1125,19 +1115,32 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
     }
     final profile = ref.watch(deviceHardwareProfileProvider);
     return profile.when(
-      loading: () => const Card.filled(
-        child: ListTile(
-          leading: SizedBox.square(
-            dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
+      loading: () => GlassPanel(
+        radius: 20,
+        shadow: false,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            leading: SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            title: const Text('Measuring device compatibility…'),
           ),
-          title: Text('Measuring device compatibility…'),
         ),
       ),
-      error: (error, stackTrace) => Card.outlined(
-        child: const ListTile(
-          leading: AppIcon(AppIcons.helpOutlineRounded),
-          title: Text('Experimental'),
+      error: (error, stackTrace) => const GlassPanel(
+        radius: 20,
+        shadow: false,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            leading: AppIcon(AppIcons.helpOutlineRounded),
+            title: Text('Experimental'),
+          ),
         ),
       ),
       data: (hardware) {
@@ -1145,7 +1148,9 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
           profile: hardware,
           manifest: manifest,
         );
-        return Card.outlined(
+        return GlassPanel(
+          radius: 20,
+          shadow: false,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -1153,7 +1158,8 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    AppIcon(AppIcons.memoryRounded, color: colorScheme.primary),
+                    AppIcon(AppIcons.memoryRounded,
+                        color: colorScheme.onSurface),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1189,8 +1195,6 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
 
   Widget _buildFooterAction(BuildContext context, WidgetRef ref,
       LocalModel model, ModelManagerState state) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isDownloading = state.activeDownloadId == model.id;
     final isLoaded = state.activeLoadedId == model.id;
     final isAnyDownloading = state.activeDownloadId != null;
@@ -1226,49 +1230,41 @@ class _ModelDetailsSheetContent extends ConsumerWidget {
       children: [
         if (isLoaded)
           Expanded(
-            child: SizedBox(
+            child: PocketActionButton(
               height: 48,
-              child: FilledButton.icon(
-                onPressed: () {
-                  HapticFeedback.selectionClick();
-                  ref.read(modelManagerProvider.notifier).unloadActiveModel();
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: colorScheme.tertiary,
-                  foregroundColor: colorScheme.onTertiary,
-                ),
-                icon: const AppIcon(AppIcons.powerSettingsNewRounded),
-                label: const Text('Unload from RAM'),
-              ),
+              variant: PocketButtonVariant.secondary,
+              icon: Icons.power_settings_new_rounded,
+              label: 'Unload from RAM',
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                ref.read(modelManagerProvider.notifier).unloadActiveModel();
+              },
             ),
           )
         else
           Expanded(
-            child: SizedBox(
+            child: PocketActionButton(
               height: 48,
-              child: FilledButton.icon(
-                onPressed: () async {
-                  HapticFeedback.selectionClick();
-                  final success = await ref
-                      .read(modelManagerProvider.notifier)
-                      .loadModelToRAM(model.id);
-                  if (!context.mounted) return;
-                  if (success) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text('"${model.name}" loaded in RAM successfully!'),
-                        backgroundColor: colorScheme.primary,
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                    Navigator.pop(
-                        context); // Close details sheet upon successful load
-                  }
-                },
-                icon: const AppIcon(AppIcons.powerRounded),
-                label: const Text('Load into RAM'),
-              ),
+              icon: Icons.power_rounded,
+              label: 'Load into RAM',
+              onPressed: () async {
+                HapticFeedback.selectionClick();
+                final success = await ref
+                    .read(modelManagerProvider.notifier)
+                    .loadModelToRAM(model.id);
+                if (!context.mounted) return;
+                if (success) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content:
+                          Text('"${model.name}" loaded in RAM successfully!'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                  Navigator.pop(
+                      context); // Close details sheet upon successful load
+                }
+              },
             ),
           ),
       ],

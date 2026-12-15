@@ -1,3 +1,4 @@
+import '../design_system/pocket_design_system.dart';
 import '../../design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -159,28 +160,30 @@ class _ModelPrerequisiteDialogState
               if (_loading)
                 const Center(child: CircularProgressIndicator())
               else if (model != null)
-                Card.outlined(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          model.name,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        model.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(height: 6),
-                        Text('Required model ID: ${model.id}'),
-                        Text('Download size: about ${model.sizeMb} MB'),
-                        Text('Source: ${model.source}'),
-                        Text(
-                          'License: ${model.license ?? 'not supplied by catalog'}',
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text('Required model ID: ${model.id}'),
+                      Text('Download size: about ${model.sizeMb} MB'),
+                      Text('Source: ${model.source}'),
+                      Text(
+                        'License: ${model.license ?? 'not supplied by catalog'}',
+                      ),
+                    ],
                   ),
                 ),
               if (_downloading) ...[
@@ -225,33 +228,42 @@ class _ModelPrerequisiteDialogState
       ),
       actions: [
         if (_downloading)
-          TextButton(
+          PocketActionButton(
+            label: 'Cancel download',
+            variant: PocketButtonVariant.secondary,
             onPressed: _cancelDownload,
-            child: const Text('Cancel download'),
           ),
         if (!_downloading)
-          TextButton(
+          PocketActionButton(
+            label: 'Not now',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(
               context,
               ModelPrerequisiteResult.skipped,
             ),
-            child: const Text('Not now'),
           ),
         if (!_downloading)
-          OutlinedButton(
+          PocketActionButton(
+            label: 'Choose another',
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(
               context,
               ModelPrerequisiteResult.chooseAnother,
             ),
-            child: const Text('Choose another'),
           ),
         if (!_downloading && _error != null)
-          TextButton(onPressed: _loadModel, child: const Text('Retry catalog')),
-        FilledButton.icon(
+          PocketActionButton(
+            label: 'Retry catalog',
+            variant: PocketButtonVariant.secondary,
+            onPressed: _loadModel,
+          ),
+        PocketActionButton(
+          label: _downloading ? 'Downloading…' : 'Download now',
+          icon: AppIcons.download.material,
+          loading: _downloading,
+          variant: PocketButtonVariant.primary,
           onPressed:
               _loading || _downloading || model == null ? null : _download,
-          icon: const AppIcon(AppIcons.download),
-          label: Text(_downloading ? 'Downloading…' : 'Download now'),
         ),
       ],
     );

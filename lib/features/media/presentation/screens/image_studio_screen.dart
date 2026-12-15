@@ -323,10 +323,13 @@ class _ImageStudioScreenState extends ConsumerState<ImageStudioScreen> {
                         ],
                       ),
                     ),
-                    TextButton.icon(
+                    const SizedBox(width: 8),
+                    PocketActionButton(
+                      label: 'Import',
+                      icon: LucideIcons.folderPlus,
+                      variant: PocketButtonVariant.secondary,
+                      height: 38,
                       onPressed: _generating ? null : _importModel,
-                      icon: const Icon(LucideIcons.folderPlus, size: 16),
-                      label: const Text('Import'),
                     ),
                   ],
                 ),
@@ -348,33 +351,39 @@ class _ImageStudioScreenState extends ConsumerState<ImageStudioScreen> {
                 ],
                 if (_models.length > 1) ...[
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedModel?.id,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                    items: [
-                      for (final m in _models)
-                        DropdownMenuItem(
-                          value: m.id,
-                          child: Text(
-                            '${m.name} (${m.sizeGb.toStringAsFixed(2)} GB)',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _generating
+                  PocketGlassSelectRow(
+                    value: _selectedModel?.name ?? _models.first.name,
+                    metaBadge: _selectedModel != null
+                        ? '${_selectedModel!.sizeGb.toStringAsFixed(2)} GB'
+                        : null,
+                    onTap: _generating
                         ? null
-                        : (id) {
-                            setState(() {
-                              _selectedModel = _models.firstWhere(
-                                (m) => m.id == id,
-                                orElse: () => _models.first,
-                              );
-                            });
+                        : () async {
+                            final picked =
+                                await PocketGlassPickerSheet.show<String>(
+                              context: context,
+                              title: 'Image model',
+                              selectedValue: _selectedModel?.id,
+                              items: [
+                                for (final m in _models)
+                                  PocketPickerItem<String>(
+                                    value: m.id,
+                                    title: m.name,
+                                    trailingMeta:
+                                        '${m.sizeGb.toStringAsFixed(2)} GB',
+                                    icon: LucideIcons.imagePlus,
+                                    iconTone: GlassIconTone.neutral,
+                                  ),
+                              ],
+                            );
+                            if (picked != null && mounted) {
+                              setState(() {
+                                _selectedModel = _models.firstWhere(
+                                  (m) => m.id == picked,
+                                  orElse: () => _models.first,
+                                );
+                              });
+                            }
                           },
                   ),
                 ],
@@ -460,7 +469,11 @@ class _ImageStudioScreenState extends ConsumerState<ImageStudioScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (_generating) ...[
-                  LinearProgressIndicator(value: _progress?.fraction),
+                  LinearProgressIndicator(
+                    value: _progress?.fraction,
+                    color: colors.onSurface,
+                    backgroundColor: colors.surfaceContainerHighest,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     _progress?.status ?? 'Generating…',
@@ -637,7 +650,12 @@ class _ImageStudioScreenState extends ConsumerState<ImageStudioScreen> {
         ),
         if (_removingBg) ...[
           const SizedBox(height: 16),
-          const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: colors.onSurface,
+            ),
+          ),
         ],
         if (_cutout != null) ...[
           const SizedBox(height: 14),

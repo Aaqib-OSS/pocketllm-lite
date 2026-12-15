@@ -1,5 +1,6 @@
 import '../../design_system/tokens/app_radii.dart';
 import '../design_system/pocket_design_system.dart';
+import '../widgets/ascii_art_engine/ascii_math_noise.dart';
 import '../widgets/liquid_glass_toggle/liquid_glass_toggle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -140,6 +141,8 @@ class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.light,
+    ).copyWith(
+      surface: AsciiEnginePalette.light.frameBg,
     );
 
     final textTheme = _buildTextTheme(ThemeData.light().textTheme);
@@ -495,8 +498,12 @@ class AppTheme {
         PocketDesignTokens.light(accent: colorScheme.primary),
         LiquidGlassToggleTheme.fromPreset(
           LiquidGlassTogglePreset.silky,
-          activeColor: colorScheme.primary,
-          style: LiquidGlassToggleStyle.compact,
+          activeColor: colorScheme.onSurface,
+          style: LiquidGlassToggleStyle.compact.copyWith(
+            activeColor: colorScheme.onSurface,
+            thumbColor: colorScheme.surface,
+            glyphOnColor: colorScheme.surface,
+          ),
         ),
       ],
     );
@@ -513,6 +520,8 @@ class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.dark,
+    ).copyWith(
+      surface: AsciiEnginePalette.dark.frameBg,
     );
 
     final textTheme = _buildTextTheme(ThemeData.dark().textTheme);
@@ -868,8 +877,12 @@ class AppTheme {
         PocketDesignTokens.dark(accent: colorScheme.primary),
         LiquidGlassToggleTheme.fromPreset(
           LiquidGlassTogglePreset.silky,
-          activeColor: colorScheme.primary,
-          style: LiquidGlassToggleStyle.compact,
+          activeColor: colorScheme.onSurface,
+          style: LiquidGlassToggleStyle.compact.copyWith(
+            activeColor: colorScheme.onSurface,
+            thumbColor: colorScheme.surface,
+            glyphOnColor: colorScheme.surface,
+          ),
         ),
       ],
     );

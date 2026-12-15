@@ -37,12 +37,12 @@ class M3EmptyState extends StatelessWidget {
               shape,
               width: 100,
               height: 100,
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
               child: Center(
                 child: Icon(
                   icon,
                   size: iconSize,
-                  color: theme.colorScheme.primary,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
             ),

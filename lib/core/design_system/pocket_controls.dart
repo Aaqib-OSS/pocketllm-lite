@@ -38,7 +38,9 @@ class PocketGlassSegmentedControl<T> extends StatefulWidget {
 
   final List<PocketSegmentOption<T>> options;
   final T selected;
-  final ValueChanged<T> onChanged;
+
+  /// Null disables the control.
+  final ValueChanged<T>? onChanged;
   final double height;
   final bool enableHaptics;
 
@@ -119,7 +121,7 @@ class _PocketGlassSegmentedControlState<T>
     _animateToIndex(clamped, velocity: velocity);
     if (widget.options[clamped].value != widget.selected) {
       if (widget.enableHaptics) HapticFeedback.selectionClick();
-      widget.onChanged(widget.options[clamped].value);
+      widget.onChanged?.call(widget.options[clamped].value);
     }
   }
 
@@ -129,169 +131,189 @@ class _PocketGlassSegmentedControlState<T>
     final count = widget.options.length;
     const pad = 4.0;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalW =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
-        final innerW = math.max(1.0, totalW - pad * 2);
-        final slotW = innerW / count;
+    return IgnorePointer(
+      ignoring: widget.onChanged == null,
+      child: Opacity(
+        opacity: widget.onChanged == null ? 0.5 : 1,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final totalW =
+                constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
+            final innerW = math.max(1.0, totalW - pad * 2);
+            final slotW = innerW / count;
 
-        return RepaintBoundary(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (d) {
-              _dragging = true;
-              _posController.stop();
-              _bloomController.forward();
-            },
-            onHorizontalDragUpdate: (d) {
-              final raw = ((d.localPosition.dx - pad) / slotW) - 0.5;
-              _posController.value = raw.clamp(-0.08, count - 1 + 0.08);
-              final nearest = raw.round().clamp(0, count - 1);
-              if (nearest != _lastCrossedIdx) {
-                _lastCrossedIdx = nearest;
-                if (widget.enableHaptics) HapticFeedback.selectionClick();
-              }
-            },
-            onHorizontalDragEnd: (d) {
-              _dragging = false;
-              final velSlots = d.velocity.pixelsPerSecond.dx / slotW;
-              final target = (_posController.value + velSlots * 0.06)
-                  .round()
-                  .clamp(0, count - 1);
-              _bloomController.reverse();
-              _selectIndex(target, velocity: velSlots);
-            },
-            onHorizontalDragCancel: () {
-              _dragging = false;
-              _bloomController.reverse();
-              _animateToIndex(_selectedIndex);
-            },
-            child: Container(
-              height: widget.height,
-              padding: const EdgeInsets.all(pad),
-              decoration: BoxDecoration(
-                color: tokens.segmentedTrackBg,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: tokens.hairline, width: 1.0),
-              ),
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_posController, _bloomController]),
-                builder: (context, _) {
-                  final pos = _posController.value;
-                  final bloom =
-                      Curves.easeOutCubic.transform(_bloomController.value);
-                  final speedNorm =
-                      (_posController.velocity.abs() / 6.0).clamp(0.0, 1.0);
+            return RepaintBoundary(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (d) {
+                  _dragging = true;
+                  _posController.stop();
+                  _bloomController.forward();
+                },
+                onHorizontalDragUpdate: (d) {
+                  final raw = ((d.localPosition.dx - pad) / slotW) - 0.5;
+                  _posController.value = raw.clamp(-0.08, count - 1 + 0.08);
+                  final nearest = raw.round().clamp(0, count - 1);
+                  if (nearest != _lastCrossedIdx) {
+                    _lastCrossedIdx = nearest;
+                    if (widget.enableHaptics) HapticFeedback.selectionClick();
+                  }
+                },
+                onHorizontalDragEnd: (d) {
+                  _dragging = false;
+                  final velSlots = d.velocity.pixelsPerSecond.dx / slotW;
+                  final target = (_posController.value + velSlots * 0.06)
+                      .round()
+                      .clamp(0, count - 1);
+                  _bloomController.reverse();
+                  _selectIndex(target, velocity: velSlots);
+                },
+                onHorizontalDragCancel: () {
+                  _dragging = false;
+                  _bloomController.reverse();
+                  _animateToIndex(_selectedIndex);
+                },
+                child: Container(
+                  height: widget.height,
+                  padding: const EdgeInsets.all(pad),
+                  decoration: BoxDecoration(
+                    color: tokens.segmentedTrackBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: tokens.hairline, width: 1.0),
+                  ),
+                  child: AnimatedBuilder(
+                    animation:
+                        Listenable.merge([_posController, _bloomController]),
+                    builder: (context, _) {
+                      final pos = _posController.value;
+                      final bloom =
+                          Curves.easeOutCubic.transform(_bloomController.value);
+                      final speedNorm =
+                          (_posController.velocity.abs() / 6.0).clamp(0.0, 1.0);
 
-                  final pillW = (slotW + speedNorm * 10.0 + bloom * 4.0)
-                      .clamp(slotW, innerW);
-                  final rawLeft = pos * slotW - (pillW - slotW) * 0.5;
-                  final pillLeft = rawLeft.clamp(0.0, innerW - pillW);
-                  final pillH = widget.height - pad * 2;
+                      final pillW = (slotW + speedNorm * 10.0 + bloom * 4.0)
+                          .clamp(slotW, innerW);
+                      final rawLeft = pos * slotW - (pillW - slotW) * 0.5;
+                      final pillLeft = rawLeft.clamp(0.0, innerW - pillW);
+                      final pillH = widget.height - pad * 2;
 
-                  return Stack(
-                    children: [
-                      // Sliding Frosted Liquid Glass Pill Thumb
-                      Positioned(
-                        left: pillLeft,
-                        top: 0,
-                        bottom: 0,
-                        width: pillW,
-                        child: Transform.scale(
-                          scaleY: (1.0 + bloom * 0.05 - speedNorm * 0.03)
-                              .clamp(0.92, 1.08),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: BackdropFilter(
-                              filter: ui.ImageFilter.blur(
-                                sigmaX: 12.0 + bloom * 4.0,
-                                sigmaY: 12.0 + bloom * 4.0,
-                              ),
-                              child: Container(
-                                height: pillH,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      tokens.segmentedPillTop,
-                                      tokens.segmentedPillBottom,
-                                    ],
+                      return Stack(
+                        children: [
+                          // Sliding Frosted Liquid Glass Pill Thumb
+                          Positioned(
+                            left: pillLeft,
+                            top: 0,
+                            bottom: 0,
+                            width: pillW,
+                            child: Transform.scale(
+                              scaleY: (1.0 + bloom * 0.05 - speedNorm * 0.03)
+                                  .clamp(0.92, 1.08),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: BackdropFilter(
+                                  filter: ui.ImageFilter.blur(
+                                    sigmaX: 12.0 + bloom * 4.0,
+                                    sigmaY: 12.0 + bloom * 4.0,
                                   ),
-                                  border: Border.all(
-                                    color: tokens.segmentedPillBorder,
-                                    width: 1.0,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: tokens.isDark
-                                          ? const Color(0x4D000000)
-                                          : const Color(0x1C0F172A),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 3),
+                                  child: Container(
+                                    height: pillH,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          tokens.segmentedPillTop,
+                                          tokens.segmentedPillBottom,
+                                        ],
+                                      ),
+                                      border: Border.all(
+                                        color: tokens.segmentedPillBorder,
+                                        width: 1.0,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: tokens.isDark
+                                              ? const Color(0x4D000000)
+                                              : const Color(0x1C0F172A),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
 
-                      // Segment Labels
-                      Row(
-                        children: [
-                          for (int i = 0; i < count; i++)
-                            Expanded(
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => _selectIndex(i),
-                                child: Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (widget.options[i].icon != null) ...[
-                                        Icon(
-                                          widget.options[i].icon,
-                                          size: 15,
-                                          color: i == _selectedIndex
-                                              ? tokens.textStrong
-                                              : tokens.textSecondary,
-                                        ),
-                                        const SizedBox(width: 6),
-                                      ],
-                                      Text(
-                                        widget.options[i].label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 13.0,
-                                          fontWeight: i == _selectedIndex
-                                              ? FontWeight.w600
-                                              : FontWeight.w500,
-                                          letterSpacing: -0.1,
-                                          color: i == _selectedIndex
-                                              ? tokens.textStrong
-                                              : tokens.textSecondary,
+                          // Segment Labels
+                          Row(
+                            children: [
+                              for (int i = 0; i < count; i++)
+                                Expanded(
+                                  child: Semantics(
+                                    button: true,
+                                    enabled: widget.onChanged != null,
+                                    selected: i == _selectedIndex,
+                                    onTap: widget.onChanged == null
+                                        ? null
+                                        : () => _selectIndex(i),
+                                    child: GestureDetector(
+                                      excludeFromSemantics: true,
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => _selectIndex(i),
+                                      child: Center(
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (widget.options[i].icon !=
+                                                null) ...[
+                                              Icon(
+                                                widget.options[i].icon,
+                                                size: 15,
+                                                color: i == _selectedIndex
+                                                    ? tokens.textStrong
+                                                    : tokens.textSecondary,
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ],
+                                            Flexible(
+                                              child: Text(
+                                                widget.options[i].label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 13.0,
+                                                  fontWeight:
+                                                      i == _selectedIndex
+                                                          ? FontWeight.w600
+                                                          : FontWeight.w500,
+                                                  letterSpacing: -0.1,
+                                                  color: i == _selectedIndex
+                                                      ? tokens.textStrong
+                                                      : tokens.textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
+                            ],
+                          ),
                         ],
-                      ),
-                    ],
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -359,16 +381,26 @@ class _PocketOdometerScrubberState extends State<PocketOdometerScrubber> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final tokens = PocketDesignTokens.of(context);
     final needleCol = widget.needleColor ?? tokens.signalOrange;
+    final isDarkPill =
+        ThemeData.estimateBrightnessForColor(needleCol) == Brightness.dark;
+    final badgeFg = isDarkPill
+        ? (theme.brightness == Brightness.dark
+            ? colors.onSurface
+            : colors.surface)
+        : (theme.brightness == Brightness.dark
+            ? colors.surface
+            : colors.onSurface);
     final badgeText = widget.formatBadge(widget.value);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 22, 12, 12),
       decoration: BoxDecoration(
-        color: tokens.surface1,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: tokens.hairline, width: 1.0),
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
@@ -435,15 +467,11 @@ class _PocketOdometerScrubberState extends State<PocketOdometerScrubber> {
                                 decoration: BoxDecoration(
                                   color: needleCol,
                                   borderRadius: BorderRadius.circular(999),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: needleCol.withValues(alpha: 0.42),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
                                 ),
-                                child: _RollingOdometerText(text: badgeText),
+                                child: _RollingOdometerText(
+                                  text: badgeText,
+                                  color: badgeFg,
+                                ),
                               ),
                             ),
                           ),
@@ -471,13 +499,12 @@ class _ScrubEndCap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = PocketDesignTokens.of(context);
+    final colors = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: tokens.surface2,
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tokens.hairline),
       ),
       child: Text(
         label,
@@ -485,7 +512,7 @@ class _ScrubEndCap extends StatelessWidget {
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],
-          color: tokens.textStrong,
+          color: colors.onSurface,
         ),
       ),
     );
@@ -493,17 +520,18 @@ class _ScrubEndCap extends StatelessWidget {
 }
 
 class _RollingOdometerText extends StatelessWidget {
-  const _RollingOdometerText({required this.text});
+  const _RollingOdometerText({required this.text, required this.color});
   final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
+    final style = TextStyle(
       fontSize: 11.6,
       fontWeight: FontWeight.w700,
       height: 1.0,
-      color: Colors.white,
-      fontFeatures: [FontFeature.tabularFigures()],
+      color: color,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
 
     return Row(
@@ -598,13 +626,6 @@ class _TickScrubberPainter extends CustomPainter {
     }
 
     final nx = norm * size.width;
-    final needleGlow = Paint()
-      ..color = needleColor.withValues(alpha: 0.40)
-      ..strokeWidth = 5.0
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5.0);
-    canvas.drawLine(Offset(nx, cy - 11), Offset(nx, cy + 11), needleGlow);
-
     final needlePaint = Paint()
       ..color = needleColor
       ..strokeWidth = 2.4
@@ -1498,7 +1519,9 @@ class PocketGlassSelectRow extends StatelessWidget {
   /// Shown above the row, matching [PocketMinimalField].
   final String? label;
   final String value;
-  final VoidCallback onTap;
+
+  /// Null disables the row.
+  final VoidCallback? onTap;
   final String? metaBadge;
   final Color? statusDotColor;
 
@@ -1562,7 +1585,12 @@ class PocketGlassSelectRow extends StatelessWidget {
         ),
       ),
     );
-    if (label == null) return row;
+    final control = Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: Opacity(opacity: onTap == null ? 0.5 : 1, child: row),
+    );
+    if (label == null) return control;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1575,7 +1603,7 @@ class PocketGlassSelectRow extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        row,
+        control,
       ],
     );
   }

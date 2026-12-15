@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pocketllm_lite/core/design_system/pocket_design_system.dart';
 import 'package:pocketllm_lite/core/widgets/liquid_glass_toggle/liquid_glass_toggle.dart';
 import 'package:pocketllm_lite/design_system/components/glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,19 +104,13 @@ class _ReportSheetState extends State<_ReportSheet> {
                   ?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final reason in ResponseReportReason.values)
-                  ChoiceChip(
-                    label: Text(reason.label),
-                    selected: _reason == reason,
-                    onSelected: (_) => setState(() => _reason = reason),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
+            for (final reason in ResponseReportReason.values)
+              LiquidGlassSheetTile(
+                title: reason.label,
+                selected: _reason == reason,
+                onTap: () => setState(() => _reason = reason),
+              ),
+            const SizedBox(height: 8),
             TextField(
               controller: _note,
               maxLines: 3,
@@ -134,41 +129,45 @@ class _ReportSheetState extends State<_ReportSheet> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Include my message'),
                 value: _includePrompt,
+                style: LiquidGlassToggleStyle.compact.copyWith(
+                  activeColor: colors.onSurface,
+                  thumbColor: colors.surface,
+                  glyphOnColor: colors.surface,
+                ),
                 onChanged: (value) => setState(() => _includePrompt = value),
               ),
             const SizedBox(height: 8),
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      widget.onSave(_build());
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Saved on this device only'),
-                        ),
-                      );
-                    },
-                    child: const Text('Save on this device'),
-                  ),
+                PocketActionButton(
+                  label: 'Share report',
+                  variant: PocketButtonVariant.primary,
+                  onPressed: () {
+                    final report = _build();
+                    widget.onSave(report);
+                    Navigator.pop(context);
+                    SharePlus.instance.share(
+                      ShareParams(
+                        text: report.toShareText(),
+                        subject: 'Blorple response report',
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      final report = _build();
-                      widget.onSave(report);
-                      Navigator.pop(context);
-                      SharePlus.instance.share(
-                        ShareParams(
-                          text: report.toShareText(),
-                          subject: 'Blorple response report',
-                        ),
-                      );
-                    },
-                    child: const Text('Share report'),
-                  ),
+                const SizedBox(height: 10),
+                PocketActionButton(
+                  label: 'Save on this device',
+                  variant: PocketButtonVariant.secondary,
+                  onPressed: () {
+                    widget.onSave(_build());
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Saved on this device only'),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

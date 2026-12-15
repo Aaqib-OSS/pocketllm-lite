@@ -1,3 +1,4 @@
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -138,7 +139,6 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
             content: Text(
               'Imported ${result['chats'] ?? 0} chats, ${result['prompts'] ?? 0} prompts, ${result['settings'] ?? 0} settings, ${result['personas'] ?? 0} personas, ${result['skills'] ?? 0} skills, and ${result['memories'] ?? 0} memories.',
             ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       }
@@ -200,40 +200,32 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
               'Ready to import?',
               style: TextStyle(
                 fontSize: 14,
-                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ],
         ],
       ),
       actions: [
-        TextButton(
+        PocketActionButton(
+          label: 'Cancel',
+          variant: PocketButtonVariant.secondary,
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
         if (_previewData == null)
-          FilledButton.icon(
+          PocketActionButton(
+            label: 'Select File',
+            icon: Icons.folder_open,
+            loading: _isLoading,
             onPressed: _isLoading ? null : _pickFile,
-            icon: _isLoading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const AppIcon(AppIcons.folderOpen, size: 18),
-            label: const Text('Select File'),
           )
         else
-          FilledButton.icon(
+          PocketActionButton(
+            label: 'Import',
+            icon: Icons.check,
+            loading: _isLoading,
             onPressed: _isLoading ? null : _handleImport,
-            icon: _isLoading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const AppIcon(AppIcons.check, size: 18),
-            label: const Text('Import'),
           ),
       ],
     );

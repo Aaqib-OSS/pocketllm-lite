@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design_system/pocket_design_system.dart';
 import '../../design_system/design_system.dart';
 
 /// "All Recordings" screen designed as the home for upcoming on-device voice
@@ -29,13 +30,13 @@ class VoiceRecordingsScreen extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: colors.tertiaryContainer,
+                  color: colors.onSurface.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   'COMING SOON',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onTertiaryContainer,
+                    color: colors.onSurface,
                     letterSpacing: 0.8,
                     fontWeight: FontWeight.w700,
                   ),
@@ -58,9 +59,10 @@ class VoiceRecordingsScreen extends StatelessWidget {
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: PocketActionButton(
+                  label: 'Got it',
+                  height: 48,
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Got it'),
                 ),
               ),
             ],
@@ -76,14 +78,10 @@ class VoiceRecordingsScreen extends StatelessWidget {
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final warmHeadlineColor =
-        isDark ? const Color(0xFFFFB8A8) : const Color(0xFF7D1912);
-    final warmGlowPrimary =
-        isDark ? const Color(0xFF7A2D18) : const Color(0xFFFFB284);
-    final warmGlowSecondary =
-        isDark ? const Color(0xFF4A2018) : const Color(0xFFFFDFC4);
-    final arrowColor =
-        isDark ? const Color(0xFFE09F7D) : const Color(0xFF9E5A3C);
+    final warmHeadlineColor = colors.onSurface;
+    final warmGlowPrimary = colors.tertiary;
+    final warmGlowSecondary = colors.surfaceContainerHighest;
+    final arrowColor = colors.onSurfaceVariant;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -112,13 +110,13 @@ class VoiceRecordingsScreen extends StatelessWidget {
                 vertical: 2,
               ),
               decoration: BoxDecoration(
-                color: colors.secondaryContainer,
+                color: colors.onSurface.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 'Coming Soon',
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSecondaryContainer,
+                  color: colors.onSurface,
                   fontWeight: FontWeight.w600,
                   fontSize: 10.5,
                 ),
@@ -135,12 +133,11 @@ class VoiceRecordingsScreen extends StatelessWidget {
           }
         },
         actions: [
-          IconButton(
+          AppIconButton(
             onPressed: () => context.push('/settings'),
-            icon: Icon(
-              Icons.settings_rounded,
-              color: colors.onSurfaceVariant,
-            ),
+            icon: AppIcons.gear,
+            size: 19,
+            color: colors.onSurfaceVariant,
             tooltip: 'Settings',
           ),
         ],
@@ -156,8 +153,8 @@ class VoiceRecordingsScreen extends StatelessWidget {
                   center: const Alignment(0, 0.04),
                   radius: 0.65,
                   colors: [
-                    warmGlowPrimary.withValues(alpha: isDark ? 0.34 : 0.42),
-                    warmGlowSecondary.withValues(alpha: isDark ? 0.18 : 0.28),
+                    warmGlowPrimary.withValues(alpha: isDark ? 0.16 : 0.14),
+                    warmGlowSecondary.withValues(alpha: isDark ? 0.12 : 0.24),
                     colors.surface.withValues(alpha: 0),
                   ],
                   stops: const [0.0, 0.48, 1.0],
@@ -195,28 +192,10 @@ class VoiceRecordingsScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      SizedBox(
-                        height: 56,
-                        child: FilledButton(
-                          onPressed: () => _showComingSoonSheet(context),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: isDark
-                                ? colors.primary
-                                : const Color(0xFF141414),
-                            foregroundColor:
-                                isDark ? colors.onPrimary : Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 36),
-                            shape: const StadiumBorder(),
-                            elevation: 6,
-                          ),
-                          child: const Text(
-                            'Start Recording',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
+                      PocketActionButton(
+                        label: 'Start Recording',
+                        height: 52,
+                        onPressed: () => _showComingSoonSheet(context),
                       ),
                       const SizedBox(height: 12),
                       Text(

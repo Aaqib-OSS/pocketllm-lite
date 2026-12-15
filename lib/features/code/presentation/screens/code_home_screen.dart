@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/design_system/pocket_design_tokens.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/ascii_art_engine/ascii_art_engine.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
@@ -346,9 +346,12 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                 child: child,
               );
             },
-            child: IconButton(
+            child: AppIconButton(
               key: _searchBtnKey,
+              icon: _searching ? AppIcons.closeRounded : AppIcons.searchRounded,
               tooltip: _searching ? 'Close search' : 'Search sessions',
+              size: 19,
+              color: colors.onSurface,
               onPressed: () {
                 HapticFeedback.selectionClick();
                 if (showPuppy) {
@@ -369,11 +372,6 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                   }
                 });
               },
-              icon: Icon(
-                _searching ? LucideIcons.x : LucideIcons.search,
-                size: 19,
-                color: colors.onSurface,
-              ),
             ),
           ),
           _TasksRingButton(
@@ -524,11 +522,12 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                               ),
                             ),
                           ),
-                          IconButton(
+                          AppIconButton(
+                            icon: AppIcons.addRounded,
                             tooltip: 'Connect device',
+                            size: 22,
                             onPressed: () =>
                                 showConnectDeviceSheet(context, ref),
-                            icon: const Icon(Icons.add_rounded, size: 22),
                           ),
                         ],
                       ),
@@ -639,28 +638,19 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                               ),
                             if (devicesState.activeDevice != null &&
                                 !devicesState.activeDevice!.isConnected)
-                              FilledButton.icon(
+                              PocketActionButton(
+                                label: Localizations.of<AppLocalizations>(
+                                      context,
+                                      AppLocalizations,
+                                    )?.bridgeStartButton ??
+                                    'Start bridge',
+                                icon: LucideIcons.play,
+                                height: 40,
+                                variant: PocketButtonVariant.primary,
                                 onPressed: () => copyAndStartBridge(
                                   context,
                                   ref,
                                   devicesState.activeDevice!,
-                                ),
-                                icon: const Icon(LucideIcons.play, size: 14),
-                                label: Text(
-                                  Localizations.of<AppLocalizations>(
-                                        context,
-                                        AppLocalizations,
-                                      )?.bridgeStartButton ??
-                                      'Start bridge',
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: colors.onSurface,
-                                  foregroundColor: colors.surface,
-                                  minimumSize: const Size(0, 40),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                  ),
-                                  shape: const StadiumBorder(),
                                 ),
                               ),
                           ],
@@ -689,27 +679,18 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            OutlinedButton(
+                            PocketActionButton(
+                              label: Localizations.of<AppLocalizations>(
+                                    context,
+                                    AppLocalizations,
+                                  )?.bridgeUpdateCopyButton ??
+                                  'Copy update',
+                              height: 34,
+                              variant: PocketButtonVariant.secondary,
                               onPressed: () => copyBridgeUpdateCommand(
                                 context,
                                 ref,
                                 devicesState.activeDevice!,
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: colors.onSurface,
-                                side: BorderSide(color: colors.outlineVariant),
-                                minimumSize: const Size(0, 34),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                Localizations.of<AppLocalizations>(
-                                      context,
-                                      AppLocalizations,
-                                    )?.bridgeUpdateCopyButton ??
-                                    'Copy update',
                               ),
                             ),
                           ],
@@ -811,7 +792,6 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                 .where((d) => d.id == session.deviceId)
                                 .firstOrNull,
                             isDark: isDark,
-                            tokens: tokens,
                             onTap: () {
                               HapticFeedback.selectionClick();
                               ref
@@ -999,7 +979,6 @@ class _SessionListTile extends StatelessWidget {
     required this.session,
     required this.device,
     required this.isDark,
-    required this.tokens,
     required this.onTap,
     required this.onDelete,
   });
@@ -1007,7 +986,6 @@ class _SessionListTile extends StatelessWidget {
   final CodeSession session;
   final BridgeDevice? device;
   final bool isDark;
-  final PocketDesignTokens tokens;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -1042,20 +1020,18 @@ class _SessionListTile extends StatelessWidget {
               title: 'Delete session?',
               content: Text(session.title),
               actions: [
-                TextButton(
+                PocketActionButton(
+                  label: 'Cancel',
+                  variant: PocketButtonVariant.secondary,
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
                 ),
-                FilledButton(
+                PocketActionButton(
+                  label: 'Delete',
+                  variant: PocketButtonVariant.danger,
                   onPressed: () {
                     Navigator.pop(ctx);
                     onDelete();
                   },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.error,
-                    foregroundColor: colors.onError,
-                  ),
-                  child: const Text('Delete'),
                 ),
               ],
             ),
@@ -1098,7 +1074,7 @@ class _SessionListTile extends StatelessWidget {
                         : LucideIcons.circleDot,
                 size: 16,
                 color: session.status == 'running'
-                    ? tokens.accent
+                    ? colors.onSurface
                     : colors.onSurfaceVariant,
               ),
             ],
@@ -1160,7 +1136,7 @@ class _TasksRingButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
-                    color: colors.onPrimary,
+                    color: colors.surface,
                   ),
                 ),
               ),

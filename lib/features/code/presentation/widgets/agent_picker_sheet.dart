@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/design_system/pocket_design_tokens.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../services/external_navigation_service.dart';
 import '../../domain/code_models.dart';
@@ -201,10 +201,13 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                               ),
                             ),
                           ),
-                          Switch.adaptive(
+                          LiquidGlassToggle(
                             value: useProot,
-                            activeTrackColor: colors.onSurface,
-                            activeThumbColor: colors.surface,
+                            style: LiquidGlassToggleStyle.compact.copyWith(
+                              activeColor: colors.onSurface,
+                              thumbColor: colors.surface,
+                              glyphOnColor: colors.surface,
+                            ),
                             onChanged: (v) =>
                                 setDialogState(() => useProot = v),
                           ),
@@ -259,11 +262,14 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                 ),
               ),
               actions: [
-                TextButton(
+                PocketActionButton(
+                  label: 'Cancel',
+                  variant: PocketButtonVariant.secondary,
                   onPressed: () => Navigator.pop(dialogCtx),
-                  child: const Text('Cancel'),
                 ),
-                FilledButton(
+                PocketActionButton(
+                  label: 'Install',
+                  variant: PocketButtonVariant.primary,
                   onPressed: () {
                     final custom = (!useProot && useCustomDir)
                         ? pathCtrl.text.trim()
@@ -278,12 +284,6 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                       ),
                     );
                   },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.onSurface,
-                    foregroundColor: colors.surface,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: const Text('Install'),
                 ),
               ],
             );
@@ -335,7 +335,6 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
     final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (dialogCtx) {
-        final colors = Theme.of(dialogCtx).colorScheme;
         return GlassDialog.alert(
           title: Text('Delete ${kind.displayName}?'),
           content: Text(
@@ -343,18 +342,15 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
             'models in Blorple.',
           ),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'Cancel',
+              variant: PocketButtonVariant.secondary,
               onPressed: () => Navigator.pop(dialogCtx, false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
+            PocketActionButton(
+              label: 'Delete',
+              variant: PocketButtonVariant.danger,
               onPressed: () => Navigator.pop(dialogCtx, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.error,
-                foregroundColor: colors.onError,
-                shape: const StadiumBorder(),
-              ),
-              child: const Text('Delete'),
             ),
           ],
         );
@@ -408,13 +404,15 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
             'session using ${target.displayName}?',
           ),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'Cancel',
+              variant: PocketButtonVariant.secondary,
               onPressed: () => Navigator.pop(dialogCtx, false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
+            PocketActionButton(
+              label: 'New session',
+              variant: PocketButtonVariant.primary,
               onPressed: () => Navigator.pop(dialogCtx, true),
-              child: const Text('New session'),
             ),
           ],
         ),
@@ -572,11 +570,12 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                         ],
                       ),
                     ),
-                    _NeutralPillButton(
+                    PocketActionButton(
                       label: 'Update',
                       icon: LucideIcons.terminal,
-                      emphasized: true,
-                      onTap: () => _runInBridgeTerminal(
+                      height: 34,
+                      variant: PocketButtonVariant.primary,
+                      onPressed: () => _runInBridgeTerminal(
                         device: liveDevice,
                         kind: CodeEngineKind.local,
                         command: liveDevice.supportsBlorpleCli
@@ -704,11 +703,12 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                       padding: const EdgeInsets.only(top: 10),
                       child: Row(
                         children: [
-                          _NeutralPillButton(
+                          PocketActionButton(
                             label: 'Connect Termux',
                             icon: LucideIcons.plug,
-                            emphasized: true,
-                            onTap: () async {
+                            height: 34,
+                            variant: PocketButtonVariant.primary,
+                            onPressed: () async {
                               HapticFeedback.selectionClick();
                               await showConnectDeviceSheet(context, ref);
                               if (mounted) {
@@ -753,7 +753,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                             ],
                             Row(
                               children: [
-                                _NeutralPillButton(
+                                PocketActionButton(
                                   label: status ==
                                           BridgeAgentAvailability.runtimeError
                                       ? 'Fix install'
@@ -761,8 +761,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                                           ? 'Install in Termux'
                                           : 'Install'),
                                   icon: LucideIcons.download,
-                                  emphasized: true,
-                                  onTap: () => _installWithLocation(
+                                  height: 34,
+                                  variant: PocketButtonVariant.primary,
+                                  onPressed: () => _installWithLocation(
                                     device: liveDevice,
                                     kind: kind,
                                     isTermux: isTermux,
@@ -789,7 +790,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                         padding: const EdgeInsets.only(top: 10),
                         child: Row(
                           children: [
-                            _NeutralPillButton(
+                            PocketActionButton(
                               label: status ==
                                       BridgeAgentAvailability.apiKeyRequired
                                   ? 'Set API key'
@@ -798,8 +799,9 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                                       BridgeAgentAvailability.apiKeyRequired
                                   ? LucideIcons.key
                                   : LucideIcons.logIn,
-                              emphasized: true,
-                              onTap: () => _runInBridgeTerminal(
+                              height: 34,
+                              variant: PocketButtonVariant.primary,
+                              onPressed: () => _runInBridgeTerminal(
                                 device: liveDevice,
                                 kind: kind,
                                 command: signInCmd,
@@ -826,10 +828,12 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                         padding: const EdgeInsets.only(top: 10),
                         child: Row(
                           children: [
-                            _NeutralPillButton(
+                            PocketActionButton(
                               label: 'Add provider',
                               icon: LucideIcons.key,
-                              onTap: () => _runInBridgeTerminal(
+                              height: 34,
+                              variant: PocketButtonVariant.secondary,
+                              onPressed: () => _runInBridgeTerminal(
                                 device: liveDevice,
                                 kind: kind,
                                 command: _signInTerminalCommand(kind, desc),
@@ -899,10 +903,13 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                           ),
                         ),
                       ),
-                      Switch.adaptive(
+                      LiquidGlassToggle(
                         value: _egressEnabled,
-                        activeTrackColor: colors.onSurface,
-                        activeThumbColor: colors.surface,
+                        style: LiquidGlassToggleStyle.compact.copyWith(
+                          activeColor: colors.onSurface,
+                          thumbColor: colors.surface,
+                          glyphOnColor: colors.surface,
+                        ),
                         onChanged: (val) {
                           HapticFeedback.selectionClick();
                           setState(() => _egressEnabled = val);
@@ -1375,60 +1382,6 @@ class _EngineCard extends StatelessWidget {
                 ],
               ),
               if (actionRow != null) actionRow!,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NeutralPillButton extends StatelessWidget {
-  const _NeutralPillButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.emphasized = false,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool emphasized;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final bg = emphasized
-        ? colors.onSurface
-        : colors.onSurface.withValues(alpha: 0.08);
-    final fg = emphasized ? colors.surface : colors.onSurface;
-
-    return Material(
-      color: bg,
-      shape: StadiumBorder(
-        side: emphasized
-            ? BorderSide.none
-            : BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13.5, color: fg),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
             ],
           ),
         ),

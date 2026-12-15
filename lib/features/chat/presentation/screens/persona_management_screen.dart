@@ -1,3 +1,4 @@
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import 'dart:io';
 
@@ -40,13 +41,13 @@ class _PersonaManagementScreenState
         title: 'AI Personas',
         onBack: () => context.pop(),
         actions: [
-          IconButton(
-            icon: const AppIcon(AppIcons.downloadRounded),
+          AppIconButton(
+            icon: AppIcons.downloadRounded,
             tooltip: 'Import Character Card (PNG / JSON)',
             onPressed: () => _importCharacterCard(context),
           ),
-          IconButton(
-            icon: const AppIcon(AppIcons.addRounded),
+          AppIconButton(
+            icon: AppIcons.addRounded,
             tooltip: 'Create Persona',
             onPressed: () => _showPersonaDialog(context, null),
           ),
@@ -79,157 +80,160 @@ class _PersonaManagementScreenState
                 'creative_writer',
               ].contains(persona.id);
 
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                elevation: 0,
-                color: colorScheme.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Row(
-                    children: [
-                      PixelOrbAvatar(
-                        seed: persona.avatarSeed,
-                        fallbackKey: persona.id,
-                        size: 48,
-                        semanticLabel: '${persona.name} avatar',
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GlassPanel(
+                  radius: 22,
+                  density: GlassDensity.regular,
+                  shadow: false,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Row(
+                        children: [
+                          PixelOrbAvatar(
+                            seed: persona.avatarSeed,
+                            fallbackKey: persona.id,
+                            size: 48,
+                            semanticLabel: '${persona.name} avatar',
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  persona.name,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                if (isSystem) ...[
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.secondaryContainer,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      'SYSTEM',
+                                Row(
+                                  children: [
+                                    Text(
+                                      persona.name,
                                       style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: colorScheme.onSecondaryContainer,
-                                        fontSize: 9,
+                                          theme.textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              persona.systemPrompt,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                AppIcon(
-                                  AppIcons.thermostatOutlined,
-                                  size: 14,
-                                  color: colorScheme.primary,
+                                    if (isSystem) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.onSurface
+                                              .withValues(alpha: 0.08),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          'SYSTEM',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colorScheme.onSurface,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(height: 4),
                                 Text(
-                                  'Temp: ${persona.temperature.toStringAsFixed(1)}',
-                                  style: theme.textTheme.labelSmall?.copyWith(
+                                  persona.systemPrompt,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                                if (persona.modelId != null) ...[
-                                  const SizedBox(width: 12),
-                                  AppIcon(
-                                    AppIcons.smartToyOutlined,
-                                    size: 14,
-                                    color: colorScheme.secondary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    persona.modelId!,
-                                    style: theme.textTheme.labelSmall?.copyWith(
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    AppIcon(
+                                      AppIcons.thermostatOutlined,
+                                      size: 14,
                                       color: colorScheme.onSurfaceVariant,
                                     ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Column(
-                        children: [
-                          IconButton(
-                            icon: const AppIcon(AppIcons.editOutlined),
-                            tooltip: 'Edit Persona',
-                            onPressed: () =>
-                                _showPersonaDialog(context, persona),
-                          ),
-                          if (!isSystem)
-                            IconButton(
-                              icon:
-                                  const AppIcon(AppIcons.deleteOutlineRounded),
-                              tooltip: 'Delete Persona',
-                              color: colorScheme.error,
-                              onPressed: () async {
-                                final confirm = await showGlassDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => GlassDialog.alert(
-                                    title: const Text('Delete Persona?'),
-                                    content: Text(
-                                      'Are you sure you want to delete "${persona.name}"?',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(ctx, false),
-                                        child: const Text('Cancel'),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Temp: ${persona.temperature.toStringAsFixed(1)}',
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
                                       ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.pop(ctx, true),
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: colorScheme.error,
-                                          foregroundColor: colorScheme.onError,
+                                    ),
+                                    if (persona.modelId != null) ...[
+                                      const SizedBox(width: 12),
+                                      AppIcon(
+                                        AppIcons.smartToyOutlined,
+                                        size: 14,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        persona.modelId!,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
                                         ),
-                                        child: const Text('Delete'),
                                       ),
                                     ],
-                                  ),
-                                );
-                                if (confirm == true) {
-                                  HapticFeedback.mediumImpact();
-                                  storage.deletePersona(persona.id);
-                                }
-                              },
+                                  ],
+                                ),
+                              ],
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            children: [
+                              AppIconButton(
+                                icon: AppIcons.editOutlined,
+                                tooltip: 'Edit Persona',
+                                onPressed: () =>
+                                    _showPersonaDialog(context, persona),
+                              ),
+                              if (!isSystem)
+                                AppIconButton(
+                                  icon: AppIcons.deleteOutlineRounded,
+                                  tooltip: 'Delete Persona',
+                                  color: colorScheme.error,
+                                  onPressed: () async {
+                                    final confirm = await showGlassDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => GlassDialog.alert(
+                                        title: const Text('Delete Persona?'),
+                                        content: Text(
+                                          'Are you sure you want to delete "${persona.name}"?',
+                                        ),
+                                        actions: [
+                                          PocketActionButton(
+                                            label: 'Cancel',
+                                            variant:
+                                                PocketButtonVariant.secondary,
+                                            onPressed: () =>
+                                                Navigator.pop(ctx, false),
+                                          ),
+                                          PocketActionButton(
+                                            label: 'Delete',
+                                            variant: PocketButtonVariant.danger,
+                                            onPressed: () =>
+                                                Navigator.pop(ctx, true),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirm == true) {
+                                      HapticFeedback.mediumImpact();
+                                      storage.deletePersona(persona.id);
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               );
@@ -383,16 +387,12 @@ class _PersonaManagementScreenState
     showGlassSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: colorScheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (ctx, setModalState) => SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               20,
-              20,
+              10,
               20,
               MediaQuery.of(sheetContext).viewInsets.bottom + 20,
             ),
@@ -401,17 +401,6 @@ class _PersonaManagementScreenState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   Text(
                     isEdit ? 'Edit AI Persona' : 'Create AI Persona',
                     style: theme.textTheme.headlineSmall?.copyWith(
@@ -451,7 +440,11 @@ class _PersonaManagementScreenState
                         ),
                       ),
                       const SizedBox(width: 8),
-                      FilledButton.tonalIcon(
+                      PocketActionButton(
+                        label: 'Reroll',
+                        icon: AppIcons.refresh.material,
+                        height: 40,
+                        variant: PocketButtonVariant.secondary,
                         onPressed: () {
                           HapticFeedback.selectionClick();
                           setModalState(() {
@@ -461,8 +454,6 @@ class _PersonaManagementScreenState
                             );
                           });
                         },
-                        icon: const AppIcon(AppIcons.refresh, size: 18),
-                        label: const Text('Reroll'),
                       ),
                     ],
                   ),
@@ -513,44 +504,58 @@ class _PersonaManagementScreenState
                   ),
                   const SizedBox(height: 16),
 
-                  // Default Associated Model (Dropdown)
-                  Text(
-                    'Associated Model (Optional)',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  // Default Associated Model
                   modelsAsync.when(
                     data: (models) {
-                      final items = [
-                        const DropdownMenuItem<String>(
-                          value: null,
-                          child: Text('No preference (use default)'),
-                        ),
-                        ...models.map(
-                          (m) => DropdownMenuItem<String>(
-                            value: m.id,
-                            child:
-                                Text('${m.isLocal ? "📁 " : "☁️ "}${m.name}'),
-                          ),
-                        ),
-                      ];
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: colorScheme.outlineVariant),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String?>(
-                            isExpanded: true,
-                            value: selectedModelId,
-                            items: items,
-                            onChanged: (val) =>
-                                setModalState(() => selectedModelId = val),
-                          ),
-                        ),
+                      const defaultSentinel = '__default_model__';
+                      UnifiedModel? currentModel;
+                      if (selectedModelId != null) {
+                        for (final m in models) {
+                          if (m.id == selectedModelId) {
+                            currentModel = m;
+                            break;
+                          }
+                        }
+                      }
+                      final currentLabel = currentModel == null
+                          ? 'No preference (use default)'
+                          : '${currentModel.isLocal ? "📁 " : "☁️ "}${currentModel.name}';
+                      return PocketGlassSelectRow(
+                        label: 'Associated Model (Optional)',
+                        value: currentLabel,
+                        onTap: () async {
+                          final picked =
+                              await PocketGlassPickerSheet.show<String>(
+                            context: sheetContext,
+                            title: 'Associated Model (Optional)',
+                            selectedValue: selectedModelId ?? defaultSentinel,
+                            items: [
+                              PocketPickerItem<String>(
+                                value: defaultSentinel,
+                                title: 'No preference (use default)',
+                                icon: AppIcons.autoAwesomeRounded.material,
+                                iconTone: GlassIconTone.neutral,
+                              ),
+                              ...models.map(
+                                (m) => PocketPickerItem<String>(
+                                  value: m.id,
+                                  title:
+                                      '${m.isLocal ? "📁 " : "☁️ "}${m.name}',
+                                  icon: m.isLocal
+                                      ? AppIcons.phoneAndroid.material
+                                      : AppIcons.cloudOutlined.material,
+                                  iconTone: GlassIconTone.neutral,
+                                ),
+                              ),
+                            ],
+                          );
+                          if (picked != null) {
+                            setModalState(() {
+                              selectedModelId =
+                                  picked == defaultSentinel ? null : picked;
+                            });
+                          }
+                        },
                       );
                     },
                     loading: () => const CircularProgressIndicator(),
@@ -561,8 +566,10 @@ class _PersonaManagementScreenState
                   // Save Action
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
+                    child: PocketActionButton(
+                      label: isEdit ? 'Save Changes' : 'Create Persona',
+                      height: 52,
+                      variant: PocketButtonVariant.primary,
                       onPressed: () {
                         if (nameController.text.trim().isEmpty ||
                             promptController.text.trim().isEmpty) {
@@ -591,12 +598,6 @@ class _PersonaManagementScreenState
                         ref.read(storageServiceProvider).savePersona(updated);
                         Navigator.pop(sheetContext);
                       },
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Text(isEdit ? 'Save Changes' : 'Create Persona'),
                     ),
                   ),
                 ],

@@ -153,17 +153,14 @@ class _ProvidersSettingsScreenState
             'Continue only if you trust this server.',
           ),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'Cancel',
+              variant: PocketButtonVariant.secondary,
               onPressed: () => Navigator.pop(dialogCtx, false),
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(dialogCtx).colorScheme.onSurface,
-              ),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
+            PocketActionButton(
+              label: 'Trust & Save',
               onPressed: () => Navigator.pop(dialogCtx, true),
-              style: _neutralFilledStyle(dialogCtx),
-              child: const Text('Trust & Save'),
             ),
           ],
         ),
@@ -317,16 +314,13 @@ class _ProvidersSettingsScreenState
                 ),
               ),
               actions: [
-                TextButton(
+                PocketActionButton(
+                  label: 'Cancel',
+                  variant: PocketButtonVariant.secondary,
                   onPressed: () => Navigator.pop(dialogContext),
-                  style: TextButton.styleFrom(
-                    foregroundColor:
-                        Theme.of(dialogContext).colorScheme.onSurface,
-                  ),
-                  child: const Text('Cancel'),
                 ),
-                FilledButton(
-                  style: _neutralFilledStyle(dialogContext),
+                PocketActionButton(
+                  label: 'Test and save',
                   onPressed: () async {
                     try {
                       final uri = Uri.tryParse(baseUrl.text.trim());
@@ -360,18 +354,14 @@ class _ProvidersSettingsScreenState
                               'trust this operator.',
                             ),
                             actions: [
-                              TextButton(
+                              PocketActionButton(
+                                label: 'Cancel',
+                                variant: PocketButtonVariant.secondary,
                                 onPressed: () => Navigator.pop(ctx, false),
-                                style: TextButton.styleFrom(
-                                  foregroundColor:
-                                      Theme.of(ctx).colorScheme.onSurface,
-                                ),
-                                child: const Text('Cancel'),
                               ),
-                              FilledButton(
-                                style: _neutralFilledStyle(ctx),
+                              PocketActionButton(
+                                label: 'Trust and test',
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Trust and test'),
                               ),
                             ],
                           ),
@@ -422,7 +412,6 @@ class _ProvidersSettingsScreenState
                       );
                     }
                   },
-                  child: const Text('Test and save'),
                 ),
               ],
             );
@@ -473,17 +462,14 @@ class _ProvidersSettingsScreenState
             'API key private.',
           ),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'Cancel',
+              variant: PocketButtonVariant.secondary,
               onPressed: () => Navigator.pop(ctx, false),
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(ctx).colorScheme.onSurface,
-              ),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              style: _neutralFilledStyle(ctx),
+            PocketActionButton(
+              label: 'Expose with API key',
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Expose with API key'),
             ),
           ],
         ),
@@ -539,17 +525,14 @@ class _ProvidersSettingsScreenState
             ),
           ),
           actions: [
-            TextButton(
+            PocketActionButton(
+              label: 'Cancel',
+              variant: PocketButtonVariant.secondary,
               onPressed: () => Navigator.pop(dialogCtx),
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(dialogCtx).colorScheme.onSurface,
-              ),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              style: _neutralFilledStyle(dialogCtx),
+            PocketActionButton(
+              label: 'Save',
               onPressed: () => Navigator.pop(dialogCtx, ctrl.text.trim()),
-              child: const Text('Save'),
             ),
           ],
         ),
@@ -687,16 +670,14 @@ class _ProvidersSettingsScreenState
         onBack: () => Navigator.pop(context),
         groupActions: false,
         actions: [
-          IconButton(
+          AppIconButton(
             tooltip: 'Add provider',
             onPressed: strictOffline ? null : () => _showRemoteProviderDialog(),
-            icon: AppIcon(
-              AppIcons.add,
-              size: 19,
-              color: strictOffline
-                  ? colors.onSurface.withValues(alpha: 0.35)
-                  : colors.onSurface,
-            ),
+            icon: AppIcons.add,
+            size: 19,
+            color: strictOffline
+                ? colors.onSurface.withValues(alpha: 0.35)
+                : colors.onSurface,
           ),
           IconButton(
             tooltip: 'Refresh providers',
@@ -821,11 +802,12 @@ class _ProvidersSettingsScreenState
             if (_remoteProviders.isNotEmpty) ...[
               _SectionHeading(
                 title: 'OpenAI-compatible',
-                trailing: _GlassPillButton(
+                trailing: PocketActionButton(
                   label: 'Add',
                   icon: LucideIcons.plus,
-                  compact: true,
-                  onTap:
+                  variant: PocketButtonVariant.secondary,
+                  height: 34,
+                  onPressed:
                       strictOffline ? null : () => _showRemoteProviderDialog(),
                 ),
               ),
@@ -861,12 +843,10 @@ class _ProvidersSettingsScreenState
                               : () => _showRemoteProviderDialog(
                                     existing: provider,
                                   ),
-                          trailing: IconButton(
+                          trailing: AppIconButton(
                             tooltip: 'Delete provider',
-                            icon: AppIcon(
-                              AppIcons.deleteOutlineRounded,
-                              color: colors.error,
-                            ),
+                            icon: AppIcons.deleteOutlineRounded,
+                            color: colors.error,
                             onPressed: () async {
                               await ref
                                   .read(remoteProviderRegistryProvider)
@@ -902,11 +882,12 @@ class _ProvidersSettingsScreenState
               _SectionHeading(
                 title: 'Coding Agents',
                 trailing: !bridgeConnected
-                    ? _GlassPillButton(
+                    ? PocketActionButton(
                         label: 'Connect Bridge',
                         icon: LucideIcons.terminal,
-                        compact: true,
-                        onTap: () => showConnectDeviceSheet(context, ref),
+                        variant: PocketButtonVariant.secondary,
+                        height: 34,
+                        onPressed: () => showConnectDeviceSheet(context, ref),
                       )
                     : null,
               ),
@@ -1035,15 +1016,6 @@ class _ProvidersSettingsScreenState
                       ],
                     ),
                   ),
-                  if (showModelStoreAction) ...[
-                    _GlassPillButton(
-                      label: 'Model Store',
-                      icon: LucideIcons.store,
-                      compact: true,
-                      onTap: () => context.push('/settings/model-catalog'),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
                   ollamaAsync.when(
                     data: (conn) => _StatusPill(
                       label: conn.isConnected ? 'Connected' : 'Disconnected',
@@ -1061,6 +1033,19 @@ class _ProvidersSettingsScreenState
                   ),
                 ],
               ),
+              if (showModelStoreAction) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: PocketActionButton(
+                    label: 'Model Store',
+                    icon: LucideIcons.store,
+                    variant: PocketButtonVariant.secondary,
+                    height: 34,
+                    onPressed: () => context.push('/settings/model-catalog'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -1080,11 +1065,10 @@ class _ProvidersSettingsScreenState
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _GlassPillButton(
+                  PocketActionButton(
                     label: 'Save',
-                    compact: true,
-                    primary: true,
-                    onTap: () =>
+                    height: 40,
+                    onPressed: () =>
                         _updateOllamaEndpoint(_ollamaUrlController.text),
                   ),
                 ],
@@ -1094,12 +1078,14 @@ class _ProvidersSettingsScreenState
                   if (!connection.isConnected) {
                     return Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: _GlassPillButton(
-                        label: 'Retry connection',
-                        icon: LucideIcons.refreshCw,
-                        fullWidth: true,
-                        primary: true,
-                        onTap: _refreshAll,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: PocketActionButton(
+                          label: 'Retry connection',
+                          icon: LucideIcons.refreshCw,
+                          height: 42,
+                          onPressed: _refreshAll,
+                        ),
                       ),
                     );
                   }
@@ -1150,12 +1136,11 @@ class _ProvidersSettingsScreenState
                                     value: model.name,
                                     activeColor: colors.onSurface,
                                   ),
-                                  IconButton(
-                                    icon: AppIcon(
-                                      AppIcons.edit,
-                                      size: 18,
-                                      color: colors.onSurface,
-                                    ),
+                                  AppIconButton(
+                                    icon: AppIcons.edit,
+                                    tooltip: 'Model settings',
+                                    size: 18,
+                                    color: colors.onSurface,
                                     onPressed: () {
                                       HapticFeedback.lightImpact();
                                       showGlassDialog(
@@ -1166,12 +1151,11 @@ class _ProvidersSettingsScreenState
                                       );
                                     },
                                   ),
-                                  IconButton(
-                                    icon: AppIcon(
-                                      AppIcons.deleteOutline,
-                                      size: 18,
-                                      color: colors.error,
-                                    ),
+                                  AppIconButton(
+                                    icon: AppIcons.deleteOutline,
+                                    tooltip: 'Delete model',
+                                    size: 18,
+                                    color: colors.error,
                                     onPressed: () async {
                                       HapticFeedback.mediumImpact();
                                       await ref
@@ -1299,11 +1283,12 @@ class _ProvidersSettingsScreenState
                       color: colors.onSurface,
                     ),
                     title: const Text('Server API key'),
-                    trailing: _GlassPillButton(
+                    trailing: PocketActionButton(
                       label: 'Copy',
                       icon: LucideIcons.copy,
-                      compact: true,
-                      onTap: () async {
+                      variant: PocketButtonVariant.secondary,
+                      height: 34,
+                      onPressed: () async {
                         await Clipboard.setData(
                           ClipboardData(text: localApiServer.activeApiKey!),
                         );
@@ -1332,15 +1317,6 @@ LiquidGlassToggleStyle _monochromeToggleStyle(ColorScheme colors) =>
       thumbColor: colors.surface,
       glyphOnColor: colors.surface,
     );
-
-ButtonStyle _neutralFilledStyle(BuildContext context) {
-  final colors = Theme.of(context).colorScheme;
-  return FilledButton.styleFrom(
-    backgroundColor: colors.onSurface,
-    foregroundColor: colors.surface,
-    shape: const StadiumBorder(),
-  );
-}
 
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading({required this.title, this.trailing});
@@ -1379,18 +1355,12 @@ class _ProviderLogoBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: 38,
       height: 38,
       decoration: BoxDecoration(
-        color: isDark
-            ? colors.onSurface.withValues(alpha: 0.09)
-            : colors.surfaceBright.withValues(alpha: 0.85),
+        color: colors.onSurface.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: 0.4),
-        ),
       ),
       alignment: Alignment.center,
       child: child,
@@ -1427,111 +1397,6 @@ class _StatusPill extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Theme-matched pill button: crisp high-contrast pill in both light and
-/// dark/black themes (primary uses `onSurface`/`surface`; secondary uses
-/// frosted surface with crisp border and `onSurface` label).
-class _GlassPillButton extends StatelessWidget {
-  const _GlassPillButton({
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.compact = false,
-    this.fullWidth = false,
-    this.primary = false,
-    this.destructive = false,
-    this.loading = false,
-  });
-
-  final String label;
-  final VoidCallback? onTap;
-  final IconData? icon;
-  final bool compact;
-  final bool fullWidth;
-  final bool primary;
-  final bool destructive;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final fg = destructive
-        ? colors.error
-        : (primary ? colors.surface : colors.onSurface);
-    final bg = destructive
-        ? colors.error.withValues(alpha: isDark ? 0.14 : 0.08)
-        : primary
-            ? colors.onSurface
-            : (isDark
-                ? colors.onSurface.withValues(alpha: 0.14)
-                : colors.surfaceBright.withValues(alpha: 0.94));
-    final borderColor = destructive
-        ? colors.error.withValues(alpha: 0.42)
-        : primary
-            ? colors.onSurface.withValues(alpha: 0.0)
-            : colors.outlineVariant.withValues(alpha: isDark ? 0.48 : 0.55);
-
-    final inner = Material(
-      color: bg,
-      shape: StadiumBorder(
-        side: BorderSide(color: borderColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                onTap!();
-              },
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 13 : 16,
-            vertical: compact ? 8 : 11,
-          ),
-          child: Row(
-            mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (loading) ...[
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: fg,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ] else if (icon != null) ...[
-                Icon(icon, size: compact ? 14 : 16, color: fg),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: (compact
-                          ? theme.textTheme.labelMedium
-                          : theme.textTheme.labelLarge)
-                      ?.copyWith(
-                    color: onTap == null ? fg.withValues(alpha: 0.45) : fg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    return fullWidth ? SizedBox(width: double.infinity, child: inner) : inner;
   }
 }
 
@@ -1733,13 +1598,8 @@ class _AgentFieldRow extends StatelessWidget {
     return Material(
       color: isDark
           ? colors.onSurface.withValues(alpha: 0.06)
-          : colors.surfaceBright.withValues(alpha: 0.85),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
+          : colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap == null
@@ -1824,10 +1684,11 @@ class _DisconnectedAgentRow extends StatelessWidget {
           color: colors.onSurfaceVariant,
         ),
       ),
-      trailing: _GlassPillButton(
+      trailing: PocketActionButton(
         label: bridgeConnected ? 'Setup' : 'Connect',
-        compact: true,
-        onTap: onSetup,
+        variant: PocketButtonVariant.secondary,
+        height: 34,
+        onPressed: onSetup,
       ),
     );
   }
@@ -1871,7 +1732,6 @@ class _BrandLogoAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final img = Image.asset(
       assetPath,
       width: padded ? 26 : 38,
@@ -1888,13 +1748,8 @@ class _BrandLogoAvatar extends StatelessWidget {
       width: 38,
       height: 38,
       decoration: BoxDecoration(
-        color: isDark
-            ? colors.onSurface.withValues(alpha: 0.09)
-            : colors.surfaceBright.withValues(alpha: 0.9),
+        color: colors.onSurface.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: isDark ? 0.38 : 0.45),
-        ),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
@@ -2085,13 +1940,16 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
                   if (signedIn)
                     const _StatusPill(label: 'Signed in', active: true)
                   else
-                    _GlassPillButton(
+                    PocketActionButton(
                       label: widget.strictOffline ? 'Offline' : 'Continue',
                       icon: LucideIcons.logIn,
-                      compact: true,
-                      primary: !widget.strictOffline,
+                      variant: widget.strictOffline
+                          ? PocketButtonVariant.secondary
+                          : PocketButtonVariant.primary,
+                      height: 36,
                       loading: _busy,
-                      onTap: (widget.strictOffline || _busy) ? null : _signIn,
+                      onPressed:
+                          (widget.strictOffline || _busy) ? null : _signIn,
                     ),
                 ],
               ),
@@ -2100,12 +1958,12 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
                 Row(
                   children: [
                     Expanded(
-                      child: _GlassPillButton(
+                      child: PocketActionButton(
                         label: 'Manage usage',
                         icon: LucideIcons.externalLink,
-                        compact: true,
-                        fullWidth: true,
-                        onTap: () {
+                        variant: PocketButtonVariant.secondary,
+                        height: 38,
+                        onPressed: () {
                           ref
                               .read(externalNavigationServiceProvider)
                               .openHttpUrl(
@@ -2117,14 +1975,13 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _GlassPillButton(
+                      child: PocketActionButton(
                         label: 'Sign out',
                         icon: LucideIcons.logOut,
-                        compact: true,
-                        fullWidth: true,
-                        destructive: true,
+                        variant: PocketButtonVariant.danger,
+                        height: 38,
                         loading: _busy,
-                        onTap: _busy ? null : _signOut,
+                        onPressed: _busy ? null : _signOut,
                       ),
                     ),
                   ],
@@ -2214,15 +2071,7 @@ class _AgentModelSheet extends StatelessWidget {
                           : colors.surfaceBright.withValues(alpha: 0.92))
                       : colors.surfaceBright
                           .withValues(alpha: isDark ? 0.06 : 0.34),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
-                    side: BorderSide(
-                      color: selected
-                          ? colors.onSurface
-                              .withValues(alpha: isDark ? 0.32 : 0.16)
-                          : colors.outlineVariant.withValues(alpha: 0.28),
-                    ),
-                  ),
+                  borderRadius: BorderRadius.circular(22),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () {

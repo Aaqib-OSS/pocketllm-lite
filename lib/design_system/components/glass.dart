@@ -801,140 +801,145 @@ class _LiquidGlassSheetTileState extends State<LiquidGlassSheetTile> {
       }
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: AnimatedScale(
-        scale: _pressed && !reduceMotion ? 0.975 : 1.0,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOutCubic,
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTapDown: widget.onTap != null ? (_) => _setPressed(true) : null,
-          onTapUp: widget.onTap != null ? (_) => _setPressed(false) : null,
-          onTapCancel: widget.onTap != null ? () => _setPressed(false) : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? (isDark
-                      ? colors.onSurface.withValues(alpha: 0.13)
-                      : colors.surfaceBright.withValues(alpha: 0.92))
-                  : (isDark
-                      ? colors.surfaceBright.withValues(alpha: 0.06)
-                      : colors.surfaceBright.withValues(alpha: 0.56)),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
+    return Semantics(
+      button: widget.onTap != null,
+      selected: widget.selected,
+      onTap: widget.onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: AnimatedScale(
+          scale: _pressed && !reduceMotion ? 0.975 : 1.0,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOutCubic,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTapDown: widget.onTap != null ? (_) => _setPressed(true) : null,
+            onTapUp: widget.onTap != null ? (_) => _setPressed(false) : null,
+            onTapCancel: widget.onTap != null ? () => _setPressed(false) : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
                 color: isSelected
-                    ? colors.onSurface.withValues(alpha: isDark ? 0.30 : 0.16)
-                    : colors.outlineVariant.withValues(
-                        alpha: isDark ? 0.24 : 0.30,
-                      ),
-              ),
-              boxShadow: isSelected && !isDark
-                  ? [
-                      BoxShadow(
-                        color: colors.shadow.withValues(alpha: 0.06),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              borderRadius: BorderRadius.circular(22),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: widget.onTap == null
-                    ? null
-                    : () {
-                        HapticFeedback.selectionClick();
-                        widget.onTap!();
-                      },
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 62),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-                    child: Row(
-                      children: [
-                        if (leadingWidget != null) ...[
-                          leadingWidget,
-                          const SizedBox(width: 12),
-                        ],
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      widget.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.onSurface,
-                                      ),
-                                    ),
-                                  ),
-                                  if (widget.badge != null) ...[
-                                    const SizedBox(width: 7),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: badgeAccent.withValues(
-                                          alpha: isDark ? 0.18 : 0.12,
-                                        ),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                        border: Border.all(
-                                          color: badgeAccent.withValues(
-                                            alpha: isDark ? 0.30 : 0.20,
-                                          ),
-                                          width: 0.8,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        widget.badge!,
-                                        style: TextStyle(
-                                          fontFamily: 'monospace',
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: badgeAccent,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              if (widget.subtitle != null &&
-                                  widget.subtitle!.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  widget.subtitle!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    height: 1.32,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                    ? (isDark
+                        ? colors.onSurface.withValues(alpha: 0.13)
+                        : colors.surfaceBright.withValues(alpha: 0.92))
+                    : (isDark
+                        ? colors.surfaceBright.withValues(alpha: 0.06)
+                        : colors.surfaceBright.withValues(alpha: 0.56)),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: isSelected
+                      ? colors.onSurface.withValues(alpha: isDark ? 0.30 : 0.16)
+                      : colors.outlineVariant.withValues(
+                          alpha: isDark ? 0.24 : 0.30,
                         ),
-                        if (trailingWidget != null) ...[
-                          const SizedBox(width: 10),
-                          trailingWidget,
+                ),
+                boxShadow: isSelected && !isDark
+                    ? [
+                        BoxShadow(
+                          color: colors.shadow.withValues(alpha: 0.06),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(22),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: widget.onTap == null
+                      ? null
+                      : () {
+                          HapticFeedback.selectionClick();
+                          widget.onTap!();
+                        },
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 62),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+                      child: Row(
+                        children: [
+                          if (leadingWidget != null) ...[
+                            leadingWidget,
+                            const SizedBox(width: 12),
+                          ],
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        widget.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    if (widget.badge != null) ...[
+                                      const SizedBox(width: 7),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: badgeAccent.withValues(
+                                            alpha: isDark ? 0.18 : 0.12,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: badgeAccent.withValues(
+                                              alpha: isDark ? 0.30 : 0.20,
+                                            ),
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          widget.badge!,
+                                          style: TextStyle(
+                                            fontFamily: 'monospace',
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: badgeAccent,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                if (widget.subtitle != null &&
+                                    widget.subtitle!.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    widget.subtitle!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                      height: 1.32,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (trailingWidget != null) ...[
+                            const SizedBox(width: 10),
+                            trailingWidget,
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

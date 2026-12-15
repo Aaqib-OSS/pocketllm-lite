@@ -1,3 +1,4 @@
+import '../../../core/design_system/pocket_design_system.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations.dart';
 import 'package:dio/dio.dart';
@@ -112,13 +113,14 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
           ),
         ),
         actions: [
-          TextButton(
+          PocketActionButton(
+            label: l10n.cancel,
+            variant: PocketButtonVariant.secondary,
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.cancel),
           ),
-          FilledButton(
+          PocketActionButton(
+            label: l10n.setupDownload,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.setupDownload),
           ),
         ],
       ),
@@ -254,10 +256,10 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
               body: l10n.setupFindBody,
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
+            PocketActionButton(
               onPressed: _findModels,
-              icon: const AppIcon(AppIcons.searchRounded),
-              label: Text(l10n.setupFindModels),
+              icon: Icons.search_rounded,
+              label: l10n.setupFindModels,
             ),
           ],
         );
@@ -271,14 +273,14 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
               icon: Icons.error_outline_rounded,
               title: l10n.setupCouldNotLoad,
               body: _message ?? l10n.setupUnknownError,
-              tone: colors.errorContainer,
-              toneOn: colors.onErrorContainer,
+              isError: true,
             ),
             const SizedBox(height: 12),
-            FilledButton.tonalIcon(
+            PocketActionButton(
               onPressed: _findModels,
-              icon: const AppIcon(AppIcons.refreshRounded),
-              label: Text(l10n.setupTryAgain),
+              icon: Icons.refresh_rounded,
+              variant: PocketButtonVariant.secondary,
+              label: l10n.setupTryAgain,
             ),
           ],
         );
@@ -304,7 +306,8 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
         final progress = _progress;
         final fraction =
             progress != null && progress.totalMb > 0 ? progress.fraction : null;
-        return Card.outlined(
+        return GlassPanel(
+          radius: 22,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -315,7 +318,7 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
                     AppIcon(
                       AppIcons.download,
                       size: 24,
-                      color: colors.primary,
+                      color: colors.onSurface,
                       loop: true,
                     ),
                     const SizedBox(width: 12),
@@ -329,7 +332,11 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                LinearProgressIndicator(value: fraction),
+                LinearProgressIndicator(
+                  value: fraction,
+                  color: colors.onSurface,
+                  backgroundColor: colors.surfaceContainerHighest,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   progress == null
@@ -345,9 +352,10 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton(
+                PocketActionButton(
                   onPressed: _cancel,
-                  child: Text(l10n.setupCancelDownload),
+                  variant: PocketButtonVariant.secondary,
+                  label: l10n.setupCancelDownload,
                 ),
               ],
             ),
@@ -360,8 +368,6 @@ class _FirstModelSetupPageState extends ConsumerState<FirstModelSetupPage> {
             _installedName ?? l10n.setupModelFallbackTitle,
           ),
           body: l10n.setupInstalledBody,
-          tone: colors.primaryContainer,
-          toneOn: colors.onPrimaryContainer,
         );
     }
   }
@@ -386,28 +392,58 @@ class _InfoCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String body;
-  final Color? tone;
-  final Color? toneOn;
+  final bool isError;
 
   const _InfoCard({
     required this.icon,
     required this.title,
     required this.body,
-    this.tone,
-    this.toneOn,
+    this.isError = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    // The screen passes theme container colours; map them to a banner kind so
-    // the look comes from the shared AppBanner.
-    final kind = tone == colors.errorContainer
-        ? AppBannerKind.error
-        : tone == colors.primaryContainer
-            ? AppBannerKind.success
-            : AppBannerKind.info;
-    return AppBanner(kind: kind, title: title, message: body);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return GlassPanel(
+      radius: 20,
+      shadow: false,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LiquidGlassIconBadge(
+              icon: icon,
+              tone: isError ? GlassIconTone.destructive : GlassIconTone.neutral,
+              size: 40,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: isError ? colors.error : colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    body,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -417,15 +453,21 @@ class _LoadingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card.outlined(
+    final colors = Theme.of(context).colorScheme;
+    return GlassPanel(
+      radius: 20,
+      shadow: false,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            const SizedBox(
+            SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(strokeWidth: 3),
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: colors.onSurface,
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(child: Text(label)),
@@ -475,41 +517,45 @@ class _ModelOptionTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final model = option.model;
     final capabilities = model.capabilities.join(', ');
-    return Card.outlined(
-      margin: const EdgeInsets.only(top: 8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: theme.colorScheme.primaryContainer,
-            child: AppIcon(
-              AppIcons.chip,
-              size: 22,
-              color: theme.colorScheme.onPrimaryContainer,
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: GlassPanel(
+        radius: 20,
+        shadow: false,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: ListTile(
+              leading: const LiquidGlassIconBadge(
+                icon: Icons.memory_rounded,
+                tone: GlassIconTone.neutral,
+                size: 42,
+              ),
+              title: Text(model.name),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.setupModelSubtitle(
+                      _formatSize(model.sizeMb, l10n),
+                      model.license ?? capabilities,
+                      option.recommendation.badge.label,
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              trailing: AppIconButton(
+                tooltip: l10n.setupDownloadModelTooltip(model.name),
+                onPressed: () => onDownload(option),
+                icon: AppIcons.downloadRounded,
+              ),
+              titleTextStyle: theme.textTheme.titleSmall,
             ),
           ),
-          title: Text(model.name),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.setupModelSubtitle(
-                  _formatSize(model.sizeMb, l10n),
-                  model.license ?? capabilities,
-                  option.recommendation.badge.label,
-                ),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          trailing: IconButton.filledTonal(
-            tooltip: l10n.setupDownloadModelTooltip(model.name),
-            onPressed: () => onDownload(option),
-            icon: const AppIcon(AppIcons.downloadRounded),
-          ),
-          titleTextStyle: theme.textTheme.titleSmall,
         ),
       ),
     );

@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -335,8 +336,9 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
         actions: [
           if ((state.latestResult != null || state.history.isNotEmpty) &&
               !state.isRunning)
-            IconButton(
-              icon: const Icon(LucideIcons.share2, size: 20),
+            AppIconButton(
+              icon: const AppIconSpec(LucideIcons.share2),
+              size: 19,
               tooltip: 'Share Benchmark Result',
               onPressed: () {
                 final run = state.latestResult ?? state.history.first;
@@ -357,8 +359,9 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
               },
             ),
           if (state.history.isNotEmpty && !state.isRunning)
-            IconButton(
-              icon: const AppIcon(AppIcons.deleteSweepOutlined),
+            AppIconButton(
+              icon: AppIcons.deleteSweepOutlined,
+              size: 19,
               tooltip: 'Clear History',
               onPressed: () async {
                 final confirm = await showGlassDialog<bool>(
@@ -369,17 +372,15 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                       'This will delete all past local performance logs.',
                     ),
                     actions: [
-                      TextButton(
+                      PocketActionButton(
+                        label: 'Cancel',
+                        variant: PocketButtonVariant.secondary,
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel'),
                       ),
-                      FilledButton(
+                      PocketActionButton(
+                        label: 'Clear',
+                        variant: PocketButtonVariant.danger,
                         onPressed: () => Navigator.pop(ctx, true),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.error,
-                          foregroundColor: colorScheme.onError,
-                        ),
-                        child: const Text('Clear'),
                       ),
                     ],
                   ),
@@ -412,26 +413,23 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
             modelsAsync.when(
               data: (models) {
                 if (models.isEmpty) {
-                  return Card(
-                    elevation: 0,
-                    color: colorScheme.errorContainer.withValues(alpha: 0.1),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                          color: colorScheme.error.withValues(alpha: 0.3)),
-                    ),
+                  return GlassPanel(
+                    radius: 22,
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Row(
                         children: [
-                          AppIcon(AppIcons.errorOutlineRounded,
-                              color: colorScheme.error),
+                          const LiquidGlassIconBadge(
+                            icon: Icons.error_outline_rounded,
+                            tone: GlassIconTone.destructive,
+                            size: 38,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               'No models downloaded or connected. Go to the Catalog to download a model or start Ollama to perform a benchmark.',
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onErrorContainer,
+                                color: colorScheme.onSurface,
                               ),
                             ),
                           ),
@@ -450,14 +448,8 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                 final selectedModel =
                     models.firstWhere((m) => m.id == _selectedModelId);
 
-                return Card(
-                  elevation: 0,
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.3),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: colorScheme.outlineVariant),
-                  ),
+                return GlassPanel(
+                  radius: 22,
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
@@ -465,59 +457,44 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                       children: [
                         Row(
                           children: [
-                            AppShapeContainer(
-                              AppShape.flower,
-                              width: 40,
-                              height: 40,
-                              color: colorScheme.primary.withValues(alpha: 0.1),
-                              child: Center(
-                                child: AppIcon(AppIcons.modelTraining,
-                                    color: colorScheme.primary, size: 20),
-                              ),
+                            const LiquidGlassIconBadge(
+                              icon: Icons.model_training,
+                              tone: GlassIconTone.neutral,
+                              size: 40,
                             ),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: 12),
                             Expanded(
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _selectedModelId,
-                                  isExpanded: true,
-                                  icon: AppIcon(
-                                    AppIcons.expandMoreRounded,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                  dropdownColor:
-                                      colorScheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(16),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: colorScheme.onSurface,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  onChanged: state.isRunning
-                                      ? null
-                                      : (val) {
-                                          if (val != null) {
-                                            setState(
-                                                () => _selectedModelId = val);
-                                          }
-                                        },
-                                  items:
-                                      models.map<DropdownMenuItem<String>>((m) {
-                                    return DropdownMenuItem<String>(
-                                      value: m.id,
-                                      child: Row(
-                                        children: [
-                                          Text(
-                                            m.isLocal ? '📁 ' : '☁️ ',
-                                            style:
-                                                const TextStyle(fontSize: 14),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(m.name),
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
+                              child: PocketGlassSelectRow(
+                                value:
+                                    '${selectedModel.isLocal ? '📁 ' : '☁️ '}${selectedModel.name}',
+                                metaBadge: selectedModel.backend,
+                                onTap: state.isRunning
+                                    ? null
+                                    : () async {
+                                        final picked =
+                                            await PocketGlassPickerSheet.show<
+                                                String>(
+                                          context: context,
+                                          title: 'Benchmark Target Model',
+                                          selectedValue: _selectedModelId,
+                                          items: models
+                                              .map(
+                                                (m) => PocketPickerItem<String>(
+                                                  value: m.id,
+                                                  title: m.name,
+                                                  trailingMeta: m.backend,
+                                                  icon: m.isLocal
+                                                      ? LucideIcons.hardDrive
+                                                      : LucideIcons.cloud,
+                                                ),
+                                              )
+                                              .toList(growable: false),
+                                        );
+                                        if (picked != null && mounted) {
+                                          setState(
+                                              () => _selectedModelId = picked);
+                                        }
+                                      },
                               ),
                             ),
                           ],
@@ -553,66 +530,44 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: colorScheme.outlineVariant),
-              ),
+            GlassPanel(
+              radius: 22,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 8.0,
-                ),
+                padding: const EdgeInsets.all(14.0),
                 child: Column(
                   children: [
-                    RadioListTile<String>(
-                      title: const Text('Quick Test'),
-                      value: 'Quick Test',
-                      groupValue: _selectedPromptType,
+                    PocketGlassSegmentedControl<String>(
+                      height: 42,
+                      selected: _selectedPromptType,
+                      options: const [
+                        PocketSegmentOption(
+                          value: 'Quick Test',
+                          label: 'Quick Test',
+                        ),
+                        PocketSegmentOption(
+                          value: 'Complex Reasoning',
+                          label: 'Complex Reasoning',
+                        ),
+                        PocketSegmentOption(
+                          value: 'Custom Prompt',
+                          label: 'Custom Prompt',
+                        ),
+                      ],
                       onChanged: state.isRunning
                           ? null
                           : (val) {
-                              if (val != null) {
-                                setState(() => _selectedPromptType = val);
-                              }
-                            },
-                    ),
-                    const Divider(height: 1),
-                    RadioListTile<String>(
-                      title: const Text('Complex Reasoning'),
-                      value: 'Complex Reasoning',
-                      groupValue: _selectedPromptType,
-                      onChanged: state.isRunning
-                          ? null
-                          : (val) {
-                              if (val != null) {
-                                setState(() => _selectedPromptType = val);
-                              }
-                            },
-                    ),
-                    const Divider(height: 1),
-                    RadioListTile<String>(
-                      title: const Text('Custom Prompt'),
-                      value: 'Custom Prompt',
-                      groupValue: _selectedPromptType,
-                      onChanged: state.isRunning
-                          ? null
-                          : (val) {
-                              if (val != null) {
-                                setState(() => _selectedPromptType = val);
-                              }
+                              setState(() => _selectedPromptType = val);
                             },
                     ),
                     if (_selectedPromptType == 'Custom Prompt') ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _customPromptController,
                         enabled: !state.isRunning,
                         decoration: InputDecoration(
                           hintText: 'Enter custom test prompt...',
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(28),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -620,7 +575,6 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
                     ],
                   ],
                 ),
@@ -632,7 +586,10 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
             if (!state.isRunning)
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: PocketActionButton(
+                  label: 'Start Performance Test',
+                  icon: Icons.rocket_launch,
+                  height: 50,
                   onPressed: () {
                     HapticFeedback.heavyImpact();
                     final p = _selectedPromptType == 'Custom Prompt'
@@ -657,37 +614,12 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                               .backend,
                         );
                   },
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const AppIcon(AppIcons.rocketLaunch, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Start Performance Test',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onPrimary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               )
             else ...[
               // Live Progress Panel
-              Card(
-                elevation: 4,
-                color: colorScheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colorScheme.primary.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                ),
+              GlassPanel(
+                radius: 22,
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Column(
@@ -699,13 +631,16 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                             state.status,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
+                              color: colorScheme.onSurface,
                             ),
                           ),
-                          const SizedBox(
+                          SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
                         ],
                       ),
@@ -751,28 +686,22 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                   Expanded(
                     child: _buildMetricCard(
                       theme,
-                      colorScheme,
                       Icons.bolt,
                       '${state.latestResult!.tokensPerSecond.toStringAsFixed(1)} t/s',
                       'Generation Speed',
-                      colorScheme.primaryContainer,
-                      colorScheme.onPrimaryContainer,
+                      colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
                       theme,
-                      colorScheme,
                       Icons.timer_outlined,
                       '${state.latestResult!.timeToFirstTokenMs} ms',
                       'Time to 1st Token',
                       state.latestResult!.timeToFirstTokenMs < 1000
-                          ? colorScheme.secondaryContainer
-                          : colorScheme.errorContainer,
-                      state.latestResult!.timeToFirstTokenMs < 1000
-                          ? colorScheme.onSecondaryContainer
-                          : colorScheme.onErrorContainer,
+                          ? colorScheme.onSurface
+                          : colorScheme.error,
                     ),
                   ),
                 ],
@@ -783,35 +712,32 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                   Expanded(
                     child: _buildMetricCard(
                       theme,
-                      colorScheme,
                       Icons.format_align_left,
                       '${state.latestResult!.totalTokens} tokens',
                       state.latestResult!.tokenCountsEstimated
                           ? 'Estimated output size'
                           : 'Measured output size',
-                      colorScheme.surfaceContainerHighest,
-                      colorScheme.onSurfaceVariant,
+                      colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
                       theme,
-                      colorScheme,
                       Icons.hourglass_empty,
                       '${(state.latestResult!.totalTimeMs / 1000.0).toStringAsFixed(2)}s',
                       'Total Duration',
-                      colorScheme.surfaceContainerHighest,
-                      colorScheme.onSurfaceVariant,
+                      colorScheme.onSurface,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
+              PocketActionButton(
                 onPressed: () => _copyCompatibilityReport(state.latestResult!),
-                icon: const AppIcon(AppIcons.assignmentOutlined),
-                label: const Text('Copy compatibility report'),
+                icon: Icons.assignment_outlined,
+                variant: PocketButtonVariant.secondary,
+                label: 'Copy compatibility report',
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -854,81 +780,72 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
                               .abs()
                           : 0.0;
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        elevation: 0,
-                        color: colorScheme.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: colorScheme.outlineVariant),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16.0,
-                            vertical: 8.0,
-                          ),
-                          leading: AppShapeContainer(
-                            AppShape.softBurst,
-                            width: 40,
-                            height: 40,
-                            color: isFaster
-                                ? colorScheme.primaryContainer
-                                : colorScheme.surfaceContainerHighest,
-                            child: Center(
-                              child: AppIcon(
-                                AppIcons.offlineBoltOutlined,
-                                color: isFaster
-                                    ? colorScheme.primary
-                                    : colorScheme.onSurfaceVariant,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: GlassPanel(
+                          radius: 20,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16.0,
+                                vertical: 8.0,
                               ),
+                              leading: const LiquidGlassIconBadge(
+                                icon: Icons.offline_bolt_outlined,
+                                tone: GlassIconTone.neutral,
+                                size: 40,
+                              ),
+                              title: Text(
+                                '${run.tokensPerSecond.toStringAsFixed(1)} t/s • ${run.timeToFirstTokenMs}ms TTFT',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Model: ${run.modelName} (${run.promptType})',
+                                  ),
+                                  Text(
+                                    'Date: ${run.timestamp.toLocal().toString().split('.')[0]}',
+                                  ),
+                                  Text(
+                                    'Backend: ${run.backend} · Device: ${run.deviceArchitecture}${run.thermalState == null ? '' : ' · Thermal: ${run.thermalState}'}',
+                                  ),
+                                  if (run.tokenCountsEstimated)
+                                    const Text('Token count is estimated.'),
+                                ],
+                              ),
+                              trailing: averageTps > 0 && percentDiff > 1.0
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isFaster
+                                            ? colorScheme.onSurface
+                                                .withValues(alpha: 0.08)
+                                            : colorScheme.errorContainer
+                                                .withValues(alpha: 0.55),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${isFaster ? '+' : '-'}${percentDiff.toStringAsFixed(0)}%',
+                                        style: TextStyle(
+                                          color: isFaster
+                                              ? colorScheme.onSurface
+                                              : colorScheme.onErrorContainer,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
                             ),
                           ),
-                          title: Text(
-                            '${run.tokensPerSecond.toStringAsFixed(1)} t/s • ${run.timeToFirstTokenMs}ms TTFT',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              Text(
-                                'Model: ${run.modelName} (${run.promptType})',
-                              ),
-                              Text(
-                                'Date: ${run.timestamp.toLocal().toString().split('.')[0]}',
-                              ),
-                              Text(
-                                'Backend: ${run.backend} · Device: ${run.deviceArchitecture}${run.thermalState == null ? '' : ' · Thermal: ${run.thermalState}'}',
-                              ),
-                              if (run.tokenCountsEstimated)
-                                const Text('Token count is estimated.'),
-                            ],
-                          ),
-                          trailing: averageTps > 0 && percentDiff > 1.0
-                              ? Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: (isFaster
-                                            ? colorScheme.tertiaryContainer
-                                            : colorScheme.errorContainer)
-                                        .withValues(alpha: 0.55),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${isFaster ? '+' : '-'}${percentDiff.toStringAsFixed(0)}%',
-                                    style: TextStyle(
-                                      color: isFaster
-                                          ? colorScheme.onTertiaryContainer
-                                          : colorScheme.onErrorContainer,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                )
-                              : null,
                         ),
                       );
                     },
@@ -985,7 +902,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
           value,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
+            color: theme.colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 4),
@@ -1001,24 +918,16 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
 
   Widget _buildMetricCard(
     ThemeData theme,
-    ColorScheme colorScheme,
     IconData icon,
     String value,
     String label,
-    Color bg,
     Color fg,
   ) {
-    return Card(
-      elevation: 0,
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
+    return GlassPanel(
+      radius: 18,
+      shadow: false,
       child: Padding(
-        padding: const EdgeInsets.all(12.0),
+        padding: const EdgeInsets.all(14.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1035,7 +944,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
             Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: fg.withValues(alpha: 0.8),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

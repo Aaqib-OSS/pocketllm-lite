@@ -427,6 +427,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(ComposerVoiceButton), findsOneWidget);
+      // The mic sits next to Send, and there is no Enhance pill.
+      expect(find.text('Enhance'), findsNothing);
+      final mic = tester.getRect(find.byType(ComposerVoiceButton));
+      final send = tester.getRect(find.byTooltip('Send'));
+      expect(send.left - mic.right, inInclusiveRange(0, 12));
 
       // Pre-populate text to verify space-separated insertion at cursor.
       await tester.enterText(find.byType(TextField), 'Fix');

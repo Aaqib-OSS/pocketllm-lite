@@ -23,6 +23,7 @@ import '../../domain/models/chat_message.dart';
 import '../../../../services/inference_service_factory.dart';
 import 'chat_reasoning_chip.dart';
 import 'composer_dictation.dart';
+import 'composer_improve.dart';
 import 'composer_plus_sheet.dart';
 import 'connect_mcp_sheet.dart';
 import 'quick_decision_sheet.dart';
@@ -83,6 +84,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   void dispose() {
     _debounceTimer?.cancel();
     _dictation.dispose();
+    _improve.dispose();
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
     _focusNode.dispose();
@@ -393,9 +395,8 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     setState(() {
       _selectedImages.clear();
       _selectedFiles.clear();
-      _preEnhanceText = null;
-      _enhanceState = PromptEnhanceState.idle;
     });
+    _improve.reset();
   }
 
   Future<bool> _selectedModelSupportsVision(String selectedModel) async {
@@ -413,9 +414,11 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     return config?.supportsVision == true && config?.modelId == remote.modelId;
   }
 
-  PromptEnhanceState _enhanceState = PromptEnhanceState.idle;
-  String? _preEnhanceText;
-  bool get _isEnhancing => _enhanceState == PromptEnhanceState.enhancing;
+  late final ComposerImprove _improve = ComposerImprove(_controller)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+  bool get _isEnhancing => _improve.isRunning;
 
   void _showTemplates() {
     final storage = ref.read(storageServiceProvider);
@@ -457,80 +460,29 @@ class _ChatInputState extends ConsumerState<ChatInput> {
 
   Future<void> _enhancePrompt() async {
     if (_isEnhancing || _controller.text.trim().isEmpty) return;
-
-    final storage = ref.read(storageServiceProvider);
-    if (storage.getSetting(
-      AppConstants.hapticFeedbackKey,
-      defaultValue: true,
-    )) {
-      HapticFeedback.lightImpact();
-    }
-
-    _preEnhanceText ??= _controller.text;
-    setState(() => _enhanceState = PromptEnhanceState.enhancing);
-
-    try {
-      final activeChatModel = ref.read(chatProvider).selectedModel;
-      final enhanced =
-          await ref.read(promptEnhancerProvider.notifier).enhancePrompt(
-                _controller.text,
-                fallbackModelId: activeChatModel,
-              );
-
-      if (mounted) {
-        setState(() {
-          _controller.text = enhanced;
-          _controller.selection = TextSelection.fromPosition(
-            TextPosition(offset: enhanced.length),
-          );
-          _enhanceState = PromptEnhanceState.reviewing;
-        });
-
-        if (storage.getSetting(
+    final haptics = ref.read(storageServiceProvider).getSetting(
           AppConstants.hapticFeedbackKey,
           defaultValue: true,
-        )) {
-          HapticFeedback.mediumImpact();
-        }
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _enhanceState = PromptEnhanceState.idle);
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context).chatInputEnhancementFailed,
-            ),
-            duration: const Duration(seconds: 3),
-            backgroundColor: Theme.of(context).colorScheme.error,
+        );
+    if (haptics) HapticFeedback.lightImpact();
+    final ok = await _improve.run(
+      ref.read(promptEnhancerProvider.notifier),
+      fallbackModelId: ref.read(chatProvider).selectedModel,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).chatInputEnhancementFailed,
           ),
-        );
-      }
+          duration: const Duration(seconds: 3),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } else if (haptics && _improve.state == PromptEnhanceState.reviewing) {
+      HapticFeedback.mediumImpact();
     }
-  }
-
-  void _acceptEnhance() {
-    if (!mounted) return;
-    setState(() {
-      _preEnhanceText = null;
-      _enhanceState = PromptEnhanceState.idle;
-    });
-  }
-
-  void _rejectEnhance() {
-    if (!mounted) return;
-    final original = _preEnhanceText;
-    setState(() {
-      if (original != null) {
-        _controller.text = original;
-        _controller.selection = TextSelection.fromPosition(
-          TextPosition(offset: original.length),
-        );
-      }
-      _preEnhanceText = null;
-      _enhanceState = PromptEnhanceState.idle;
-    });
   }
 
   Future<void> _toggleWebSearch() async {
@@ -798,12 +750,12 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                   composerKey: widget.composerKey,
                   enhanceButtonKey: widget.enhanceButtonKey,
                   focusNode: _focusNode,
-                  showEnhanceButton: !isListening,
-                  enhanceState: _enhanceState,
+                  showEnhanceButton: false,
+                  enhanceState: _improve.state,
                   canEnhance: !isGenerating,
                   onEnhanceTap: isListening ? null : _enhancePrompt,
-                  onAcceptEnhance: _acceptEnhance,
-                  onRejectEnhance: _rejectEnhance,
+                  onAcceptEnhance: _improve.accept,
+                  onRejectEnhance: _improve.reject,
                   topBanner: (editingMessage != null ||
                           _selectedImages.isNotEmpty ||
                           _selectedFiles.isNotEmpty)
@@ -1067,12 +1019,6 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       ),
                       const SizedBox(width: 1),
                     ],
-                    // Voice Input Button (Always visible)
-                    ComposerVoiceButton(
-                      textController: _controller,
-                      dictation: _dictation,
-                      isDisabled: isGenerating,
-                    ),
                     if (!isListening) const ChatReasoningChip(),
                     if (!isListening)
                       Consumer(
@@ -1146,7 +1092,12 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                           );
                         },
                       ),
-                      // 7. Beautiful Send Button (Circular button matching mockup)
+                      ComposerVoiceButton(
+                        textController: _controller,
+                        dictation: _dictation,
+                        isDisabled: isGenerating,
+                      ),
+                      const SizedBox(width: 4),
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _controller,
                         builder: (context, value, child) {

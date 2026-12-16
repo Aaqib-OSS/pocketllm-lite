@@ -30,6 +30,7 @@ import '../../../chat/presentation/widgets/chat_bubble.dart';
 import '../../../chat/presentation/providers/prompt_enhancer_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../chat/presentation/widgets/composer_dictation.dart';
+import '../../../chat/presentation/widgets/composer_improve.dart';
 import '../../../chat/presentation/widgets/increase_context_sheet.dart';
 import '../../../chat/presentation/widgets/model_picker_chip.dart';
 import '../../../chat/presentation/widgets/model_setup_sheet.dart';
@@ -71,8 +72,10 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   final FocusNode _focusNode = FocusNode();
   final ChatBottomScrollController _bottomScroll = ChatBottomScrollController();
   final ComposerDictationController _dictation = ComposerDictationController();
-  PromptEnhanceState _enhanceState = PromptEnhanceState.idle;
-  String? _preEnhanceText;
+  late final ComposerImprove _improve = ComposerImprove(_inputCtrl)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   final ImagePicker _imagePicker = ImagePicker();
   final List<Uint8List> _attachedImages = [];
   ChatMessage? _editingMessage;
@@ -117,6 +120,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _dictation.dispose();
+    _improve.dispose();
     _inputCtrl.dispose();
     _focusNode.dispose();
     _bottomScroll.dispose();
@@ -139,47 +143,16 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     return approved;
   }
 
-  Future<void> _enhancePrompt(String? localModelId) async {
-    final original = _inputCtrl.text;
-    if (_enhanceState == PromptEnhanceState.enhancing ||
-        original.trim().isEmpty) {
-      return;
-    }
-    HapticFeedback.lightImpact();
-    _preEnhanceText ??= original;
-    setState(() => _enhanceState = PromptEnhanceState.enhancing);
-    try {
-      final enhanced = await ref
-          .read(promptEnhancerProvider.notifier)
-          .enhancePrompt(original, fallbackModelId: localModelId);
-      if (!mounted || _enhanceState != PromptEnhanceState.enhancing) return;
-      _setInput(enhanced);
-      setState(() => _enhanceState = PromptEnhanceState.reviewing);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _enhanceState = PromptEnhanceState.idle);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content:
-              Text(AppLocalizations.of(context).chatInputEnhancementFailed),
-        ),
-      );
-    }
-  }
-
-  void _endEnhance({required bool keep}) {
-    final original = _preEnhanceText;
-    if (!keep && original != null) _setInput(original);
-    setState(() {
-      _preEnhanceText = null;
-      _enhanceState = PromptEnhanceState.idle;
-    });
-  }
-
-  void _setInput(String text) {
-    _inputCtrl.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+  Future<void> _improvePrompt(String? localModelId) async {
+    final ok = await _improve.run(
+      ref.read(promptEnhancerProvider.notifier),
+      fallbackModelId: localModelId,
+    );
+    if (!mounted || ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).chatInputEnhancementFailed),
+      ),
     );
   }
 
@@ -197,9 +170,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     setState(() {
       _attachedImages.clear();
       _editingMessage = null;
-      _preEnhanceText = null;
-      _enhanceState = PromptEnhanceState.idle;
     });
+    _improve.reset();
     _scrollToBottom();
     if (editing != null) {
       await ref.read(codeSessionsProvider.notifier).editMessage(
@@ -355,6 +327,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             selectedModel,
           )
         : const <String>[];
+    final canImprove =
+        ref.read(promptEnhancerProvider).selectedModelId != null &&
+            !_improve.isRunning;
     final choice = await showGlassSheet<String>(
       context: context,
       builder: (sheetCtx) {
@@ -458,6 +433,15 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       onTap: () => Navigator.pop(sheetCtx, 'terminal'),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PlusTile(
+                      icon: LucideIcons.wandSparkles,
+                      label: 'Improve',
+                      enabled: canImprove,
+                      onTap: () => Navigator.pop(sheetCtx, 'improve'),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -510,6 +494,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         await _pickPermission(session);
       case 'reasoning':
         await _pickReasoning(session, reasoningLevels);
+      case 'improve':
+        await _improvePrompt(session.isCloudAgent ? null : selectedModel);
     }
   }
 
@@ -1397,13 +1383,10 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                     child: LiquidGlassComposerShell(
-                      enhanceState: _enhanceState,
-                      canEnhance: !isGenerating && !isListening,
-                      onEnhanceTap: () => _enhancePrompt(
-                        session.isCloudAgent ? null : selectedModel,
-                      ),
-                      onAcceptEnhance: () => _endEnhance(keep: true),
-                      onRejectEnhance: () => _endEnhance(keep: false),
+                      showEnhanceButton: false,
+                      enhanceState: _improve.state,
+                      onAcceptEnhance: _improve.accept,
+                      onRejectEnhance: _improve.reject,
                       focusNode: _focusNode,
                       topBanner: (_editingMessage != null ||
                               _attachedImages.isNotEmpty)
@@ -1547,39 +1530,47 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                       selectedModel,
                                     ),
                           ),
-                        ComposerVoiceButton(
-                          textController: _inputCtrl,
-                          dictation: _dictation,
-                          isDisabled: isGenerating,
-                        ),
                       ],
-                      trailingAction: Tooltip(
-                        message: isGenerating ? 'Stop generating' : 'Send',
-                        child: Material(
-                          color: isGenerating ? colors.error : colors.onSurface,
-                          shape: const CircleBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: isGenerating
-                                ? () => ref
-                                    .read(codeSessionsProvider.notifier)
-                                    .stopGeneration()
-                                : () => _send(session),
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: Icon(
-                                isGenerating
-                                    ? Icons.stop_rounded
-                                    : LucideIcons.arrowUp,
-                                size: 20,
-                                color: isGenerating
-                                    ? colors.onError
-                                    : colors.surface,
+                      trailingAction: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ComposerVoiceButton(
+                            textController: _inputCtrl,
+                            dictation: _dictation,
+                            isDisabled: isGenerating,
+                          ),
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: isGenerating ? 'Stop generating' : 'Send',
+                            child: Material(
+                              color: isGenerating
+                                  ? colors.error
+                                  : colors.onSurface,
+                              shape: const CircleBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: isGenerating
+                                    ? () => ref
+                                        .read(codeSessionsProvider.notifier)
+                                        .stopGeneration()
+                                    : () => _send(session),
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Icon(
+                                    isGenerating
+                                        ? Icons.stop_rounded
+                                        : LucideIcons.arrowUp,
+                                    size: 20,
+                                    color: isGenerating
+                                        ? colors.onError
+                                        : colors.surface,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -1803,11 +1794,13 @@ class _PlusTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.enabled = true,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1823,23 +1816,28 @@ class _PlusTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
+        onTap: !enabled
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap();
+              },
         child: SizedBox(
           height: 82,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: colors.onSurface),
+              Icon(icon,
+                  size: 24,
+                  color:
+                      colors.onSurface.withValues(alpha: enabled ? 1 : 0.38)),
               const SizedBox(height: 8),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.onSurface,
+                  color: colors.onSurface.withValues(alpha: enabled ? 1 : 0.38),
                   fontWeight: FontWeight.w600,
                 ),
               ),

@@ -35,7 +35,7 @@ We use a specific versioning pattern:
 - **Diagnostics:** Settings › System, Benchmark & Updates › Diagnostics lists how your last 20 replies performed (model, time to first token, speed, context) to copy or share in a bug report. No prompts or replies are recorded.
 - **`blorple` commands** in Termux (start, stop, status, logs, pair, token rotate, doctor, update and more) and a **Start bridge** button (`blorple-bridge` v1.3.0).
 - **Voice input in Code mode:** the code composer shares Chat mode's speech-to-text microphone button.
-- **Improve prompt** button in the Chat and Code composers.
+- **Improve** (rewrite what you typed) is in Code mode's + menu, as in Chat, and the microphone sits next to Send in both.
 - **Code font:** code blocks, diffs and tool output use Cascadia Mono. Terminals is opened from the + menu only.
 
 ### Changed

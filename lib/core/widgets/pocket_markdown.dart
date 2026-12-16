@@ -71,8 +71,10 @@ MarkdownStyleSheet pocketMarkdownStyle(
   );
 }
 
+final _codeBlockBuilder = _CodeBlockBuilder();
+
 Map<String, MarkdownElementBuilder> pocketMarkdownBuilders() => {
-      'pre': _CodeBlockBuilder(),
+      'pre': _codeBlockBuilder,
     };
 
 /// Columns as wide as their text, up to a readable width, so words are never

@@ -1,4 +1,5 @@
 import '../../../../core/widgets/pocket_markdown.dart';
+import '../../../../core/widgets/streaming_markdown_body.dart';
 import '../../../../core/avatar/avatar_identity_service.dart';
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
@@ -115,6 +116,8 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
   List<Uint8List>? _decodedImages;
 
   // Cache for MarkdownStyleSheet to prevent expensive reconstruction on every frame during streaming
+  final Map<String, MarkdownElementBuilder> _markdownBuilders =
+      pocketMarkdownBuilders();
   MarkdownStyleSheet? _cachedStyleSheet;
   ThemeData? _cachedTheme;
   double? _cachedFontSize;
@@ -750,59 +753,74 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                           _preprocessContent(rawBody, skillIds),
                           citations,
                         );
+                        final styleSheet = _getStyleSheet(
+                          theme,
+                          fontSize,
+                          textColor,
+                        );
+                        Future<void> handleTapLink(
+                          String text,
+                          String? href,
+                          String title,
+                        ) async {
+                          if (href != null) {
+                            if (href.startsWith('citation://')) {
+                              final index = int.tryParse(
+                                href.replaceFirst('citation://', ''),
+                              );
+                              if (index != null &&
+                                  index >= 0 &&
+                                  index < citations.length) {
+                                await showCitationSheet(
+                                  context,
+                                  citations[index],
+                                );
+                              }
+                              return;
+                            }
+                            if (href.startsWith('skill://')) {
+                              final skillId = href.replaceFirst('skill://', '');
+                              context.push(
+                                '/settings/skills/details/$skillId',
+                              );
+                              return;
+                            }
+                            final uri = Uri.tryParse(href);
+                            if (uri != null && UrlValidator.isSecureUrl(uri)) {
+                              try {
+                                await ref
+                                    .read(externalNavigationServiceProvider)
+                                    .openHttpUrl(
+                                      uri,
+                                      trigger: 'chat_message_link',
+                                    );
+                              } catch (error) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(error.toString())),
+                                );
+                              }
+                            }
+                          }
+                        }
+
+                        if (widget.isStreaming) {
+                          return StreamingMarkdownBody(
+                            data: processed,
+                            builders: _markdownBuilders,
+                            // ignore: deprecated_member_use
+                            imageBuilder: MarkdownHandlers.imageBuilder,
+                            onTapLink: handleTapLink,
+                            styleSheet: styleSheet,
+                          );
+                        }
                         return MarkdownBody(
                           data: processed,
                           builders: pocketMarkdownBuilders(),
                           // ignore: deprecated_member_use
                           imageBuilder: MarkdownHandlers.imageBuilder,
-                          onTapLink: (text, href, title) async {
-                            if (href != null) {
-                              if (href.startsWith('citation://')) {
-                                final index = int.tryParse(
-                                  href.replaceFirst('citation://', ''),
-                                );
-                                if (index != null &&
-                                    index >= 0 &&
-                                    index < citations.length) {
-                                  await showCitationSheet(
-                                    context,
-                                    citations[index],
-                                  );
-                                }
-                                return;
-                              }
-                              if (href.startsWith('skill://')) {
-                                final skillId =
-                                    href.replaceFirst('skill://', '');
-                                context.push(
-                                  '/settings/skills/details/$skillId',
-                                );
-                                return;
-                              }
-                              final uri = Uri.tryParse(href);
-                              if (uri != null &&
-                                  UrlValidator.isSecureUrl(uri)) {
-                                try {
-                                  await ref
-                                      .read(externalNavigationServiceProvider)
-                                      .openHttpUrl(
-                                        uri,
-                                        trigger: 'chat_message_link',
-                                      );
-                                } catch (error) {
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(error.toString())),
-                                  );
-                                }
-                              }
-                            }
-                          },
-                          styleSheet: _getStyleSheet(
-                            theme,
-                            fontSize,
-                            textColor,
-                          ),
+                          onTapLink: handleTapLink,
+                          styleSheet: styleSheet,
                         );
                       },
                     ),

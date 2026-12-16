@@ -158,12 +158,10 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     );
     final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
-    final filteredSessions = sessionsState.sessions
-        .where((s) {
-          if (_query.isEmpty) return true;
-          return s.title.toLowerCase().contains(_query);
-        })
-        .toList(growable: false);
+    final filteredSessions = sessionsState.sessions.where((s) {
+      if (_query.isEmpty) return true;
+      return s.title.toLowerCase().contains(_query);
+    }).toList(growable: false);
 
     final hasSessions = sessionsState.sessions.isNotEmpty;
     final showPuppy = showAsciiAnimations && !hasSessions && !_searching;
@@ -572,8 +570,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: PocketActionButton(
-                            label:
-                                Localizations.of<AppLocalizations>(
+                            label: Localizations.of<AppLocalizations>(
                                   context,
                                   AppLocalizations,
                                 )?.bridgeStartButton ??
@@ -614,8 +611,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                             ),
                             const SizedBox(width: 8),
                             PocketActionButton(
-                              label:
-                                  Localizations.of<AppLocalizations>(
+                              label: Localizations.of<AppLocalizations>(
                                     context,
                                     AppLocalizations,
                                   )?.bridgeUpdateCopyButton ??
@@ -677,21 +673,17 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                         'sessions',
                                         'yet',
                                       ];
-                                      final wordStyle = theme
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                            fontWeight: FontWeight.w600,
-                                          );
+                                      final wordStyle =
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      );
                                       return Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          for (
-                                            var i = 0;
-                                            i < words.length;
-                                            i++
-                                          ) ...[
+                                          for (var i = 0;
+                                              i < words.length;
+                                              i++) ...[
                                             if (i > 0) const SizedBox(width: 4),
                                             Transform(
                                               alignment: Alignment.center,
@@ -699,15 +691,13 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                                 ..translateByDouble(
                                                   0.0,
                                                   _puppyController
-                                                      .emptyWordY[i]
-                                                      .x,
+                                                      .emptyWordY[i].x,
                                                   0.0,
                                                   1.0,
                                                 )
                                                 ..rotateZ(
                                                   _puppyController
-                                                          .emptyWordRot[i]
-                                                          .x *
+                                                          .emptyWordRot[i].x *
                                                       math.pi /
                                                       180.0,
                                                 ),
@@ -798,9 +788,8 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                 _pointerDownAt = null;
                 if (downPos != null && downAt != null) {
                   final moved = (event.localPosition - downPos).distance;
-                  final elapsedMs = DateTime.now()
-                      .difference(downAt)
-                      .inMilliseconds;
+                  final elapsedMs =
+                      DateTime.now().difference(downAt).inMilliseconds;
                   if (moved < 12.0 && elapsedMs < 350) {
                     final anchors = _resolvePuppyAnchors();
                     if (!_hitsInteractiveControl(
@@ -1181,9 +1170,9 @@ class _CodeDevicePopoverLayout extends StatelessWidget {
                                           'Add device',
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
-                                                fontWeight: FontWeight.w500,
-                                                color: colors.onSurface,
-                                              ),
+                                            fontWeight: FontWeight.w500,
+                                            color: colors.onSurface,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1392,8 +1381,8 @@ class _SessionListTile extends StatelessWidget {
                 session.status == 'running'
                     ? LucideIcons.loader
                     : session.status == 'stopped'
-                    ? LucideIcons.triangleAlert
-                    : LucideIcons.circleDot,
+                        ? LucideIcons.triangleAlert
+                        : LucideIcons.circleDot,
                 size: 16,
                 color: session.status == 'running'
                     ? colors.onSurface

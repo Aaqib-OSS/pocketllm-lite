@@ -89,13 +89,13 @@ class _MemoryStorage extends StorageService {
 
   @override
   List<ChatPersona> getPersonas() => [
-    ChatPersona(
-      id: 'general_assistant',
-      name: 'General',
-      systemPrompt: 'Helpful',
-      avatarSeed: 'av1_12345678',
-    ),
-  ];
+        ChatPersona(
+          id: 'general_assistant',
+          name: 'General',
+          systemPrompt: 'Helpful',
+          avatarSeed: 'av1_12345678',
+        ),
+      ];
 }
 
 class _TestDevicesNotifier extends CodeDevicesNotifier {

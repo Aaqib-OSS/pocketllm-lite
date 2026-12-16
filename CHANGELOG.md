@@ -18,6 +18,7 @@ We use a specific versioning pattern:
 ## [1.0.68]
 
 ### Fixed
+- Antigravity kept asking you to verify your Google account after you had verified it. Blorple now restarts Antigravity, so your next message is answered.
 - **OpenCode no longer loads forever** when its free usage limit or a provider quota is used up. The turn ends and says why.
 
 - A coding agent no longer loses its reply when it runs sub-agents for a long time, or when the connection to the bridge drops mid-reply; the app reconnects and carries on.

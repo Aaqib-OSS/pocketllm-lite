@@ -113,6 +113,11 @@ class AcpEngine implements AgentEngine {
   /// ACP it sends only this; the link is printed by its command line.
   static final _verificationRequired =
       RegExp(r'^\u26A0\uFE0F?\s*Verification Required$');
+
+  /// What the same process answers once the account has been verified after
+  /// it started.
+  static final _licenseRefused =
+      RegExp(r'^⚠️?\s*You do not have a valid license of this product');
   static final _verificationLink =
       RegExp(r'https://accounts\.google\.com/[^\s"<>]+');
 
@@ -134,6 +139,10 @@ class AcpEngine implements AgentEngine {
         if (link != null) {
           return '\n\n$intro\n\n[Verify with Google]($link)\n\n'
               'When you are done, send your message again.';
+        }
+        if (result.exitCode == 0) {
+          return '\n\nYour Google account is already verified. Send your '
+              'message again and Antigravity will answer.';
         }
       } catch (_) {
         // Fall through to the manual steps.
@@ -167,6 +176,13 @@ class AcpEngine implements AgentEngine {
 
   bool _replayingHistory = false;
   bool _loadSessionSupported = false;
+
+  /// Antigravity checks the Google account when its process starts and keeps
+  /// that answer, so a turn refused over the account needs a new process.
+  bool _restartBeforeNextPrompt = false;
+  String _cwd = '';
+  bool _egressFilter = false;
+  CodePermissionMode _permissionMode = CodePermissionMode.manual;
   final Map<
       String,
       ({
@@ -222,6 +238,8 @@ class AcpEngine implements AgentEngine {
   }) async {
     _device = device;
     _token = token;
+    _cwd = cwd;
+    _egressFilter = enableEgressFilter;
 
     String bridgeSid;
     String resolvedCwd = cwd;
@@ -364,9 +382,42 @@ class AcpEngine implements AgentEngine {
     );
   }
 
+  /// Replaces the agent's process and loads the same conversation into it.
+  Future<void> _restartAgent() async {
+    final device = _device!;
+    final token = _token!;
+    final old = _bridgeSessionId;
+    await _transportSub?.cancel();
+    _transportSub = null;
+    await _transport?.close();
+    _transport = null;
+    if (old != null) {
+      try {
+        await client.deleteAgentSession(
+          device: device,
+          token: token,
+          agentSessionId: old,
+        );
+      } catch (_) {
+        // Already gone; a new one is started either way.
+      }
+    }
+    await startOrResume(
+      device: device,
+      token: token,
+      cwd: _cwd,
+      existingProtocolSessionId: _protocolSessionId,
+      permissionMode: _permissionMode,
+      enableEgressFilter: _egressFilter,
+      preferredModelId: _currentModelId,
+      preferredReasoningLevel: _currentReasoningLevel,
+    );
+    _restartBeforeNextPrompt = false;
+  }
+
   @override
   Future<void> prompt(String text, {List<String>? images}) async {
-    final sid = _protocolSessionId;
+    var sid = _protocolSessionId;
     if (sid == null || sid.isEmpty) {
       throw StateError('ACP session not initialized.');
     }
@@ -381,7 +432,12 @@ class AcpEngine implements AgentEngine {
           },
     ];
     try {
-      if (_transport?.isConnected != true) await reconnect();
+      if (_restartBeforeNextPrompt) {
+        await _restartAgent();
+        sid = _protocolSessionId!;
+      } else if (_transport?.isConnected != true) {
+        await reconnect();
+      }
       _turnText.clear();
       _watchForRefusal(sid);
       // No deadline: a turn that runs sub-agents or a long build can stay
@@ -397,9 +453,18 @@ class AcpEngine implements AgentEngine {
       if (res['usage'] is Map) {
         _emitUsageFromMap(Map<String, dynamic>.from(res['usage'] as Map));
       }
-      if (kind == CodeEngineKind.agy &&
-          _verificationRequired.hasMatch(_turnText.toString().trim())) {
-        _emit(AgentTextDelta(await _verificationHelp()));
+      if (kind == CodeEngineKind.agy) {
+        final reply = _turnText.toString().trim();
+        if (_verificationRequired.hasMatch(reply)) {
+          _restartBeforeNextPrompt = true;
+          _emit(AgentTextDelta(await _verificationHelp()));
+        } else if (_licenseRefused.hasMatch(reply)) {
+          _restartBeforeNextPrompt = true;
+          _emit(const AgentTextDelta(
+            '\n\nIf you just verified your Google account, send your message '
+            'again. Blorple will restart Antigravity for it.',
+          ));
+        }
       }
       final stopReason = (res['stopReason'] as String?) ?? 'end_turn';
       _emit(AgentTurnCompleted(stopReason));
@@ -511,6 +576,7 @@ class AcpEngine implements AgentEngine {
 
   @override
   Future<void> setPermissionMode(CodePermissionMode mode) async {
+    _permissionMode = mode;
     final sid = _protocolSessionId;
     final cfgId = _modeConfigId;
     if (sid == null || sid.isEmpty || cfgId == null || _lastModes.isEmpty) {

@@ -154,6 +154,14 @@ class ReleaseTourRegistry {
             description:
                 'On a phone with little memory, turn it on in Settings for shorter context and small models.',
           ),
+          ReleaseTourStep(
+            targetKey: menuButtonKey,
+            title: 'Diagnostics',
+            description:
+                'Open Settings › System, Benchmark & Updates › Diagnostics to copy or share timing and runtime facts for your last 20 turns.',
+            tip: 'Never includes prompts, replies, or file paths.',
+            onBeforeEnter: onCloseSidebar,
+          ),
         ],
       ),
       '1.0.67': ReleaseTourDefinition(

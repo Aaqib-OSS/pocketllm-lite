@@ -9,6 +9,7 @@
 - **Hand-off snapshot:** read and edit what a long chat carries forward.
 - **Code mode:** `blorple` commands in Termux, a **Start bridge** button, cloud agent commands in Background Tasks and a matching header.
 - **Inkfolk portraits** for skills and subagents.
+- **Diagnostics:** copy or share how your last 20 replies performed, without any chat content.
 
 ## Install notes
 

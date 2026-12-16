@@ -31,10 +31,12 @@ We use a specific versioning pattern:
 - **Lite mode** for budget phones: 2048 context, 512 output tokens, no tools or vision, small starter models, and no new reply while the phone is hot.
 - **Inkfolk portraits** for skills and subagents.
 - **Cloud agent commands in Background Tasks**, with their output, status and Stop.
+- **Diagnostics:** Settings › System, Benchmark & Updates › Diagnostics lists how your last 20 replies performed (model, time to first token, speed, context) to copy or share in a bug report. No prompts or replies are recorded.
 - **`blorple` commands** in Termux (start, stop, status, logs, pair, token rotate, doctor, update and more) and a **Start bridge** button (`blorple-bridge` v1.3.0).
 
 ### Changed
 
+- **Long replies stream smoothly:** only the part still being written is re-rendered.
 - **Set up from chat:** ask for an automation or a project and an editable card appears. Nothing is created until you tap Create.
 - **Guided tour:** 1.0.68 now walks you to Projects, Automations, the composer and Lite mode.
 - **Fixed:** the new project and automation forms no longer collapse when the keyboard opens.

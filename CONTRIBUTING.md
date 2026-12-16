@@ -7,9 +7,9 @@ compatibility evidence are all valuable contributions.
 ## Good first contributions
 
 - Reproduce a bug on a real Android device and add exact device/runtime details.
-- Help wire localization into the UI. The English, Spanish, Chinese, Japanese,
-  Korean, and Hindi resource files exist but cover few strings and are not yet
-  used by the screens.
+- Move a screen's hardcoded text into the localization files. Many screens
+  already read from `lib/l10n/` (English, Spanish, Chinese, Japanese, Korean and
+  Hindi); others are still English only.
 - Add a focused regression test for a real failure.
 - Improve accessibility, compact-screen behavior, or documentation.
 - Investigate a Cactus model bundle and report measured load behavior without
@@ -19,6 +19,11 @@ Look for [`good first issue`](https://github.com/blorpleapp/blorple/labels/good%
 and [`help wanted`](https://github.com/blorpleapp/blorple/labels/help%20wanted)
 labels. If no matching issue exists, open one before a large change so effort is
 not duplicated.
+
+You do not need to be assigned an issue labelled for contributors. Check that no
+open pull request already covers it, leave a short comment if the work will take
+a while, and open the pull request. Most Dart changes can be built and tested
+without a phone; running a model on-device needs an arm64 Android phone.
 
 ## Development setup
 

@@ -16,6 +16,7 @@ import '../../../../core/providers.dart';
 import '../../../../services/local_app_connector_service.dart';
 import '../../domain/models/tool_call_record.dart';
 import 'activity_trace.dart';
+import 'agent_activity.dart';
 import 'draft_card.dart';
 import 'thinking_trace.dart';
 
@@ -55,9 +56,19 @@ class _ToolCallsTimelineState extends ConsumerState<ToolCallsTimeline> {
 
   @override
   Widget build(BuildContext context) {
-    final records = widget.records;
+    // Sub-agents get their own list, which stays in view when the trace of
+    // ordinary steps is collapsed.
+    final subagents = <ToolCallRecord>[];
+    final records = <ToolCallRecord>[];
+    for (final record in widget.records) {
+      (record.isSubagentRun ? subagents : records).add(record);
+    }
     final hasThinking = widget.thinking.trim().isNotEmpty;
-    if (records.isEmpty && !hasThinking) return const SizedBox.shrink();
+    if (records.isEmpty && !hasThinking) {
+      return subagents.isEmpty
+          ? const SizedBox.shrink()
+          : SubagentList(records: subagents);
+    }
 
     final hasPendingConfirm = records.any(
       (r) => r.status == ToolCallStatus.awaitingConfirmation,
@@ -185,6 +196,22 @@ class _ToolCallsTimelineState extends ConsumerState<ToolCallsTimeline> {
                 )
               : const SizedBox.shrink(),
         ),
+        if (subagents.isNotEmpty) SubagentList(records: subagents),
+        for (final record in records)
+          if (record.isGeneratingImage)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ImageGenerationPlaceholder(
+                  key: ValueKey('image_${record.id}'),
+                  prompt: (record.arguments['prompt'] ??
+                          record.arguments['Prompt'] ??
+                          '')
+                      .toString(),
+                ),
+              ),
+            ),
         // Drafts stay in view after the trace collapses.
         for (final record in records)
           if (DraftCard.handles(record))

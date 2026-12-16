@@ -244,8 +244,21 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
 
     var completed = false;
     try {
-      await active.engine.prompt(prompt.toString(), images: last.images);
+      // Not awaited first: the reply streams while the turn runs, and a
+      // turn with sub-agents can run for a long time.
+      Object? failure;
+      final turn = active.engine
+          .prompt(prompt.toString(), images: last.images)
+          .then<void>((_) {}, onError: (Object e) {
+        failure = e;
+        if (!out.isClosed) {
+          out.addError(e);
+          unawaited(out.close());
+        }
+      });
       yield* out.stream;
+      await turn;
+      if (failure != null) throw failure!;
       completed = true;
     } finally {
       await sub.cancel();

@@ -143,6 +143,8 @@ class BridgeAgentLineTransport implements AgentLineTransport {
       agentSessionId: bridgeSessionId,
       afterSeq: seqToRequest,
     );
+    // Without pings a socket killed in the background looks open forever.
+    ws.pingInterval = const Duration(seconds: 20);
     _ws = ws;
     _sub = ws.listen(
       (raw) {

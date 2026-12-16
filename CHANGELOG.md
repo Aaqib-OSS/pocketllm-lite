@@ -19,6 +19,10 @@ We use a specific versioning pattern:
 
 ### Fixed
 
+- A coding agent no longer loses its reply when it runs sub-agents for a long time, or when the connection to the bridge drops mid-reply; the app reconnects and carries on.
+- **Sub-agents** show as a list with their own avatar and a live timer. Tap one to see its task, its tool calls and messages, and the agent that started it.
+- A picture being generated in chat or Image Studio shows an animated placeholder.
+- **Antigravity:** when Google asks to verify your account, the reply carries the verification link instead of only "Verification Required".
 - Debug and profile builds install over split-per-ABI release APKs instead of failing with `INSTALL_FAILED_VERSION_DOWNGRADE`.
 - The Termux installer puts `blorple` on PATH, so `blorple start` works right after setup instead of `No command blorple found`.
 

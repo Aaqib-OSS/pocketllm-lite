@@ -3,6 +3,9 @@ import '../../../../core/avatar/pixel_orb_seed.dart';
 import '../../domain/models/message_citation.dart';
 import '../../domain/models/tool_call_record.dart';
 import 'dart:async';
+
+import '../../../code/domain/agent_models.dart' show AgentToolCallEvent;
+import '../../../code/services/agents/agent_tool_records.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -319,6 +322,21 @@ class ChatState {
 }
 
 class ChatNotifier extends Notifier<ChatState> {
+  /// Shows a coding agent's sub-agents and picture generation in the reply
+  /// being written. Its other steps stay in the reasoning text.
+  void recordAgentToolCall(
+    AgentToolCallEvent event, {
+    required String appName,
+  }) {
+    if (!state.isGenerating) return;
+    final updated =
+        upsertAgentToolRecord(state.activeToolCalls, event, appName: appName);
+    final record = updated.firstWhere((r) => r.id == event.id);
+    final known = updated.length == state.activeToolCalls.length;
+    if (!known && !record.isSubagentRun && !record.isGeneratingImage) return;
+    state = state.copyWith(isModelLoading: false, activeToolCalls: updated);
+  }
+
   static String? _cachedAppVersion;
 
   GenerationCancellationToken? _activeCancellation;

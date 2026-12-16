@@ -152,7 +152,7 @@ class _AppConnectorSheetState extends State<_AppConnectorSheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontFamily: 'monospace',
+                            fontFamily: 'CascadiaMono',
                             color: colors.onSurfaceVariant,
                           ),
                         ),

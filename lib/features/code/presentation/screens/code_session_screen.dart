@@ -15,16 +15,22 @@ import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../core/widgets/attachment_tiles.dart';
+import '../../../../core/widgets/chat_bottom_scroll_controller.dart';
 import '../../../../core/widgets/context_window_packer.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../providers/model_manager_provider.dart';
 import '../../../chat/domain/models/chat_message.dart';
+import '../../../chat/presentation/providers/audio_provider.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../chat/presentation/providers/models_provider.dart';
 import '../../../chat/presentation/providers/trace_style_provider.dart';
 import '../../../chat/presentation/widgets/active_persona_orb.dart';
 import '../../../chat/presentation/widgets/chat_bubble.dart';
+import '../../../chat/presentation/providers/prompt_enhancer_provider.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../chat/presentation/widgets/composer_dictation.dart';
+import '../../../chat/presentation/widgets/composer_improve.dart';
 import '../../../chat/presentation/widgets/increase_context_sheet.dart';
 import '../../../chat/presentation/widgets/model_picker_chip.dart';
 import '../../../chat/presentation/widgets/model_setup_sheet.dart';
@@ -64,12 +70,15 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     with WidgetsBindingObserver {
   final TextEditingController _inputCtrl = TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  final ScrollController _scrollCtrl = ScrollController();
+  final ChatBottomScrollController _bottomScroll = ChatBottomScrollController();
+  final ComposerDictationController _dictation = ComposerDictationController();
+  late final ComposerImprove _improve = ComposerImprove(_inputCtrl)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   final ImagePicker _imagePicker = ImagePicker();
   final List<Uint8List> _attachedImages = [];
   ChatMessage? _editingMessage;
-  bool _stickToBottom = true;
-  bool _followScheduled = false;
   bool _discoveringAgentModels = false;
   double _lastBottomInset = 0;
 
@@ -78,11 +87,23 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(() {
+      if (!mounted) return;
       ref.read(codeSessionsProvider.notifier).openSession(widget.sessionId);
-      if (widget.highlightToolCallId != null && mounted) {
-        _scrollToBottom();
+      if (widget.highlightToolCallId != null) {
+        _bottomScroll.jumpToBottomImmediately();
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant CodeSessionScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sessionId != widget.sessionId) {
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(codeSessionsProvider.notifier).openSession(widget.sessionId);
+      });
+    }
   }
 
   @override
@@ -98,48 +119,18 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _dictation.dispose();
+    _improve.dispose();
     _inputCtrl.dispose();
     _focusNode.dispose();
-    _scrollCtrl.dispose();
+    _bottomScroll.dispose();
     super.dispose();
   }
 
-  bool _onScrollNotification(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    final metrics = notification.metrics;
-    final distance = metrics.maxScrollExtent - metrics.pixels;
-    final userDriven = notification is ScrollUpdateNotification &&
-        notification.dragDetails != null;
-    if (userDriven || notification is ScrollEndNotification) {
-      _stickToBottom = distance <= 180;
-    }
-    return false;
-  }
+  void _follow({bool force = false, bool animate = false}) =>
+      _bottomScroll.follow(force: force, animate: animate);
 
-  void _follow({bool force = false}) {
-    if (force) _stickToBottom = true;
-    if (!_stickToBottom || _followScheduled) return;
-    _followScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _followScheduled = false;
-      if (!mounted || !_scrollCtrl.hasClients || !_stickToBottom) return;
-      final position = _scrollCtrl.position;
-      final target = position.maxScrollExtent;
-      final distance = target - position.pixels;
-      if (distance <= 0.5) return;
-      if (force && distance > 24) {
-        _scrollCtrl.animateTo(
-          target,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        );
-      } else {
-        _scrollCtrl.jumpTo(target);
-      }
-    });
-  }
-
-  void _scrollToBottom() => _follow(force: true);
+  void _scrollToBottom() => _follow(force: true, animate: true);
 
   Future<bool> _ensureCloudConsent(CodeEngineKind engine) async {
     if (!engine.isCloud) return true;
@@ -150,6 +141,19 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       await consents.setConsent(engine, true);
     }
     return approved;
+  }
+
+  Future<void> _improvePrompt(String? localModelId) async {
+    final ok = await _improve.run(
+      ref.read(promptEnhancerProvider.notifier),
+      fallbackModelId: localModelId,
+    );
+    if (!mounted || ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).chatInputEnhancementFailed),
+      ),
+    );
   }
 
   Future<void> _send(CodeSession session) async {
@@ -167,6 +171,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       _attachedImages.clear();
       _editingMessage = null;
     });
+    _improve.reset();
     _scrollToBottom();
     if (editing != null) {
       await ref.read(codeSessionsProvider.notifier).editMessage(
@@ -311,25 +316,98 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   Future<void> _openPlusSheet(
     CodeSession session,
     BridgeDevice? device,
+    String selectedModel,
   ) async {
     HapticFeedback.selectionClick();
+    final sessionsState = ref.read(codeSessionsProvider);
     final reasoningLevels = session.isCloudAgent
         ? _agentReasoningLevels(
             session,
-            ref.read(codeSessionsProvider),
-            session.model,
+            sessionsState,
+            selectedModel,
           )
         : const <String>[];
+    final canImprove =
+        ref.read(promptEnhancerProvider).selectedModelId != null &&
+            !_improve.isRunning;
     final choice = await showGlassSheet<String>(
       context: context,
       builder: (sheetCtx) {
-        final colors = Theme.of(sheetCtx).colorScheme;
+        final theme = Theme.of(sheetCtx);
+        final colors = theme.colorScheme;
+        final tokens = PocketDesignTokens.of(sheetCtx);
+        final engine = session.engine;
         final mode = session.permissionMode;
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _PlusRow(
+                icon: LucideIcons.cpu,
+                label: 'Provider',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (engine.logoAsset != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.asset(
+                          engine.logoAsset!,
+                          width: 16,
+                          height: 16,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        engine.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (engine.isCloud) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        '· Cloud',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: tokens.warning,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'provider'),
+              ),
+              const SizedBox(height: 6),
+              _PlusRow(
+                icon: permissionModeIcon(mode),
+                label: 'Permissions',
+                trailingText: mode.title,
+                trailingColor:
+                    mode.isDangerous ? colors.error : colors.onSurfaceVariant,
+                onTap: () => Navigator.pop(sheetCtx, 'permission'),
+              ),
+              if (reasoningLevels.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                _PlusRow(
+                  icon: LucideIcons.brain,
+                  label: 'Reasoning',
+                  trailingText: _reasoningLabel(
+                    session.reasoningLevel ?? reasoningLevels.first,
+                  ),
+                  trailingColor: colors.onSurfaceVariant,
+                  onTap: () => Navigator.pop(sheetCtx, 'reasoning'),
+                ),
+              ],
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -355,29 +433,17 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       onTap: () => Navigator.pop(sheetCtx, 'terminal'),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PlusTile(
+                      icon: LucideIcons.wandSparkles,
+                      label: 'Improve',
+                      enabled: canImprove,
+                      onTap: () => Navigator.pop(sheetCtx, 'improve'),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              _PlusRow(
-                icon: permissionModeIcon(mode),
-                label: 'Permission',
-                trailingText: mode.title,
-                trailingColor:
-                    mode.isDangerous ? colors.error : colors.onSurfaceVariant,
-                onTap: () => Navigator.pop(sheetCtx, 'permission'),
-              ),
-              if (reasoningLevels.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                _PlusRow(
-                  icon: LucideIcons.brain,
-                  label: 'Reasoning',
-                  trailingText: _reasoningLabel(
-                    session.reasoningLevel ?? reasoningLevels.first,
-                  ),
-                  trailingColor: colors.onSurfaceVariant,
-                  onTap: () => Navigator.pop(sheetCtx, 'reasoning'),
-                ),
-              ],
             ],
           ),
         );
@@ -385,6 +451,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     );
     if (!mounted || choice == null) return;
     switch (choice) {
+      case 'provider':
+        await _pickEngine(session, device, sessionsState.blockedEgressHosts);
       case 'camera':
         final img = await _imagePicker.pickImage(
           source: ImageSource.camera,
@@ -426,6 +494,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         await _pickPermission(session);
       case 'reasoning':
         await _pickReasoning(session, reasoningLevels);
+      case 'improve':
+        await _improvePrompt(session.isCloudAgent ? null : selectedModel);
     }
   }
 
@@ -456,7 +526,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                             artifact.name,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'monospace',
+                              fontFamily: 'CascadiaMono',
                             ),
                           ),
                           Text(
@@ -510,7 +580,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                     )
                                   : 'Binary file (${artifact.formattedSize}). Use Share to export.',
                               style: const TextStyle(
-                                fontFamily: 'monospace',
+                                fontFamily: 'CascadiaMono',
                                 fontSize: 12,
                                 height: 1.45,
                               ),
@@ -533,9 +603,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     final tokens = PocketDesignTokens.of(context);
 
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    if (bottomInset > _lastBottomInset + 20 && _stickToBottom) {
+    if (bottomInset > _lastBottomInset + 20 && _bottomScroll.stickToBottom) {
       _lastBottomInset = bottomInset;
-      _follow(force: true);
+      _follow(force: true, animate: true);
     } else if ((bottomInset - _lastBottomInset).abs() > 2) {
       _lastBottomInset = bottomInset;
     }
@@ -556,14 +626,13 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       prev,
       next,
     ) {
-      if (next != (prev ?? 0)) _follow(force: true);
+      if (next != (prev ?? 0)) _follow();
     });
     ref.listen(codeSessionsProvider.select((s) => s.isGenerating), (
       prev,
       next,
     ) {
-      if (prev == false && next == true) _follow(force: true);
-      if (prev == true && next == false) _follow();
+      if (prev != next) _follow();
     });
 
     final sessionsState = ref.watch(codeSessionsProvider);
@@ -591,7 +660,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                 .firstOrNull
             : null) ??
         devicesState.activeDevice;
-    final deviceSessions = devicesState.sessionsFor(device?.id);
     final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
     final modelsAsync = ref.watch(unifiedModelsProvider);
@@ -603,11 +671,12 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         ? session.model
         : ref.watch(chatProvider.select((s) => s.selectedModel));
     final isGenerating = sessionsState.isGenerating;
-    final permMode = session.permissionMode;
-    final reasoningLevels = session.isCloudAgent
-        ? _agentReasoningLevels(session, sessionsState, selectedModel)
-        : const <String>[];
+    final isListening = ref.watch(sttProvider.select((s) => s.isListening));
     final sessionTasks = ref.watch(codeTasksProvider);
+    _bottomScroll.syncSession(
+      session.id,
+      hasContent: session.messages.isNotEmpty || isGenerating,
+    );
     final subagentSeeds = _collectSessionSubagentSeeds(
       sessionId: session.id,
       subagents: sessionsState.activeSubagents,
@@ -981,11 +1050,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                 icon: LucideIcons.layers,
               ),
               const GlassMenuItem(
-                value: 'terminals',
-                label: 'Open terminals',
-                icon: LucideIcons.terminal,
-              ),
-              const GlassMenuItem(
                 value: 'device',
                 label: 'Switch device',
                 icon: LucideIcons.smartphone,
@@ -1052,25 +1116,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       context.go('/code/session/${task.sessionId}$query');
                     },
                   );
-                case 'terminals':
-                  if (device == null) {
-                    await showConnectDeviceSheet(context, ref);
-                  } else {
-                    await showMultiTerminalSheet(
-                      context,
-                      device: device,
-                      initialSessionId: session.terminalSessionId,
-                      onShareOutput: (cmd, out) {
-                        ref
-                            .read(codeSessionsProvider.notifier)
-                            .appendTerminalOutputToSession(
-                              session.id,
-                              command: cmd,
-                              output: out,
-                            );
-                      },
-                    );
-                  }
                 case 'device':
                   final picked = await showDevicePickerSheet(
                     context,
@@ -1103,7 +1148,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             Padding(
               padding: EdgeInsets.only(
                 top: LiquidGlassDetachedAppBar.bodyInset(context),
-                bottom: 180,
+                bottom: 148,
               ),
               child: Center(
                 child: Padding(
@@ -1135,102 +1180,116 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             )
           else
             NotificationListener<ScrollNotification>(
-              onNotification: _onScrollNotification,
-              child: EdgeFade(
-                top: LiquidGlassDetachedAppBar.bodyInset(context) + 10,
-                bottom: 200 + MediaQuery.paddingOf(context).bottom,
-                child: ListView.builder(
-                  controller: _scrollCtrl,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    0,
-                    LiquidGlassDetachedAppBar.bodyInset(context) + 12,
-                    0,
-                    214 + MediaQuery.paddingOf(context).bottom,
+              onNotification: _bottomScroll.handleScrollNotification,
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: _bottomScroll.handleScrollMetricsNotification,
+                child: ListenableBuilder(
+                  listenable: _bottomScroll,
+                  builder: (context, child) => Opacity(
+                    opacity: _bottomScroll.isSettling ? 0.0 : 1.0,
+                    child: child,
                   ),
-                  itemCount: session.messages.length +
-                      (isGenerating ? 1 : 0) +
-                      (session.artifacts.isNotEmpty ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index < session.messages.length) {
-                      final msg = session.messages[index];
-                      if (isCompactionMarker(msg)) {
-                        return _CompactionLine(
-                          text: msg.decodedToolCalls.first.humanSummary,
-                        );
-                      }
-                      final next = index + 1 < session.messages.length
-                          ? session.messages[index + 1].role
-                          : (isGenerating ? 'assistant' : null);
-                      return ChatBubble(
-                        key: ValueKey(msg),
-                        message: msg,
-                        showAuthor: index == 0 ||
-                            session.messages[index - 1].role != 'assistant',
-                        showActions:
-                            msg.role != 'assistant' || next != 'assistant',
-                        detailedTrace: detailedTrace,
-                        starSessionId: 'code_${session.id}',
-                        reportModelName: selectedModel,
-                        onSaveEdit: (target, newContent) {
-                          ref
-                              .read(codeSessionsProvider.notifier)
-                              .editMessage(session.id, target, newContent);
-                        },
-                        onRequestEdit: (target) {
-                          setState(() {
-                            _editingMessage = target;
-                            _inputCtrl.text = target.content;
-                            _inputCtrl.selection = TextSelection.collapsed(
-                              offset: target.content.length,
+                  child: EdgeFade(
+                    top: LiquidGlassDetachedAppBar.bodyInset(context) + 10,
+                    bottom: 150 + MediaQuery.paddingOf(context).bottom,
+                    child: ListView.builder(
+                      controller: _bottomScroll.scrollController,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(
+                        0,
+                        LiquidGlassDetachedAppBar.bodyInset(context) + 12,
+                        0,
+                        168 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      itemCount: session.messages.length +
+                          (isGenerating ? 1 : 0) +
+                          (session.artifacts.isNotEmpty ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index < session.messages.length) {
+                          final msg = session.messages[index];
+                          if (isCompactionMarker(msg)) {
+                            return _CompactionLine(
+                              text: msg.decodedToolCalls.first.humanSummary,
                             );
-                          });
-                          _focusNode.requestFocus();
-                        },
-                      );
-                    }
-                    final streamIdx = session.messages.length;
-                    if (isGenerating && index == streamIdx) {
-                      final liveMessage = ChatMessage(
-                        role: 'assistant',
-                        content: sessionsState.streamingContent,
-                        timestamp: DateTime.now(),
-                        thinkingContent:
-                            sessionsState.streamingThinkingContent.isNotEmpty
+                          }
+                          final next = index + 1 < session.messages.length
+                              ? session.messages[index + 1].role
+                              : (isGenerating ? 'assistant' : null);
+                          return ChatBubble(
+                            key: ValueKey(msg),
+                            message: msg,
+                            showAuthor: index == 0 ||
+                                session.messages[index - 1].role != 'assistant',
+                            showActions:
+                                msg.role != 'assistant' || next != 'assistant',
+                            detailedTrace: detailedTrace,
+                            starSessionId: 'code_${session.id}',
+                            reportModelName: selectedModel,
+                            onSaveEdit: (target, newContent) {
+                              ref
+                                  .read(codeSessionsProvider.notifier)
+                                  .editMessage(session.id, target, newContent);
+                            },
+                            onRequestEdit: (target) {
+                              setState(() {
+                                _editingMessage = target;
+                                _inputCtrl.text = target.content;
+                                _inputCtrl.selection = TextSelection.collapsed(
+                                  offset: target.content.length,
+                                );
+                              });
+                              _focusNode.requestFocus();
+                            },
+                          );
+                        }
+                        final streamIdx = session.messages.length;
+                        if (isGenerating && index == streamIdx) {
+                          final liveMessage = ChatMessage(
+                            role: 'assistant',
+                            content: sessionsState.streamingContent,
+                            timestamp: DateTime.now(),
+                            thinkingContent: sessionsState
+                                    .streamingThinkingContent.isNotEmpty
                                 ? sessionsState.streamingThinkingContent
                                 : null,
-                      );
-                      return ChatBubble(
-                        key: const ValueKey('code_streaming_turn'),
-                        message: liveMessage,
-                        isStreaming: true,
-                        showAuthor: session.messages.isEmpty ||
-                            session.messages.last.role != 'assistant',
-                        isModelLoading: sessionsState.isModelLoading,
-                        detailedTrace: detailedTrace,
-                        streamingToolCalls: sessionsState.activeToolCalls,
-                        starSessionId: 'code_${session.id}',
-                        reportModelName: selectedModel,
-                        onConfirmToolStep: (callId, approved, {editedArgs}) {
-                          ref
-                              .read(codeSessionsProvider.notifier)
-                              .resolveToolConfirmation(
-                                callId,
-                                approved,
-                                editedArgs: editedArgs,
-                              );
-                        },
-                      );
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _ArtifactsStrip(
-                        artifacts: session.artifacts,
-                        onOpen: _previewArtifact,
-                      ),
-                    );
-                  },
+                          );
+                          return ChatBubble(
+                            key: const ValueKey('code_streaming_turn'),
+                            message: liveMessage,
+                            isStreaming: true,
+                            showAuthor: session.messages.isEmpty ||
+                                session.messages.last.role != 'assistant',
+                            isModelLoading: sessionsState.isModelLoading,
+                            detailedTrace: detailedTrace,
+                            streamingToolCalls: sessionsState.activeToolCalls,
+                            starSessionId: 'code_${session.id}',
+                            reportModelName: selectedModel,
+                            onConfirmToolStep: (
+                              callId,
+                              approved, {
+                              editedArgs,
+                            }) {
+                              ref
+                                  .read(codeSessionsProvider.notifier)
+                                  .resolveToolConfirmation(
+                                    callId,
+                                    approved,
+                                    editedArgs: editedArgs,
+                                  );
+                            },
+                          );
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _ArtifactsStrip(
+                            artifacts: session.artifacts,
+                            onOpen: _previewArtifact,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1320,79 +1379,15 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                         ),
                       ),
                     ),
-                  // Engine pill + Connected Device pill + Multi-Terminal pill directly above composer
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _EngineSelectorPill(
-                            engine: session.engine,
-                            onTap: () => _pickEngine(
-                              session,
-                              device,
-                              sessionsState.blockedEgressHosts,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          _DeviceSelectorPill(
-                            device: device,
-                            onTap: () async {
-                              HapticFeedback.selectionClick();
-                              final picked = await showDevicePickerSheet(
-                                context,
-                                ref,
-                                selectedDeviceId: device?.id,
-                              );
-                              if (picked != null) {
-                                await ref
-                                    .read(codeSessionsProvider.notifier)
-                                    .setSessionDevice(session.id, picked);
-                              }
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                          _TerminalShortcutPill(
-                            shellCount: deviceSessions.length,
-                            connected: device?.isConnected == true,
-                            onTap: () async {
-                              HapticFeedback.selectionClick();
-                              if (device == null) {
-                                await showConnectDeviceSheet(context, ref);
-                              } else {
-                                await showMultiTerminalSheet(
-                                  context,
-                                  device: device,
-                                  initialSessionId: session.terminalSessionId,
-                                  onShareOutput: (cmd, out) {
-                                    ref
-                                        .read(codeSessionsProvider.notifier)
-                                        .appendTerminalOutputToSession(
-                                          session.id,
-                                          command: cmd,
-                                          output: out,
-                                        );
-                                  },
-                                );
-                              }
-                            },
-                          ),
-                          if (sessionsState.activeUsage != null) ...[
-                            const SizedBox(width: 8),
-                            _AgentUsageChip(usage: sessionsState.activeUsage!),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Existing LiquidGlassComposerShell with Permission Mode pill in bottom toolbar
+                  // Existing LiquidGlassComposerShell
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                     child: LiquidGlassComposerShell(
-                      focusNode: _focusNode,
                       showEnhanceButton: false,
+                      enhanceState: _improve.state,
+                      onAcceptEnhance: _improve.accept,
+                      onRejectEnhance: _improve.reject,
+                      focusNode: _focusNode,
                       topBanner: (_editingMessage != null ||
                               _attachedImages.isNotEmpty)
                           ? Column(
@@ -1481,148 +1476,101 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                               ],
                             )
                           : null,
-                      inputChild: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: TextField(
-                          controller: _inputCtrl,
-                          focusNode: _focusNode,
-                          enabled: !isGenerating,
-                          minLines: 1,
-                          maxLines: 5,
-                          textInputAction: TextInputAction.newline,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 16,
-                            height: 1.45,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Describe a task or ask a question',
-                            hintStyle: TextStyle(
-                              color: colors.onSurfaceVariant
-                                  .withValues(alpha: 0.55),
+                      inputChild: ComposerDictationField(
+                        dictation: _dictation,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: TextField(
+                            controller: _inputCtrl,
+                            focusNode: _focusNode,
+                            enabled: !isGenerating,
+                            minLines: 1,
+                            maxLines: 5,
+                            textInputAction: TextInputAction.newline,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 16,
+                              height: 1.45,
                             ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
-                            filled: false,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 6,
+                            decoration: InputDecoration(
+                              hintText: 'Describe a task or ask a question',
+                              hintStyle: TextStyle(
+                                color: colors.onSurfaceVariant
+                                    .withValues(alpha: 0.55),
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
+                              filled: false,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 6,
+                              ),
                             ),
                           ),
                         ),
                       ),
                       leadingActions: [
-                        Material(
-                          color: colors.onSurface.withValues(alpha: 0.08),
-                          shape: const CircleBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => _openPlusSheet(session, device),
-                            child: SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Icon(
-                                Icons.add_rounded,
-                                size: 20,
-                                color: colors.onSurface,
-                              ),
+                        if (!isListening)
+                          AppIconButton(
+                            icon: AppIcons.add,
+                            tooltip: 'More actions',
+                            size: 20,
+                            color: colors.onSurfaceVariant.withValues(
+                              alpha: isGenerating ? 0.35 : 0.8,
                             ),
-                          ),
-                        ),
-                        // Permission mode pill right in the composer bar (replaces model pill from reference)
-                        Material(
-                          color: permMode.isDangerous
-                              ? colors.errorContainer.withValues(alpha: 0.45)
-                              : colors.onSurface.withValues(alpha: 0.08),
-                          shape: StadiumBorder(
-                            side: BorderSide(
-                              color: permMode.isDangerous
-                                  ? colors.error.withValues(alpha: 0.55)
-                                  : colors.outlineVariant
-                                      .withValues(alpha: 0.3),
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => _pickPermission(session),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    permissionModeIcon(permMode),
-                                    size: 14,
-                                    color: permMode.isDangerous
-                                        ? colors.error
-                                        : colors.onSurface,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    permMode.title,
-                                    style:
-                                        theme.textTheme.labelMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: permMode.isDangerous
-                                          ? colors.error
-                                          : colors.onSurface,
+                            onPressed: isGenerating
+                                ? null
+                                : () => _openPlusSheet(
+                                      session,
+                                      device,
+                                      selectedModel,
                                     ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Icon(
-                                    Icons.expand_more_rounded,
-                                    size: 15,
-                                    color: permMode.isDangerous
-                                        ? colors.error
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (reasoningLevels.isNotEmpty)
-                          _ComposerPill(
-                            icon: LucideIcons.brain,
-                            label: _reasoningLabel(
-                              session.reasoningLevel ?? reasoningLevels.first,
-                            ),
-                            tooltip: 'Reasoning',
-                            onTap: () =>
-                                _pickReasoning(session, reasoningLevels),
                           ),
                       ],
-                      trailingAction: Material(
-                        color: isGenerating ? colors.error : colors.onSurface,
-                        shape: const CircleBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: isGenerating
-                              ? () => ref
-                                  .read(codeSessionsProvider.notifier)
-                                  .stopGeneration()
-                              : () => _send(session),
-                          child: SizedBox(
-                            width: 38,
-                            height: 38,
-                            child: Icon(
-                              isGenerating
-                                  ? Icons.stop_rounded
-                                  : LucideIcons.arrowUp,
-                              size: 18,
+                      trailingAction: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ComposerVoiceButton(
+                            textController: _inputCtrl,
+                            dictation: _dictation,
+                            isDisabled: isGenerating,
+                          ),
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: isGenerating ? 'Stop generating' : 'Send',
+                            child: Material(
                               color: isGenerating
-                                  ? colors.onError
-                                  : colors.surface,
+                                  ? colors.error
+                                  : colors.onSurface,
+                              shape: const CircleBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: isGenerating
+                                    ? () => ref
+                                        .read(codeSessionsProvider.notifier)
+                                        .stopGeneration()
+                                    : () => _send(session),
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Icon(
+                                    isGenerating
+                                        ? Icons.stop_rounded
+                                        : LucideIcons.arrowUp,
+                                    size: 20,
+                                    color: isGenerating
+                                        ? colors.onError
+                                        : colors.surface,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -1631,86 +1579,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _EngineSelectorPill extends StatelessWidget {
-  const _EngineSelectorPill({required this.engine, required this.onTap});
-
-  final CodeEngineKind engine;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = PocketDesignTokens.of(context);
-    final isCloud = engine.isCloud;
-
-    return Material(
-      color: isCloud
-          ? tokens.warning.withValues(alpha: 0.14)
-          : colors.onSurface.withValues(alpha: 0.08),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: isCloud
-              ? tokens.warning.withValues(alpha: 0.45)
-              : colors.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (engine.logoAsset != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: Image.asset(
-                    engine.logoAsset!,
-                    width: 15,
-                    height: 15,
-                    fit: BoxFit.contain,
-                  ),
-                )
-              else
-                Icon(
-                  LucideIcons.cpu,
-                  size: 14,
-                  color: colors.onSurface,
-                ),
-              const SizedBox(width: 6),
-              Text(
-                engine.displayName,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colors.onSurface,
-                ),
-              ),
-              if (isCloud) ...[
-                const SizedBox(width: 5),
-                Text(
-                  '· Cloud',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.warning,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-              const SizedBox(width: 3),
-              Icon(
-                Icons.expand_more_rounded,
-                size: 15,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1732,46 +1600,6 @@ class _CompactionLine extends StatelessWidget {
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
-      ),
-    );
-  }
-}
-
-class _AgentUsageChip extends StatelessWidget {
-  const _AgentUsageChip({required this.usage});
-
-  final AgentUsageSnapshot usage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokensK = (usage.usedTokens / 1000).toStringAsFixed(1);
-    final label = usage.contextWindow != null && usage.contextWindow! > 0
-        ? '${tokensK}k / ${(usage.contextWindow! / 1000).round()}k'
-        : '${tokensK}k tok';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.gauge, size: 13, color: colors.onSurfaceVariant),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.onSurfaceVariant,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1960,149 +1788,19 @@ class _AgentPlanBannerState extends State<_AgentPlanBanner> {
   }
 }
 
-class _DeviceSelectorPill extends StatelessWidget {
-  const _DeviceSelectorPill({required this.device, required this.onTap});
-
-  final BridgeDevice? device;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = PocketDesignTokens.of(context);
-    final connected = device?.isConnected == true;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 185),
-      child: Material(
-        color: colors.onSurface.withValues(alpha: 0.08),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: colors.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      device == null
-                          ? LucideIcons.plus
-                          : device!.backend == ShellBackendType.termux
-                              ? LucideIcons.smartphone
-                              : LucideIcons.cpu,
-                      size: 14,
-                      color: colors.onSurface,
-                    ),
-                    if (device != null)
-                      Positioned(
-                        right: -3,
-                        top: -3,
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: connected ? tokens.success : tokens.warning,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    device?.name ?? 'Connect device',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 3),
-                Icon(
-                  Icons.expand_more_rounded,
-                  size: 15,
-                  color: colors.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TerminalShortcutPill extends StatelessWidget {
-  const _TerminalShortcutPill({
-    required this.shellCount,
-    required this.connected,
-    required this.onTap,
-  });
-
-  final int shellCount;
-  final bool connected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Material(
-      color: colors.onSurface.withValues(alpha: 0.08),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.terminal, size: 14, color: colors.onSurface),
-              const SizedBox(width: 6),
-              Text(
-                shellCount > 0 ? '$shellCount' : 'Shell',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colors.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Square action tile at the top of the + sheet (icon over label).
 class _PlusTile extends StatelessWidget {
   const _PlusTile({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.enabled = true,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -2118,23 +1816,28 @@ class _PlusTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
+        onTap: !enabled
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap();
+              },
         child: SizedBox(
           height: 82,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: colors.onSurface),
+              Icon(icon,
+                  size: 24,
+                  color:
+                      colors.onSurface.withValues(alpha: enabled ? 1 : 0.38)),
               const SizedBox(height: 8),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.onSurface,
+                  color: colors.onSurface.withValues(alpha: enabled ? 1 : 0.38),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -2153,6 +1856,7 @@ class _PlusRow extends StatelessWidget {
     required this.onTap,
     this.trailingText,
     this.trailingColor,
+    this.trailing,
   });
 
   final IconData icon;
@@ -2160,6 +1864,7 @@ class _PlusRow extends StatelessWidget {
   final VoidCallback onTap;
   final String? trailingText;
   final Color? trailingColor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -2175,29 +1880,41 @@ class _PlusRow extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Icon(icon, size: 19, color: trailingColor ?? colors.onSurface),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(icon, size: 19, color: trailingColor ?? colors.onSurface),
+                const SizedBox(width: 14),
+                Text(
                   label,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              if (trailingText != null)
-                Text(
-                  trailingText!,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: trailingColor ?? colors.onSurfaceVariant,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing ??
+                        (trailingText != null
+                            ? Text(
+                                trailingText!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      trailingColor ?? colors.onSurfaceVariant,
+                                ),
+                              )
+                            : const SizedBox.shrink()),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2233,65 +1950,6 @@ class _ArtifactsStrip extends StatelessWidget {
               side: BorderSide(color: colors.outlineVariant),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Compact pill in the composer bar (icon, label, chevron).
-class _ComposerPill extends StatelessWidget {
-  const _ComposerPill({
-    required this.icon,
-    required this.label,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: colors.onSurface.withValues(alpha: 0.08),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: colors.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: colors.onSurface),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 3),
-                Icon(
-                  Icons.expand_more_rounded,
-                  size: 15,
-                  color: colors.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

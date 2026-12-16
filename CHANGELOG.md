@@ -34,6 +34,9 @@ We use a specific versioning pattern:
 - **Cloud agent commands in Background Tasks**, with their output, status and Stop.
 - **Diagnostics:** Settings › System, Benchmark & Updates › Diagnostics lists how your last 20 replies performed (model, time to first token, speed, context) to copy or share in a bug report. No prompts or replies are recorded.
 - **`blorple` commands** in Termux (start, stop, status, logs, pair, token rotate, doctor, update and more) and a **Start bridge** button (`blorple-bridge` v1.3.0).
+- **Voice input in Code mode:** the code composer shares Chat mode's speech-to-text microphone button.
+- **Improve** (rewrite what you typed) is in Code mode's + menu, as in Chat, and the microphone sits next to Send in both.
+- **Code font:** code blocks, diffs and tool output use Cascadia Mono. Terminals is opened from the + menu only.
 
 ### Changed
 
@@ -54,6 +57,9 @@ We use a specific versioning pattern:
 - **Web preview:** HTML code blocks have a Preview button. It opens the page full screen with a Preview | Code switch, plus Reload, Open in browser, Share file and Copy code. Under Strict Offline the page gets no network and no scripts.
 - **Draft cards:** an email or text the model writes now opens as a card you can edit (To, Subject, Message), copy, or open in your mail or messaging app. After that it says the draft was opened and not sent.
 - **Code mode headers** match the Chat header.
+- **Background tasks header:** title on the left, with Refresh and Close on the right.
+- **Code mode composer:** removed the pill row and token readout above the input, moved Provider, Permissions and Reasoning to the top of the **+** menu, and removed duplicate composer pills.
+- **Collapsible long messages:** long prompts collapse with a fade and **Show more** / **Show less** control while keeping Copy and other actions reachable.
 
 ### Fixed
 
@@ -66,6 +72,7 @@ We use a specific versioning pattern:
 - **Bridge access key:** read from a file only you can read and never logged; only one bridge can run at a time, and finished jobs survive a restart.
 - **Recovering a cut-off reply** no longer drops the chat's other details.
 - **Bridge:** an agent version check no longer fails when the command leaves a background process behind.
+- **Opening saved conversations:** Chat and Code mode now land on the last message when opened or switched without animating from the top, and do not yank you back down if you scroll up.
 
 ## [1.0.67]
 

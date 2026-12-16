@@ -227,5 +227,38 @@ void main() {
         expect(openedAgentTask?.sessionId, 'sess_opencode');
       },
     );
+
+    testWidgets(
+      'header orders title on left, then refresh, then close last at the far right',
+      (tester) async {
+        final devicesNotifier = _TestDevicesNotifier(const CodeDevicesState());
+        final sessionsNotifier = _TestSessionsNotifier();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              codeDevicesProvider.overrideWith(() => devicesNotifier),
+              codeSessionsProvider.overrideWith(() => sessionsNotifier),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: BackgroundTasksSheetContent(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final titleRect = tester.getRect(find.text('Background tasks'));
+        final refreshRect = tester.getRect(find.byTooltip('Refresh tasks'));
+        final closeRect = tester.getRect(find.byTooltip('Close'));
+
+        expect(titleRect.left, lessThan(refreshRect.left));
+        expect(refreshRect.right, lessThanOrEqualTo(closeRect.left));
+        expect(closeRect.left - refreshRect.right, lessThanOrEqualTo(12.0));
+      },
+    );
   });
 }

@@ -246,7 +246,7 @@ class _CitedAnswerViewState extends State<CitedAnswerView>
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                         fontSize: 11.5,
                         color: colors.onSurfaceVariant,
                       ),
@@ -695,7 +695,7 @@ class _CitedAnswerViewState extends State<CitedAnswerView>
           TextSpan(
             text: m.group(1),
             style: style.copyWith(
-              fontFamily: 'monospace',
+              fontFamily: 'CascadiaMono',
               fontSize: (style.fontSize ?? widget.fontSize) * 0.9,
               backgroundColor: style.backgroundColor ??
                   widget.textColor.withValues(alpha: 0.08),

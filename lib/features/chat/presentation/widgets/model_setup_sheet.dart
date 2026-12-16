@@ -566,7 +566,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
           keyboardType: TextInputType.url,
           autocorrect: false,
           style: TextStyle(
-            fontFamily: 'monospace',
+            fontFamily: 'CascadiaMono',
             fontSize: 13.2,
             color: colors.onSurface,
           ),
@@ -804,7 +804,7 @@ class _CompactSheetField extends StatelessWidget {
       obscureText: obscure,
       autocorrect: false,
       style: TextStyle(
-        fontFamily: monospace ? 'monospace' : null,
+        fontFamily: monospace ? 'CascadiaMono' : null,
         fontSize: 13.0,
         color: colors.onSurface,
       ),

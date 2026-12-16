@@ -146,7 +146,7 @@ class _ToolDetailSheetState extends State<_ToolDetailSheet> {
                       Text(
                         entry.id,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
+                          fontFamily: 'CascadiaMono',
                           color: colors.onSurfaceVariant,
                         ),
                       ),

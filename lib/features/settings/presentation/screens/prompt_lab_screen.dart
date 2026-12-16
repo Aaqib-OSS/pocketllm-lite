@@ -297,7 +297,7 @@ class _PromptLabScreenState extends ConsumerState<PromptLabScreen> {
                     padding: const EdgeInsets.all(16),
                     child: SelectableText(
                       _outputResult!,
-                      style: const TextStyle(fontFamily: 'monospace'),
+                      style: const TextStyle(fontFamily: 'CascadiaMono'),
                     ),
                   ),
                 ),

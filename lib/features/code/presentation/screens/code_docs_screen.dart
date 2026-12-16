@@ -231,7 +231,7 @@ class _DocCard extends StatelessWidget {
                       child: SelectableText(
                         codeSnippet!,
                         style: TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'CascadiaMono',
                           fontSize: 11.5,
                           color: colors.onSurface,
                           height: 1.4,
@@ -313,7 +313,7 @@ class _CommandTableCard extends StatelessWidget {
                     child: Text(
                       rows[i].$1,
                       style: TextStyle(
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: colors.onSurface,

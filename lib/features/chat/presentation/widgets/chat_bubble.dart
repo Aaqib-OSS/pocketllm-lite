@@ -112,8 +112,69 @@ class ChatBubble extends ConsumerStatefulWidget {
 }
 
 class _ChatBubbleState extends ConsumerState<ChatBubble> {
+  static const int _collapsedUserMaxLines = 10;
+
   final GlobalKey _bubbleKey = GlobalKey();
   List<Uint8List>? _decodedImages;
+  bool _userExpanded = false;
+  bool _restoredExpandedState = false;
+
+  // Cached line-overflow check for collapsible user messages (avoids per-frame
+  // TextPainter layout during scroll).
+  String? _measuredUserText;
+  double? _measuredUserMaxWidth;
+  double? _measuredUserFontSize;
+  TextScaler? _measuredUserTextScaler;
+  TextDirection? _measuredUserDirection;
+  bool _measuredUserExceedsLimit = false;
+
+  String get _expandedStorageKey =>
+      'user_msg_expanded_${widget.message.timestamp.microsecondsSinceEpoch}_${widget.message.content.hashCode}';
+
+  bool _userTextExceedsLimit({
+    required String text,
+    required TextStyle style,
+    required double maxWidth,
+    required TextDirection textDirection,
+    required TextScaler textScaler,
+  }) {
+    if (!maxWidth.isFinite || maxWidth <= 0) return false;
+    if (_measuredUserText == text &&
+        _measuredUserMaxWidth != null &&
+        (_measuredUserMaxWidth! - maxWidth).abs() < 0.5 &&
+        _measuredUserFontSize == style.fontSize &&
+        _measuredUserTextScaler == textScaler &&
+        _measuredUserDirection == textDirection) {
+      return _measuredUserExceedsLimit;
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: _collapsedUserMaxLines,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout(maxWidth: maxWidth);
+    final exceeds = painter.didExceedMaxLines;
+    painter.dispose();
+
+    _measuredUserText = text;
+    _measuredUserMaxWidth = maxWidth;
+    _measuredUserFontSize = style.fontSize;
+    _measuredUserTextScaler = textScaler;
+    _measuredUserDirection = textDirection;
+    _measuredUserExceedsLimit = exceeds;
+    return exceeds;
+  }
+
+  void _toggleUserExpanded() {
+    HapticFeedback.selectionClick();
+    final next = !_userExpanded;
+    PageStorage.maybeOf(context)?.writeState(
+      context,
+      next,
+      identifier: _expandedStorageKey,
+    );
+    setState(() => _userExpanded = next);
+  }
 
   // Cache for MarkdownStyleSheet to prevent expensive reconstruction on every frame during streaming
   final Map<String, MarkdownElementBuilder> _markdownBuilders =
@@ -182,12 +243,36 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_restoredExpandedState && widget.message.role == 'user') {
+      _restoredExpandedState = true;
+      final saved = PageStorage.maybeOf(context)?.readState(
+        context,
+        identifier: _expandedStorageKey,
+      );
+      if (saved is bool) {
+        _userExpanded = saved;
+      }
+    }
+  }
+
+  @override
   void didUpdateWidget(ChatBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
     final oldImages = oldWidget.message.images;
     final newImages = widget.message.images;
     if (oldImages != newImages && !listEquals(oldImages, newImages)) {
       _decodeImages();
+    }
+    if (oldWidget.message.content != widget.message.content ||
+        oldWidget.message.timestamp != widget.message.timestamp) {
+      _measuredUserText = null;
+      final saved = PageStorage.maybeOf(context)?.readState(
+        context,
+        identifier: _expandedStorageKey,
+      );
+      _userExpanded = saved is bool ? saved : false;
     }
   }
 
@@ -407,40 +492,175 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                           borderRadius: bubbleRadius,
                           padding: bubblePad,
                           elevated: appearance.bubbleElevation,
-                          child: Builder(
-                            builder: (context) {
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
                               final skillIds =
                                   storage.getSkills().map((s) => s.id).toList();
                               final processed =
                                   _preprocessContent(message.content, skillIds);
-                              if (processed != message.content) {
-                                return MarkdownBody(
-                                  data: processed,
-                                  builders: pocketMarkdownBuilders(),
-                                  onTapLink: (text, href, title) {
-                                    if (href != null &&
-                                        href.startsWith('skill://')) {
-                                      final skillId =
-                                          href.replaceFirst('skill://', '');
-                                      context.push(
-                                        '/settings/skills/details/$skillId',
+                              final isMarkdown = processed != message.content;
+                              final bodyStyle = (theme.textTheme.bodyLarge ??
+                                      const TextStyle())
+                                  .copyWith(
+                                color: textColor,
+                                fontSize: fontSize,
+                                height: 1.45,
+                              );
+                              final textScaler = MediaQuery.textScalerOf(
+                                context,
+                              );
+                              final textDirection = Directionality.of(context);
+                              final exceeds = _userTextExceedsLimit(
+                                text: message.content,
+                                style: bodyStyle,
+                                maxWidth: constraints.maxWidth,
+                                textDirection: textDirection,
+                                textScaler: textScaler,
+                              );
+
+                              Widget buildMarkdown() => MarkdownBody(
+                                    data: processed,
+                                    builders: _markdownBuilders,
+                                    onTapLink: (text, href, title) {
+                                      if (href != null &&
+                                          href.startsWith('skill://')) {
+                                        final skillId =
+                                            href.replaceFirst('skill://', '');
+                                        context.push(
+                                          '/settings/skills/details/$skillId',
+                                        );
+                                      }
+                                    },
+                                    styleSheet: _getStyleSheet(
+                                      theme,
+                                      fontSize,
+                                      textColor,
+                                    ),
+                                  );
+
+                              if (!exceeds) {
+                                return isMarkdown
+                                    ? buildMarkdown()
+                                    : Text(
+                                        message.content,
+                                        style: bodyStyle,
                                       );
-                                    }
-                                  },
-                                  styleSheet: _getStyleSheet(
-                                    theme,
-                                    fontSize,
-                                    textColor,
-                                  ),
-                                );
                               }
-                              return Text(
-                                message.content,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: textColor,
-                                  fontSize: fontSize,
-                                  height: 1.45,
-                                ),
+
+                              final isCollapsed = !_userExpanded;
+                              final lineHeight = textScaler.scale(fontSize) *
+                                  (bodyStyle.height ?? 1.45);
+                              final collapsedMaxHeight =
+                                  lineHeight * _collapsedUserMaxLines;
+                              final Widget body;
+                              if (isCollapsed) {
+                                final Widget clipped = isMarkdown
+                                    ? ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxHeight: collapsedMaxHeight,
+                                        ),
+                                        child: ClipRect(
+                                          child: SingleChildScrollView(
+                                            physics:
+                                                const NeverScrollableScrollPhysics(),
+                                            child: buildMarkdown(),
+                                          ),
+                                        ),
+                                      )
+                                    : Text(
+                                        message.content,
+                                        maxLines: _collapsedUserMaxLines + 1,
+                                        overflow: TextOverflow.clip,
+                                        style: bodyStyle,
+                                      );
+                                body = ShaderMask(
+                                  shaderCallback: (bounds) => LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      textColor,
+                                      textColor,
+                                      textColor.withValues(alpha: 0),
+                                    ],
+                                    stops: const [0.0, 0.72, 1.0],
+                                  ).createShader(bounds),
+                                  blendMode: BlendMode.dstIn,
+                                  child: clipped,
+                                );
+                              } else {
+                                body = isMarkdown
+                                    ? buildMarkdown()
+                                    : Text(
+                                        message.content,
+                                        style: bodyStyle,
+                                      );
+                              }
+
+                              final toggleLabel =
+                                  _userExpanded ? 'Show less' : 'Show more';
+                              final reduceMotion =
+                                  MediaQuery.disableAnimationsOf(context);
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  body,
+                                  Material(
+                                    type: MaterialType.transparency,
+                                    child: Semantics(
+                                      button: true,
+                                      label: toggleLabel,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: _toggleUserExpanded,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 48,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  toggleLabel,
+                                                  style: theme
+                                                      .textTheme.labelMedium
+                                                      ?.copyWith(
+                                                    color: textColor.withValues(
+                                                      alpha: 0.82,
+                                                    ),
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 2),
+                                                AnimatedRotation(
+                                                  turns:
+                                                      _userExpanded ? 0.5 : 0.0,
+                                                  duration: reduceMotion
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 180,
+                                                        ),
+                                                  child: AppIcon(
+                                                    AppIcons.expandMoreRounded,
+                                                    size: 16,
+                                                    color: textColor.withValues(
+                                                      alpha: 0.82,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               );
                             },
                           ),
@@ -1111,7 +1331,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                   child: Text(
                     detail,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFamily: 'monospace',
+                      fontFamily: 'CascadiaMono',
                       fontSize: 12,
                       color: colorScheme.onSurface,
                     ),

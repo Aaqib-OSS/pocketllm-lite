@@ -509,7 +509,7 @@ Future<void> showAttachmentTextViewer(
         child: SelectableText(
           content,
           style: TextStyle(
-            fontFamily: 'monospace',
+            fontFamily: 'CascadiaMono',
             fontSize: 13,
             color: theme.colorScheme.onSurface,
           ),

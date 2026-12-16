@@ -44,7 +44,7 @@ MarkdownStyleSheet pocketMarkdownStyle(
     strong: const TextStyle(fontWeight: FontWeight.w700),
     a: body.copyWith(decoration: TextDecoration.underline),
     code: body.copyWith(
-      fontFamily: 'monospace',
+      fontFamily: 'CascadiaMono',
       fontSize: fontSize * 0.88,
       backgroundColor: color.withValues(alpha: 0.08),
     ),
@@ -233,7 +233,7 @@ class _PocketCodeBlockState extends State<PocketCodeBlock> {
       color: colors.onSurfaceVariant,
     );
     final mono = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: 'monospace',
+      fontFamily: 'CascadiaMono',
       fontSize: 12.5,
       height: 1.55,
       color: colors.onSurface,

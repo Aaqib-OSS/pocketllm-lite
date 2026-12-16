@@ -163,7 +163,7 @@ class _VoiceModeScreenState extends ConsumerState<VoiceModeScreen>
                       Text(
                         _formatTimer(_elapsedSeconds),
                         style: theme.textTheme.labelLarge?.copyWith(
-                          fontFamily: 'monospace',
+                          fontFamily: 'CascadiaMono',
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: colors.onSurface,
                         ),

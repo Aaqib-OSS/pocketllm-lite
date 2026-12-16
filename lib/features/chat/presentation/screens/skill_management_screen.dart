@@ -158,7 +158,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                                             color: colorScheme.onSurface,
                                             fontWeight: FontWeight.bold,
                                             fontSize: 10,
-                                            fontFamily: 'monospace',
+                                            fontFamily: 'CascadiaMono',
                                           ),
                                         ),
                                       ),
@@ -658,7 +658,7 @@ class _SkillManagementScreenState extends ConsumerState<SkillManagementScreen> {
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.bold,
-                            fontFamily: 'monospace',
+                            fontFamily: 'CascadiaMono',
                           ),
                         ),
                       ],

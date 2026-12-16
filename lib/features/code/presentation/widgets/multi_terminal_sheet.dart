@@ -279,7 +279,7 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
     final termForeground = isDark ? colors.onSurface : colors.onInverseSurface;
 
     final baseTermStyle = TextStyle(
-      fontFamily: 'monospace',
+      fontFamily: 'CascadiaMono',
       fontSize: 12.0,
       height: 1.45,
       color: termForeground,
@@ -586,7 +586,7 @@ class _MultiTerminalSheetState extends ConsumerState<_MultiTerminalSheet> {
                               child: Text(
                                 item.$1,
                                 style: TextStyle(
-                                  fontFamily: 'monospace',
+                                  fontFamily: 'CascadiaMono',
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: item.$1 == '^C'

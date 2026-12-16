@@ -649,7 +649,7 @@ class _RailRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colors.onSurface.withValues(alpha: 0.85),
-                                fontFamily: monoDetail ? 'monospace' : null,
+                                fontFamily: monoDetail ? 'CascadiaMono' : null,
                               ),
                             ),
                           ),
@@ -859,7 +859,7 @@ class _CodeBlock extends StatelessWidget {
     final shown =
         hidden > 0 ? lines.take(maxLines).join('\n') : lines.join('\n');
     final mono = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: 'monospace',
+      fontFamily: 'CascadiaMono',
       fontSize: 12,
       height: 1.5,
       color: colors.onSurfaceVariant,
@@ -1003,7 +1003,7 @@ class _ThoughtRowState extends State<_ThoughtRow> {
           : Text(
               '${seconds}s',
               style: theme.textTheme.labelSmall?.copyWith(
-                fontFamily: 'monospace',
+                fontFamily: 'CascadiaMono',
                 color: colors.onSurfaceVariant.withValues(alpha: 0.7),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),

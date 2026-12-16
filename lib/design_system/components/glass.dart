@@ -908,7 +908,7 @@ class _LiquidGlassSheetTileState extends State<LiquidGlassSheetTile> {
                                         child: Text(
                                           widget.badge!,
                                           style: TextStyle(
-                                            fontFamily: 'monospace',
+                                            fontFamily: 'CascadiaMono',
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
                                             color: badgeAccent,

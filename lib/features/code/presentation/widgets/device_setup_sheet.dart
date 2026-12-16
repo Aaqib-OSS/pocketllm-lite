@@ -651,7 +651,7 @@ class _ConnectDeviceSheetState extends ConsumerState<_ConnectDeviceSheet> {
                     child: SelectableText(
                       blorpleSetupCommand,
                       style: TextStyle(
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                         fontSize: 11.8,
                         color: colors.onSurface,
                         height: 1.45,

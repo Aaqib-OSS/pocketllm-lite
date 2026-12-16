@@ -515,7 +515,7 @@ class _ProvidersSettingsScreenState
             controller: ctrl,
             autocorrect: false,
             enableSuggestions: false,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            style: const TextStyle(fontFamily: 'CascadiaMono', fontSize: 13),
             decoration: InputDecoration(
               labelText: 'Working folder',
               hintText: '~/workspace',
@@ -1629,7 +1629,7 @@ class _AgentFieldRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    fontFamily: monospace ? 'monospace' : null,
+                    fontFamily: monospace ? 'CascadiaMono' : null,
                     fontSize: monospace ? 12.5 : null,
                     color: colors.onSurface,
                     fontWeight: FontWeight.w600,

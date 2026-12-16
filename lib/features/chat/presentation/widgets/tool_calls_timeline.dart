@@ -1077,7 +1077,7 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
       child: SelectableText(
         text,
         style: TextStyle(
-          fontFamily: 'monospace',
+          fontFamily: 'CascadiaMono',
           fontSize: 12,
           color: colors.onSurface,
           height: 1.4,
@@ -1263,7 +1263,7 @@ class _InlineConfirmationCardState extends State<_InlineConfirmationCard> {
                 maxLines: 3,
                 minLines: 1,
                 style: TextStyle(
-                  fontFamily: 'monospace',
+                  fontFamily: 'CascadiaMono',
                   fontSize: 12.5,
                   color: colors.onSurface,
                 ),
@@ -1849,7 +1849,7 @@ class _DiffPreviewBox extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                         fontWeight: FontWeight.w700,
                         color: colors.onSurface,
                       ),
@@ -1869,7 +1869,7 @@ class _DiffPreviewBox extends StatelessWidget {
                     Text(
                       '${item.prefix} ${item.text}',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                         fontSize: 11.5,
                         height: 1.4,
                         color: item.color,
@@ -1959,7 +1959,7 @@ class _PayloadCodeBoxState extends State<_PayloadCodeBox> {
             child: SelectableText(
               shown,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+                fontFamily: 'CascadiaMono',
                 fontSize: 12,
                 height: 1.45,
                 color: colors.onSurface,

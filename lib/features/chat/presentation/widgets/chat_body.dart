@@ -8,6 +8,7 @@ import 'package:pocketllm_lite/features/profile/presentation/providers/profile_p
 
 import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
+import '../../../../core/widgets/chat_bottom_scroll_controller.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../models/local_model.dart';
@@ -35,17 +36,8 @@ class ChatBody extends ConsumerStatefulWidget {
 
 class _ChatBodyState extends ConsumerState<ChatBody>
     with WidgetsBindingObserver {
-  final ScrollController _scrollController = ScrollController();
-
-  /// Follow the conversation while the reader is at (or near) the bottom.
-  /// Dragging up to read turns this off; coming back near the bottom, or
-  /// sending a message, turns it on again. No "jump to bottom" button.
-  bool _stickToBottom = true;
-  bool _followScheduled = false;
+  final ChatBottomScrollController _bottomScroll = ChatBottomScrollController();
   double _lastBottomInset = 0;
-
-  /// How close to the end counts as "at the bottom", in logical pixels.
-  static const double _stickThreshold = 200;
 
   @override
   void initState() {
@@ -56,7 +48,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _scrollController.dispose();
+    _bottomScroll.dispose();
     super.dispose();
   }
 
@@ -69,85 +61,40 @@ class _ChatBodyState extends ConsumerState<ChatBody>
     final bottomInset = view.viewInsets.bottom / view.devicePixelRatio;
     final keyboardOpened = bottomInset > _lastBottomInset + 20;
     _lastBottomInset = bottomInset;
-    if (keyboardOpened && _stickToBottom) {
+    if (keyboardOpened && _bottomScroll.stickToBottom) {
       // Shift messages smoothly upward so the latest reply never hides behind
       // the composer / keyboard.
-      _follow(force: true, delayed: true);
-    }
-  }
-
-  bool _onScrollNotification(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    final metrics = notification.metrics;
-    final distance = metrics.maxScrollExtent - metrics.pixels;
-    final userDriven = notification is ScrollUpdateNotification &&
-        notification.dragDetails != null;
-    if (userDriven || notification is ScrollEndNotification) {
-      _stickToBottom = distance <= _stickThreshold;
-    }
-    return false;
-  }
-
-  /// Keeps the newest content in view, at most once per frame.
-  void _follow({bool force = false, bool delayed = false}) {
-    if (force) _stickToBottom = true;
-    if (!_stickToBottom || _followScheduled) return;
-    _followScheduled = true;
-    void scrollNow() {
-      _followScheduled = false;
-      if (!mounted || !_scrollController.hasClients || !_stickToBottom) return;
-      final position = _scrollController.position;
-      final target = position.maxScrollExtent;
-      final distance = target - position.pixels;
-      if (distance <= 0.5) return;
-      if (force && distance > 24) {
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        );
-      } else {
-        // Streaming grows the list a little each frame; jumping keeps the
-        // text steady instead of stacking overlapping animations.
-        _scrollController.jumpTo(target);
-      }
-    }
-
-    if (delayed) {
       Future<void>.delayed(const Duration(milliseconds: 80), () {
         if (mounted) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => scrollNow());
+          _bottomScroll.follow(force: true, animate: true);
         }
       });
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => scrollNow());
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    if (bottomInset > _lastBottomInset + 20 && _stickToBottom) {
+    if (bottomInset > _lastBottomInset + 20 && _bottomScroll.stickToBottom) {
       _lastBottomInset = bottomInset;
-      _follow(force: true);
+      _bottomScroll.follow(force: true, animate: true);
     } else if ((bottomInset - _lastBottomInset).abs() > 2) {
       _lastBottomInset = bottomInset;
     }
 
     final connectionStatusAsync = ref.watch(autoConnectionStatusProvider);
+    final currentSessionId =
+        ref.watch(chatProvider.select((s) => s.currentSessionId));
     final messages = ref.watch(chatProvider.select((s) => s.messages));
     final isGenerating = ref.watch(chatProvider.select((s) => s.isGenerating));
-
-    ref.listen(chatProvider.select((s) => s.currentSessionId), (prev, next) {
-      if (prev != next) _follow(force: true);
-    });
 
     ref.listen(chatProvider.select((s) => s.messages.length), (prev, next) {
       if (next > (prev ?? 0)) {
         // A new message (usually the person's own) always brings the
         // conversation back to the bottom.
         final last = ref.read(chatProvider).messages.lastOrNull;
-        _follow(force: last?.role == 'user');
+        final isUserMessage = last?.role == 'user';
+        _bottomScroll.follow(force: isUserMessage, animate: isUserMessage);
       }
     });
 
@@ -155,28 +102,29 @@ class _ChatBodyState extends ConsumerState<ChatBody>
       prev,
       next,
     ) {
-      if (next != (prev ?? 0)) _follow();
+      if (next != (prev ?? 0)) _bottomScroll.follow();
     });
 
     ref.listen(chatProvider.select((s) => s.streamingThinkingContent.length), (
       prev,
       next,
     ) {
-      if (next != (prev ?? 0)) _follow();
+      if (next != (prev ?? 0)) _bottomScroll.follow();
     });
 
     ref.listen(chatProvider.select((s) => s.activeToolCalls.length), (
       prev,
       next,
     ) {
-      if (next != (prev ?? 0)) _follow();
+      if (next != (prev ?? 0)) _bottomScroll.follow();
     });
 
     ref.listen(chatProvider.select((s) => s.isGenerating), (prev, next) {
       // The finished reply can re-lay out (markdown, sources); keep it in
-      // view when the reader was following along.
-      if (prev == true && next == false) _follow();
-      if (prev == false && next == true) _follow(force: true);
+      // view when the reader was following along. Never yank them back down
+      // if they scrolled up.
+      if (prev == true && next == false) _bottomScroll.follow();
+      if (prev == false && next == true) _bottomScroll.follow();
     });
 
     final traceStyle = ref.watch(traceStyleProvider);
@@ -201,8 +149,11 @@ class _ChatBodyState extends ConsumerState<ChatBody>
         }
 
         if (messages.isEmpty && !isGenerating) {
+          _bottomScroll.syncSession(currentSessionId, hasContent: false);
           return const _EmptyState();
         }
+
+        _bottomScroll.syncSession(currentSessionId, hasContent: true);
 
         // Runs of tool call / result messages become one activity group.
         final items = <_ChatItem>[];
@@ -233,48 +184,59 @@ class _ChatBodyState extends ConsumerState<ChatBody>
         return Stack(
           children: [
             NotificationListener<ScrollNotification>(
-              onNotification: _onScrollNotification,
-              child: EdgeFade(
-                top: 28,
-                bottom: 176 + MediaQuery.paddingOf(context).bottom,
-                child: ListView.builder(
-                  controller: _scrollController,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  // Never smaller than the fade zones, or content at rest
-                  // would look washed out.
-                  padding: EdgeInsets.only(
-                    top: 28,
-                    bottom: 196 + MediaQuery.paddingOf(context).bottom,
+              onNotification: _bottomScroll.handleScrollNotification,
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: _bottomScroll.handleScrollMetricsNotification,
+                child: ListenableBuilder(
+                  listenable: _bottomScroll,
+                  builder: (context, child) => Opacity(
+                    opacity: _bottomScroll.isSettling ? 0.0 : 1.0,
+                    child: child,
                   ),
-                  itemCount: items.length + (isGenerating ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index < items.length) {
-                      final item = items[index];
-                      final tools = item.tools;
-                      if (tools != null) {
-                        return _ToolGroup(
-                          key: ValueKey('tools_${item.key}'),
-                          tools: tools,
-                          detailed: detailedFor(tools),
-                          live: isGenerating && index == items.length - 1,
-                        );
-                      }
-                      final previous =
-                          index > 0 ? items[index - 1].tools : null;
-                      return ChatBubble(
-                        key: ValueKey(item.message),
-                        message: item.message!,
-                        detailedTrace: detailedFor(previous ?? const []),
-                      );
-                    } else {
-                      final previous = items.isEmpty ? null : items.last.tools;
-                      return _StreamingChatBubble(
-                        key: const ValueKey('streaming_assistant_turn'),
-                        detailed: detailedFor(previous ?? const []),
-                      );
-                    }
-                  },
+                  child: EdgeFade(
+                    top: 28,
+                    bottom: 176 + MediaQuery.paddingOf(context).bottom,
+                    child: ListView.builder(
+                      controller: _bottomScroll.scrollController,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      // Never smaller than the fade zones, or content at rest
+                      // would look washed out.
+                      padding: EdgeInsets.only(
+                        top: 28,
+                        bottom: 196 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      itemCount: items.length + (isGenerating ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index < items.length) {
+                          final item = items[index];
+                          final tools = item.tools;
+                          if (tools != null) {
+                            return _ToolGroup(
+                              key: ValueKey('tools_${item.key}'),
+                              tools: tools,
+                              detailed: detailedFor(tools),
+                              live: isGenerating && index == items.length - 1,
+                            );
+                          }
+                          final previous =
+                              index > 0 ? items[index - 1].tools : null;
+                          return ChatBubble(
+                            key: ValueKey(item.message),
+                            message: item.message!,
+                            detailedTrace: detailedFor(previous ?? const []),
+                          );
+                        } else {
+                          final previous =
+                              items.isEmpty ? null : items.last.tools;
+                          return _StreamingChatBubble(
+                            key: const ValueKey('streaming_assistant_turn'),
+                            detailed: detailedFor(previous ?? const []),
+                          );
+                        }
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -570,7 +532,7 @@ class _CanvasDownloadStrip extends ConsumerWidget {
                   Text(
                     '$pct%',
                     style: TextStyle(
-                      fontFamily: 'monospace',
+                      fontFamily: 'CascadiaMono',
                       fontSize: 12.0,
                       fontWeight: FontWeight.w700,
                       color: cyan,

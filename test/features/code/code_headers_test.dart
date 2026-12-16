@@ -681,7 +681,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
     expect(find.text('Context'), findsOneWidget);
     expect(find.text('Background tasks'), findsOneWidget);
-    expect(find.text('Open terminals'), findsOneWidget);
+    expect(find.text('Open terminals'), findsNothing);
     expect(find.text('Switch device'), findsOneWidget);
     expect(find.text('Code Mode Guide'), findsOneWidget);
     expect(find.text('App settings'), findsOneWidget);

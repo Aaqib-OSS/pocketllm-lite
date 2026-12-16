@@ -1011,7 +1011,8 @@ class _ProviderSheetState extends ConsumerState<_ProviderSheet> {
               controller: _urlCtrl,
               keyboardType: TextInputType.url,
               autocorrect: false,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.2),
+              style:
+                  const TextStyle(fontFamily: 'CascadiaMono', fontSize: 13.2),
               decoration: glassFieldDecoration(
                 context,
                 label: 'Server address',
@@ -1038,7 +1039,8 @@ class _ProviderSheetState extends ConsumerState<_ProviderSheet> {
               obscureText: _obscure,
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.2),
+              style:
+                  const TextStyle(fontFamily: 'CascadiaMono', fontSize: 13.2),
               decoration: glassFieldDecoration(
                 context,
                 label: info.keyRequired ? 'API key' : 'API key (optional)',
@@ -1629,7 +1631,7 @@ class _McpSheetState extends ConsumerState<_McpSheet> {
           controller: _urlCtrl,
           keyboardType: TextInputType.url,
           autocorrect: false,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 13.2),
+          style: const TextStyle(fontFamily: 'CascadiaMono', fontSize: 13.2),
           decoration: glassFieldDecoration(
             context,
             label: 'Server URL',

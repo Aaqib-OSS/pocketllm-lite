@@ -535,7 +535,7 @@ class _DecisionVerdictCard extends StatelessWidget {
                     '${result.confidencePercent}%',
                     key: const Key('quick_decision_confidence_text'),
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontFamily: 'monospace',
+                      fontFamily: 'CascadiaMono',
                       fontWeight: FontWeight.w700,
                       color: result.isConfident
                           ? colors.onSurface

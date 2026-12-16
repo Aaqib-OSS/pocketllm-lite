@@ -27,6 +27,7 @@ class _StubBridgeClient extends LocalBridgeClient {
   final List<String> deletedSessionIds = [];
   final List<String> commands = [];
   String execOutput = '';
+  int? execExitCode;
 
   @override
   Future<BridgeExecResult> execCommand({
@@ -42,7 +43,8 @@ class _StubBridgeClient extends LocalBridgeClient {
     int timeoutSeconds = 30,
   }) async {
     commands.add(command);
-    return BridgeExecResult.fromJson({'output': execOutput});
+    return BridgeExecResult.fromJson(
+        {'output': execOutput, 'exitCode': execExitCode});
   }
 
   @override
@@ -436,8 +438,11 @@ void main() {
     Future<(String, _StubBridgeClient)> replyTo(
       String agentText, {
       String execOutput = '',
+      int? execExitCode,
     }) async {
-      final bridge = _StubBridgeClient()..execOutput = execOutput;
+      final bridge = _StubBridgeClient()
+        ..execOutput = execOutput
+        ..execExitCode = execExitCode;
       final transport = _FakeLineTransport();
       final engine = AcpEngine(
         client: bridge,
@@ -515,6 +520,102 @@ void main() {
       expect(text, contains('run `agy -p hi`'));
       expect(text, isNot(contains('example.com')));
     });
+
+    test('says so when the command line already answers', () async {
+      final (text, _) = await replyTo(
+        '⚠ Verification Required',
+        execOutput: 'Hello!',
+        execExitCode: 0,
+      );
+      expect(text, contains('already verified'));
+    });
+
+    for (final refusal in [
+      '⚠ Verification Required',
+      '⚠ You do not have a valid license of this product. (#3501)',
+    ]) {
+      test('the message after "$refusal" goes to a new process', () async {
+        final bridge = _StubBridgeClient();
+        final transports = <_FakeLineTransport>[];
+        _FakeLineTransport open() {
+          final transport = _FakeLineTransport();
+          final reply = transports.isEmpty ? refusal : 'pong';
+          transport.onSent = (line) {
+            final req = jsonDecode(line) as Map<String, dynamic>;
+            final id = req['id'];
+            switch (req['method']) {
+              case 'initialize':
+                transport.pushJson({
+                  'jsonrpc': '2.0',
+                  'id': id,
+                  'result': {
+                    'agentCapabilities': {'loadSession': true},
+                  },
+                });
+              case 'session/new' || 'session/load':
+                transport.pushJson({
+                  'jsonrpc': '2.0',
+                  'id': id,
+                  'result': {'sessionId': 'ses_1'},
+                });
+              case 'session/prompt':
+                transport.pushJson({
+                  'jsonrpc': '2.0',
+                  'method': 'session/update',
+                  'params': {
+                    'sessionId': 'ses_1',
+                    'update': {
+                      'sessionUpdate': 'agent_message_chunk',
+                      'content': {'type': 'text', 'text': reply},
+                    },
+                  },
+                });
+                Future<void>.delayed(const Duration(milliseconds: 10), () {
+                  transport.pushJson({
+                    'jsonrpc': '2.0',
+                    'id': id,
+                    'result': {'stopReason': 'end_turn'},
+                  });
+                });
+            }
+          };
+          transports.add(transport);
+          return transport;
+        }
+
+        final engine = AcpEngine(
+          client: bridge,
+          kind: CodeEngineKind.agy,
+          transportFactory: (_, __, ___) => open(),
+        );
+        List<String> methods(_FakeLineTransport t) => [
+              for (final line in t.sentLines)
+                (jsonDecode(line) as Map)['method'] as String,
+            ];
+        await engine.startOrResume(
+          device: _testDevice(),
+          token: 'tok',
+          cwd: '/tmp/ws',
+          permissionMode: CodePermissionMode.manual,
+        );
+        await engine.prompt('hi');
+        expect(transports, hasLength(1));
+        expect(bridge.deletedSessionIds, isEmpty);
+
+        await engine.prompt('hi again');
+        expect(bridge.deletedSessionIds, ['bridge_agent_1']);
+        expect(transports, hasLength(2));
+        expect(methods(transports[0]).where((m) => m == 'session/prompt'),
+            hasLength(1));
+        expect(methods(transports[1]),
+            ['initialize', 'session/load', 'session/prompt']);
+
+        // That one was answered, so the process is kept.
+        await engine.prompt('and again');
+        expect(transports, hasLength(2));
+        await engine.dispose();
+      });
+    }
 
     test('leaves an ordinary reply alone', () async {
       final (text, bridge) = await replyTo('pong');

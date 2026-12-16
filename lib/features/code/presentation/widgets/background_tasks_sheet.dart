@@ -230,12 +230,6 @@ class _BackgroundTasksSheetContentState
           padding: const EdgeInsets.fromLTRB(18, 6, 14, 10),
           child: Row(
             children: [
-              GlassCloseCircleButton(
-                tooltip: 'Close',
-                size: 36,
-                onTap: () => Navigator.pop(context),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Background tasks',
@@ -259,6 +253,12 @@ class _BackgroundTasksSheetContentState
                         .refreshAgentBackgroundTasks(),
                   );
                 },
+              ),
+              const SizedBox(width: 4),
+              GlassCloseCircleButton(
+                tooltip: 'Close',
+                size: 36,
+                onTap: () => Navigator.pop(context),
               ),
             ],
           ),
@@ -549,7 +549,7 @@ class _BackgroundTasksSheetContentState
                 child: SelectableText(
                   task.displayTitle,
                   style: TextStyle(
-                    fontFamily: 'monospace',
+                    fontFamily: 'CascadiaMono',
                     fontSize: 12.2,
                     color: colors.onSurface,
                     height: 1.45,
@@ -563,7 +563,7 @@ class _BackgroundTasksSheetContentState
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontFamily: 'monospace',
+                    fontFamily: 'CascadiaMono',
                     color: colors.onSurfaceVariant,
                   ),
                 ),
@@ -606,7 +606,7 @@ class _BackgroundTasksSheetContentState
                     : SelectableText(
                         logs.trim().isEmpty ? 'No output yet.' : logs,
                         style: TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'CascadiaMono',
                           fontSize: 11.8,
                           color: colors.onSurface,
                           height: 1.45,
@@ -855,7 +855,7 @@ class _TaskCard extends StatelessWidget {
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontFamily:
                                   task.isRunning && !task.isBackgroundManaged
-                                      ? 'monospace'
+                                      ? 'CascadiaMono'
                                       : null,
                               color: colors.onSurfaceVariant,
                             ),

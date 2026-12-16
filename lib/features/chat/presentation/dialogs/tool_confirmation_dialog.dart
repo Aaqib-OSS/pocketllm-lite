@@ -95,7 +95,7 @@ class ToolConfirmationDialog extends StatelessWidget {
               prettyArguments,
               key: const Key('tool-confirmation-arguments'),
               style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+                fontFamily: 'CascadiaMono',
               ),
             ),
           ],

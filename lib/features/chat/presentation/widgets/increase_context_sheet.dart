@@ -566,7 +566,7 @@ class _IncreaseContextSheetState extends ConsumerState<_IncreaseContextSheet> {
                     '${_header!.effectiveKvHeads ?? "?"} KV heads'
                     '${_header!.slidingWindow != null ? ' · SWA ${_header!.slidingWindow}' : ''}',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      fontFamily: 'monospace',
+                      fontFamily: 'CascadiaMono',
                       color: colors.onSurfaceVariant,
                     ),
                   ),
@@ -603,7 +603,7 @@ class _MetricCell extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: 'monospace',
+              fontFamily: 'CascadiaMono',
               fontWeight: FontWeight.w700,
               color: colors.onSurface,
             ),

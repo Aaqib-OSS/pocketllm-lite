@@ -101,7 +101,7 @@ class SkillDetailsScreen extends ConsumerWidget {
                                         theme.textTheme.labelMedium?.copyWith(
                                       color: colorScheme.onSecondaryContainer,
                                       fontWeight: FontWeight.bold,
-                                      fontFamily: 'monospace',
+                                      fontFamily: 'CascadiaMono',
                                     ),
                                   ),
                                 ),
@@ -242,7 +242,7 @@ class SkillDetailsScreen extends ConsumerWidget {
                       backgroundColor:
                           colorScheme.onSurface.withValues(alpha: 0.08),
                       fontSize: 13.5,
-                      fontFamily: 'monospace',
+                      fontFamily: 'CascadiaMono',
                     ),
                     codeblockDecoration: BoxDecoration(
                       color: colorScheme.onSurface.withValues(alpha: 0.05),

@@ -111,6 +111,11 @@ flutter:
     - assets/search_logos/
     - third_party/pulsoicon/LICENSE
     - third_party/inkfolk/LICENSE
+    - third_party/cascadia/LICENSE
+  fonts:
+    - family: CascadiaMono
+      fonts:
+        - asset: assets/fonts/CascadiaMono.ttf
 
 hooks:
   user_defines:

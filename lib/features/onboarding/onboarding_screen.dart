@@ -1520,7 +1520,7 @@ class _ProgressiveCtaTrackPill extends StatelessWidget {
                                     child: Text(
                                       '›››',
                                       style: TextStyle(
-                                        fontFamily: 'monospace',
+                                        fontFamily: 'CascadiaMono',
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -2.0,

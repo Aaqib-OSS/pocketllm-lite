@@ -246,7 +246,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                           autocorrect: false,
                           enableSuggestions: false,
                           style: const TextStyle(
-                            fontFamily: 'monospace',
+                            fontFamily: 'CascadiaMono',
                             fontSize: 13,
                           ),
                           decoration: InputDecoration(
@@ -924,7 +924,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
                       'Blocked: ${widget.blockedEgressHosts.join(", ")}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: tokens.warning,
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                       ),
                     ),
                   ],
@@ -1171,7 +1171,7 @@ class _LocationOptionTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontFamily: 'monospace',
+                        fontFamily: 'CascadiaMono',
                         color: colors.onSurfaceVariant,
                       ),
                     ),
@@ -1345,7 +1345,7 @@ class _EngineCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colors.onSurfaceVariant,
-                              fontFamily: 'monospace',
+                              fontFamily: 'CascadiaMono',
                               fontSize: 10.5,
                             ),
                           ),

@@ -8,7 +8,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:waveform_flutter/waveform_flutter.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/attachment_tiles.dart';
@@ -23,10 +22,10 @@ import '../../domain/models/text_file_attachment.dart';
 import '../../domain/models/chat_message.dart';
 import '../../../../services/inference_service_factory.dart';
 import 'chat_reasoning_chip.dart';
+import 'composer_dictation.dart';
 import 'composer_plus_sheet.dart';
 import 'connect_mcp_sheet.dart';
 import 'quick_decision_sheet.dart';
-import 'dictation_dune.dart';
 import '../../domain/models/skill.dart';
 import 'templates_sheet.dart';
 import '../providers/audio_provider.dart';
@@ -61,13 +60,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   bool _limitHapticTriggered = false;
   List<Skill> _suggestions = [];
 
-  // Dictation: the words heard so far and the live mic level for the dune.
-  String _dictated = '';
-  final ValueNotifier<double> _dictationLevel = ValueNotifier(0);
-  StreamSubscription<Amplitude>? _levelSub;
-  // Keeps the dune up briefly after listening ends so words finish landing.
-  bool _duneVisible = false;
-  Timer? _duneTimer;
+  final ComposerDictationController _dictation = ComposerDictationController();
 
   @override
   void initState() {
@@ -89,9 +82,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _levelSub?.cancel();
-    _duneTimer?.cancel();
-    _dictationLevel.dispose();
+    _dictation.dispose();
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
     _focusNode.dispose();
@@ -699,19 +690,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                 ) ==
             true;
     final editingMessage = ref.watch(editingMessageProvider);
-    ref.listen<bool>(sttProvider.select((s) => s.isListening), (prev, next) {
-      _duneTimer?.cancel();
-      if (next) {
-        if (!_duneVisible) setState(() => _duneVisible = true);
-      } else {
-        _duneTimer = Timer(const Duration(milliseconds: 1300), () {
-          if (mounted) setState(() => _duneVisible = false);
-        });
-      }
-    });
-
-    final sttState = ref.watch(sttProvider);
-    final isListening = sttState.isListening;
+    final isListening = ref.watch(sttProvider.select((s) => s.isListening));
     final mediaQuery = MediaQuery.of(context);
     final compactComposer = mediaQuery.size.width < 420 ||
         mediaQuery.size.height < 700 ||
@@ -786,7 +765,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                                                 ?.copyWith(
                                               color:
                                                   colorScheme.onSurfaceVariant,
-                                              fontFamily: 'monospace',
+                                              fontFamily: 'CascadiaMono',
                                               fontSize: 9,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -819,7 +798,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                   composerKey: widget.composerKey,
                   enhanceButtonKey: widget.enhanceButtonKey,
                   focusNode: _focusNode,
-                  showEnhanceButton: false,
+                  showEnhanceButton: !isListening,
                   enhanceState: _enhanceState,
                   canEnhance: !isGenerating,
                   onEnhanceTap: isListening ? null : _enhancePrompt,
@@ -986,112 +965,86 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                           );
                         },
                       ),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: Alignment.topLeft,
-                          children: [
-                            ...previous,
-                            if (current != null) current,
-                          ],
-                        ),
-                        child: isListening || _duneVisible
-                            ? DictationDune(
-                                key: const ValueKey('dune'),
-                                text: _dictated,
-                                level: _dictationLevel,
-                                listening: isListening,
-                              )
-                            : KeyedSubtree(
-                                key: const ValueKey('field'),
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 4),
-                                  child: TextField(
-                                    key: const ValueKey('textfield'),
-                                    controller: _controller,
-                                    focusNode: _focusNode,
-                                    enabled: !isGenerating && !_isEnhancing,
-                                    onTap: () {
-                                      final text = _controller.text;
-                                      final offset =
-                                          _controller.selection.baseOffset;
-                                      if (offset >= 0) {
-                                        final skills = ref
-                                            .read(storageServiceProvider)
-                                            .getSkills();
-                                        for (final skill in skills) {
-                                          final token = '/${skill.id}';
-                                          int start = 0;
-                                          while ((start =
-                                                  text.indexOf(token, start)) !=
-                                              -1) {
-                                            final end = start + token.length;
-                                            if (offset >= start &&
-                                                offset <= end) {
-                                              HapticFeedback.lightImpact();
-                                              context.push(
-                                                  '/settings/skills/details/${skill.id}');
-                                              return;
-                                            }
-                                            start = end;
-                                          }
-                                        }
-                                      }
-                                    },
-                                    textCapitalization:
-                                        TextCapitalization.sentences,
-                                    keyboardType: TextInputType.multiline,
-                                    maxLines: compactComposer ? 3 : 6,
-                                    minLines: 1,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      height: 1.5,
-                                      fontSize: 16,
-                                    ),
-                                    maxLength: AppConstants.maxInputLength,
-                                    buildCounter: (
-                                      context, {
-                                      required currentLength,
-                                      required isFocused,
-                                      required maxLength,
-                                    }) =>
-                                        null,
-                                    decoration: InputDecoration(
-                                      hintText: _isEnhancing
-                                          ? AppLocalizations.of(context)
-                                              .chatInputHintEnhancing
-                                          : AppLocalizations.of(context)
-                                              .chatInputHintMessage,
-                                      hintStyle: TextStyle(
-                                        color: _isEnhancing
-                                            ? colorScheme.primary
-                                            : colorScheme.onSurfaceVariant
-                                                .withValues(
-                                                alpha: 0.5,
-                                              ),
-                                        fontStyle: _isEnhancing
-                                            ? FontStyle.italic
-                                            : null,
+                      ComposerDictationField(
+                        dictation: _dictation,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: TextField(
+                            key: const ValueKey('textfield'),
+                            controller: _controller,
+                            focusNode: _focusNode,
+                            enabled: !isGenerating && !_isEnhancing,
+                            onTap: () {
+                              final text = _controller.text;
+                              final offset = _controller.selection.baseOffset;
+                              if (offset >= 0) {
+                                final skills = ref
+                                    .read(storageServiceProvider)
+                                    .getSkills();
+                                for (final skill in skills) {
+                                  final token = '/${skill.id}';
+                                  int start = 0;
+                                  while ((start = text.indexOf(token, start)) !=
+                                      -1) {
+                                    final end = start + token.length;
+                                    if (offset >= start && offset <= end) {
+                                      HapticFeedback.lightImpact();
+                                      context.push(
+                                        '/settings/skills/details/${skill.id}',
+                                      );
+                                      return;
+                                    }
+                                    start = end;
+                                  }
+                                }
+                              }
+                            },
+                            textCapitalization: TextCapitalization.sentences,
+                            keyboardType: TextInputType.multiline,
+                            maxLines: compactComposer ? 3 : 6,
+                            minLines: 1,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              height: 1.5,
+                              fontSize: 16,
+                            ),
+                            maxLength: AppConstants.maxInputLength,
+                            buildCounter: (
+                              context, {
+                              required currentLength,
+                              required isFocused,
+                              required maxLength,
+                            }) =>
+                                null,
+                            decoration: InputDecoration(
+                              hintText: _isEnhancing
+                                  ? AppLocalizations.of(context)
+                                      .chatInputHintEnhancing
+                                  : AppLocalizations.of(context)
+                                      .chatInputHintMessage,
+                              hintStyle: TextStyle(
+                                color: _isEnhancing
+                                    ? colorScheme.primary
+                                    : colorScheme.onSurfaceVariant.withValues(
+                                        alpha: 0.5,
                                       ),
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      disabledBorder: InputBorder.none,
-                                      errorBorder: InputBorder.none,
-                                      focusedErrorBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                        vertical: 8,
-                                        horizontal: 6,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                fontStyle:
+                                    _isEnhancing ? FontStyle.italic : null,
                               ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
+                              filled: false,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 6,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1114,70 +1067,11 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       ),
                       const SizedBox(width: 1),
                     ],
-                    // 5. Voice Input Button (Always visible)
-                    _InputActionButton(
-                      icon: isListening ? AppIcons.micOff : AppIcons.mic,
-                      tooltip: isListening
-                          ? AppLocalizations.of(context).chatInputListening
-                          : AppLocalizations.of(context).chatInputVoiceInput,
-                      onTap: () {
-                        final notifier = ref.read(
-                          sttProvider.notifier,
-                        );
-                        if (isListening) {
-                          notifier.stopListening();
-                        } else {
-                          final originalText = _controller.text;
-                          final selection = _controller.selection;
-
-                          // Split original text into prefix and suffix at the cursor position
-                          final prefix = selection.baseOffset >= 0
-                              ? originalText.substring(0, selection.baseOffset)
-                              : originalText;
-                          final suffix = selection.baseOffset >= 0
-                              ? originalText.substring(selection.baseOffset)
-                              : '';
-
-                          // Automatically add a space if the prefix does not already end with one
-                          final spacing =
-                              (prefix.isNotEmpty && !prefix.endsWith(' '))
-                                  ? ' '
-                                  : '';
-
-                          setState(() => _dictated = '');
-                          _dictationLevel.value = 0;
-                          notifier.startListening((words) {
-                            if (mounted) {
-                              setState(() => _dictated = words);
-                            }
-                            if (words.isNotEmpty) {
-                              _controller.text = '$prefix$spacing$words$suffix';
-
-                              // Set the selection cursor directly at the end of the newly spoken segment
-                              final newCursorPosition =
-                                  prefix.length + spacing.length + words.length;
-                              _controller.selection =
-                                  TextSelection.fromPosition(
-                                TextPosition(
-                                  offset: newCursorPosition,
-                                ),
-                              );
-                            }
-                          }).then((_) {
-                            _levelSub?.cancel();
-                            _levelSub = ref
-                                .read(sttProvider)
-                                .amplitudeStream
-                                ?.listen((amp) {
-                              _dictationLevel.value =
-                                  (amp.current / 100).clamp(0.0, 1.0);
-                            });
-                          });
-                        }
-                      },
+                    // Voice Input Button (Always visible)
+                    ComposerVoiceButton(
+                      textController: _controller,
+                      dictation: _dictation,
                       isDisabled: isGenerating,
-                      colorScheme: colorScheme,
-                      iconColor: isListening ? colorScheme.error : null,
                     ),
                     if (!isListening) const ChatReasoningChip(),
                     if (!isListening)

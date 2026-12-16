@@ -232,7 +232,7 @@ Blorple sends prompts, conversation context, and requested embedding text to the
           backgroundColor: theme.colorScheme.surfaceContainerHighest,
           color: theme.colorScheme.primary,
           fontSize: 14,
-          fontFamily: 'monospace',
+          fontFamily: 'CascadiaMono',
         ),
         codeblockDecoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,

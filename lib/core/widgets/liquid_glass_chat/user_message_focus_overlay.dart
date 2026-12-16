@@ -150,13 +150,23 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
     );
 
     final safeTop = mq.padding.top + 64.0;
+    final safeBottom = mq.padding.bottom + 16.0;
     final keyboardBottom = mq.viewInsets.bottom;
     final reservedBelow = _editing ? 190.0 : 124.0;
+    final availableForStage =
+        (mq.size.height - safeTop - keyboardBottom - safeBottom)
+            .clamp(160.0, mq.size.height);
+    final cappedSourceHeight = widget.sourceRect.height.clamp(0.0,
+        (availableForStage - reservedBelow).clamp(80.0, availableForStage));
     final maxTop = (mq.size.height -
             keyboardBottom -
-            widget.sourceRect.height -
+            safeBottom -
+            cappedSourceHeight -
             reservedBelow)
-        .clamp(safeTop, mq.size.height - 180.0);
+        .clamp(
+            safeTop,
+            (mq.size.height - keyboardBottom - safeBottom - 160.0)
+                .clamp(safeTop, mq.size.height));
     final stageTop = widget.sourceRect.top.clamp(safeTop, maxTop);
 
     final scrimColor =
@@ -214,6 +224,7 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
                 top: stageTop,
+                bottom: keyboardBottom + safeBottom,
                 left: 20,
                 right: 20,
                 child: Opacity(
@@ -226,28 +237,34 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (!_editing) ...[
-                          // Crisp Elevated Liquid-Glass Bubble
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: mq.size.width * 0.82,
-                            ),
-                            child: GlassMessageBubble(
-                              tint: effectiveBubbleTint,
-                              borderRadius: BorderRadius.circular(
-                                widget.bubbleRadius,
+                          // Crisp Elevated Liquid-Glass Bubble (scrolls when tall
+                          // so the action pill below stays reachable on-screen).
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: mq.size.width * 0.82,
                               ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 11,
-                              ),
-                              elevated: true,
-                              child: Text(
-                                widget.initialText,
-                                style: TextStyle(
-                                  fontSize: 15.2,
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w400,
-                                  color: effectiveBubbleText,
+                              child: GlassMessageBubble(
+                                tint: effectiveBubbleTint,
+                                borderRadius: BorderRadius.circular(
+                                  widget.bubbleRadius,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 11,
+                                ),
+                                elevated: true,
+                                child: SingleChildScrollView(
+                                  child: SelectableText(
+                                    widget.initialText,
+                                    style: TextStyle(
+                                      fontSize: 15.2,
+                                      height: 1.4,
+                                      fontWeight: FontWeight.w400,
+                                      color: effectiveBubbleText,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -467,22 +484,25 @@ class _FocusActionButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(13),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.8,
-                  fontWeight: FontWeight.w500,
-                  color: color,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.8,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

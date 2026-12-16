@@ -352,6 +352,70 @@ void main() {
     );
   });
 
+  group('skill index', () {
+    const skillIndex = ['- webdesign: Build a small web page'];
+    const activeSkill = 'Web design (/webdesign)\nUse semantic HTML.';
+
+    Future<String> systemPromptFor(GenerationOptions options) async {
+      final pipeline = GenerationPipeline(
+        resolveInference: (_) async => _FakeInference(),
+        toolService: ToolCallingService(),
+      );
+      final prepared = await pipeline.prepare(
+        const ChatRequest(
+          modelId: 'verified-model',
+          messages: [ChatRequestMessage(role: 'user', content: 'Hello')],
+        ),
+        options: options,
+      );
+      return prepared.request.systemPrompt ?? '';
+    }
+
+    test('is left out when tools are off', () async {
+      final prompt = await systemPromptFor(
+        GenerationOptions(
+          enableTools: false,
+          skillIndexEntries: skillIndex,
+          skillInstructions: const [activeSkill],
+        ),
+      );
+      expect(prompt, isNot(contains('load_skill')));
+      expect(prompt, isNot(contains('webdesign: Build a small web page')));
+      expect(prompt, contains('Use semantic HTML.'));
+    });
+
+    test('is left out when load_skill is not among the allowed tools',
+        () async {
+      final prompt = await systemPromptFor(
+        GenerationOptions(
+          enableTools: true,
+          allowedTools: const {'calculator'},
+          skillIndexEntries: skillIndex,
+          skillInstructions: const [activeSkill],
+        ),
+      );
+      expect(prompt, isNot(contains('load_skill')));
+      expect(prompt, isNot(contains('webdesign: Build a small web page')));
+      expect(prompt, contains('Use semantic HTML.'));
+    });
+
+    test('is included when load_skill is offered', () async {
+      final prompt = await systemPromptFor(
+        GenerationOptions(
+          enableTools: true,
+          allowedTools: const {'calculator', 'load_skill'},
+          skillIndexEntries: skillIndex,
+        ),
+      );
+      expect(
+        prompt,
+        contains(
+            'Call load_skill(skill_id) when a task matches a skill below:\n'
+            '- webdesign: Build a small web page'),
+      );
+    });
+  });
+
   test(
       'stream yields thinking and prose tokens incrementally with tools enabled',
       () async {

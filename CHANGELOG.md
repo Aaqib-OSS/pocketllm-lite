@@ -21,6 +21,7 @@ We use a specific versioning pattern:
 
 - Debug and profile builds install over split-per-ABI release APKs instead of failing with `INSTALL_FAILED_VERSION_DOWNGRADE`.
 - The Termux installer puts `blorple` on PATH, so `blorple start` works right after setup instead of `No command blorple found`.
+- A plain message such as `Hello` no longer gets a reply about calling `load_skill(skill_id)`: the "Available skills" list is added to the system prompt only on a turn that offers the `load_skill` tool. Skills you activate yourself are still included.
 
 ### Added
 

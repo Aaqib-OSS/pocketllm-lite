@@ -64,6 +64,7 @@ export function siteGraph(): Record<string, unknown> {
           'https://github.com/Mr-Dark-debug',
           'https://dev.to/prashant_choudhary_98e226',
           'https://blorple.hashnode.dev',
+          'https://t.me/blorpleai',
           'https://www.promptquorum.com/power-local-llm/pocketllm-lite-review',
         ],
         description:

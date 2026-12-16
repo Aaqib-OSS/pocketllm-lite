@@ -77,3 +77,14 @@ export const FOOTER_USE_CASES = [
 export function absoluteUrl(path = '/'): string {
   return new URL(path, SITE_URL).toString();
 }
+
+export const TELEGRAM = {
+  folder: 'https://t.me/addlist/8zfGqfjcAp8xYTE9',
+  channel: 'https://t.me/blorpleai',
+  links: [
+    { label: 'Join all on Telegram', href: 'https://t.me/addlist/8zfGqfjcAp8xYTE9' },
+    { label: 'Announcements', href: 'https://t.me/blorpleai' },
+    { label: 'Chat', href: 'https://t.me/blorplechat' },
+    { label: 'Feedback', href: 'https://t.me/blorplefeedback' },
+  ],
+} as const;

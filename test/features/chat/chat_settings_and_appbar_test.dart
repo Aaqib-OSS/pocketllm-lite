@@ -263,11 +263,47 @@ void main() {
     expect(find.byTooltip('Upload photo'), findsOneWidget);
     expect(find.byTooltip('Change backdrop color'), findsOneWidget);
     expect(find.byTooltip('No changes to save'), findsOneWidget);
+    expect(find.text('Folks'), findsOneWidget);
+    expect(find.text('Ink'), findsOneWidget);
+    expect(find.text('Hair'), findsOneWidget);
+
+    // Profile avatar and trait grid sit directly on the page canvas (no
+    // GlassPanel card wrapping the hero, and GridView clears MediaQuery padding).
+    expect(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.byType(GlassPanel),
+      ),
+      findsNothing,
+    );
+    final traitGrid = tester.widget<GridView>(find.byType(GridView));
+    expect(traitGrid.padding, EdgeInsets.zero);
 
     await tester.tap(find.byTooltip('Randomize avatar'));
     await tester.pump();
     expect(find.byTooltip('Save profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test(
+      'AppTheme light and dark schemes use neutral surfaces without purple tint',
+      () {
+    for (final scheme in [
+      AppTheme.lightTheme.colorScheme,
+      AppTheme.darkTheme.colorScheme,
+    ]) {
+      expect(scheme.surfaceTint, Colors.transparent);
+      for (final color in [
+        scheme.primary,
+        scheme.surfaceContainerLow,
+        scheme.surfaceContainer,
+        scheme.surfaceContainerHigh,
+        scheme.surfaceContainerHighest,
+      ]) {
+        final hsl = HSLColor.fromColor(color);
+        expect(hsl.saturation, lessThanOrEqualTo(0.05));
+      }
+    }
   });
 
   testWidgets(

@@ -117,7 +117,7 @@ class PocketDesignTokens extends ThemeExtension<PocketDesignTokens> {
   final Color warning;
   final Color danger;
 
-  factory PocketDesignTokens.dark({Color accent = const Color(0xFF7C6BFF)}) {
+  factory PocketDesignTokens.dark({Color accent = const Color(0xFFE4E4E7)}) {
     return PocketDesignTokens(
       isDark: true,
       canvasBg: const Color(0xFF0C0C0E),
@@ -159,7 +159,7 @@ class PocketDesignTokens extends ThemeExtension<PocketDesignTokens> {
     );
   }
 
-  factory PocketDesignTokens.light({Color accent = const Color(0xFF5B48E8)}) {
+  factory PocketDesignTokens.light({Color accent = const Color(0xFF18181B)}) {
     return PocketDesignTokens(
       isDark: false,
       canvasBg: const Color(0xFFF6F6F8),

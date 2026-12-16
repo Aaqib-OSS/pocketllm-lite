@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../core/providers.dart';
 import '../../../../services/backup_migration_service.dart';
 import '../../../../services/rag_service.dart';
@@ -179,37 +180,25 @@ class _ExportDialogState extends ConsumerState<ExportDialog> {
                   ),
                 ),
               ),
-            const Text('Format', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<ExportFormat>(
-              initialValue: _selectedFormat,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: ExportFormat.json,
-                  child: Text('Encrypted backup (.pllm)'),
-                ),
-                DropdownMenuItem(
-                  value: ExportFormat.csv,
-                  child: Text('CSV (Excel/Sheets)'),
-                ),
-                DropdownMenuItem(
-                  value: ExportFormat.markdown,
-                  child: Text('Markdown (Readable)'),
-                ),
-                DropdownMenuItem(
-                  value: ExportFormat.pdf,
-                  child: Text('PDF (Document)'),
-                ),
-              ],
-              onChanged: (val) {
-                if (val != null) setState(() => _selectedFormat = val);
+            PocketGlassSelectRow(
+              label: 'Format',
+              value: _formatLabel(_selectedFormat),
+              onTap: () async {
+                final picked = await PocketGlassPickerSheet.show<ExportFormat>(
+                  context: context,
+                  title: 'Format',
+                  selectedValue: _selectedFormat,
+                  items: [
+                    for (final format in ExportFormat.values)
+                      PocketPickerItem(
+                        value: format,
+                        title: _formatLabel(format),
+                      ),
+                  ],
+                );
+                if (picked != null && mounted) {
+                  setState(() => _selectedFormat = picked);
+                }
               },
             ),
             const SizedBox(height: 16),
@@ -333,5 +322,18 @@ class _ExportDialogState extends ConsumerState<ExportDialog> {
         ),
       ],
     );
+  }
+
+  static String _formatLabel(ExportFormat format) {
+    switch (format) {
+      case ExportFormat.json:
+        return 'Encrypted backup (.pllm)';
+      case ExportFormat.csv:
+        return 'CSV (Excel/Sheets)';
+      case ExportFormat.markdown:
+        return 'Markdown (Readable)';
+      case ExportFormat.pdf:
+        return 'PDF (Document)';
+    }
   }
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../../domain/code_models.dart';
 import '../bridge_client.dart';
 import 'agent_engine.dart';
+import 'opencode_refusal.dart';
 
 /// Agent Client Protocol (ACP v1) JSON-RPC 2.0 client over the bridge's
 /// LF-delimited stdio relay.
@@ -18,6 +19,7 @@ class AcpEngine implements AgentEngine {
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
     this.reconnectDelays = defaultReconnectDelays,
+    this.silenceBeforeRefusalCheck = const Duration(seconds: 12),
   });
 
   final LocalBridgeClient client;
@@ -33,6 +35,59 @@ class AcpEngine implements AgentEngine {
   /// Waits between attempts to reopen a dropped relay socket, about five
   /// minutes in all. The agent keeps working on the bridge meanwhile.
   final List<Duration> reconnectDelays;
+
+  /// How long an OpenCode turn may say nothing before its log is checked for
+  /// a usage-limit refusal.
+  final Duration silenceBeforeRefusalCheck;
+
+  DateTime _lastUpdateAt = DateTime.now();
+  Timer? _refusalTimer;
+
+  /// Ends the turn if OpenCode was refused for a usage limit, which it does
+  /// not report over ACP.
+  void _watchForRefusal(String sessionId) {
+    final device = _device;
+    final token = _token;
+    final command = opencodeRefusalCommand(sessionId);
+    if (kind != CodeEngineKind.opencode ||
+        device == null ||
+        token == null ||
+        command == null) {
+      return;
+    }
+    // Some slack for a paired device whose clock is a little behind.
+    final since = DateTime.now().subtract(const Duration(seconds: 10));
+    _lastUpdateAt = DateTime.now();
+    var checking = false;
+    _refusalTimer = Timer.periodic(silenceBeforeRefusalCheck, (timer) async {
+      final quiet = DateTime.now().difference(_lastUpdateAt);
+      if (checking ||
+          quiet < silenceBeforeRefusalCheck ||
+          _pendingPermissions.isNotEmpty) {
+        return;
+      }
+      checking = true;
+      try {
+        final result = await client.execCommand(
+          device: device,
+          token: token,
+          command: command,
+          title: 'OpenCode usage limit check',
+          timeoutSeconds: 20,
+        );
+        final message = opencodeRefusalMessage(result.output, since: since);
+        if (message != null && timer.isActive) {
+          timer.cancel();
+          _sendNotification('session/cancel', {'sessionId': sessionId});
+          _failPendingRpcsWith(_TurnRefused(message));
+        }
+      } catch (_) {
+        // The check is best effort; the turn keeps waiting.
+      } finally {
+        checking = false;
+      }
+    });
+  }
 
   static const defaultReconnectDelays = <Duration>[
     Duration.zero,
@@ -328,6 +383,7 @@ class AcpEngine implements AgentEngine {
     try {
       if (_transport?.isConnected != true) await reconnect();
       _turnText.clear();
+      _watchForRefusal(sid);
       // No deadline: a turn that runs sub-agents or a long build can stay
       // silent for hours. It ends on the agent's answer, its exit, a lost
       // bridge connection or the user pressing Stop.
@@ -348,10 +404,13 @@ class AcpEngine implements AgentEngine {
       final stopReason = (res['stopReason'] as String?) ?? 'end_turn';
       _emit(AgentTurnCompleted(stopReason));
     } catch (e) {
-      final msg = e.toString();
+      final msg = e is StateError ? e.message : e.toString();
       final authReq = _looksLikeAuthError(msg);
       _emit(AgentErrorEvent(msg, authRequired: authReq));
       rethrow;
+    } finally {
+      _refusalTimer?.cancel();
+      _refusalTimer = null;
     }
   }
 
@@ -537,6 +596,7 @@ class AcpEngine implements AgentEngine {
 
   @override
   Future<void> dispose({bool killRemoteSession = false}) async {
+    _refusalTimer?.cancel();
     _denyAllPendingPermissions();
     for (final completer in _pendingRpc.values) {
       if (!completer.isCompleted) {
@@ -676,6 +736,7 @@ class AcpEngine implements AgentEngine {
   }
 
   void _handleSessionUpdate(Map<String, dynamic> params) {
+    _lastUpdateAt = DateTime.now();
     final updateRaw = params['update'];
     if (updateRaw is! Map) return;
     final update = Map<String, dynamic>.from(updateRaw);
@@ -1430,12 +1491,15 @@ class AcpEngine implements AgentEngine {
     }
   }
 
-  void _failPendingRpcs(String reason) {
+  void _failPendingRpcs(String reason) =>
+      _failPendingRpcsWith(StateError(reason));
+
+  void _failPendingRpcsWith(StateError error) {
     final entries = _pendingRpc.values.toList(growable: false);
     _pendingRpc.clear();
     for (final c in entries) {
       if (!c.isCompleted) {
-        c.completeError(StateError(reason));
+        c.completeError(error);
       }
     }
   }
@@ -1445,4 +1509,12 @@ class AcpEngine implements AgentEngine {
       _events.add(event);
     }
   }
+}
+
+/// A refusal whose message is shown to the user as it is written.
+class _TurnRefused extends StateError {
+  _TurnRefused(super.message);
+
+  @override
+  String toString() => message;
 }

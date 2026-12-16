@@ -1,7 +1,6 @@
 import 'package:pocketllm_lite/design_system/design_system.dart';
 import 'dart:convert';
 
-import 'package:avatar_maker/avatar_maker.dart' hide AppLocalizations;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -122,11 +121,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        _ProfileAvatarBadge(
-                          avatarImageBase64: profile.avatarImageBase64,
-                          avatarSvg: profile.avatarSvg,
-                          avatarColor: Color(profile.avatarColor),
-                        ),
+                        _ProfileAvatarBadge(profile: profile),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -447,46 +442,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _ProfileAvatarBadge extends StatelessWidget {
-  const _ProfileAvatarBadge({
-    required this.avatarImageBase64,
-    required this.avatarSvg,
-    required this.avatarColor,
-  });
+  const _ProfileAvatarBadge({required this.profile});
 
-  final String? avatarImageBase64;
-  final String? avatarSvg;
-  final Color avatarColor;
+  final ProfileState profile;
 
   @override
   Widget build(BuildContext context) {
-    if (avatarImageBase64 != null) {
+    final colors = Theme.of(context).colorScheme;
+    if (profile.avatarImageBase64 != null) {
       return CircleAvatar(
         radius: 34,
-        backgroundColor: avatarColor,
-        backgroundImage: MemoryImage(base64Decode(avatarImageBase64!)),
+        backgroundColor: colors.surfaceContainerHigh,
+        backgroundImage: MemoryImage(base64Decode(profile.avatarImageBase64!)),
       );
     }
-    if (avatarSvg != null && avatarSvg!.isNotEmpty) {
-      return Container(
-        width: 68,
-        height: 68,
-        decoration: BoxDecoration(
-          color: avatarColor.withValues(alpha: 0.20),
-          shape: BoxShape.circle,
-        ),
-        clipBehavior: Clip.antiAlias,
-        padding: const EdgeInsets.only(top: 6),
+    final svg = profile.resolvedInkfolkSvg;
+    return RepaintBoundary(
+      child: ClipOval(
         child: SvgPicture.string(
-          avatarSvg!,
-          key: ValueKey(avatarSvg.hashCode),
-          fit: BoxFit.contain,
+          svg,
+          key: ValueKey(svg.hashCode),
+          width: 68,
+          height: 68,
+          fit: BoxFit.cover,
         ),
-      );
-    }
-    return AvatarMakerAvatar(
-      radius: 34,
-      usePreview: false,
-      backgroundColor: avatarColor.withValues(alpha: 0.20),
+      ),
     );
   }
 }

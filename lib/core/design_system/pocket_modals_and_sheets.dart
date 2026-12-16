@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design_system/components/glass.dart';
 import 'pocket_controls.dart';
@@ -636,9 +635,8 @@ class PocketGlassPickerSheet {
               builder: (ctx) {
                 final isSel = item.value == selectedValue;
                 return LiquidGlassSheetTile(
-                  icon: item.icon ?? LucideIcons.sparkles,
-                  iconTone: item.iconTone ??
-                      (isSel ? GlassIconTone.primary : GlassIconTone.neutral),
+                  icon: item.icon,
+                  iconTone: item.iconTone ?? GlassIconTone.neutral,
                   title: item.title,
                   subtitle: item.subtitle,
                   badge: item.trailingMeta,

@@ -7,7 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:pocketllm_lite/core/design_system/pocket_design_system.dart';
 import 'package:pocketllm_lite/core/providers.dart';
+import 'package:pocketllm_lite/core/theme/app_theme.dart';
+import 'package:pocketllm_lite/design_system/design_system.dart';
 import 'package:pocketllm_lite/features/automations/domain/automation.dart';
 import 'package:pocketllm_lite/features/automations/presentation/screens/automations_screen.dart';
 import 'package:pocketllm_lite/l10n/app_localizations.dart';
@@ -262,5 +265,69 @@ void main() {
 
     expect(find.text('History'), findsOneWidget);
     expect(find.text('3 queued'), findsOneWidget);
+  });
+
+  testWidgets(
+      'automation editor sheet uses flat theme controls without glossy gradients',
+      (tester) async {
+    final router = GoRouter(
+      initialLocation: '/automations',
+      routes: [
+        GoRoute(
+          path: '/automations',
+          builder: (context, state) => const AutomationsScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          automationServiceProvider.overrideWithValue(automationService),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New automation'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LiquidGlassSheetBody), findsOneWidget);
+    expect(find.byType(GlassCloseCircleButton), findsOneWidget);
+    expect(find.byType(PocketGlassSelectRow), findsAtLeastNWidgets(2));
+
+    // Select rows must stay flat: no gradient sheen or drop shadow inside them.
+    for (final selectRow
+        in tester.widgetList(find.byType(PocketGlassSelectRow))) {
+      final containers = tester.widgetList<Container>(
+        find.descendant(
+          of: find.byWidget(selectRow),
+          matching: find.byType(Container),
+        ),
+      );
+      for (final c in containers) {
+        final dec = c.decoration;
+        if (dec is BoxDecoration) {
+          expect(dec.gradient, isNull);
+          expect(dec.boxShadow, isNull);
+        }
+      }
+    }
+
+    // Minimal text fields must disable inherited InputDecorationTheme borders/fill.
+    for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
+      final dec = field.decoration!;
+      expect(dec.filled, isFalse);
+      expect(dec.border, InputBorder.none);
+      expect(dec.enabledBorder, InputBorder.none);
+      expect(dec.focusedBorder, InputBorder.none);
+    }
   });
 }

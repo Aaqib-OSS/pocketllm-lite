@@ -140,8 +140,6 @@ class _ProjectEditorSheetState extends ConsumerState<_ProjectEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final storage = ref.watch(storageServiceProvider);
     final personas = storage.getPersonas();
@@ -162,93 +160,76 @@ class _ProjectEditorSheetState extends ConsumerState<_ProjectEditorSheet> {
             l10n.projectNoDefault;
 
     // The sheet frame already lifts this above the keyboard.
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isEdit ? l10n.projectEdit : l10n.projectNew,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
+    return LiquidGlassSheetBody(
+      title: isEdit ? l10n.projectEdit : l10n.projectNew,
+      animateItems: false,
+      footer: PocketActionButton(
+        label: isEdit ? l10n.projectSave : l10n.projectCreate,
+        loading: _saving,
+        height: 48,
+        onPressed: _nameController.text.trim().isEmpty ? null : _submit,
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  RepaintBoundary(
+                    child: PixelOrbAvatar(
+                      seed: _avatarSeed,
+                      fallbackKey: widget.project?.id ?? 'new-project',
+                      size: 52,
+                      motion: PixelOrbMotion.calm,
+                      ringColor: PixelOrbEngine.accentColor(_avatarSeed),
+                      ringWidth: 2,
                     ),
                   ),
-                ),
-                AppIconButton(
-                  icon: AppIcons.closeRounded,
-                  tooltip: l10n.cancel,
-                  size: 20,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                RepaintBoundary(
-                  child: PixelOrbAvatar(
-                    seed: _avatarSeed,
-                    fallbackKey: widget.project?.id ?? 'new-project',
-                    size: 52,
-                    motion: PixelOrbMotion.calm,
-                    ringColor: PixelOrbEngine.accentColor(_avatarSeed),
-                    ringWidth: 2,
+                  const SizedBox(width: 8),
+                  AppIconButton(
+                    icon: AppIcons.refreshRounded,
+                    tooltip: l10n.projectRerollAvatar,
+                    size: 20,
+                    onPressed: _rerollAvatar,
                   ),
-                ),
-                const SizedBox(width: 8),
-                AppIconButton(
-                  icon: AppIcons.refreshRounded,
-                  tooltip: l10n.projectRerollAvatar,
-                  size: 20,
-                  onPressed: _rerollAvatar,
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            PocketMinimalField(
-              label: l10n.projectNameLabel,
-              controller: _nameController,
-              autofocus: !isEdit,
-              maxLines: 1,
-            ),
-            const SizedBox(height: 14),
-            PocketGlassSelectRow(
-              label: l10n.projectPersonaLabel,
-              value: personaName,
-              onTap: () => _pick(
-                l10n.projectPersonaLabel,
-                [for (final p in personas) (p.id, p.name)],
-                validPersonaId,
-                (id) => _personaId = id,
+                ],
               ),
-            ),
-            const SizedBox(height: 14),
-            PocketGlassSelectRow(
-              label: l10n.projectModelLabel,
-              value: modelName,
-              onTap: () => _pick(
-                l10n.projectModelLabel,
-                [for (final m in models) (m.id, m.name)],
-                _modelId,
-                (id) => _modelId = id,
+              const SizedBox(height: 14),
+              PocketMinimalField(
+                label: l10n.projectNameLabel,
+                controller: _nameController,
+                autofocus: !isEdit,
+                maxLines: 1,
               ),
-            ),
-            const SizedBox(height: 18),
-            PocketActionButton(
-              label: isEdit ? l10n.projectSave : l10n.projectCreate,
-              loading: _saving,
-              height: 48,
-              onPressed: _nameController.text.trim().isEmpty ? null : _submit,
-            ),
-          ],
+              const SizedBox(height: 14),
+              PocketGlassSelectRow(
+                label: l10n.projectPersonaLabel,
+                value: personaName,
+                onTap: () => _pick(
+                  l10n.projectPersonaLabel,
+                  [for (final p in personas) (p.id, p.name)],
+                  validPersonaId,
+                  (id) => _personaId = id,
+                ),
+              ),
+              const SizedBox(height: 14),
+              PocketGlassSelectRow(
+                label: l10n.projectModelLabel,
+                value: modelName,
+                onTap: () => _pick(
+                  l10n.projectModelLabel,
+                  [for (final m in models) (m.id, m.name)],
+                  _modelId,
+                  (id) => _modelId = id,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

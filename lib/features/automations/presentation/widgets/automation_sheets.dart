@@ -246,192 +246,177 @@ class _AutomationEditorSheetState
         fallback;
 
     // The sheet frame already lifts this above the keyboard.
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isEdit ? l10n.automationEdit : l10n.automationNew,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-                AppIconButton(
-                  icon: AppIcons.closeRounded,
-                  tooltip: l10n.cancel,
-                  size: 20,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            PocketMinimalField(
-              label: l10n.automationNameLabel,
-              controller: _nameController,
-              autofocus: !isEdit,
-              maxLines: 1,
-            ),
-            const SizedBox(height: 14),
-            if (personas.isNotEmpty) ...[
-              PocketGlassSelectRow(
-                label: l10n.projectPersonaLabel,
-                value: personaName,
-                onTap: () => _pick(
-                  l10n.projectPersonaLabel,
-                  [for (final p in personas) (p.id, p.name)],
-                  validPersonaId,
-                  (id) => _personaId = id ?? _personaId,
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            PocketGlassSelectRow(
-              label: l10n.automationSourceLabel,
-              value: _sourceTypeLabel(l10n, _sourceType),
-              onTap: () => _pick(
-                l10n.automationSourceLabel,
-                [
-                  for (final t in AutomationSourceType.values)
-                    (t.name, _sourceTypeLabel(l10n, t)),
-                ],
-                _sourceType.name,
-                (name) => _sourceType =
-                    AutomationSourceType.values.byName(name ?? 'url'),
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (_sourceType.usesNetwork) ...[
+    return LiquidGlassSheetBody(
+      title: isEdit ? l10n.automationEdit : l10n.automationNew,
+      animateItems: false,
+      maxHeightFraction: 0.9,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               PocketMinimalField(
-                label: l10n.automationUrlLabel,
-                controller: _urlController,
-                keyboardType: TextInputType.url,
-                hintText: 'https://',
+                label: l10n.automationNameLabel,
+                controller: _nameController,
+                autofocus: !isEdit,
                 maxLines: 1,
               ),
-              const SizedBox(height: 14),
-            ] else if (_sourceType == AutomationSourceType.projectFiles) ...[
-              PocketGlassSelectRow(
-                label: l10n.projectsTitle,
-                value: projectName(validSourceProjectId, ''),
-                onTap: () => _pick(
-                  l10n.projectsTitle,
-                  [for (final p in projects) (p.id, p.name)],
-                  validSourceProjectId,
-                  (id) {
-                    _sourceProjectId = id;
-                    _projectId ??= id;
-                  },
+              const SizedBox(height: 12),
+              if (personas.isNotEmpty) ...[
+                PocketGlassSelectRow(
+                  label: l10n.projectPersonaLabel,
+                  value: personaName,
+                  onTap: () => _pick(
+                    l10n.projectPersonaLabel,
+                    [for (final p in personas) (p.id, p.name)],
+                    validPersonaId,
+                    (id) => _personaId = id ?? _personaId,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-            ] else if (_sourceType == AutomationSourceType.notes) ...[
-              PocketGlassSelectRow(
-                label: l10n.automationNoteLabel,
-                value: notes
-                        .where((n) => n['id'] == validNoteId)
-                        .map((n) => (n['title'] as String? ?? '').trim())
-                        .firstOrNull ??
-                    l10n.automationAllNotes,
-                onTap: () => _pick(
-                  l10n.automationNoteLabel,
-                  [
-                    (null, l10n.automationAllNotes),
-                    for (final n in notes)
-                      (
-                        n['id'] as String?,
-                        (n['title'] as String? ?? '').trim()
-                      ),
-                  ],
-                  validNoteId,
-                  (id) => _noteId = id,
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (projects.isNotEmpty &&
-                _sourceType != AutomationSourceType.projectFiles) ...[
-              PocketGlassSelectRow(
-                label: l10n.projectsTitle,
-                value: projectName(validProjectId, l10n.projectNoneOption),
-                onTap: () => _pick(
-                  l10n.projectsTitle,
-                  [
-                    (null, l10n.projectNoneOption),
-                    for (final p in projects) (p.id, p.name),
-                  ],
-                  validProjectId,
-                  (id) => _projectId = id,
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            PocketMinimalField(
-              label: l10n.automationPromptLabel,
-              controller: _promptController,
-              maxLines: 3,
-            ),
-            const SizedBox(height: 14),
-            PocketGlassSegmentedControl<AutomationSchedulePreset>(
-              selected: _schedulePreset,
-              onChanged: (value) => setState(() => _schedulePreset = value),
-              options: [
-                PocketSegmentOption(
-                  value: AutomationSchedulePreset.hourly,
-                  label: l10n.automationScheduleHourly,
-                ),
-                PocketSegmentOption(
-                  value: AutomationSchedulePreset.every6Hours,
-                  label: l10n.automationScheduleSixHours,
-                ),
-                PocketSegmentOption(
-                  value: AutomationSchedulePreset.daily,
-                  label: l10n.automationScheduleDaily,
-                ),
+                const SizedBox(height: 12),
               ],
-            ),
-            const SizedBox(height: 8),
-            if (_sourceType.usesNetwork)
+              PocketGlassSelectRow(
+                label: l10n.automationSourceLabel,
+                value: _sourceTypeLabel(l10n, _sourceType),
+                onTap: () => _pick(
+                  l10n.automationSourceLabel,
+                  [
+                    for (final t in AutomationSourceType.values)
+                      (t.name, _sourceTypeLabel(l10n, t)),
+                  ],
+                  _sourceType.name,
+                  (name) => _sourceType =
+                      AutomationSourceType.values.byName(name ?? 'url'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_sourceType.usesNetwork) ...[
+                PocketMinimalField(
+                  label: l10n.automationUrlLabel,
+                  controller: _urlController,
+                  keyboardType: TextInputType.url,
+                  hintText: 'https://',
+                  maxLines: 1,
+                ),
+                const SizedBox(height: 12),
+              ] else if (_sourceType == AutomationSourceType.projectFiles) ...[
+                PocketGlassSelectRow(
+                  label: l10n.projectsTitle,
+                  value: projectName(validSourceProjectId, ''),
+                  onTap: () => _pick(
+                    l10n.projectsTitle,
+                    [for (final p in projects) (p.id, p.name)],
+                    validSourceProjectId,
+                    (id) {
+                      _sourceProjectId = id;
+                      _projectId ??= id;
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ] else if (_sourceType == AutomationSourceType.notes) ...[
+                PocketGlassSelectRow(
+                  label: l10n.automationNoteLabel,
+                  value: notes
+                          .where((n) => n['id'] == validNoteId)
+                          .map((n) => (n['title'] as String? ?? '').trim())
+                          .firstOrNull ??
+                      l10n.automationAllNotes,
+                  onTap: () => _pick(
+                    l10n.automationNoteLabel,
+                    [
+                      (null, l10n.automationAllNotes),
+                      for (final n in notes)
+                        (
+                          n['id'] as String?,
+                          (n['title'] as String? ?? '').trim()
+                        ),
+                    ],
+                    validNoteId,
+                    (id) => _noteId = id,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (projects.isNotEmpty &&
+                  _sourceType != AutomationSourceType.projectFiles) ...[
+                PocketGlassSelectRow(
+                  label: l10n.projectsTitle,
+                  value: projectName(validProjectId, l10n.projectNoneOption),
+                  onTap: () => _pick(
+                    l10n.projectsTitle,
+                    [
+                      (null, l10n.projectNoneOption),
+                      for (final p in projects) (p.id, p.name),
+                    ],
+                    validProjectId,
+                    (id) => _projectId = id,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              PocketMinimalField(
+                label: l10n.automationPromptLabel,
+                controller: _promptController,
+                maxLines: 3,
+              ),
+              const SizedBox(height: 12),
+              PocketGlassSegmentedControl<AutomationSchedulePreset>(
+                selected: _schedulePreset,
+                onChanged: (value) => setState(() => _schedulePreset = value),
+                options: [
+                  PocketSegmentOption(
+                    value: AutomationSchedulePreset.hourly,
+                    label: l10n.automationScheduleHourly,
+                  ),
+                  PocketSegmentOption(
+                    value: AutomationSchedulePreset.every6Hours,
+                    label: l10n.automationScheduleSixHours,
+                  ),
+                  PocketSegmentOption(
+                    value: AutomationSchedulePreset.daily,
+                    label: l10n.automationScheduleDaily,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (_sourceType.usesNetwork)
+                LiquidGlassToggleListTile(
+                  value: _wifiOnly,
+                  onChanged: (value) => setState(() => _wifiOnly = value),
+                  title: Text(l10n.automationWifiOnly),
+                  style: toggleStyle,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
               LiquidGlassToggleListTile(
-                value: _wifiOnly,
-                onChanged: (value) => setState(() => _wifiOnly = value),
-                title: Text(l10n.automationWifiOnly),
+                value: _autoRunWhenOpen,
+                onChanged: (value) => setState(() => _autoRunWhenOpen = value),
+                title: Text(l10n.automationAutoRun),
                 style: toggleStyle,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               ),
-            LiquidGlassToggleListTile(
-              value: _autoRunWhenOpen,
-              onChanged: (value) => setState(() => _autoRunWhenOpen = value),
-              title: Text(l10n.automationAutoRun),
-              style: toggleStyle,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.error,
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.error,
+                  ),
                 ),
+              ],
+              const SizedBox(height: 12),
+              PocketActionButton(
+                label: isEdit ? l10n.projectSave : l10n.projectCreate,
+                loading: _saving,
+                height: 48,
+                onPressed: _canSubmit ? _submit : null,
               ),
             ],
-            const SizedBox(height: 12),
-            PocketActionButton(
-              label: isEdit ? l10n.projectSave : l10n.projectCreate,
-              loading: _saving,
-              height: 48,
-              onPressed: _canSubmit ? _submit : null,
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 

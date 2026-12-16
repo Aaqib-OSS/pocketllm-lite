@@ -1210,26 +1210,35 @@ class PocketActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final tokens = PocketDesignTokens.of(context);
 
     final Color bg;
     final Color fg;
+    BorderSide? side;
     switch (variant) {
       case PocketButtonVariant.primary:
-        bg = tokens.ctaBg;
-        fg = tokens.ctaFg;
+        bg = colors.onSurface;
+        fg = colors.surface;
         break;
       case PocketButtonVariant.secondary:
-        bg = tokens.ctaSecondaryBg;
-        fg = tokens.ctaSecondaryFg;
+        bg = isDark
+            ? colors.onSurface.withValues(alpha: 0.12)
+            : colors.onSurface.withValues(alpha: 0.06);
+        fg = colors.onSurface;
+        side = BorderSide(
+          color: colors.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.42),
+        );
         break;
       case PocketButtonVariant.warning:
         bg = tokens.warning.withValues(alpha: 0.16);
-        fg = tokens.isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E);
+        fg = isDark ? colors.onSurface : tokens.warning;
         break;
       case PocketButtonVariant.danger:
-        bg = const Color(0xFFE11D48);
-        fg = Colors.white;
+        bg = colors.error;
+        fg = colors.onError;
         break;
     }
 
@@ -1237,7 +1246,8 @@ class PocketActionButton extends StatelessWidget {
       height: height,
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        shape: StadiumBorder(side: side ?? BorderSide.none),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: loading ? null : onPressed,
           borderRadius: BorderRadius.circular(999),
@@ -1281,7 +1291,7 @@ class PocketActionButton extends StatelessWidget {
   }
 }
 
-/// Open, borderless input with clean top label and animated accent underline.
+/// Flat neutral input with top label and crisp monochrome focus ring.
 class PocketMinimalField extends StatefulWidget {
   const PocketMinimalField({
     super.key,
@@ -1329,8 +1339,11 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = PocketDesignTokens.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final focused = _focus.hasFocus;
+    final clear = colors.surface.withValues(alpha: 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1344,7 +1357,7 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
                 style: TextStyle(
                   fontSize: 12.2,
                   fontWeight: FontWeight.w600,
-                  color: tokens.textSecondary,
+                  color: colors.onSurfaceVariant,
                 ),
               ),
               if (widget.badgeText != null)
@@ -1352,7 +1365,7 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: tokens.accent.withValues(alpha: 0.14),
+                    color: colors.onSurface.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -1360,7 +1373,7 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
                     style: TextStyle(
                       fontSize: 10.6,
                       fontWeight: FontWeight.w600,
-                      color: tokens.accent,
+                      color: colors.onSurface,
                     ),
                   ),
                 ),
@@ -1371,13 +1384,19 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
         AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            color: focused ? tokens.fieldFocusBg : tokens.fieldBg,
+            color: focused
+                ? (isDark
+                    ? colors.onSurface.withValues(alpha: 0.11)
+                    : colors.surfaceContainerLowest.withValues(alpha: 0.88))
+                : colors.onSurface.withValues(alpha: isDark ? 0.08 : 0.055),
             borderRadius: BorderRadius.circular(14),
-            border: Border(
-              bottom: BorderSide(
-                color: focused ? tokens.accent : Colors.transparent,
-                width: 1.6,
-              ),
+            border: Border.all(
+              color: focused
+                  ? colors.onSurface.withValues(alpha: isDark ? 0.55 : 0.45)
+                  : colors.outlineVariant.withValues(
+                      alpha: isDark ? 0.28 : 0.34,
+                    ),
+              width: focused ? 1.3 : 1.0,
             ),
           ),
           child: TextField(
@@ -1387,14 +1406,30 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
             maxLines: widget.maxLines,
             keyboardType: widget.keyboardType,
             autofocus: widget.autofocus,
+            cursorColor: colors.onSurface,
             style: TextStyle(
-                fontSize: 14.2, height: 1.45, color: tokens.textStrong),
+              fontSize: 14.2,
+              height: 1.45,
+              color: colors.onSurface,
+            ),
             decoration: InputDecoration(
+              filled: false,
+              fillColor: clear,
+              hoverColor: clear,
+              focusColor: clear,
               hintText: widget.hintText,
-              hintStyle: TextStyle(color: tokens.textMuted),
+              hintStyle: TextStyle(
+                color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              isDense: true,
               contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             ),
           ),
         ),
@@ -1402,7 +1437,7 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
           const SizedBox(height: 5),
           Text(
             widget.helperText!,
-            style: TextStyle(fontSize: 11.5, color: tokens.textMuted),
+            style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
           ),
         ],
       ],
@@ -1410,8 +1445,8 @@ class _PocketMinimalFieldState extends State<PocketMinimalField> {
   }
 }
 
-/// Frosted overlaid liquid-glass capsule designed to sit cleanly on top of
-/// an outer [GlassPanel] without any Material tonal tint leak.
+/// Flat neutral control container designed to sit cleanly on top of a
+/// [GlassPanel] or page surface without any gradient, silver sheen, or shadow.
 class _OverlaidGlassSurface extends StatelessWidget {
   const _OverlaidGlassSurface({
     this.width,
@@ -1438,68 +1473,17 @@ class _OverlaidGlassSurface extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
+        color: colors.onSurface.withValues(alpha: isDark ? 0.08 : 0.055),
         borderRadius: borderRadius,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [
-                  colors.onSurface.withValues(alpha: 0.14),
-                  colors.onSurface.withValues(alpha: 0.06),
-                ]
-              : [
-                  colors.surfaceContainerLowest.withValues(alpha: 0.90),
-                  colors.surfaceContainerLowest.withValues(alpha: 0.56),
-                ],
-        ),
         border: Border.all(
-          color: isDark
-              ? colors.onSurface.withValues(alpha: 0.22)
-              : colors.outlineVariant.withValues(alpha: 0.34),
+          color: colors.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.34),
           width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(alpha: isDark ? 0.28 : 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: borderRadius,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: (height ?? 44) * 0.46,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        (isDark
-                                ? colors.onSurface
-                                : colors.surfaceContainerLowest)
-                            .withValues(alpha: isDark ? 0.12 : 0.65),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (padding != null)
-              Padding(padding: padding!, child: child)
-            else
-              child,
-          ],
-        ),
+        child:
+            padding != null ? Padding(padding: padding!, child: child) : child,
       ),
     );
   }
@@ -1527,7 +1511,7 @@ class PocketGlassSelectRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = PocketDesignTokens.of(context);
+    final colors = Theme.of(context).colorScheme;
     final row = _OverlaidGlassSurface(
       radius: 14,
       child: Material(
@@ -1560,7 +1544,7 @@ class PocketGlassSelectRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14.0,
                       fontWeight: FontWeight.w600,
-                      color: tokens.textStrong,
+                      color: colors.onSurface,
                     ),
                   ),
                 ),
@@ -1571,14 +1555,17 @@ class PocketGlassSelectRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11.2,
                       fontWeight: FontWeight.w600,
-                      color: tokens.textMuted,
+                      color: colors.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
                 const SizedBox(width: 6),
-                Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18, color: tokens.textMuted),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                ),
               ],
             ),
           ),
@@ -1599,7 +1586,7 @@ class PocketGlassSelectRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.2,
             fontWeight: FontWeight.w600,
-            color: tokens.textSecondary,
+            color: colors.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 6),

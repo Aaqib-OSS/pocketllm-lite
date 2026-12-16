@@ -258,6 +258,15 @@ class _StepRow extends StatelessWidget {
         _ => LucideIcons.wrench,
       };
 
+  /// Files are named by their last segment: every path in a project starts
+  /// with the same long prefix, which made the rows look identical.
+  String get _label {
+    final label = step.label.isEmpty ? step.kind : step.label;
+    return const {'read', 'edit', 'write'}.contains(step.kind)
+        ? label.split('/').last
+        : label;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -297,7 +306,7 @@ class _StepRow extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  step.label.isEmpty ? step.kind : step.label,
+                  _label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(

@@ -13,6 +13,7 @@ import 'package:pocketllm_lite/features/code/services/agents/acp_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/agent_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/claude_agent_engine.dart';
 import 'package:pocketllm_lite/features/code/services/agents/codex_engine.dart';
+import 'package:pocketllm_lite/features/code/services/agents/opencode_refusal.dart';
 import 'package:pocketllm_lite/features/code/services/agents/pi_engine.dart';
 import 'package:pocketllm_lite/features/code/services/bridge_client.dart';
 import 'package:pocketllm_lite/services/app_secret_service.dart';
@@ -519,6 +520,105 @@ void main() {
       final (text, bridge) = await replyTo('pong');
       expect(text, 'pong');
       expect(bridge.commands, isEmpty);
+    });
+  });
+
+  group('OpenCode usage limit', () {
+    String logLine(DateTime at, String error) =>
+        'timestamp=${at.toUtc().toIso8601String()} level=ERROR '
+        'message="stream error" session.id=ses_1 error.error="$error"';
+
+    test('reads a refusal logged during the turn, and nothing older', () {
+      final since = DateTime.now();
+      final during = since.add(const Duration(seconds: 3));
+      final before = since.subtract(const Duration(hours: 1));
+      const limit = 'AI_APICallError: Free usage limit reached.';
+      expect(
+        opencodeRefusalMessage(logLine(during, limit), since: since),
+        contains('free usage limit is reached'),
+      );
+      expect(
+        opencodeRefusalMessage(logLine(before, limit), since: since),
+        isNull,
+      );
+      expect(
+        opencodeRefusalMessage(
+          logLine(during, 'AI_APICallError: Insufficient balance'),
+          since: since,
+        ),
+        'The model provider refused OpenCode: Insufficient balance',
+      );
+      expect(
+        opencodeRefusalMessage(
+          logLine(during, 'AI_APICallError: Overloaded'),
+          since: since,
+        ),
+        isNull,
+      );
+      expect(opencodeRefusalMessage('', since: since), isNull);
+    });
+
+    test('never puts an unsafe session id in a command', () {
+      expect(opencodeRefusalCommand('ses_1; rm -rf ~'), isNull);
+      expect(opencodeRefusalCommand('ses_1'), contains('ses_1'));
+    });
+
+    test('a silent turn that was refused ends with the reason', () async {
+      final bridge = _StubBridgeClient();
+      final transport = _FakeLineTransport();
+      final engine = AcpEngine(
+        client: bridge,
+        kind: CodeEngineKind.opencode,
+        transportFactory: (_, __, ___) => transport,
+        silenceBeforeRefusalCheck: const Duration(milliseconds: 20),
+      );
+      final events = <AgentTurnEvent>[];
+      engine.events.listen(events.add);
+      transport.onSent = (line) {
+        final req = jsonDecode(line) as Map<String, dynamic>;
+        final id = req['id'];
+        switch (req['method']) {
+          case 'initialize':
+            transport.pushJson({'jsonrpc': '2.0', 'id': id, 'result': {}});
+          case 'session/new':
+            transport.pushJson({
+              'jsonrpc': '2.0',
+              'id': id,
+              'result': {'sessionId': 'ses_1'},
+            });
+          case 'session/prompt':
+            bridge.execOutput = logLine(
+              DateTime.now(),
+              'AI_APICallError: Free usage limit reached.',
+            );
+        }
+      };
+      await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+      await expectLater(
+        engine.prompt('hi').timeout(const Duration(seconds: 5)),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.toString(),
+            'what the user sees',
+            startsWith("OpenCode's free usage limit is reached"),
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        events.whereType<AgentErrorEvent>().single.message,
+        contains('free usage limit is reached'),
+      );
+      expect(
+        transport.sentLines.where((l) => l.contains('session/cancel')),
+        isNotEmpty,
+      );
+      await engine.dispose();
     });
   });
 

@@ -828,18 +828,18 @@ class _ReleaseTourOverlayState extends State<ReleaseTourOverlay> {
             final cardLeft = (targetRect.center.dx - cardWidth * 0.5)
                 .clamp(16.0, size.width - cardWidth - 16.0);
 
-            final cardBg =
-                isDark ? const Color(0xEB1C1A28) : const Color(0xF0FFFFFF);
+            final colors = Theme.of(context).colorScheme;
+            final cardBg = isDark
+                ? colors.surfaceContainerHigh.withValues(alpha: 0.94)
+                : colors.surfaceBright.withValues(alpha: 0.96);
             final cardBorder =
-                isDark ? const Color(0x24FFFFFF) : const Color(0x1C11101A);
-            final strongFg =
-                isDark ? const Color(0xFFF6F5FB) : const Color(0xFF11101A);
-            final mutedFg =
-                isDark ? const Color(0xFF9A96AA) : const Color(0xFF646277);
-            final badgeBg =
-                isDark ? const Color(0x33818CF8) : const Color(0x1F6366F1);
-            final badgeFg =
-                isDark ? const Color(0xFFC7D2FE) : const Color(0xFF4F46E5);
+                colors.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.42);
+            final strongFg = colors.onSurface;
+            final mutedFg = colors.onSurfaceVariant;
+            final badgeBg = colors.onSurface.withValues(
+              alpha: isDark ? 0.14 : 0.08,
+            );
+            final badgeFg = colors.onSurface;
 
             return Positioned.fill(
               child: Material(
@@ -1074,9 +1074,8 @@ class _ReleaseTourOverlayState extends State<ReleaseTourOverlay> {
                                               horizontal: 15,
                                             ),
                                             shape: const StadiumBorder(),
-                                            backgroundColor:
-                                                const Color(0xFF6366F1),
-                                            foregroundColor: Colors.white,
+                                            backgroundColor: colors.onSurface,
+                                            foregroundColor: colors.surface,
                                           ),
                                           child: Text(
                                             ctrl.stepIndex ==

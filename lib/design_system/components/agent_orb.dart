@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/widgets/ascii_art_engine/ascii_math_noise.dart';
+
 /// What an agent is doing. Each state has its own motion.
 enum AgentOrbState {
   /// Idle: a slowly turning dotted sphere.
@@ -65,8 +67,8 @@ const Map<AgentOrbState, List<AgentOrbVariant>> agentOrbVariants = {
 ///
 /// Ported from the "thinking orbs" web component: the same dot layout, timing
 /// and per-state motion, drawn with a canvas. Dots are tinted with a slowly
-/// turning gradient between [color] and [secondaryColor] (theme primary and
-/// tertiary by default). Every orb of one look shares one clock, so orbs side
+/// turning gradient between [color] and [secondaryColor] (by default the chat
+/// shark's colours: blue in dark mode, ink black in light). Every orb of one look shares one clock, so orbs side
 /// by side stay in step. Motion stops under reduced motion or when [paused].
 class AgentOrb extends StatefulWidget {
   const AgentOrb({
@@ -167,15 +169,20 @@ class _AgentOrbState extends State<AgentOrb>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = dark ? AsciiEnginePalette.dark : AsciiEnginePalette.light;
     final orb = RepaintBoundary(
       child: CustomPaint(
         size: Size.square(widget.size),
         painter: _AgentOrbPainter(
           model: _model,
           time: _time,
-          from: widget.color ?? _vivid(scheme.primary),
-          to: widget.secondaryColor ?? _vivid(scheme.tertiary, hueShift: -18),
+          from:
+              widget.color ?? (dark ? palette.signalCyan : palette.textStrong),
+          to: widget.secondaryColor ??
+              (dark
+                  ? Color.lerp(palette.signalCyan, palette.textStrong, 0.4)!
+                  : palette.textPrimary),
           dotSize: widget.dotSize,
           tilt: widget.tilt,
         ),
@@ -184,18 +191,6 @@ class _AgentOrbState extends State<AgentOrb>
     if (widget.semanticLabel == null) return ExcludeSemantics(child: orb);
     return Semantics(image: true, label: widget.semanticLabel, child: orb);
   }
-}
-
-/// A livelier version of a theme colour: more saturated, mid lightness, and
-/// optionally nudged round the colour wheel, so small dots read as colour
-/// rather than grey.
-Color _vivid(Color color, {double hueShift = 0}) {
-  final hsl = HSLColor.fromColor(color);
-  return hsl
-      .withHue((hsl.hue + hueShift) % 360)
-      .withSaturation((hsl.saturation + 0.32).clamp(0.0, 0.92))
-      .withLightness(hsl.lightness.clamp(0.42, 0.6))
-      .toColor();
 }
 
 // ---------------------------------------------------------------------------

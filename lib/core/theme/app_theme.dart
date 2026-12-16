@@ -14,8 +14,8 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 /// - Rounded, expressive shapes
 /// - Consistent component styling via theme data
 class AppTheme {
-  // ── Brand seed color (vibrant purple) ──
-  static const Color _seedColor = Color(0xFF6750A4);
+  // ── Neutral monochrome seed (zero purple/lavender tint on surfaces) ──
+  static const Color _seedColor = Color(0xFF18181B);
 
   /// Edge-to-edge system bar icon style that avoids deprecated Android 15
   /// bar-color setters while keeping icons legible in both themes.
@@ -141,8 +141,10 @@ class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.light,
+      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
     ).copyWith(
       surface: AsciiEnginePalette.light.frameBg,
+      surfaceTint: Colors.transparent,
     );
 
     final textTheme = _buildTextTheme(ThemeData.light().textTheme);
@@ -520,8 +522,10 @@ class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.dark,
+      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
     ).copyWith(
       surface: AsciiEnginePalette.dark.frameBg,
+      surfaceTint: Colors.transparent,
     );
 
     final textTheme = _buildTextTheme(ThemeData.dark().textTheme);

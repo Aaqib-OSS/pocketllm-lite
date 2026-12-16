@@ -18,6 +18,7 @@ We use a specific versioning pattern:
 ## [1.0.68]
 
 ### Fixed
+- **OpenCode no longer loads forever** when its free usage limit or a provider quota is used up. The turn ends and says why.
 
 - A coding agent no longer loses its reply when it runs sub-agents for a long time, or when the connection to the bridge drops mid-reply; the app reconnects and carries on.
 - **Sub-agents** show as a list with their own avatar and a live timer. Tap one to see its task, its tool calls and messages, and the agent that started it.
@@ -44,6 +45,10 @@ We use a specific versioning pattern:
 
 ### Changed
 
+- **Code devices** are one row showing the active device. Tap it to switch between paired devices or add a new one.
+- **Loading orb** is the chat shark's blue in dark mode and ink black in light mode, instead of purple.
+- **Surfaces and controls** are neutral monochrome: no lavender tint, flat fields and dropdowns, and automation and project editors use the app's glass sheet.
+- **Profile avatar** is made with the offline Inkfolk editor.
 - **Long replies stream smoothly:** only the part still being written is re-rendered.
 - **Long chats** drop older messages in larger steps instead of one every turn, so the on-device model can reuse what it has already read. Context size is counted with the model's own tokenizer when it has one.
 - **Answers from your documents** use only the passages close to the best match.

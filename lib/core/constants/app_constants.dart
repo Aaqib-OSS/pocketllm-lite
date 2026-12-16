@@ -46,6 +46,7 @@ class AppConstants {
   static const String profileAvatarColorKey = 'profile_avatar_color';
   static const String profileAvatarImageKey = 'profile_avatar_image';
   static const String profileAvatarSvgKey = 'profile_avatar_svg';
+  static const String profileInkfolkConfigKey = 'profile_inkfolk_config';
 
   // Model Settings
   static const String modelSettingsPrefixKey = 'model_settings_';

@@ -165,635 +165,726 @@ class _TestSttNotifier extends SttNotifier {
 
 void main() {
   testWidgets(
-      'LiquidGlassDetachedAppBar bareTitle + ungrouped actions matches chat header geometry without altering defaults',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+    'LiquidGlassDetachedAppBar bareTitle + ungrouped actions matches chat header geometry without altering defaults',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: Scaffold(
-          appBar: LiquidGlassDetachedAppBar(
-            title: 'Code',
-            centerTitle: false,
-            bareTitle: true,
-            groupActions: false,
-            actionSpacing: 6,
-            leading: IconButton(
-              tooltip: 'Sidebar',
-              onPressed: () {},
-              icon: const Icon(LucideIcons.alignLeft, size: 19),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            appBar: LiquidGlassDetachedAppBar(
+              title: 'Code',
+              centerTitle: false,
+              bareTitle: true,
+              groupActions: false,
+              actionSpacing: 6,
+              leading: IconButton(
+                tooltip: 'Sidebar',
+                onPressed: () {},
+                icon: const Icon(LucideIcons.alignLeft, size: 19),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Search sessions',
+                  onPressed: () {},
+                  icon: const Icon(LucideIcons.search, size: 19),
+                ),
+                IconButton(
+                  tooltip: 'More',
+                  onPressed: () {},
+                  icon: const Icon(LucideIcons.ellipsis, size: 19),
+                ),
+              ],
             ),
-            actions: [
-              IconButton(
-                tooltip: 'Search sessions',
-                onPressed: () {},
-                icon: const Icon(LucideIcons.search, size: 19),
-              ),
-              IconButton(
-                tooltip: 'More',
-                onPressed: () {},
-                icon: const Icon(LucideIcons.ellipsis, size: 19),
-              ),
-            ],
+            body: const SizedBox.shrink(),
           ),
-          body: const SizedBox.shrink(),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
-    final panels = tester
-        .widgetList<GlassPanel>(
-          find.descendant(of: appBarFinder, matching: find.byType(GlassPanel)),
-        )
-        .toList();
-    // 1 leading + 2 separate trailing tiles; no title capsule and no grouped capsule.
-    expect(panels, hasLength(3));
-    for (final panel in panels) {
-      expect(panel.radius, 14);
-    }
+      final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
+      final panels = tester
+          .widgetList<GlassPanel>(
+            find.descendant(
+              of: appBarFinder,
+              matching: find.byType(GlassPanel),
+            ),
+          )
+          .toList();
+      // 1 leading + 2 separate trailing tiles; no title capsule and no grouped capsule.
+      expect(panels, hasLength(3));
+      for (final panel in panels) {
+        expect(panel.radius, 14);
+      }
 
-    final leadingRect = tester.getRect(find.byTooltip('Sidebar'));
-    final titleRect = tester.getRect(find.text('Code'));
-    final searchRect = tester.getRect(find.byTooltip('Search sessions'));
-    final moreRect = tester.getRect(find.byTooltip('More'));
+      final leadingRect = tester.getRect(find.byTooltip('Sidebar'));
+      final titleRect = tester.getRect(find.text('Code'));
+      final searchRect = tester.getRect(find.byTooltip('Search sessions'));
+      final moreRect = tester.getRect(find.byTooltip('More'));
 
-    expect(leadingRect.size, const Size(42, 42));
-    expect(searchRect.size, const Size(42, 42));
-    expect(moreRect.size, const Size(42, 42));
-    expect(leadingRect.left, closeTo(14.0, 0.5));
-    expect(390.0 - moreRect.right, closeTo(14.0, 0.5));
-    expect(moreRect.left - searchRect.right, closeTo(6.0, 0.5));
-    expect(titleRect.left - leadingRect.right, closeTo(8.0, 0.5));
-  });
+      expect(leadingRect.size, const Size(42, 42));
+      expect(searchRect.size, const Size(42, 42));
+      expect(moreRect.size, const Size(42, 42));
+      expect(leadingRect.left, closeTo(14.0, 0.5));
+      expect(390.0 - moreRect.right, closeTo(14.0, 0.5));
+      expect(moreRect.left - searchRect.right, closeTo(6.0, 0.5));
+      expect(titleRect.left - leadingRect.right, closeTo(8.0, 0.5));
+    },
+  );
 
   testWidgets(
-      'CodeHomeScreen header uses separate square glass tiles, bare left-aligned title, horizontal ellipsis, badge, and working search',
-      (tester) async {
-    final storage = _MemoryStorage();
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+    'CodeHomeScreen header uses separate square glass tiles, bare left-aligned title, horizontal ellipsis, badge, and working search',
+    (tester) async {
+      final storage = _MemoryStorage();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final now = DateTime(2026, 12, 14, 10, 0);
-    final sessions = [
-      CodeSession(
-        id: 'sess_alpha',
-        title: 'Alpha parser refactor',
-        terminalSessionId: 'term_alpha',
+      final now = DateTime(2026, 12, 14, 10, 0);
+      final sessions = [
+        CodeSession(
+          id: 'sess_alpha',
+          title: 'Alpha parser refactor',
+          terminalSessionId: 'term_alpha',
+          model: 'gemma-4-E2B',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        CodeSession(
+          id: 'sess_beta',
+          title: 'Beta shader fix',
+          terminalSessionId: 'term_beta',
+          model: 'gemma-4-E2B',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final router = GoRouter(
+        initialLocation: '/code',
+        routes: [
+          GoRoute(path: '/code', builder: (_, __) => const CodeHomeScreen()),
+          GoRoute(
+            path: '/code/docs',
+            builder: (_, __) => const Scaffold(body: Text('Docs route')),
+          ),
+          GoRoute(
+            path: '/settings',
+            builder: (_, __) => const Scaffold(body: Text('Settings route')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            codeDevicesProvider.overrideWith(
+              () => _TestDevicesNotifier(
+                const CodeDevicesState(
+                  devices: [
+                    BridgeDevice(
+                      id: 'dev_1',
+                      name: 'Termux',
+                      backend: ShellBackendType.termux,
+                      isConnected: true,
+                      bridgeVersion: '1.3.0',
+                    ),
+                  ],
+                  activeDeviceId: 'dev_1',
+                ),
+              ),
+            ),
+            codeSessionsProvider.overrideWith(
+              () =>
+                  _TestSessionsNotifier(CodeSessionsState(sessions: sessions)),
+            ),
+            runningCodeTasksCountProvider.overrideWithValue(2),
+            chatProvider.overrideWith(
+              () => _TestChatNotifier(
+                ChatState(
+                  messages: const [],
+                  isGenerating: false,
+                  selectedModel: 'gemma-4-E2B',
+                  activePersonaId: 'general_assistant',
+                ),
+              ),
+            ),
+            unifiedModelsProvider.overrideWith((ref) async => const []),
+            modelManagerProvider.overrideWith(
+              () => _TestModelManagerNotifier(
+                const ModelManagerState(models: {}),
+              ),
+            ),
+            appearanceProvider.overrideWith(
+              () => _TestAppearanceNotifier(
+                AppearanceState(
+                  userMsgColor: 0,
+                  aiMsgColor: 0,
+                  bubbleRadius: 18,
+                  fontSize: 15,
+                  asciiAnimations: false,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+
+      final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
+      expect(appBarFinder, findsOneWidget);
+
+      final appBar = tester.widget<LiquidGlassDetachedAppBar>(appBarFinder);
+      expect(appBar.bareTitle, isTrue);
+      expect(appBar.groupActions, isFalse);
+      expect(appBar.centerTitle, isFalse);
+      expect(appBar.actionSpacing, 6);
+
+      // 4 separate glass tiles (Sidebar, Search, Tasks, More) — no title capsule,
+      // no grouped action capsule.
+      final barPanelsFinder = find.descendant(
+        of: appBarFinder,
+        matching: find.byType(GlassPanel),
+      );
+      expect(barPanelsFinder, findsNWidgets(4));
+      for (final panel in tester.widgetList<GlassPanel>(barPanelsFinder)) {
+        expect(panel.radius, 14);
+      }
+
+      // Horizontal ellipsis overflow (no vertical more_vert_rounded).
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byIcon(LucideIcons.ellipsis),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byIcon(Icons.more_vert_rounded),
+        ),
+        findsNothing,
+      );
+
+      // Running tasks spinner + count badge present in the header.
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBarFinder, matching: find.text('2')),
+        findsOneWidget,
+      );
+
+      // Title sits bare and left-aligned right after the leading tile.
+      final leadingRect = tester.getRect(find.byTooltip('Sidebar'));
+      final titleRect = tester.getRect(
+        find.descendant(of: appBarFinder, matching: find.text('Code')),
+      );
+      final searchRect = tester.getRect(find.byTooltip('Search sessions'));
+      final tasksRect = tester.getRect(find.byTooltip('Background tasks'));
+      final moreRect = tester.getRect(find.byTooltip('More'));
+
+      expect(titleRect.left - leadingRect.right, closeTo(8.0, 1.0));
+      expect(tasksRect.left - searchRect.right, closeTo(6.0, 0.5));
+      expect(moreRect.left - tasksRect.right, closeTo(6.0, 0.5));
+
+      // Search action opens search bar, filters sessions, and closes cleanly.
+      expect(find.text('Alpha parser refactor'), findsOneWidget);
+      expect(find.text('Beta shader fix'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Search sessions'));
+      await tester.pump();
+      expect(find.byTooltip('Close search'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'beta');
+      await tester.pump();
+      expect(find.text('Alpha parser refactor'), findsNothing);
+      expect(find.text('Beta shader fix'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pump();
+      expect(find.byTooltip('Search sessions'), findsOneWidget);
+      expect(find.text('Alpha parser refactor'), findsOneWidget);
+      expect(find.text('Beta shader fix'), findsOneWidget);
+
+      // More menu action opens glass menu with expected entries.
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(find.text('Background tasks'), findsOneWidget);
+      expect(find.text('Terminals'), findsOneWidget);
+      expect(find.text('Refresh devices'), findsOneWidget);
+      expect(find.text('Code Mode Guide'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+
+      // Dismiss menu and tap Background tasks tile.
+      await tester.tapAt(const Offset(10, 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      await tester.tap(find.byTooltip('Background tasks'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(find.text('Background tasks'), findsOneWidget);
+
+      // Dismiss sheet and verify Sidebar action is tappable without error.
+      await tester.tapAt(const Offset(10, 40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
+      await tester.tap(find.byTooltip('Sidebar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CodeSessionScreen header matches chat layout with bare orb + two-line title, separate square tiles, horizontal ellipsis, and under-header fade',
+    (tester) async {
+      final storage = _MemoryStorage();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final now = DateTime(2026, 12, 14, 10, 0);
+      final session = CodeSession(
+        id: 'sess_1',
+        title: 'Create squares.sh script',
+        terminalSessionId: 'term_1',
         model: 'gemma-4-E2B',
         createdAt: now,
         updatedAt: now,
-      ),
-      CodeSession(
-        id: 'sess_beta',
-        title: 'Beta shader fix',
-        terminalSessionId: 'term_beta',
-        model: 'gemma-4-E2B',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
-
-    final router = GoRouter(
-      initialLocation: '/code',
-      routes: [
-        GoRoute(
-          path: '/code',
-          builder: (_, __) => const CodeHomeScreen(),
-        ),
-        GoRoute(
-          path: '/code/docs',
-          builder: (_, __) => const Scaffold(body: Text('Docs route')),
-        ),
-        GoRoute(
-          path: '/settings',
-          builder: (_, __) => const Scaffold(body: Text('Settings route')),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          codeDevicesProvider.overrideWith(
-            () => _TestDevicesNotifier(
-              const CodeDevicesState(
-                devices: [
-                  BridgeDevice(
-                    id: 'dev_1',
-                    name: 'Termux',
-                    backend: ShellBackendType.termux,
-                    isConnected: true,
-                    bridgeVersion: '1.3.0',
-                  ),
-                ],
-                activeDeviceId: 'dev_1',
-              ),
-            ),
-          ),
-          codeSessionsProvider.overrideWith(
-            () => _TestSessionsNotifier(CodeSessionsState(sessions: sessions)),
-          ),
-          runningCodeTasksCountProvider.overrideWithValue(2),
-          chatProvider.overrideWith(
-            () => _TestChatNotifier(
-              ChatState(
-                messages: const [],
-                isGenerating: false,
-                selectedModel: 'gemma-4-E2B',
-                activePersonaId: 'general_assistant',
-              ),
-            ),
-          ),
-          unifiedModelsProvider.overrideWith((ref) async => const []),
-          modelManagerProvider.overrideWith(
-            () => _TestModelManagerNotifier(
-              const ModelManagerState(models: {}),
-            ),
-          ),
-          appearanceProvider.overrideWith(
-            () => _TestAppearanceNotifier(
-              AppearanceState(
-                userMsgColor: 0,
-                aiMsgColor: 0,
-                bubbleRadius: 18,
-                fontSize: 15,
-                asciiAnimations: false,
-              ),
-            ),
+        messages: [
+          ChatMessage(
+            role: 'user',
+            content: 'Create squares.sh',
+            timestamp: now,
           ),
         ],
-        child: MaterialApp.router(
-          theme: AppTheme.lightTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          routerConfig: router,
+      );
+
+      final models = [
+        UnifiedModel(
+          id: 'gemma-4-E2B',
+          name: 'gemma-4-E2B-it.litertlm',
+          isLocal: true,
+          size: 1024 * 1024 * 800,
+          backend: 'litert',
+          providerId: 'local',
+          providerLabel: 'On this device',
+          engine: 'local',
+          leavesDevice: false,
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.takeException(), isNull);
+      ];
 
-    final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
-    expect(appBarFinder, findsOneWidget);
+      var navigatedBackToCode = false;
+      final router = GoRouter(
+        initialLocation: '/code/session/sess_1',
+        routes: [
+          GoRoute(
+            path: '/code',
+            builder: (_, __) {
+              navigatedBackToCode = true;
+              return const Scaffold(body: Text('Code Home'));
+            },
+          ),
+          GoRoute(
+            path: '/code/session/:id',
+            builder: (_, state) =>
+                CodeSessionScreen(sessionId: state.pathParameters['id']!),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
 
-    final appBar = tester.widget<LiquidGlassDetachedAppBar>(appBarFinder);
-    expect(appBar.bareTitle, isTrue);
-    expect(appBar.groupActions, isFalse);
-    expect(appBar.centerTitle, isFalse);
-    expect(appBar.actionSpacing, 6);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            codeDevicesProvider.overrideWith(
+              () => _TestDevicesNotifier(
+                const CodeDevicesState(
+                  devices: [
+                    BridgeDevice(
+                      id: 'dev_1',
+                      name: 'Termux',
+                      backend: ShellBackendType.termux,
+                      isConnected: true,
+                      bridgeVersion: '1.3.0',
+                    ),
+                  ],
+                  activeDeviceId: 'dev_1',
+                ),
+              ),
+            ),
+            codeSessionsProvider.overrideWith(
+              () => _TestSessionsNotifier(
+                CodeSessionsState(
+                  sessions: [session],
+                  activeSessionId: session.id,
+                ),
+              ),
+            ),
+            runningCodeTasksCountProvider.overrideWithValue(3),
+            unifiedModelsProvider.overrideWith((ref) async => models),
+            modelManagerProvider.overrideWith(
+              () => _TestModelManagerNotifier(
+                const ModelManagerState(
+                  models: {},
+                  activeLoadedId: 'gemma-4-E2B',
+                ),
+              ),
+            ),
+            chatProvider.overrideWith(
+              () => _TestChatNotifier(
+                ChatState(
+                  messages: const [],
+                  isGenerating: false,
+                  selectedModel: 'gemma-4-E2B',
+                  activePersonaId: 'general_assistant',
+                ),
+              ),
+            ),
+            sttProvider.overrideWith(_TestSttNotifier.new),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
 
-    // 4 separate glass tiles (Sidebar, Search, Tasks, More) — no title capsule,
-    // no grouped action capsule.
-    final barPanelsFinder = find.descendant(
-      of: appBarFinder,
-      matching: find.byType(GlassPanel),
-    );
-    expect(barPanelsFinder, findsNWidgets(4));
-    for (final panel in tester.widgetList<GlassPanel>(barPanelsFinder)) {
-      expect(panel.radius, 14);
-    }
+      final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
+      expect(appBarFinder, findsOneWidget);
 
-    // Horizontal ellipsis overflow (no vertical more_vert_rounded).
-    expect(
-      find.descendant(
+      final appBar = tester.widget<LiquidGlassDetachedAppBar>(appBarFinder);
+      expect(appBar.bareTitle, isTrue);
+      expect(appBar.groupActions, isFalse);
+      expect(appBar.centerTitle, isFalse);
+      expect(appBar.expandTitle, isTrue);
+      expect(appBar.actionSpacing, 6);
+
+      // 3 separate square glass tiles (Back, Tasks, Session options) — no title
+      // capsule and no grouped action capsule.
+      final barPanelsFinder = find.descendant(
         of: appBarFinder,
-        matching: find.byIcon(LucideIcons.ellipsis),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
+        matching: find.byType(GlassPanel),
+      );
+      expect(barPanelsFinder, findsNWidgets(3));
+      for (final panel in tester.widgetList<GlassPanel>(barPanelsFinder)) {
+        expect(panel.radius, 14);
+      }
+
+      // Orb (32dp) sits first, followed by two-line title + model via ModelPickerChip.
+      final orbFinder = find.descendant(
         of: appBarFinder,
-        matching: find.byIcon(Icons.more_vert_rounded),
-      ),
-      findsNothing,
-    );
+        matching: find.byType(ActivePersonaOrb),
+      );
+      expect(orbFinder, findsOneWidget);
+      expect(tester.widget<ActivePersonaOrb>(orbFinder).size, 32);
 
-    // Running tasks spinner + count badge present in the header.
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.byType(CircularProgressIndicator),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: appBarFinder, matching: find.text('2')),
-      findsOneWidget,
-    );
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byType(ModelPickerChip),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.text('Create squares.sh script'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.text('gemma-4-E2B-it.litertlm'),
+        ),
+        findsOneWidget,
+      );
 
-    // Title sits bare and left-aligned right after the leading tile.
-    final leadingRect = tester.getRect(find.byTooltip('Sidebar'));
-    final titleRect = tester.getRect(
-      find.descendant(of: appBarFinder, matching: find.text('Code')),
-    );
-    final searchRect = tester.getRect(find.byTooltip('Search sessions'));
-    final tasksRect = tester.getRect(find.byTooltip('Background tasks'));
-    final moreRect = tester.getRect(find.byTooltip('More'));
+      // Horizontal ellipsis overflow (no vertical more_vert_rounded).
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byIcon(LucideIcons.ellipsis),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byIcon(Icons.more_vert_rounded),
+        ),
+        findsNothing,
+      );
 
-    expect(titleRect.left - leadingRect.right, closeTo(8.0, 1.0));
-    expect(tasksRect.left - searchRect.right, closeTo(6.0, 0.5));
-    expect(moreRect.left - tasksRect.right, closeTo(6.0, 0.5));
+      // Running tasks indicator + badge present.
+      expect(
+        find.descendant(
+          of: appBarFinder,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBarFinder, matching: find.text('3')),
+        findsOneWidget,
+      );
 
-    // Search action opens search bar, filters sessions, and closes cleanly.
-    expect(find.text('Alpha parser refactor'), findsOneWidget);
-    expect(find.text('Beta shader fix'), findsOneWidget);
+      // Geometry: Back tile, 8dp gap, Orb, 8dp gap, Title; trailing tiles 6dp apart.
+      final backRect = tester.getRect(find.byTooltip('Back to Code'));
+      final orbRect = tester.getRect(orbFinder);
+      final tasksRect = tester.getRect(find.byTooltip('Background tasks'));
+      final moreRect = tester.getRect(find.byTooltip('Session options'));
+      expect(orbRect.left - backRect.right, closeTo(8.0, 1.0));
+      expect(moreRect.left - tasksRect.right, closeTo(6.0, 0.5));
 
-    await tester.tap(find.byTooltip('Search sessions'));
-    await tester.pump();
-    expect(find.byTooltip('Close search'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+      // Under-header EdgeFade stays mounted for message list.
+      expect(find.byType(EdgeFade), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'beta');
-    await tester.pump();
-    expect(find.text('Alpha parser refactor'), findsNothing);
-    expect(find.text('Beta shader fix'), findsOneWidget);
+      // Overflow menu opens cleanly.
+      await tester.tap(find.byTooltip('Session options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(find.text('Context'), findsOneWidget);
+      expect(find.text('Background tasks'), findsOneWidget);
+      expect(find.text('Open terminals'), findsNothing);
+      expect(find.text('Switch device'), findsOneWidget);
+      expect(find.text('Code Mode Guide'), findsOneWidget);
+      expect(find.text('App settings'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Close search'));
-    await tester.pump();
-    expect(find.byTooltip('Search sessions'), findsOneWidget);
-    expect(find.text('Alpha parser refactor'), findsOneWidget);
-    expect(find.text('Beta shader fix'), findsOneWidget);
+      // Dismiss menu and tap Background tasks tile.
+      await tester.tapAt(const Offset(10, 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
 
-    // More menu action opens glass menu with expected entries.
-    await tester.tap(find.byTooltip('More'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    expect(find.text('Background tasks'), findsOneWidget);
-    expect(find.text('Terminals'), findsOneWidget);
-    expect(find.text('Refresh devices'), findsOneWidget);
-    expect(find.text('Code Mode Guide'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+      await tester.tap(find.byTooltip('Background tasks'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(find.text('Background tasks'), findsOneWidget);
 
-    // Dismiss menu and tap Background tasks tile.
-    await tester.tapAt(const Offset(10, 400));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
+      // Dismiss sheet and tap Back button.
+      await tester.tapAt(const Offset(10, 40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
 
-    await tester.tap(find.byTooltip('Background tasks'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    expect(find.text('Background tasks'), findsOneWidget);
-
-    // Dismiss sheet and verify Sidebar action is tappable without error.
-    await tester.tapAt(const Offset(10, 40));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-
-    await tester.tap(find.byTooltip('Sidebar'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.byTooltip('Back to Code'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(navigatedBackToCode, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
-      'CodeSessionScreen header matches chat layout with bare orb + two-line title, separate square tiles, horizontal ellipsis, and under-header fade',
-      (tester) async {
-    final storage = _MemoryStorage();
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+    'CodeHomeScreen keeps puppy animation and header keys intact on empty state',
+    (tester) async {
+      final storage = _MemoryStorage();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final now = DateTime(2026, 12, 14, 10, 0);
-    final session = CodeSession(
-      id: 'sess_1',
-      title: 'Create squares.sh script',
-      terminalSessionId: 'term_1',
-      model: 'gemma-4-E2B',
-      createdAt: now,
-      updatedAt: now,
-      messages: [
-        ChatMessage(
-          role: 'user',
-          content: 'Create squares.sh',
-          timestamp: now,
-        ),
-      ],
-    );
-
-    final models = [
-      UnifiedModel(
-        id: 'gemma-4-E2B',
-        name: 'gemma-4-E2B-it.litertlm',
-        isLocal: true,
-        size: 1024 * 1024 * 800,
-        backend: 'litert',
-        providerId: 'local',
-        providerLabel: 'On this device',
-        engine: 'local',
-        leavesDevice: false,
-      ),
-    ];
-
-    var navigatedBackToCode = false;
-    final router = GoRouter(
-      initialLocation: '/code/session/sess_1',
-      routes: [
-        GoRoute(
-          path: '/code',
-          builder: (_, __) {
-            navigatedBackToCode = true;
-            return const Scaffold(body: Text('Code Home'));
-          },
-        ),
-        GoRoute(
-          path: '/code/session/:id',
-          builder: (_, state) =>
-              CodeSessionScreen(sessionId: state.pathParameters['id']!),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          codeDevicesProvider.overrideWith(
-            () => _TestDevicesNotifier(
-              const CodeDevicesState(
-                devices: [
-                  BridgeDevice(
-                    id: 'dev_1',
-                    name: 'Termux',
-                    backend: ShellBackendType.termux,
-                    isConnected: true,
-                    bridgeVersion: '1.3.0',
-                  ),
-                ],
-                activeDeviceId: 'dev_1',
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            codeDevicesProvider.overrideWith(
+              () => _TestDevicesNotifier(
+                const CodeDevicesState(
+                  devices: [
+                    BridgeDevice(
+                      id: 'dev_1',
+                      name: 'Termux',
+                      backend: ShellBackendType.termux,
+                      isConnected: true,
+                      bridgeVersion: '1.3.0',
+                    ),
+                  ],
+                  activeDeviceId: 'dev_1',
+                ),
               ),
             ),
-          ),
-          codeSessionsProvider.overrideWith(
-            () => _TestSessionsNotifier(
-              CodeSessionsState(
-                sessions: [session],
-                activeSessionId: session.id,
+            codeSessionsProvider.overrideWith(
+              () => _TestSessionsNotifier(const CodeSessionsState()),
+            ),
+            runningCodeTasksCountProvider.overrideWithValue(0),
+            chatProvider.overrideWith(
+              () => _TestChatNotifier(
+                ChatState(
+                  messages: const [],
+                  isGenerating: false,
+                  selectedModel: 'gemma-4-E2B',
+                  activePersonaId: 'general_assistant',
+                ),
               ),
             ),
-          ),
-          runningCodeTasksCountProvider.overrideWithValue(3),
-          unifiedModelsProvider.overrideWith((ref) async => models),
-          modelManagerProvider.overrideWith(
-            () => _TestModelManagerNotifier(
-              const ModelManagerState(
-                models: {},
-                activeLoadedId: 'gemma-4-E2B',
+            unifiedModelsProvider.overrideWith((ref) async => const []),
+            modelManagerProvider.overrideWith(
+              () => _TestModelManagerNotifier(
+                const ModelManagerState(models: {}),
               ),
             ),
-          ),
-          chatProvider.overrideWith(
-            () => _TestChatNotifier(
-              ChatState(
-                messages: const [],
-                isGenerating: false,
-                selectedModel: 'gemma-4-E2B',
-                activePersonaId: 'general_assistant',
+            appearanceProvider.overrideWith(
+              () => _TestAppearanceNotifier(
+                AppearanceState(
+                  userMsgColor: 0,
+                  aiMsgColor: 0,
+                  bubbleRadius: 18,
+                  fontSize: 15,
+                  asciiAnimations: true,
+                ),
               ),
             ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const CodeHomeScreen(),
           ),
-          sttProvider.overrideWith(_TestSttNotifier.new),
-        ],
-        child: MaterialApp.router(
-          theme: AppTheme.lightTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          routerConfig: router,
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
 
-    final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
-    expect(appBarFinder, findsOneWidget);
-
-    final appBar = tester.widget<LiquidGlassDetachedAppBar>(appBarFinder);
-    expect(appBar.bareTitle, isTrue);
-    expect(appBar.groupActions, isFalse);
-    expect(appBar.centerTitle, isFalse);
-    expect(appBar.expandTitle, isTrue);
-    expect(appBar.actionSpacing, 6);
-
-    // 3 separate square glass tiles (Back, Tasks, Session options) — no title
-    // capsule and no grouped action capsule.
-    final barPanelsFinder = find.descendant(
-      of: appBarFinder,
-      matching: find.byType(GlassPanel),
-    );
-    expect(barPanelsFinder, findsNWidgets(3));
-    for (final panel in tester.widgetList<GlassPanel>(barPanelsFinder)) {
-      expect(panel.radius, 14);
-    }
-
-    // Orb (32dp) sits first, followed by two-line title + model via ModelPickerChip.
-    final orbFinder = find.descendant(
-      of: appBarFinder,
-      matching: find.byType(ActivePersonaOrb),
-    );
-    expect(orbFinder, findsOneWidget);
-    expect(tester.widget<ActivePersonaOrb>(orbFinder).size, 32);
-
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.byType(ModelPickerChip),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.text('Create squares.sh script'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.text('gemma-4-E2B-it.litertlm'),
-      ),
-      findsOneWidget,
-    );
-
-    // Horizontal ellipsis overflow (no vertical more_vert_rounded).
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.byIcon(LucideIcons.ellipsis),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.byIcon(Icons.more_vert_rounded),
-      ),
-      findsNothing,
-    );
-
-    // Running tasks indicator + badge present.
-    expect(
-      find.descendant(
-        of: appBarFinder,
-        matching: find.byType(CircularProgressIndicator),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: appBarFinder, matching: find.text('3')),
-      findsOneWidget,
-    );
-
-    // Geometry: Back tile, 8dp gap, Orb, 8dp gap, Title; trailing tiles 6dp apart.
-    final backRect = tester.getRect(find.byTooltip('Back to Code'));
-    final orbRect = tester.getRect(orbFinder);
-    final tasksRect = tester.getRect(find.byTooltip('Background tasks'));
-    final moreRect = tester.getRect(find.byTooltip('Session options'));
-    expect(orbRect.left - backRect.right, closeTo(8.0, 1.0));
-    expect(moreRect.left - tasksRect.right, closeTo(6.0, 0.5));
-
-    // Under-header EdgeFade stays mounted for message list.
-    expect(find.byType(EdgeFade), findsOneWidget);
-
-    // Overflow menu opens cleanly.
-    await tester.tap(find.byTooltip('Session options'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    expect(find.text('Context'), findsOneWidget);
-    expect(find.text('Background tasks'), findsOneWidget);
-    expect(find.text('Open terminals'), findsNothing);
-    expect(find.text('Switch device'), findsOneWidget);
-    expect(find.text('Code Mode Guide'), findsOneWidget);
-    expect(find.text('App settings'), findsOneWidget);
-
-    // Dismiss menu and tap Background tasks tile.
-    await tester.tapAt(const Offset(10, 400));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-
-    await tester.tap(find.byTooltip('Background tasks'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    expect(find.text('Background tasks'), findsOneWidget);
-
-    // Dismiss sheet and tap Back button.
-    await tester.tapAt(const Offset(10, 40));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-
-    await tester.tap(find.byTooltip('Back to Code'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    expect(navigatedBackToCode, isTrue);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.byType(InteractivePuppyCanvas), findsOneWidget);
+      final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
+      expect(
+        find.descendant(of: appBarFinder, matching: find.byType(GlassPanel)),
+        findsNWidgets(4),
+      );
+      // Tap Search to enter search mode (puppy hides cleanly, search opens).
+      await tester.tap(find.byTooltip('Search sessions'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(InteractivePuppyCanvas), findsNothing);
+      expect(find.byTooltip('Close search'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
-      'CodeHomeScreen keeps puppy animation and header keys intact on empty state',
-      (tester) async {
-    final storage = _MemoryStorage();
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+    'CodeHomeScreen Devices row opens anchored popover with paired devices and Add device',
+    (tester) async {
+      final storage = _MemoryStorage();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          codeDevicesProvider.overrideWith(
-            () => _TestDevicesNotifier(
-              const CodeDevicesState(
-                devices: [
-                  BridgeDevice(
-                    id: 'dev_1',
-                    name: 'Termux',
-                    backend: ShellBackendType.termux,
-                    isConnected: true,
-                    bridgeVersion: '1.3.0',
-                  ),
-                ],
-                activeDeviceId: 'dev_1',
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            codeDevicesProvider.overrideWith(
+              () => _TestDevicesNotifier(
+                const CodeDevicesState(
+                  devices: [
+                    BridgeDevice(
+                      id: 'dev_1',
+                      name: 'Termux',
+                      backend: ShellBackendType.termux,
+                      isConnected: true,
+                      bridgeVersion: '1.3.0',
+                    ),
+                  ],
+                  activeDeviceId: 'dev_1',
+                ),
               ),
             ),
-          ),
-          codeSessionsProvider.overrideWith(
-            () => _TestSessionsNotifier(const CodeSessionsState()),
-          ),
-          runningCodeTasksCountProvider.overrideWithValue(0),
-          chatProvider.overrideWith(
-            () => _TestChatNotifier(
-              ChatState(
-                messages: const [],
-                isGenerating: false,
-                selectedModel: 'gemma-4-E2B',
-                activePersonaId: 'general_assistant',
+            codeSessionsProvider.overrideWith(
+              () => _TestSessionsNotifier(const CodeSessionsState()),
+            ),
+            runningCodeTasksCountProvider.overrideWithValue(0),
+            chatProvider.overrideWith(
+              () => _TestChatNotifier(
+                ChatState(
+                  messages: const [],
+                  isGenerating: false,
+                  selectedModel: 'gemma-4-E2B',
+                  activePersonaId: 'general_assistant',
+                ),
               ),
             ),
-          ),
-          unifiedModelsProvider.overrideWith((ref) async => const []),
-          modelManagerProvider.overrideWith(
-            () => _TestModelManagerNotifier(
-              const ModelManagerState(models: {}),
-            ),
-          ),
-          appearanceProvider.overrideWith(
-            () => _TestAppearanceNotifier(
-              AppearanceState(
-                userMsgColor: 0,
-                aiMsgColor: 0,
-                bubbleRadius: 18,
-                fontSize: 15,
-                asciiAnimations: true,
+            unifiedModelsProvider.overrideWith((ref) async => const []),
+            modelManagerProvider.overrideWith(
+              () => _TestModelManagerNotifier(
+                const ModelManagerState(models: {}),
               ),
             ),
+            appearanceProvider.overrideWith(
+              () => _TestAppearanceNotifier(
+                AppearanceState(
+                  userMsgColor: 0,
+                  aiMsgColor: 0,
+                  bubbleRadius: 18,
+                  fontSize: 15,
+                  asciiAnimations: false,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const CodeHomeScreen(),
           ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const CodeHomeScreen(),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(InteractivePuppyCanvas), findsOneWidget);
-    final appBarFinder = find.byType(LiquidGlassDetachedAppBar);
-    expect(
-      find.descendant(of: appBarFinder, matching: find.byType(GlassPanel)),
-      findsNWidgets(4),
-    );
-    // Tap Search to enter search mode (puppy hides cleanly, search opens).
-    await tester.tap(find.byTooltip('Search sessions'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(InteractivePuppyCanvas), findsNothing);
-    expect(find.byTooltip('Close search'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Devices'), findsOneWidget);
+      expect(find.text('Termux'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.chevronsUpDown), findsOneWidget);
+
+      await tester.tap(find.text('Termux'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add device'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

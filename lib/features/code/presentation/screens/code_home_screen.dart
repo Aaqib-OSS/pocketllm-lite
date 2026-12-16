@@ -105,10 +105,9 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
   }
 
   bool _hapticsEnabled() {
-    return ref.read(storageServiceProvider).getSetting(
-              AppConstants.hapticFeedbackKey,
-              defaultValue: true,
-            ) ==
+    return ref
+            .read(storageServiceProvider)
+            .getSetting(AppConstants.hapticFeedbackKey, defaultValue: true) ==
         true;
   }
 
@@ -192,9 +191,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
         key: _titleKey,
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          _puppyController.handleTitleTapped(
-            enableHaptics: _hapticsEnabled(),
-          );
+          _puppyController.handleTitleTapped(enableHaptics: _hapticsEnabled());
         },
         child: AnimatedBuilder(
           animation: _puppyController,
@@ -327,8 +324,11 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
               }
               _sidebarController.toggle();
             },
-            icon:
-                Icon(LucideIcons.alignLeft, size: 19, color: colors.onSurface),
+            icon: Icon(
+              LucideIcons.alignLeft,
+              size: 19,
+              color: colors.onSurface,
+            ),
           ),
         ),
         actions: [
@@ -490,8 +490,9 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                     hintText: 'Search sessions…',
                     prefixIcon: const Icon(LucideIcons.search, size: 18),
                     filled: true,
-                    fillColor:
-                        colors.surfaceContainerHighest.withValues(alpha: 0.5),
+                    fillColor: colors.surfaceContainerHighest.withValues(
+                      alpha: 0.5,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(28),
                       borderSide: BorderSide.none,
@@ -511,34 +512,43 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 16, 18, 96),
                     children: [
                       // Devices section
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Devices',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: colors.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          AppIconButton(
-                            icon: AppIcons.addRounded,
-                            tooltip: 'Connect device',
-                            size: 22,
-                            onPressed: () =>
-                                showConnectDeviceSheet(context, ref),
-                          ),
-                        ],
+                      Text(
+                        'Devices',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 6),
-                      if (devicesState.devices.isEmpty)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: AnimatedBuilder(
+                      Builder(
+                        builder: (anchorCtx) {
+                          final activeDevice = devicesState.activeDevice;
+                          final row = _CodeDeviceSwitcherRow(
+                            key: _pillKey,
+                            name: activeDevice?.name ?? 'Add device',
+                            icon: activeDevice == null
+                                ? LucideIcons.laptop
+                                : _deviceIcon(activeDevice.backend),
+                            connected: activeDevice?.isConnected ?? false,
+                            hasDevice: activeDevice != null,
+                            onTap: () {
+                              if (showPuppy) {
+                                _puppyController.pillY.v -= 60.0;
+                                final r = _rectInStage(_pillKey);
+                                if (r != null) {
+                                  _puppyController.notifyControlTapped(
+                                    r.center,
+                                    enableHaptics: _hapticsEnabled(),
+                                  );
+                                }
+                              }
+                              _showCodeDevicePopover(anchorCtx);
+                            },
+                          );
+                          if (!showPuppy) return row;
+                          return AnimatedBuilder(
                             animation: _puppyController,
                             builder: (context, child) {
-                              if (!showPuppy) return child!;
                               final dy = _puppyController.pillY.x;
                               final rotRad =
                                   _puppyController.pillRot.x * math.pi / 180.0;
@@ -550,111 +560,32 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                                 child: child,
                               );
                             },
-                            child: _DevicePill(
-                              key: _pillKey,
-                              name: 'Connect Termux / Linux',
-                              connected: false,
-                              icon: LucideIcons.plus,
-                              onTap: () {
-                                if (showPuppy) {
-                                  _puppyController.pillY.v -= 60.0;
-                                  final r = _rectInStage(_pillKey);
-                                  if (r != null) {
-                                    _puppyController.notifyControlTapped(
-                                      r.center,
-                                      enableHaptics: _hapticsEnabled(),
-                                    );
-                                  }
-                                }
-                                showConnectDeviceSheet(context, ref);
-                              },
+                            child: row,
+                          );
+                        },
+                      ),
+                      if (devicesState.activeDevice != null &&
+                          !devicesState.activeDevice!.isConnected) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: PocketActionButton(
+                            label: Localizations.of<AppLocalizations>(
+                                  context,
+                                  AppLocalizations,
+                                )?.bridgeStartButton ??
+                                'Start bridge',
+                            icon: LucideIcons.play,
+                            height: 40,
+                            variant: PocketButtonVariant.primary,
+                            onPressed: () => copyAndStartBridge(
+                              context,
+                              ref,
+                              devicesState.activeDevice!,
                             ),
                           ),
-                        )
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (var i = 0;
-                                i < devicesState.devices.length;
-                                i++)
-                              Builder(
-                                builder: (context) {
-                                  final device = devicesState.devices[i];
-                                  final pill = _DevicePill(
-                                    key: i == 0 ? _pillKey : null,
-                                    name: device.name,
-                                    connected: device.isConnected,
-                                    selected: device.id ==
-                                        devicesState.activeDevice?.id,
-                                    icon: device.backend ==
-                                            ShellBackendType.termux
-                                        ? LucideIcons.smartphone
-                                        : device.backend ==
-                                                ShellBackendType.avfLinux
-                                            ? LucideIcons.cpu
-                                            : LucideIcons.laptop,
-                                    onTap: () {
-                                      if (i == 0 && showPuppy) {
-                                        _puppyController.pillY.v -= 60.0;
-                                        final r = _rectInStage(_pillKey);
-                                        if (r != null) {
-                                          _puppyController.notifyControlTapped(
-                                            r.center,
-                                            enableHaptics: _hapticsEnabled(),
-                                          );
-                                        }
-                                      }
-                                      showDevicePickerSheet(
-                                        context,
-                                        ref,
-                                        selectedDeviceId: device.id,
-                                      );
-                                    },
-                                  );
-                                  if (i != 0 || !showPuppy) {
-                                    return pill;
-                                  }
-                                  return AnimatedBuilder(
-                                    animation: _puppyController,
-                                    builder: (context, child) {
-                                      final dy = _puppyController.pillY.x;
-                                      final rotRad =
-                                          _puppyController.pillRot.x *
-                                              math.pi /
-                                              180.0;
-                                      return Transform(
-                                        alignment: Alignment.center,
-                                        transform: Matrix4.identity()
-                                          ..translateByDouble(0.0, dy, 0.0, 1.0)
-                                          ..rotateZ(rotRad),
-                                        child: child,
-                                      );
-                                    },
-                                    child: pill,
-                                  );
-                                },
-                              ),
-                            if (devicesState.activeDevice != null &&
-                                !devicesState.activeDevice!.isConnected)
-                              PocketActionButton(
-                                label: Localizations.of<AppLocalizations>(
-                                      context,
-                                      AppLocalizations,
-                                    )?.bridgeStartButton ??
-                                    'Start bridge',
-                                icon: LucideIcons.play,
-                                height: 40,
-                                variant: PocketButtonVariant.primary,
-                                onPressed: () => copyAndStartBridge(
-                                  context,
-                                  ref,
-                                  devicesState.activeDevice!,
-                                ),
-                              ),
-                          ],
                         ),
+                      ],
                       if (devicesState.activeDevice != null &&
                           devicesState.activeDevice!.hasBridgeUpdate()) ...[
                         const SizedBox(height: 10),
@@ -896,23 +827,242 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
           : scaffold,
     );
   }
+
+  IconData _deviceIcon(ShellBackendType backend) {
+    return switch (backend) {
+      ShellBackendType.termux => LucideIcons.smartphone,
+      ShellBackendType.avfLinux => LucideIcons.cpu,
+      ShellBackendType.custom => LucideIcons.laptop,
+    };
+  }
+
+  Future<void> _showCodeDevicePopover(BuildContext anchorContext) async {
+    final box = anchorContext.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    final devicesState = ref.read(codeDevicesProvider);
+    HapticFeedback.selectionClick();
+
+    final action = await Navigator.of(context).push<_DevicePopoverAction>(
+      _CodeDevicePopoverRoute(
+        anchor: anchor,
+        devices: devicesState.devices,
+        activeDeviceId: devicesState.activeDevice?.id,
+        barrierLabel: MaterialLocalizations.of(
+          context,
+        ).modalBarrierDismissLabel,
+        capturedThemes: InheritedTheme.capture(
+          from: context,
+          to: Navigator.of(context).context,
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _SelectDeviceAction(:final deviceId):
+        await ref
+            .read(codeDevicesProvider.notifier)
+            .selectActiveDevice(deviceId);
+      case _ManageDeviceAction(:final deviceId):
+        await showDevicePickerSheet(context, ref, selectedDeviceId: deviceId);
+      case _AddDeviceAction():
+        await showConnectDeviceSheet(context, ref);
+    }
+  }
 }
 
-class _DevicePill extends StatelessWidget {
-  const _DevicePill({
+sealed class _DevicePopoverAction {
+  const _DevicePopoverAction();
+}
+
+class _SelectDeviceAction extends _DevicePopoverAction {
+  const _SelectDeviceAction(this.deviceId);
+  final String deviceId;
+}
+
+class _ManageDeviceAction extends _DevicePopoverAction {
+  const _ManageDeviceAction(this.deviceId);
+  final String deviceId;
+}
+
+class _AddDeviceAction extends _DevicePopoverAction {
+  const _AddDeviceAction();
+}
+
+class _CodeDeviceSwitcherRow extends StatelessWidget {
+  const _CodeDeviceSwitcherRow({
     super.key,
     required this.name,
-    required this.connected,
     required this.icon,
+    required this.connected,
+    required this.hasDevice,
     required this.onTap,
-    this.selected = false,
   });
 
   final String name;
-  final bool connected;
   final IconData icon;
+  final bool connected;
+  final bool hasDevice;
   final VoidCallback onTap;
-  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = PocketDesignTokens.of(context);
+
+    return Material(
+      type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+          child: Row(
+            children: [
+              _DeviceStatusIcon(
+                icon: icon,
+                connected: connected,
+                showDot: hasDevice,
+                connectedColor: tokens.success,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                LucideIcons.chevronsUpDown,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeviceStatusIcon extends StatelessWidget {
+  const _DeviceStatusIcon({
+    required this.icon,
+    required this.connected,
+    required this.showDot,
+    required this.connectedColor,
+    this.size = 20,
+  });
+
+  final IconData icon;
+  final bool connected;
+  final bool showDot;
+  final Color connectedColor;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon, size: size, color: colors.onSurface),
+        if (showDot)
+          Positioned(
+            right: -3,
+            top: -3,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: connected
+                    ? connectedColor
+                    : colors.onSurfaceVariant.withValues(alpha: 0.45),
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.surface, width: 1.2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _CodeDevicePopoverRoute extends PopupRoute<_DevicePopoverAction> {
+  _CodeDevicePopoverRoute({
+    required this.anchor,
+    required this.devices,
+    required this.activeDeviceId,
+    required this.barrierLabel,
+    required this.capturedThemes,
+  });
+
+  final Rect anchor;
+  final List<BridgeDevice> devices;
+  final String? activeDeviceId;
+  final CapturedThemes capturedThemes;
+
+  @override
+  final String barrierLabel;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 220);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return capturedThemes.wrap(
+      _CodeDevicePopoverLayout(
+        anchor: anchor,
+        devices: devices,
+        activeDeviceId: activeDeviceId,
+        animation: animation,
+      ),
+    );
+  }
+}
+
+class _CodeDevicePopoverLayout extends StatelessWidget {
+  const _CodeDevicePopoverLayout({
+    required this.anchor,
+    required this.devices,
+    required this.activeDeviceId,
+    required this.animation,
+  });
+
+  final Rect anchor;
+  final List<BridgeDevice> devices;
+  final String? activeDeviceId;
+  final Animation<double> animation;
+
+  IconData _iconFor(ShellBackendType backend) {
+    return switch (backend) {
+      ShellBackendType.termux => LucideIcons.smartphone,
+      ShellBackendType.avfLinux => LucideIcons.cpu,
+      ShellBackendType.custom => LucideIcons.laptop,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -920,53 +1070,214 @@ class _DevicePill extends StatelessWidget {
     final colors = theme.colorScheme;
     final tokens = PocketDesignTokens.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final media = MediaQuery.of(context);
+    final screen = media.size;
+    final padding = media.padding;
+    const margin = 14.0;
+    const gap = 6.0;
+    final width = math.min(276.0, screen.width - margin * 2);
+    final left = (anchor.right - width).clamp(
+      margin,
+      screen.width - width - margin,
+    );
+    final maxHeight = math.max(
+      140.0,
+      screen.height - anchor.bottom - padding.bottom - margin - gap,
+    );
 
-    return Material(
-      color: selected
-          ? colors.surfaceBright.withValues(alpha: isDark ? 0.14 : 0.92)
-          : colors.surfaceBright.withValues(alpha: isDark ? 0.08 : 0.65),
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? colors.onSurface.withValues(alpha: 0.28)
-              : colors.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(icon, size: 17, color: colors.onSurface),
-                  if (connected)
-                    Positioned(
-                      right: -3,
-                      top: -3,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: tokens.success,
-                          shape: BoxShape.circle,
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    return Stack(
+      children: [
+        Positioned(
+          left: left.toDouble(),
+          top: anchor.bottom + gap,
+          child: FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
+              alignment: Alignment.topRight,
+              child: SizedBox(
+                width: width,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: GlassPanel(
+                    radius: 22,
+                    density: GlassDensity.thick,
+                    shadow: true,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(6),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final device in devices) ...[
+                              _PopoverDeviceTile(
+                                name: device.name,
+                                icon: _iconFor(device.backend),
+                                connected: device.isConnected,
+                                selected: device.id == activeDeviceId,
+                                connectedColor: tokens.success,
+                                isDark: isDark,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.of(
+                                    context,
+                                  ).pop(_SelectDeviceAction(device.id));
+                                },
+                                onManage: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.of(
+                                    context,
+                                  ).pop(_ManageDeviceAction(device.id));
+                                },
+                              ),
+                            ],
+                            if (devices.isNotEmpty) const SizedBox(height: 6),
+                            Material(
+                              type: MaterialType.transparency,
+                              borderRadius: BorderRadius.circular(14),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.of(
+                                    context,
+                                  ).pop(const _AddDeviceAction());
+                                },
+                                borderRadius: BorderRadius.circular(14),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        LucideIcons.plus,
+                                        size: 18,
+                                        color: colors.onSurface,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          'Add device',
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w500,
+                                            color: colors.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(width: 9),
-              Text(
-                name,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PopoverDeviceTile extends StatelessWidget {
+  const _PopoverDeviceTile({
+    required this.name,
+    required this.icon,
+    required this.connected,
+    required this.selected,
+    required this.connectedColor,
+    required this.isDark,
+    required this.onTap,
+    required this.onManage,
+  });
+
+  final String name;
+  final IconData icon;
+  final bool connected;
+  final bool selected;
+  final Color connectedColor;
+  final bool isDark;
+  final VoidCallback onTap;
+  final VoidCallback onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        color: selected
+            ? colors.onSurface.withValues(alpha: isDark ? 0.12 : 0.07)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onManage,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(
+              children: [
+                _DeviceStatusIcon(
+                  icon: icon,
+                  connected: connected,
+                  showDot: true,
+                  connectedColor: connectedColor,
+                  size: 18,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      LucideIcons.check,
+                      size: 17,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                AppIconButton(
+                  icon: AppIcons.moreVertRounded,
+                  tooltip: 'Device details',
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                  onPressed: onManage,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1086,10 +1397,7 @@ class _SessionListTile extends StatelessWidget {
 }
 
 class _TasksRingButton extends StatelessWidget {
-  const _TasksRingButton({
-    required this.runningCount,
-    required this.onTap,
-  });
+  const _TasksRingButton({required this.runningCount, required this.onTap});
 
   final int runningCount;
   final VoidCallback onTap;
@@ -1114,11 +1422,7 @@ class _TasksRingButton extends StatelessWidget {
                     color: colors.onSurface,
                   ),
                 )
-              : Icon(
-                  LucideIcons.layers,
-                  size: 19,
-                  color: colors.onSurface,
-                ),
+              : Icon(LucideIcons.layers, size: 19, color: colors.onSurface),
         ),
         if (runningCount > 0)
           Positioned(

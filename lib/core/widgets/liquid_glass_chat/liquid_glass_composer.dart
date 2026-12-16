@@ -493,20 +493,16 @@ class LiquidGlassEnhanceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = isEnhancing
-        ? Colors.white
-        : (isDark ? const Color(0xFFE4DCFF) : const Color(0xFF4F3CC9));
-
-    final bgColors = isEnhancing
-        ? const [Color(0x6B38BDF8), Color(0x70A855F7)]
-        : isDark
-            ? const [Color(0x3D6366F1), Color(0x2EC084FC)]
-            : const [Color(0x246366F1), Color(0x1FA855F7)];
-
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final fg = isEnhancing ? colors.surface : colors.onSurface;
+    final bg = isEnhancing
+        ? colors.onSurface
+        : colors.onSurface.withValues(alpha: isDark ? 0.12 : 0.07);
     final borderCol = isEnhancing
-        ? const Color(0xA67DD3FC)
-        : (isDark ? const Color(0x4AC4B5FD) : const Color(0x426366F1));
+        ? colors.onSurface
+        : colors.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.42);
 
     return Opacity(
       opacity: (onTap == null && !isEnhancing) ? 0.5 : 1.0,
@@ -521,15 +517,8 @@ class LiquidGlassEnhanceButton extends StatelessWidget {
             padding: const EdgeInsets.only(left: 10, right: 13),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: bgColors,
-              ),
+              color: bg,
               border: Border.all(color: borderCol, width: 1.0),
-              boxShadow: isEnhancing
-                  ? const [BoxShadow(color: Color(0x668B5CF6), blurRadius: 16)]
-                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

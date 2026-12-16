@@ -1,21 +1,21 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'package:pocketllm_lite/design_system/components/glass.dart';
 
-import 'package:avatar_maker/avatar_maker.dart' hide AppLocalizations;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../design_system/components/glass_app_bar.dart';
+import '../../../../core/avatar/inkfolk/inkfolk.dart';
+import '../../../../core/design_system/pocket_design_system.dart';
+import '../../../../design_system/design_system.dart';
 import '../providers/profile_provider.dart';
 
-/// Profile customization screen with `avatar_maker`, backdrop palette picker,
-/// photo upload fallback, dirty-state tracking (Save is disabled until a
-/// change is made), and instant `profileProvider` SVG sync so Settings updates
-/// on the exact frame you return.
+/// Profile customization screen powered by offline deterministic Inkfolk
+/// SVG portraits, paper backdrop picker, photo upload fallback, and instant
+/// `profileProvider` sync.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -26,28 +26,37 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _bioController;
-  late final PersistentAvatarMakerController _avatarController;
 
   late String _savedName;
   late String _savedBio;
-  late int _savedColorValue;
   String? _savedImageBase64;
-  String _savedAvatarSvg = '';
-  bool _avatarCustomized = false;
+  late ProfileInkfolkConfig _savedInkfolk;
 
-  late Color _avatarColor;
   String? _avatarImageBase64;
-  final ImagePicker _picker = ImagePicker();
+  late ProfileInkfolkConfig _inkfolk;
+  String _activeCategory = 'hair';
 
-  static const List<MapEntry<String, Color>> _colorOptions = [
-    MapEntry('Iris', Color(0xFF6750A4)),
-    MapEntry('Cobalt', Color(0xFF2842FF)),
-    MapEntry('Indigo', Color(0xFF4F46E5)),
-    MapEntry('Teal', Color(0xFF0D9488)),
-    MapEntry('Emerald', Color(0xFF10B981)),
-    MapEntry('Amber', Color(0xFFF59E0B)),
-    MapEntry('Rose', Color(0xFFF43F5E)),
-    MapEntry('Slate', Color(0xFF475569)),
+  final ImagePicker _picker = ImagePicker();
+  final math.Random _rng = math.Random();
+
+  static const List<({String key, String label})> _categories = [
+    (key: 'hair', label: 'Hair'),
+    (key: 'glasses', label: 'Glasses'),
+    (key: 'mouth', label: 'Mouth'),
+    (key: 'extra', label: 'Extras'),
+    (key: 'gender', label: 'Style'),
+  ];
+
+  static const List<({String label, String? hex})> _paperOptions = [
+    (label: 'Auto', hex: null),
+    (label: 'Butter', hex: '#ffd77b'),
+    (label: 'Peach', hex: '#ffbca6'),
+    (label: 'Mint', hex: '#a1e1cf'),
+    (label: 'Sky', hex: '#9fdcff'),
+    (label: 'Sage', hex: '#cae992'),
+    (label: 'Blush', hex: '#ffafd5'),
+    (label: 'Paper', hex: '#f4f4f5'),
+    (label: 'Stone', hex: '#e4e4e7'),
   ];
 
   @override
@@ -56,48 +65,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final profile = ref.read(profileProvider);
     _savedName = profile.name.trim();
     _savedBio = profile.bio.trim();
-    _savedColorValue = profile.avatarColor;
     _savedImageBase64 = profile.avatarImageBase64;
-    _savedAvatarSvg = profile.avatarSvg ?? '';
+    _savedInkfolk = profile.inkfolk;
 
     _nameController = TextEditingController(text: profile.name)
       ..addListener(_onFieldEdited);
     _bioController = TextEditingController(text: profile.bio)
       ..addListener(_onFieldEdited);
-    _avatarColor = Color(profile.avatarColor);
     _avatarImageBase64 = profile.avatarImageBase64;
-
-    _avatarController =
-        (profile.avatarSvg != null && profile.avatarSvg!.isNotEmpty)
-            ? PersistentAvatarMakerController.fromSvg(svg: profile.avatarSvg!)
-            : PersistentAvatarMakerController();
-    _avatarController.addListener(_onAvatarControllerChanged);
+    _inkfolk = profile.inkfolk;
   }
 
   void _onFieldEdited() {
     if (mounted) setState(() {});
   }
 
-  void _onAvatarControllerChanged() {
-    if (!mounted) return;
-    if (_savedAvatarSvg.isEmpty &&
-        _avatarController.displayedAvatarSVG.isNotEmpty &&
-        !_avatarCustomized) {
-      // Capture initial hydrated SVG baseline without marking dirty.
-      _savedAvatarSvg = _avatarController.displayedAvatarSVG;
-    }
-    setState(() {});
-  }
-
   bool get _hasChanges {
     if (_nameController.text.trim() != _savedName) return true;
     if (_bioController.text.trim() != _savedBio) return true;
-    if (_avatarColor.toARGB32() != _savedColorValue) return true;
     if (_avatarImageBase64 != _savedImageBase64) return true;
-    if (_avatarCustomized &&
-        _avatarController.displayedAvatarSVG != _savedAvatarSvg) {
-      return true;
-    }
+    if (_inkfolk != _savedInkfolk) return true;
     return false;
   }
 
@@ -109,44 +96,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _bioController
       ..removeListener(_onFieldEdited)
       ..dispose();
-    _avatarController
-      ..removeListener(_onAvatarControllerChanged)
-      ..dispose();
     super.dispose();
   }
 
   Future<void> _pickImage() async {
     HapticFeedback.selectionClick();
-    final action = await showGlassSheet<String>(
+    final action = await showLiquidGlassSheet<String>(
       context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(LucideIcons.camera),
-              title: const Text('Take photo'),
-              onTap: () => Navigator.pop(context, 'camera'),
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.image),
-              title: const Text('Choose from gallery'),
-              onTap: () => Navigator.pop(context, 'gallery'),
-            ),
-            if (_avatarImageBase64 != null)
-              ListTile(
-                leading: Icon(
-                  LucideIcons.sparkles,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                title: const Text('Use custom avatar instead'),
-                onTap: () => Navigator.pop(context, 'remove'),
-              ),
-            const SizedBox(height: 8),
-          ],
+      title: 'Profile photo',
+      builder: (sheetCtx) => [
+        LiquidGlassSheetTile(
+          icon: LucideIcons.camera,
+          iconTone: GlassIconTone.neutral,
+          title: 'Take photo',
+          onTap: () => Navigator.pop(sheetCtx, 'camera'),
         ),
-      ),
+        LiquidGlassSheetTile(
+          icon: LucideIcons.image,
+          iconTone: GlassIconTone.neutral,
+          title: 'Choose from gallery',
+          onTap: () => Navigator.pop(sheetCtx, 'gallery'),
+        ),
+        if (_avatarImageBase64 != null)
+          LiquidGlassSheetTile(
+            icon: LucideIcons.sparkles,
+            iconTone: GlassIconTone.neutral,
+            title: 'Use Inkfolk portrait',
+            onTap: () => Navigator.pop(sheetCtx, 'remove'),
+          ),
+      ],
     );
 
     if (action == null) return;
@@ -180,103 +158,130 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void _showColorPicker() {
     HapticFeedback.selectionClick();
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     showGlassSheet<void>(
       context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Backdrop color', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: _colorOptions.map((option) {
-                  final isSelected =
-                      _avatarColor.toARGB32() == option.value.toARGB32();
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _avatarColor = option.value);
-                      Navigator.pop(context);
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: option.value,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(
-                                    color: theme.colorScheme.onSurface,
-                                    width: 3,
-                                  )
-                                : null,
+      builder: (sheetCtx) => LiquidGlassSheetBody(
+        title: 'Backdrop color',
+        animateItems: false,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 12),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: _paperOptions.map((option) {
+                final isSelected = _inkfolk.background == option.hex;
+                final swatchColor = option.hex == null
+                    ? colors.surfaceContainerHighest
+                    : _parseHex(option.hex!);
+                return GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _avatarImageBase64 = null;
+                      _inkfolk = option.hex == null
+                          ? _inkfolk.copyWith(clearBackground: true)
+                          : _inkfolk.copyWith(background: option.hex);
+                    });
+                    Navigator.pop(sheetCtx);
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: swatchColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected
+                                ? colors.onSurface
+                                : colors.outlineVariant.withValues(alpha: 0.45),
+                            width: isSelected ? 2.5 : 1.0,
                           ),
-                          child: isSelected
-                              ? const Icon(
-                                  LucideIcons.check,
-                                  color: Colors.white,
-                                  size: 18,
-                                )
-                              : null,
                         ),
-                        const SizedBox(height: 4),
-                        Text(option.key, style: theme.textTheme.labelSmall),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
+                        child: isSelected
+                            ? Icon(
+                                LucideIcons.check,
+                                color: ThemeData.estimateBrightnessForColor(
+                                            swatchColor) ==
+                                        Brightness.dark
+                                    ? colors.surface
+                                    : colors.onSurface,
+                                size: 18,
+                              )
+                            : (option.hex == null
+                                ? Icon(
+                                    LucideIcons.sparkles,
+                                    color: colors.onSurfaceVariant,
+                                    size: 17,
+                                  )
+                                : null),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        option.label,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
   void _randomizeAvatar() {
     HapticFeedback.selectionClick();
-    final rng = math.Random();
-    _avatarController.clearPreview();
-    for (final category in _avatarController.displayedPropertyCategories) {
-      final props = category.properties;
-      if (props == null || props.isEmpty) continue;
-      final item = props[rng.nextInt(props.length)];
-      if (item is CosmeticPropertyItem) {
-        _avatarController.selectCosmetic(item);
-      } else {
-        _avatarController.selectedOptions[category.id] = item;
-      }
-    }
-    _avatarController.updatePreview();
+    final nextSeed =
+        'folk_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_rng.nextInt(1 << 20).toRadixString(36)}';
     setState(() {
       _avatarImageBase64 = null;
-      _avatarCustomized = true;
+      _inkfolk = ProfileInkfolkConfig(
+        seed: nextSeed,
+        style: _inkfolk.style,
+        background: _inkfolk.background,
+      );
+    });
+  }
+
+  void _selectTrait(String key, String? value) {
+    HapticFeedback.selectionClick();
+    final nextTraits = Map<String, String>.from(_inkfolk.traits);
+    if (value == null) {
+      nextTraits.remove(key);
+    } else {
+      nextTraits[key] = value;
+    }
+    setState(() {
+      _avatarImageBase64 = null;
+      _inkfolk = _inkfolk.copyWith(traits: Map.unmodifiable(nextTraits));
     });
   }
 
   Future<void> _saveProfile() async {
     if (!_hasChanges) return;
-    await _avatarController.saveAvatarSVG();
-    final currentSvg = _avatarController.displayedAvatarSVG;
     final trimmedName = _nameController.text.trim();
     final trimmedBio = _bioController.text.trim();
-    final colorValue = _avatarColor.toARGB32();
+    final renderedSvg = _inkfolk.renderSvg(size: 160);
+    final bgColor = _inkfolk.background != null
+        ? _parseHex(_inkfolk.background!).toARGB32()
+        : null;
 
     await ref.read(profileProvider.notifier).updateProfile(
           name: trimmedName,
           bio: trimmedBio,
-          avatarColor: colorValue,
+          avatarColor: bgColor,
           avatarImageBase64: _avatarImageBase64,
-          avatarSvg: currentSvg,
+          avatarSvg: renderedSvg,
+          inkfolk: _inkfolk,
         );
     if (_avatarImageBase64 == null) {
       await ref.read(profileProvider.notifier).removeAvatarImage();
@@ -286,10 +291,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() {
       _savedName = trimmedName;
       _savedBio = trimmedBio;
-      _savedColorValue = colorValue;
       _savedImageBase64 = _avatarImageBase64;
-      _savedAvatarSvg = currentSvg;
-      _avatarCustomized = false;
+      _savedInkfolk = _inkfolk;
     });
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -300,12 +303,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  static Color _parseHex(String hex) {
+    final clean = hex.replaceFirst('#', '');
+    final value = int.tryParse(clean, radix: 16);
+    if (value == null) return const Color(0xFFF4F4F5);
+    return Color(0xFF000000 | value);
+  }
+
+  static String _formatOptionLabel(String raw) {
+    if (raw.isEmpty) return raw;
+    return raw[0].toUpperCase() + raw.substring(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final canSave = _hasChanges;
     final topInset = LiquidGlassDetachedAppBar.bodyInset(context);
+    final options = inkfolkHumanOptions[_activeCategory] ?? const <String>[];
+    final currentTraitValue = _inkfolk.traits[_activeCategory];
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -330,154 +348,223 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            // ── Scrollable Preview + Name/Bio + AvatarMakerCustomizer ──
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
-                children: [
-                  GlassPanel(
-                    radius: 26,
-                    density: GlassDensity.regular,
-                    shadow: true,
-                    child: SizedBox(
-                      height: 224,
-                      child: Stack(
-                        children: [
-                          Center(
-                            child: _avatarImageBase64 != null
-                                ? CircleAvatar(
-                                    radius: 82,
-                                    backgroundColor: _avatarColor,
-                                    backgroundImage: MemoryImage(
-                                      base64Decode(_avatarImageBase64!),
-                                    ),
-                                  )
-                                : AvatarMakerAvatar(
-                                    controller: _avatarController,
-                                    radius: 82,
-                                    backgroundColor:
-                                        _avatarColor.withValues(alpha: 0.22),
-                                  ),
+        child: EdgeFade(
+          top: topInset,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 32),
+            children: [
+              Center(
+                child: _avatarImageBase64 != null
+                    ? CircleAvatar(
+                        radius: 68,
+                        backgroundColor: colors.surfaceContainerHigh,
+                        backgroundImage: MemoryImage(
+                          base64Decode(_avatarImageBase64!),
+                        ),
+                      )
+                    : RepaintBoundary(
+                        child: ClipOval(
+                          child: SvgPicture.string(
+                            _inkfolk.renderSvg(size: 160),
+                            width: 136,
+                            height: 136,
+                            fit: BoxFit.cover,
                           ),
-                          Positioned(
-                            left: 14,
-                            bottom: 14,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _PreviewCircleButton(
-                                  icon: LucideIcons.shuffle,
-                                  tooltip: 'Randomize avatar',
-                                  onPressed: _randomizeAvatar,
-                                ),
-                                const SizedBox(width: 8),
-                                _PreviewCircleButton(
-                                  icon: LucideIcons.camera,
-                                  tooltip: 'Upload photo',
-                                  onPressed: _pickImage,
-                                ),
-                              ],
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _PreviewCircleButton(
+                    icon: LucideIcons.shuffle,
+                    tooltip: 'Randomize avatar',
+                    onPressed: _randomizeAvatar,
+                  ),
+                  const SizedBox(width: 12),
+                  _PreviewCircleButton(
+                    icon: LucideIcons.camera,
+                    tooltip: 'Upload photo',
+                    onPressed: _pickImage,
+                  ),
+                  const SizedBox(width: 12),
+                  _PreviewCircleButton(
+                    icon: LucideIcons.palette,
+                    tooltip: 'Change backdrop color',
+                    onPressed: _showColorPicker,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              PocketMinimalField(
+                label: 'Display name',
+                controller: _nameController,
+                hintText: 'Blorple User',
+                maxLines: 1,
+              ),
+              const SizedBox(height: 12),
+              PocketMinimalField(
+                label: 'Bio',
+                controller: _bioController,
+                hintText: 'Optional',
+                minLines: 1,
+                maxLines: 2,
+              ),
+              const SizedBox(height: 20),
+              PocketGlassSegmentedControl<InkfolkStyle>(
+                selected: _inkfolk.style,
+                onChanged: (style) {
+                  setState(() {
+                    _avatarImageBase64 = null;
+                    _inkfolk = _inkfolk.copyWith(style: style);
+                  });
+                },
+                options: const [
+                  PocketSegmentOption(
+                    value: InkfolkStyle.folk,
+                    label: 'Folks',
+                  ),
+                  PocketSegmentOption(
+                    value: InkfolkStyle.ink,
+                    label: 'Ink',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  padding: EdgeInsets.zero,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _categories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final cat = _categories[index];
+                    final selected = cat.key == _activeCategory;
+                    return Material(
+                      color: selected
+                          ? colors.onSurface
+                          : colors.onSurface
+                              .withValues(alpha: isDark ? 0.08 : 0.055),
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: selected
+                              ? colors.onSurface
+                              : colors.outlineVariant
+                                  .withValues(alpha: isDark ? 0.28 : 0.34),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _activeCategory = cat.key);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Center(
+                            child: Text(
+                              cat.label,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: selected
+                                    ? colors.surface
+                                    : colors.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          Positioned(
-                            right: 14,
-                            bottom: 14,
-                            child: _PreviewCircleButton(
-                              icon: LucideIcons.palette,
-                              tooltip: 'Change backdrop color',
-                              onPressed: _showColorPicker,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              GridView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.96,
+                ),
+                itemCount: options.length + 1,
+                itemBuilder: (context, index) {
+                  final String? optionValue =
+                      index == 0 ? null : options[index - 1];
+                  final selected = currentTraitValue == optionValue;
+                  final previewTraits =
+                      Map<String, String>.from(_inkfolk.traits);
+                  if (optionValue == null) {
+                    previewTraits.remove(_activeCategory);
+                  } else {
+                    previewTraits[_activeCategory] = optionValue;
+                  }
+                  final previewConfig =
+                      _inkfolk.copyWith(traits: previewTraits);
+                  final tileLabel = optionValue == null
+                      ? 'Auto'
+                      : _formatOptionLabel(optionValue);
+
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => _selectTrait(_activeCategory, optionValue),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: selected
+                                    ? colors.onSurface
+                                    : colors.outlineVariant.withValues(
+                                        alpha: isDark ? 0.24 : 0.28,
+                                      ),
+                                width: selected ? 2.2 : 1.0,
+                              ),
+                            ),
+                            child: RepaintBoundary(
+                              child: ClipOval(
+                                child: SvgPicture.string(
+                                  previewConfig.renderSvg(size: 96),
+                                  width: 68,
+                                  height: 68,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            tileLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: selected
+                                  ? colors.onSurface
+                                  : colors.onSurfaceVariant,
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _nameController,
-                    decoration: InputDecoration(
-                      hintText: 'Display name',
-                      prefixIcon: const Icon(LucideIcons.user, size: 19),
-                      filled: true,
-                      fillColor: colors.surfaceContainerLow,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _bioController,
-                    maxLines: 2,
-                    minLines: 1,
-                    decoration: InputDecoration(
-                      hintText: 'Bio or status (optional)',
-                      prefixIcon: const Icon(LucideIcons.sparkles, size: 19),
-                      filled: true,
-                      fillColor: colors.surfaceContainerLow,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  AvatarMakerCustomizer(
-                    controller: _avatarController,
-                    autosave: false,
-                    scaffoldHeight: 360,
-                    onChange: (_) {
-                      setState(() {
-                        _avatarCustomized = true;
-                        _avatarImageBase64 = null;
-                      });
-                    },
-                    theme: AvatarMakerThemeData(
-                      primaryBgColor: colors.surface,
-                      secondaryBgColor: colors.surface,
-                      iconColor: colors.onSurface,
-                      selectedIconColor: colors.onSurface,
-                      unselectedIconColor: colors.onSurfaceVariant,
-                      labelTextStyle: theme.textTheme.labelMedium!.copyWith(
-                        color: colors.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      nbrTilesRow: 3,
-                      tilePadding: const EdgeInsets.all(8),
-                      tileMargin: const EdgeInsets.all(6),
-                      selectedTileDecoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: colors.onSurface,
-                          width: 2.0,
-                        ),
-                      ),
-                      unselectedTileDecoration: BoxDecoration(
-                        color: colors.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      boxDecoration: const BoxDecoration(),
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -497,13 +584,20 @@ class _PreviewCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return SizedBox(
-      width: 42,
-      height: 42,
+      width: 44,
+      height: 44,
       child: Material(
-        color: colors.surfaceContainerHigh,
-        shape: const CircleBorder(),
+        color: colors.onSurface.withValues(alpha: isDark ? 0.08 : 0.055),
+        shape: CircleBorder(
+          side: BorderSide(
+            color:
+                colors.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.34),
+          ),
+        ),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,

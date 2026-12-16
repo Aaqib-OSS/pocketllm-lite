@@ -422,6 +422,9 @@ void main() {
           .close();
       await res.drain<void>();
       client.close();
+      // Give the loopback server a full event-loop turn to complete with an
+      // error before attaching expectLater, ensuring no unhandled async error.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       await expectLater(
         flow.completion,
         throwsA(isA<ChatGptSignInException>()
@@ -430,6 +433,17 @@ void main() {
       );
       expect(authorizationErrorMessage('server_error', null),
           contains('server_error'));
+    });
+
+    test('cancelling without awaiting completion causes no unhandled error',
+        () async {
+      final auth = _authWith(
+        MockClient((request) async => http.Response('unexpected', 500)),
+        storage: _MemStorage(),
+      );
+      final flow = await auth.beginLoopbackSignIn();
+      await flow.cancel();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
     });
 
     test('saves the issued client ID before the exchange, even if it fails',

@@ -99,6 +99,15 @@ android {
     // not allow.
     if (project.findProperty("store") == "play") {
         sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    } else {
+        // Store native libraries compressed in non-Play APKs (arm64 APK ~201 MB
+        // -> ~85 MB download). Play builds stay unchanged because Play
+        // compresses App Bundle downloads itself.
+        packaging {
+            jniLibs {
+                useLegacyPackaging = true
+            }
+        }
     }
 
     buildTypes {

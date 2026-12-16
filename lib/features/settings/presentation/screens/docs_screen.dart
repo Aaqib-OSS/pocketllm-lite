@@ -150,17 +150,15 @@ Blorple sends prompts, conversation context, and requested embedding text to the
 
     final theme = Theme.of(context);
 
+    final router = GoRouter.maybeOf(context);
+    final canPop =
+        (router?.canPop() ?? false) || Navigator.of(context).canPop();
+
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        // Use GoRouter's pop method instead of Navigator.pop to avoid stack issues
-        if (GoRouter.of(context).canPop()) {
-          context.pop();
-        } else {
-          // If we can't pop, go to the settings screen directly
-          context.go('/settings');
-        }
+        router?.go('/settings');
       },
       child: Scaffold(
         extendBodyBehindAppBar: true,

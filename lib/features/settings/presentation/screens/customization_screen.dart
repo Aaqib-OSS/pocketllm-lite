@@ -96,10 +96,15 @@ class _AppearanceThemesSettingsScreenState
     final toggleStyle = _monochromeToggleStyle(colors);
     final hasCustomBubbleColors = appearance.userMsgColor != kThemeBubbleColor;
 
+    final router = GoRouter.maybeOf(context);
+    final canPop =
+        (router?.canPop() ?? false) || Navigator.of(context).canPop();
+
     return PopScope(
-      canPop: false,
+      canPop: canPop,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _popScreen();
+        if (didPop) return;
+        router?.go('/settings');
       },
       child: Scaffold(
         backgroundColor: colors.surface,

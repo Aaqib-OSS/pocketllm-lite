@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../core/presets/performance_preset.dart';
 import '../features/chat/domain/models/chat_message.dart';
@@ -40,14 +43,42 @@ class AgentLoopLimitError implements Exception {
 
 class GenerationCancellationToken {
   bool _isCancelled = false;
+  final List<void Function()> _listeners = [];
 
   bool get isCancelled => _isCancelled;
-  void cancel() => _isCancelled = true;
+
+  void cancel() {
+    if (_isCancelled) return;
+    _isCancelled = true;
+    final listeners = List<void Function()>.of(_listeners);
+    _listeners.clear();
+    for (final listener in listeners) {
+      listener();
+    }
+  }
+
+  void addListener(void Function() listener) {
+    if (_isCancelled) {
+      listener();
+      return;
+    }
+    _listeners.add(listener);
+  }
+
+  void removeListener(void Function() listener) {
+    _listeners.remove(listener);
+  }
 
   void throwIfCancelled() {
     if (_isCancelled) throw const GenerationCancelledError();
   }
 }
+
+/// Loads the current persisted messages for [conversationId], or null when the
+/// conversation does not exist (for example after deletion).
+typedef ConversationSnapshotLoader = FutureOr<List<ChatMessage>?> Function(
+  String conversationId,
+);
 
 enum GenerationToolEventType { call, result }
 
@@ -111,6 +142,10 @@ class GenerationOptions {
   /// Forces context compaction before generating, even below the 75% threshold.
   final bool forceCompaction;
 
+  /// Allows proactive >75% compaction to run in the background after a reply
+  /// completes normally. Set false for one-shot code paths.
+  final bool enableBackgroundCompaction;
+
   /// Maximum combined web search / URL fetch tool calls allowed in a single
   /// turn (`null` uses the search router's configured budget).
   final int? maxSearchCallsPerTurn;
@@ -165,6 +200,7 @@ class GenerationOptions {
     this.documentContext,
     this.runtimeContext,
     this.forceCompaction = false,
+    this.enableBackgroundCompaction = true,
     this.maxSearchCallsPerTurn,
     this.toolRouterModelId,
     this.performancePreset = PerformancePreset.standard,
@@ -213,6 +249,7 @@ class PreparedGeneration {
   final String? rollingSummary;
   final CompactionResult? compaction;
   final ToolSelectionResult? toolSelection;
+  final _BackgroundCompactionPlan? _backgroundCompactionPlan;
 
   const PreparedGeneration(
     this.request,
@@ -220,6 +257,64 @@ class PreparedGeneration {
     this.rollingSummary,
     this.compaction,
     this.toolSelection,
+  }) : _backgroundCompactionPlan = null;
+
+  const PreparedGeneration._(
+    this.request,
+    this.memoriesUsed, {
+    this.rollingSummary,
+    this.compaction,
+    this.toolSelection,
+    _BackgroundCompactionPlan? backgroundCompactionPlan,
+  }) : _backgroundCompactionPlan = backgroundCompactionPlan;
+}
+
+class _BackgroundCompactionPlan {
+  final String conversationId;
+  final List<ChatMessage> contextMessages;
+  final int availableForBudgetManager;
+  final String systemPrompt;
+  final String? previousSummary;
+  final CompactionCheckpoint? previousCheckpoint;
+  final int effectiveMaxTokens;
+  final int toolSchemaCount;
+  final int handoffBudget;
+  final TokenCounter tokenCounter;
+  final int preReplyTotalTokens;
+  final bool proactiveRecommended;
+  final bool isCloudModel;
+  final List<ChatMessage>? initialSnapshot;
+  final int startRevision;
+
+  const _BackgroundCompactionPlan({
+    required this.conversationId,
+    required this.contextMessages,
+    required this.availableForBudgetManager,
+    required this.systemPrompt,
+    required this.previousSummary,
+    required this.previousCheckpoint,
+    required this.effectiveMaxTokens,
+    required this.toolSchemaCount,
+    required this.handoffBudget,
+    required this.tokenCounter,
+    required this.preReplyTotalTokens,
+    required this.proactiveRecommended,
+    required this.isCloudModel,
+    required this.initialSnapshot,
+    required this.startRevision,
+  });
+}
+
+class _BackgroundCompactionJob {
+  final String conversationId;
+  final InferenceService service;
+  final GenerationCancellationToken cancellationToken;
+  final Completer<void> done = Completer<void>();
+
+  _BackgroundCompactionJob({
+    required this.conversationId,
+    required this.service,
+    required this.cancellationToken,
   });
 }
 
@@ -238,8 +333,13 @@ class GenerationPipeline {
   final ContextCompactor _compactor;
   final PromptComposer _promptComposer;
   final RollingSummaryRepository? _summaryRepository;
+  final ConversationSnapshotLoader? _conversationSnapshotLoader;
   final ToolSelector _toolSelector;
   final NetworkPolicyService _networkPolicy;
+
+  int _foregroundRequestsInFlight = 0;
+  final List<_BackgroundCompactionJob> _activeBackgroundJobs = [];
+  final Map<String, int> _conversationRevisions = {};
 
   GenerationPipeline({
     InferenceServiceFactory? inferenceFactory,
@@ -251,6 +351,7 @@ class GenerationPipeline {
     ContextCompactor? compactor,
     PromptComposer? promptComposer,
     RollingSummaryRepository? summaryRepository,
+    ConversationSnapshotLoader? conversationSnapshotLoader,
     ToolSelector? toolSelector,
     NetworkPolicyService? networkPolicy,
   })  : assert(inferenceFactory != null || resolveInference != null),
@@ -266,15 +367,92 @@ class GenerationPipeline {
             ),
         _promptComposer = promptComposer ?? const PromptComposer(),
         _summaryRepository = summaryRepository,
+        _conversationSnapshotLoader = conversationSnapshotLoader,
         _toolSelector = toolSelector ?? const ToolSelector(),
         _networkPolicy = networkPolicy ?? NetworkPolicyService();
+
+  /// Cancels any in-flight background compaction for [conversationId] and
+  /// ensures its result is discarded even if already summarizing.
+  void invalidateConversation(String conversationId) {
+    _conversationRevisions[conversationId] =
+        (_conversationRevisions[conversationId] ?? 0) + 1;
+    for (final job in List<_BackgroundCompactionJob>.of(
+      _activeBackgroundJobs,
+    )) {
+      if (job.conversationId == conversationId) {
+        job.cancellationToken.cancel();
+        unawaited(_cancelLocalBackground(job.service));
+      }
+    }
+  }
+
+  /// Waits for any in-flight background compaction jobs to settle.
+  @visibleForTesting
+  Future<void> waitForBackgroundCompaction() async {
+    while (_activeBackgroundJobs.isNotEmpty) {
+      final snapshot = List<_BackgroundCompactionJob>.of(
+        _activeBackgroundJobs,
+      );
+      await Future.wait([for (final job in snapshot) job.done.future]);
+    }
+  }
+
+  Future<void> _preemptBackgroundCompaction(InferenceService service) async {
+    final jobs = List<_BackgroundCompactionJob>.of(_activeBackgroundJobs);
+    for (final job in jobs) {
+      job.cancellationToken.cancel();
+      await _cancelLocalBackground(job.service);
+    }
+    await _cancelLocalBackground(service);
+    // Only a single-slot local runtime has to be released first. A network
+    // job can take as long as its request to unwind.
+    for (final job in jobs) {
+      if (job.service is BackgroundPreemptible) await job.done.future;
+    }
+  }
+
+  static Future<void> _cancelLocalBackground(InferenceService service) async {
+    if (service is BackgroundPreemptible) {
+      await (service as BackgroundPreemptible).cancelBackgroundGeneration();
+    }
+  }
+
+  static void _addLocalPreemptListener(
+    InferenceService service,
+    void Function() listener,
+  ) {
+    if (service is BackgroundPreemptible) {
+      (service as BackgroundPreemptible).addBackgroundPreemptListener(listener);
+    }
+  }
+
+  static void _removeLocalPreemptListener(
+    InferenceService service,
+    void Function() listener,
+  ) {
+    if (service is BackgroundPreemptible) {
+      (service as BackgroundPreemptible)
+          .removeBackgroundPreemptListener(listener);
+    }
+  }
+
+  static bool _isCloudService(InferenceService service, String modelId) =>
+      InferenceServiceFactory.isCloudSelection(modelId) ||
+      service is OpenAiCompatibleInferenceService ||
+      service is ContextWindowHint;
 
   Future<PreparedGeneration> prepare(
     ChatRequest request, {
     GenerationOptions options = const GenerationOptions(),
   }) async {
-    final service = await _resolveInference(request.modelId);
-    return _prepareWithService(request, service, options);
+    _foregroundRequestsInFlight++;
+    try {
+      final service = await _resolveInference(request.modelId);
+      await _preemptBackgroundCompaction(service);
+      return await _prepareWithService(request, service, options);
+    } finally {
+      _foregroundRequestsInFlight--;
+    }
   }
 
   Future<
@@ -367,6 +545,7 @@ class GenerationPipeline {
       }
     }
     if (llama == null) return;
+    await llama.cancelBackgroundGeneration();
     if (llama.isGenerating) {
       throw LlamaCppInferenceService.alreadyGeneratingError;
     }
@@ -520,10 +699,25 @@ class GenerationPipeline {
           ),
         )
         .toList(growable: false);
+    final conversationId = options.conversationId?.trim();
+    final hasConversationId =
+        conversationId != null && conversationId.isNotEmpty;
+    final startRevision =
+        hasConversationId ? (_conversationRevisions[conversationId] ?? 0) : 0;
+    List<ChatMessage>? initialSnapshot;
+    if (hasConversationId && _conversationSnapshotLoader != null) {
+      try {
+        final loaded = await _conversationSnapshotLoader(conversationId);
+        initialSnapshot =
+            loaded == null ? null : List<ChatMessage>.unmodifiable(loaded);
+      } catch (_) {
+        initialSnapshot = null;
+      }
+    }
     CompactionCheckpoint? previousCheckpoint;
-    if (options.conversationId != null && _summaryRepository != null) {
+    if (hasConversationId && _summaryRepository != null) {
       previousCheckpoint =
-          await _summaryRepository.loadCheckpoint(options.conversationId!);
+          await _summaryRepository.loadCheckpoint(conversationId);
     }
     final llamaService = runtimeInfo.llamaService;
     final tokenCounter = llamaService != null
@@ -684,6 +878,8 @@ class GenerationPipeline {
       effectiveMaxTokens = maxSafeReservation.clamp(128, requestedMaxTokens);
     }
 
+    final toolSchemaCount =
+        runtimeInfo.usesNativeToolSchemas ? 0 : nativeToolSchemas.length;
     final compaction = await _compactor.compact(
       CompactionRequest(
         messages: contextMessages,
@@ -695,9 +891,11 @@ class GenerationPipeline {
         previouslyCompactedCount:
             previousCheckpoint?.compactedMessageCount ?? 0,
         responseReservationTokens: effectiveMaxTokens,
-        toolSchemaCount:
-            runtimeInfo.usesNativeToolSchemas ? 0 : nativeToolSchemas.length,
+        toolSchemaCount: toolSchemaCount,
         force: options.forceCompaction,
+        // Keep proactive >75% summarization off the critical path; only
+        // overflow or explicit force compacts before the reply.
+        allowProactive: false,
         tokenCounter: tokenCounter,
       ),
       summarizer: (older, existing) async {
@@ -722,10 +920,10 @@ class GenerationPipeline {
         (compaction.rollingSummary != previousSummary ||
             compaction.compactedMessageCount !=
                 (previousCheckpoint?.compactedMessageCount ?? 0)) &&
-        options.conversationId != null &&
+        hasConversationId &&
         _summaryRepository != null) {
       await _summaryRepository.saveCheckpoint(
-        options.conversationId!,
+        conversationId,
         CompactionCheckpoint(
           summary: compaction.rollingSummary!,
           compactedMessageCount: compaction.compactedMessageCount,
@@ -740,6 +938,31 @@ class GenerationPipeline {
         ),
       );
     }
+
+    final backgroundPlan = (options.enableBackgroundCompaction &&
+            hasConversationId &&
+            _summaryRepository != null &&
+            !compaction.didCompact &&
+            !request.modelId.startsWith('agent:') &&
+            (_conversationSnapshotLoader == null || initialSnapshot != null))
+        ? _BackgroundCompactionPlan(
+            conversationId: conversationId,
+            contextMessages: contextMessages,
+            availableForBudgetManager: availableForBudgetManager,
+            systemPrompt: systemPrompt,
+            previousSummary: previousSummary,
+            previousCheckpoint: previousCheckpoint,
+            effectiveMaxTokens: effectiveMaxTokens,
+            toolSchemaCount: toolSchemaCount,
+            handoffBudget: handoffBudget,
+            tokenCounter: tokenCounter,
+            preReplyTotalTokens: compaction.tokensBefore,
+            proactiveRecommended: compaction.proactiveRecommended,
+            isCloudModel: _isCloudService(service, request.modelId),
+            initialSnapshot: initialSnapshot,
+            startRevision: startRevision,
+          )
+        : null;
 
     final preparedMessages = compaction.fittedMessages
         .map(
@@ -771,7 +994,7 @@ class GenerationPipeline {
       }
     }
 
-    return PreparedGeneration(
+    return PreparedGeneration._(
       ChatRequest(
         modelId: request.modelId,
         messages: List.unmodifiable(preparedMessages),
@@ -791,6 +1014,7 @@ class GenerationPipeline {
       rollingSummary: compaction.rollingSummary,
       compaction: compaction,
       toolSelection: toolSelection,
+      backgroundCompactionPlan: backgroundPlan,
     );
   }
 
@@ -798,52 +1022,362 @@ class GenerationPipeline {
     ChatRequest request, {
     GenerationOptions options = const GenerationOptions(),
   }) async* {
-    final service = await _resolveInference(request.modelId);
-    await _ensureLocalModelLoaded(service, request.modelId, options);
-    final prepared = await _prepareWithService(request, service, options);
-    if (!options.effectiveEnableTools) {
-      await for (final token in service.chatStream(prepared.request)) {
-        options.cancellationToken?.throwIfCancelled();
-        yield token;
+    _foregroundRequestsInFlight++;
+    InferenceService? service;
+    PreparedGeneration? prepared;
+    final replyBuffer = StringBuffer();
+    var completedNormally = false;
+    try {
+      service = await _resolveInference(request.modelId);
+      await _preemptBackgroundCompaction(service);
+      await _ensureLocalModelLoaded(service, request.modelId, options);
+      prepared = await _prepareWithService(request, service, options);
+      if (!options.effectiveEnableTools) {
+        await for (final token in service.chatStream(prepared.request)) {
+          options.cancellationToken?.throwIfCancelled();
+          replyBuffer.write(token.text);
+          yield token;
+        }
+        await _extractMemories(service, request, options);
+      } else {
+        await for (final token in _streamAgentLoop(
+          service,
+          prepared.request,
+          options,
+          toolSelection: prepared.toolSelection,
+        )) {
+          replyBuffer.write(token.text);
+          yield token;
+        }
+        await _extractMemories(service, request, options);
       }
-      await _extractMemories(service, request, options);
-      return;
+      completedNormally = options.cancellationToken?.isCancelled != true;
+    } finally {
+      _foregroundRequestsInFlight--;
+      if (completedNormally && service != null && prepared != null) {
+        _maybeScheduleBackgroundCompaction(
+          service: service,
+          request: request,
+          prepared: prepared,
+          options: options,
+          replyText: replyBuffer.toString(),
+        );
+      }
     }
-    yield* _streamAgentLoop(
-      service,
-      prepared.request,
-      options,
-      toolSelection: prepared.toolSelection,
-    );
-    await _extractMemories(service, request, options);
   }
 
   Future<GenerationResult> complete(
     ChatRequest request, {
     GenerationOptions options = const GenerationOptions(),
   }) async {
-    final service = await _resolveInference(request.modelId);
-    await _ensureLocalModelLoaded(service, request.modelId, options);
-    final prepared = await _prepareWithService(request, service, options);
-    final output = options.effectiveEnableTools
-        ? await _runAgentLoop(
-            service,
-            prepared.request,
-            options,
-            toolSelection: prepared.toolSelection,
-          )
-        : _AgentOutput(
-            await _collect(service.chatStream(prepared.request), options),
-            const [],
-          );
-    await _extractMemories(service, request, options);
-    return GenerationResult(
-      text: output.text,
-      metrics: await service.getMetrics(),
-      memoriesUsed: prepared.memoriesUsed,
-      toolResults: output.toolResults,
-      rollingSummary: prepared.rollingSummary,
+    _foregroundRequestsInFlight++;
+    InferenceService? service;
+    PreparedGeneration? prepared;
+    String? replyText;
+    var completedNormally = false;
+    try {
+      service = await _resolveInference(request.modelId);
+      await _preemptBackgroundCompaction(service);
+      await _ensureLocalModelLoaded(service, request.modelId, options);
+      prepared = await _prepareWithService(request, service, options);
+      final output = options.effectiveEnableTools
+          ? await _runAgentLoop(
+              service,
+              prepared.request,
+              options,
+              toolSelection: prepared.toolSelection,
+            )
+          : _AgentOutput(
+              await _collect(service.chatStream(prepared.request), options),
+              const [],
+            );
+      await _extractMemories(service, request, options);
+      final metrics = await service.getMetrics();
+      replyText = output.text;
+      completedNormally = options.cancellationToken?.isCancelled != true;
+      return GenerationResult(
+        text: output.text,
+        metrics: metrics,
+        memoriesUsed: prepared.memoriesUsed,
+        toolResults: output.toolResults,
+        rollingSummary: prepared.rollingSummary,
+      );
+    } finally {
+      _foregroundRequestsInFlight--;
+      if (completedNormally && service != null && prepared != null) {
+        _maybeScheduleBackgroundCompaction(
+          service: service,
+          request: request,
+          prepared: prepared,
+          options: options,
+          replyText: replyText ?? '',
+        );
+      }
+    }
+  }
+
+  double _proactiveThresholdRatio() {
+    final target =
+        _compactor is ChainedContextCompactor ? _compactor.primary : _compactor;
+    if (target is SummarizationContextCompactor) {
+      return target.thresholdRatio;
+    }
+    return SummarizationContextCompactor.defaultThresholdRatio;
+  }
+
+  bool _shouldScheduleBackground(
+    _BackgroundCompactionPlan plan,
+    String modelId,
+    String replyText,
+  ) {
+    if (plan.proactiveRecommended) return true;
+    // Cloud models must not make extra paid requests beyond what the old
+    // synchronous path would have made on this turn.
+    if (plan.isCloudModel) return false;
+    final trimmedReply = replyText.trim();
+    final totalCount =
+        plan.contextMessages.length + (trimmedReply.isEmpty ? 0 : 1);
+    final prevCount = plan.previousCheckpoint?.compactedMessageCount ?? 0;
+    final hasCheckpoint = plan.previousSummary?.trim().isNotEmpty == true &&
+        prevCount > 0 &&
+        prevCount < totalCount;
+    final activeCount = totalCount - (hasCheckpoint ? prevCount : 0);
+    if (activeCount < 4) return false;
+    final thresholdTokens =
+        (plan.availableForBudgetManager * _proactiveThresholdRatio()).round();
+    final replyTokens = trimmedReply.isEmpty
+        ? 0
+        : plan.tokenCounter.countMessageSync(replyText, modelId: modelId);
+    return plan.preReplyTotalTokens + replyTokens > thresholdTokens;
+  }
+
+  void _maybeScheduleBackgroundCompaction({
+    required InferenceService service,
+    required ChatRequest request,
+    required PreparedGeneration prepared,
+    required GenerationOptions options,
+    required String replyText,
+  }) {
+    if (_foregroundRequestsInFlight > 0) return;
+    if (options.cancellationToken?.isCancelled == true) return;
+    final plan = prepared._backgroundCompactionPlan;
+    if (plan == null) return;
+    if ((_conversationRevisions[plan.conversationId] ?? 0) !=
+        plan.startRevision) {
+      return;
+    }
+    if (!_shouldScheduleBackground(plan, request.modelId, replyText)) return;
+
+    final job = _BackgroundCompactionJob(
+      conversationId: plan.conversationId,
+      service: service,
+      cancellationToken: GenerationCancellationToken(),
     );
+    _activeBackgroundJobs.add(job);
+    unawaited(
+      Future<void>.microtask(
+        () => _runBackgroundCompaction(
+          job: job,
+          service: service,
+          request: request,
+          plan: plan,
+          replyText: replyText,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _runBackgroundCompaction({
+    required _BackgroundCompactionJob job,
+    required InferenceService service,
+    required ChatRequest request,
+    required _BackgroundCompactionPlan plan,
+    required String replyText,
+  }) async {
+    void onPreempt() => job.cancellationToken.cancel();
+    _addLocalPreemptListener(service, onPreempt);
+    try {
+      if (job.cancellationToken.isCancelled ||
+          _foregroundRequestsInFlight > 0 ||
+          (_conversationRevisions[plan.conversationId] ?? 0) !=
+              plan.startRevision) {
+        return;
+      }
+
+      var messagesToCompact = plan.contextMessages;
+      if (replyText.trim().isNotEmpty) {
+        await plan.tokenCounter.warmUp([replyText], modelId: request.modelId);
+        job.cancellationToken.throwIfCancelled();
+        final replyTokens = plan.tokenCounter.countMessageSync(
+          replyText,
+          modelId: request.modelId,
+        );
+        final staticTokens = plan.tokenCounter.countSync(
+              plan.systemPrompt,
+              modelId: request.modelId,
+            ) +
+            plan.tokenCounter.countRollingSummarySync(
+              plan.previousSummary,
+              modelId: request.modelId,
+            );
+        final availableChatTokens = plan.availableForBudgetManager -
+            plan.effectiveMaxTokens -
+            staticTokens;
+        if (replyTokens <= availableChatTokens) {
+          messagesToCompact = [
+            ...plan.contextMessages,
+            ChatMessage(
+              role: 'assistant',
+              content: replyText,
+              timestamp: DateTime.now(),
+            ),
+          ];
+        }
+      }
+
+      // Never fall back to truncation in the background: a failed or cancelled
+      // background job must leave stored state completely unchanged.
+      final primaryCompactor = _compactor is ChainedContextCompactor
+          ? _compactor.primary
+          : _compactor;
+      HandoffSnapshot? compactedSnapshot;
+      final compaction = await primaryCompactor.compact(
+        CompactionRequest(
+          messages: messagesToCompact,
+          maxContextTokens: plan.availableForBudgetManager,
+          conversationId: plan.conversationId,
+          systemPrompt: plan.systemPrompt,
+          modelId: request.modelId,
+          rollingSummary: plan.previousSummary,
+          previouslyCompactedCount:
+              plan.previousCheckpoint?.compactedMessageCount ?? 0,
+          responseReservationTokens: plan.effectiveMaxTokens,
+          toolSchemaCount: plan.toolSchemaCount,
+          force: false,
+          allowProactive: true,
+          tokenCounter: plan.tokenCounter,
+        ),
+        summarizer: (older, existing) async {
+          job.cancellationToken.throwIfCancelled();
+          final merged = await _compactToSnapshot(
+            service,
+            request,
+            older,
+            existing,
+            plan.previousCheckpoint?.effectiveSnapshot,
+            job.cancellationToken,
+            tokenBudget: plan.handoffBudget,
+            windowTokens: plan.availableForBudgetManager,
+            tokenCounter: plan.tokenCounter,
+            isBackground: true,
+          );
+          compactedSnapshot = merged.snapshot;
+          return merged.rendered;
+        },
+        onEvent: null,
+      );
+
+      if (job.cancellationToken.isCancelled) return;
+      if ((_conversationRevisions[plan.conversationId] ?? 0) !=
+          plan.startRevision) {
+        return;
+      }
+      if (compaction.status != CompactionStatus.compacted ||
+          compaction.rollingSummary == null) {
+        return;
+      }
+      final repo = _summaryRepository;
+      if (repo == null) return;
+      final latestCheckpoint = await repo.loadCheckpoint(plan.conversationId);
+      if (job.cancellationToken.isCancelled) return;
+      if (!_sameCheckpoint(plan.previousCheckpoint, latestCheckpoint)) {
+        return;
+      }
+      if (_conversationSnapshotLoader != null) {
+        final latestSnapshot =
+            await _conversationSnapshotLoader(plan.conversationId);
+        if (job.cancellationToken.isCancelled) return;
+        if (!_isConversationStillCurrent(
+          plan.initialSnapshot,
+          latestSnapshot,
+        )) {
+          return;
+        }
+      }
+      if (job.cancellationToken.isCancelled ||
+          (_conversationRevisions[plan.conversationId] ?? 0) !=
+              plan.startRevision) {
+        return;
+      }
+
+      await repo.saveCheckpoint(
+        plan.conversationId,
+        CompactionCheckpoint(
+          summary: compaction.rollingSummary!,
+          compactedMessageCount: compaction.compactedMessageCount,
+          summaryTokens: plan.tokenCounter.countSync(
+            compaction.rollingSummary!,
+            modelId: request.modelId,
+          ),
+          updatedAt: DateTime.now().toUtc(),
+          snapshot: compactedSnapshot ?? plan.previousCheckpoint?.snapshot,
+        ),
+      );
+    } catch (_) {
+      // Background compaction failures and cancellations are silent.
+    } finally {
+      _removeLocalPreemptListener(service, onPreempt);
+      _activeBackgroundJobs.remove(job);
+      if (!job.done.isCompleted) {
+        job.done.complete();
+      }
+    }
+  }
+
+  static bool _sameCheckpoint(
+    CompactionCheckpoint? before,
+    CompactionCheckpoint? after,
+  ) {
+    if (before == null && after == null) return true;
+    if (before == null || after == null) return false;
+    return before.updatedAt.isAtSameMomentAs(after.updatedAt) &&
+        before.compactedMessageCount == after.compactedMessageCount &&
+        before.summary == after.summary;
+  }
+
+  static bool _isConversationStillCurrent(
+    List<ChatMessage>? initial,
+    List<ChatMessage>? latest,
+  ) {
+    if (initial == null || latest == null) return false;
+    if (latest.length < initial.length) return false;
+    for (var i = 0; i < initial.length; i++) {
+      final a = initial[i];
+      final b = latest[i];
+      if (a.role != b.role ||
+          a.content != b.content ||
+          a.isEdited != b.isEdited ||
+          !_sameStringList(a.images, b.images)) {
+        return false;
+      }
+    }
+    // Chat persists a turn only once its reply ends, so this job's own user
+    // message can appear after the snapshot. A second one means it is stale.
+    var newUserTurns = 0;
+    for (var i = initial.length; i < latest.length; i++) {
+      if (latest[i].role == 'user' && ++newUserTurns > 1) return false;
+    }
+    return true;
+  }
+
+  static bool _sameStringList(List<String>? a, List<String>? b) {
+    final lenA = a?.length ?? 0;
+    final lenB = b?.length ?? 0;
+    if (lenA != lenB) return false;
+    for (var i = 0; i < lenA; i++) {
+      if (a![i] != b![i]) return false;
+    }
+    return true;
   }
 
   Stream<ChatToken> _streamAgentLoop(
@@ -1285,12 +1819,59 @@ class GenerationPipeline {
     Stream<ChatToken> stream,
     GenerationOptions options,
   ) async {
+    final token = options.cancellationToken;
+    token?.throwIfCancelled();
     final buffer = StringBuffer();
-    await for (final token in stream) {
-      options.cancellationToken?.throwIfCancelled();
-      buffer.write(token.text);
+    final completer = Completer<String>();
+    late final StreamSubscription<ChatToken> sub;
+    var cancelling = false;
+
+    void onCancel() {
+      if (cancelling || completer.isCompleted) return;
+      cancelling = true;
+      // Wait for subscription teardown before completing so preempting callers
+      // observe the released runtime rather than racing with stream cleanup.
+      sub.cancel().catchError((_) {}).whenComplete(() {
+        if (!completer.isCompleted) {
+          completer.completeError(const GenerationCancelledError());
+        }
+      });
     }
-    return buffer.toString();
+
+    sub = stream.listen(
+      (chunk) {
+        if (token?.isCancelled == true) {
+          onCancel();
+          return;
+        }
+        buffer.write(chunk.text);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!completer.isCompleted) {
+          if (token?.isCancelled == true) {
+            completer.completeError(const GenerationCancelledError());
+          } else {
+            completer.completeError(error, stackTrace);
+          }
+        }
+      },
+      onDone: () {
+        if (!completer.isCompleted) {
+          if (token?.isCancelled == true) {
+            completer.completeError(const GenerationCancelledError());
+          } else {
+            completer.complete(buffer.toString());
+          }
+        }
+      },
+      cancelOnError: true,
+    );
+    token?.addListener(onCancel);
+    try {
+      return await completer.future;
+    } finally {
+      token?.removeListener(onCancel);
+    }
   }
 
   /// Maximum source tokens handed to the rolling conversation summarizer.
@@ -1315,6 +1896,7 @@ class GenerationPipeline {
     required int tokenBudget,
     required int windowTokens,
     TokenCounter? tokenCounter,
+    bool isBackground = false,
   }) async {
     cancellation?.throwIfCancelled();
     final counter =
@@ -1331,8 +1913,11 @@ class GenerationPipeline {
         cancellation,
         windowTokens: windowTokens,
         updatedAt: now,
+        isBackground: isBackground,
       );
     } on GenerationCancelledError {
+      rethrow;
+    } on InferenceCancelledError {
       rethrow;
     } catch (_) {
       if (cancellation?.isCancelled == true) rethrow;
@@ -1345,6 +1930,7 @@ class GenerationPipeline {
         older,
         existingSummary,
         cancellation,
+        isBackground: isBackground,
       ),
       updatedAt: now,
     );
@@ -1380,6 +1966,7 @@ class GenerationPipeline {
     GenerationCancellationToken? cancellation, {
     required int windowTokens,
     required DateTime updatedAt,
+    bool isBackground = false,
   }) async {
     var transcript = older
         .map((message) => '${message.role}: ${message.content}')
@@ -1408,6 +1995,7 @@ class GenerationPipeline {
       maxTokens: math.min(640, math.max(256, windowTokens ~/ 4)),
       enableThinking: false,
       responseFormat: HandoffSnapshotSchema.responseFormat(),
+      isBackground: isBackground,
     );
     final raw = await _collect(
       service.chatStream(request),
@@ -1425,8 +2013,9 @@ class GenerationPipeline {
     ChatRequest original,
     List<ChatMessage> older,
     String? previousSummary,
-    GenerationCancellationToken? cancellation,
-  ) async {
+    GenerationCancellationToken? cancellation, {
+    bool isBackground = false,
+  }) async {
     cancellation?.throwIfCancelled();
     var transcript = older
         .map((message) => '${message.role}: ${message.content}')
@@ -1463,6 +2052,7 @@ class GenerationPipeline {
       topP: 0.8,
       topK: 20,
       maxTokens: 384,
+      isBackground: isBackground,
     );
     final raw = await _collect(
       service.chatStream(request),

@@ -37,6 +37,7 @@ import '../services/network_policy_service.dart';
 import '../services/search/search_module.dart';
 import '../features/automations/domain/automation.dart';
 import '../features/chat/presentation/providers/chat_provider.dart';
+import '../features/code/domain/code_models.dart' show CodeSession;
 import '../features/code/providers/code_providers.dart';
 import '../features/code/services/code_bridge_tools.dart';
 import 'constants/app_constants.dart';
@@ -370,12 +371,28 @@ final Provider<ToolCallingService> toolCallingServiceProvider =
 });
 
 final generationPipelineProvider = Provider<GenerationPipeline>((ref) {
+  final storage = ref.watch(storageServiceProvider);
   return GenerationPipeline(
     inferenceFactory: ref.watch(inferenceServiceFactoryProvider),
     toolService: ref.watch(toolCallingServiceProvider),
-    summaryRepository: StorageRollingSummaryRepository(
-      ref.watch(storageServiceProvider),
-    ),
+    summaryRepository: StorageRollingSummaryRepository(storage),
+    conversationSnapshotLoader: (conversationId) {
+      if (conversationId.startsWith('code_')) {
+        final codeId = conversationId.substring(5);
+        final raw = storage.getSetting(AppConstants.codeSessionsKey);
+        if (raw is List) {
+          for (final item in raw) {
+            if (item is Map && item['id'] == codeId) {
+              return CodeSession.fromJson(
+                Map<String, dynamic>.from(item),
+              ).messages;
+            }
+          }
+        }
+        return null;
+      }
+      return storage.getChatSession(conversationId)?.messages;
+    },
   );
 });
 

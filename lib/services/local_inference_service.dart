@@ -12,7 +12,9 @@ import 'error_log_service.dart';
 import 'inference_service.dart';
 import 'model_bundle_validator.dart';
 
-class LocalInferenceService implements InferenceService {
+class LocalInferenceService
+    with LocalBackgroundPreemption
+    implements InferenceService {
   final ErrorLogService? _errorLogService;
   final int contextSize;
   int? _handle;
@@ -20,6 +22,8 @@ class LocalInferenceService implements InferenceService {
   int _loadedQuantization = 8;
   bool _isGenerating = false;
   InferenceMetrics _lastMetrics = const InferenceMetrics();
+
+  bool get isGenerating => _isGenerating;
 
   LocalInferenceService({
     ErrorLogService? errorLogService,
@@ -68,13 +72,25 @@ class LocalInferenceService implements InferenceService {
   }
 
   @override
-  Future<void> loadModel(String modelId, {ProgressCallback? onProgress}) async {
+  Future<void> loadModel(String modelId, {ProgressCallback? onProgress}) =>
+      runForegroundOp(
+          () => _loadModelInternal(modelId, onProgress: onProgress));
+
+  Future<void> _loadModelInternal(
+    String modelId, {
+    ProgressCallback? onProgress,
+  }) async {
     try {
       if (_loadedModelId == modelId && _handle != null) {
         onProgress?.call(
           const InferenceProgress(progress: 1, status: 'Model already loaded'),
         );
         return;
+      }
+      if (_isGenerating) {
+        throw const InferenceError(
+          'The local runtime is already generating. Wait or cancel first.',
+        );
       }
       final root = await _modelsDirectory();
       final modelDirectory = Directory(p.join(root.path, modelId));
@@ -126,34 +142,47 @@ class LocalInferenceService implements InferenceService {
   }
 
   @override
-  Future<void> unloadModel(String modelId) async {
-    if (_loadedModelId == modelId && _handle != null) {
-      CactusContext.freeContext(_handle!);
-      _handle = null;
-      _loadedModelId = null;
-    }
-  }
+  Future<void> unloadModel(String modelId) => runForegroundOp(() async {
+        if (_loadedModelId == modelId && _handle != null) {
+          CactusContext.freeContext(_handle!);
+          _handle = null;
+          _loadedModelId = null;
+        }
+      });
 
   bool get hasLoadedModel => _handle != null;
 
   /// Frees whatever is loaded. Used by the runtime router when another
   /// runtime takes over, so two models are never resident at once.
-  Future<void> unloadAll() async {
-    final modelId = _loadedModelId;
-    if (modelId != null) await unloadModel(modelId);
-  }
+  Future<void> unloadAll() => runForegroundOp(() async {
+        final modelId = _loadedModelId;
+        if (modelId != null) await unloadModel(modelId);
+      });
 
   @override
   Stream<ChatToken> chatStream(ChatRequest request) async* {
-    if (_isGenerating) {
-      throw const InferenceError(
-        'The local runtime is already generating. Wait or cancel first.',
-      );
+    if (request.isBackground) {
+      // Cactus has no native stop, so a background reply could not be preempted.
+      throw const InferenceCancelledError();
+    } else {
+      await runForegroundOp(() async {
+        if (_isGenerating) {
+          throw const InferenceError(
+            'The local runtime is already generating. Wait or cancel first.',
+          );
+        }
+        await loadModel(request.modelId);
+        if (_isGenerating) {
+          throw const InferenceError(
+            'The local runtime is already generating. Wait or cancel first.',
+          );
+        }
+      });
     }
-    await loadModel(request.modelId);
     final handle = _handle;
     if (handle == null) throw const InferenceError('Model is not loaded.');
     _isGenerating = true;
+    final generationDone = beginGeneration(isBackground: request.isBackground);
     try {
       CactusContext.resetContext(handle);
       final messages = <cactus.ChatMessage>[
@@ -178,54 +207,68 @@ class LocalInferenceService implements InferenceService {
         ),
         _loadedQuantization,
       );
-      await for (final chunk in streamed.stream) {
+      await for (final chunk in guardBackgroundStream(
+        streamed.stream,
+        isBackground: request.isBackground,
+      )) {
         yield ChatToken(text: chunk);
       }
       final result = await streamed.result;
-      _lastMetrics = InferenceMetrics(
-        tokensPerSecond: result.tokensPerSecond,
-        millisecondsPerToken:
-            result.tokensPerSecond > 0 ? 1000 / result.tokensPerSecond : 0,
-        totalTime: Duration(milliseconds: result.totalTimeMs.round()),
-        promptTokens: result.prefillTokens,
-        completionTokens: result.decodeTokens,
-      );
+      if (!request.isBackground) {
+        _lastMetrics = InferenceMetrics(
+          tokensPerSecond: result.tokensPerSecond,
+          millisecondsPerToken:
+              result.tokensPerSecond > 0 ? 1000 / result.tokensPerSecond : 0,
+          totalTime: Duration(milliseconds: result.totalTimeMs.round()),
+          promptTokens: result.prefillTokens,
+          completionTokens: result.decodeTokens,
+        );
+      }
       if (!result.success) {
         throw const InferenceError(
           'Local model returned an unsuccessful result.',
         );
       }
+    } on InferenceCancelledError {
+      rethrow;
     } catch (error, stackTrace) {
-      await _logLocalError(error, stackTrace, 'Local inference failed');
+      if (request.isBackground && isBackgroundPreempted) {
+        throw const InferenceCancelledError();
+      }
+      if (!request.isBackground) {
+        await _logLocalError(error, stackTrace, 'Local inference failed');
+      }
       if (error is InferenceException) rethrow;
       throw InferenceError('Local inference failed.', error);
     } finally {
       _isGenerating = false;
+      endGeneration(generationDone);
     }
   }
 
   @override
-  Future<List<double>> generateEmbeddings(String text, String modelId) async {
-    if (_isGenerating) {
-      throw const InferenceError(
-        'Embedding generation cannot run during local chat generation.',
-      );
-    }
-    await loadModel(modelId);
-    final handle = _handle;
-    if (handle == null) throw const InferenceError('Model is not loaded.');
-    final result = await CactusContext.generateEmbedding(
-      handle,
-      text,
-      _loadedQuantization,
-    );
-    if (!result.success || result.embeddings.isEmpty) {
-      throw InferenceError(
-        result.errorMessage ?? 'Embedding generation failed.',
-      );
-    }
-    return result.embeddings;
-  }
+  Future<List<double>> generateEmbeddings(String text, String modelId) =>
+      runForegroundOp(() async {
+        if (_isGenerating) {
+          throw const InferenceError(
+            'Embedding generation cannot run during local chat generation.',
+          );
+        }
+        await loadModel(modelId);
+        final handle = _handle;
+        if (handle == null) throw const InferenceError('Model is not loaded.');
+        final result = await CactusContext.generateEmbedding(
+          handle,
+          text,
+          _loadedQuantization,
+        );
+        if (!result.success || result.embeddings.isEmpty) {
+          throw InferenceError(
+            result.errorMessage ?? 'Embedding generation failed.',
+          );
+        }
+        return result.embeddings;
+      });
 
   @override
   Future<InferenceMetrics> getMetrics() async => _lastMetrics;

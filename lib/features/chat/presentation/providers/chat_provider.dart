@@ -706,7 +706,13 @@ class ChatNotifier extends Notifier<ChatState> {
     await _generateAssistantResponse(nextMessages, userInput: inputForTokens);
   }
 
+  void _invalidateBackgroundCompaction(String? sessionId) {
+    if (sessionId == null || !ref.exists(generationPipelineProvider)) return;
+    ref.read(generationPipelineProvider).invalidateConversation(sessionId);
+  }
+
   void deleteMessage(ChatMessage message) {
+    _invalidateBackgroundCompaction(state.currentSessionId);
     final updatedMessages = state.messages.where((m) => m != message).toList();
     state = state.copyWith(messages: updatedMessages);
     _saveSession();
@@ -718,6 +724,7 @@ class ChatNotifier extends Notifier<ChatState> {
     List<TextFileAttachment>? attachments,
   }) async {
     if (state.isGenerating) return;
+    _invalidateBackgroundCompaction(state.currentSessionId);
 
     final index = state.messages.indexOf(message);
     if (index == -1) {
@@ -765,6 +772,7 @@ class ChatNotifier extends Notifier<ChatState> {
 
   Future<void> regenerateMessage(ChatMessage assistantMessage) async {
     if (state.isGenerating) return;
+    _invalidateBackgroundCompaction(state.currentSessionId);
 
     final index = state.messages.indexOf(assistantMessage);
     if (index == -1 || index == 0) return;
@@ -1244,6 +1252,7 @@ class ChatNotifier extends Notifier<ChatState> {
               ),
               cancellationToken: _activeCancellation,
               onCompactionEvent: (event) {
+                if (!state.isGenerating) return;
                 if (event.isRunning) {
                   compactionStartedAt = DateTime.now();
                 } else {
@@ -1267,9 +1276,10 @@ class ChatNotifier extends Notifier<ChatState> {
                 }
                 state = state.copyWith(
                   isCompactingContext: event.isRunning,
-                  lastCompactionNotice: event.isRunning
-                      ? state.lastCompactionNotice
-                      : event.notice,
+                  lastCompactionNotice:
+                      event.isRunning || event.status == CompactionStatus.failed
+                          ? state.lastCompactionNotice
+                          : event.notice,
                 );
               },
               toolPolicyResolver: (tool) =>
@@ -1435,7 +1445,10 @@ class ChatNotifier extends Notifier<ChatState> {
                 .read(modelManagerProvider.notifier)
                 .markModelLoaded(state.selectedModel);
           }
-          state = state.copyWith(isModelLoading: false);
+          state = state.copyWith(
+            isModelLoading: false,
+            isCompactingContext: false,
+          );
         }
 
         if (hapticEnabled) {
@@ -1895,6 +1908,7 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   Future<void> deleteSessionById(String sessionId) async {
+    _invalidateBackgroundCompaction(sessionId);
     final storage = ref.read(storageServiceProvider);
     await storage.deleteChatSession(sessionId);
     if (state.currentSessionId == sessionId) {

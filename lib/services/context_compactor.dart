@@ -179,6 +179,10 @@ class CompactionResult {
   final int compactedMessageCount;
   final String? notice;
 
+  /// True when usage exceeded the proactive threshold while still fitting, so
+  /// the caller can schedule compaction after the reply finishes.
+  final bool proactiveRecommended;
+
   const CompactionResult({
     required this.status,
     required this.fittedMessages,
@@ -189,6 +193,7 @@ class CompactionResult {
     this.omittedMessageCount = 0,
     this.compactedMessageCount = 0,
     this.notice,
+    this.proactiveRecommended = false,
   });
 
   bool get didCompact =>
@@ -210,6 +215,11 @@ class CompactionRequest {
   final int? responseReservationTokens;
   final int toolSchemaCount;
   final bool force;
+
+  /// When false, summarize only on overflow or [force]; crossing the 75%
+  /// threshold while still fitting reports [CompactionResult.proactiveRecommended]
+  /// without invoking the summarizer.
+  final bool allowProactive;
   final TokenCounter? tokenCounter;
 
   const CompactionRequest({
@@ -225,6 +235,7 @@ class CompactionRequest {
     this.responseReservationTokens,
     this.toolSchemaCount = 0,
     this.force = false,
+    this.allowProactive = true,
     this.tokenCounter,
   });
 }
@@ -276,9 +287,34 @@ class SummarizationContextCompactor implements ContextCompactor {
       await previous.catchError((_) {});
     }
 
+    var started = false;
+    var finished = false;
+    var startedTokens = 0;
+    final wrappedOnEvent = onEvent == null
+        ? null
+        : (CompactionEvent event) {
+            if (event.isRunning) {
+              started = true;
+              startedTokens = event.tokensBefore;
+            } else {
+              finished = true;
+            }
+            onEvent(event);
+          };
+
     try {
-      return await _compactLocked(request, summarizer, onEvent);
+      return await _compactLocked(request, summarizer, wrappedOnEvent);
     } finally {
+      if (started && !finished) {
+        onEvent?.call(
+          CompactionEvent(
+            isRunning: false,
+            status: CompactionStatus.failed,
+            tokensBefore: startedTokens,
+            tokensAfter: startedTokens,
+          ),
+        );
+      }
       gate.complete();
       if (identical(_locks[lockKey], gate.future)) {
         _locks.remove(lockKey);
@@ -323,7 +359,7 @@ class SummarizationContextCompactor implements ContextCompactor {
         activeMessages.length >= 4 && totalBefore > thresholdTokens;
     final needsCompaction = request.force ||
         initial.omittedMessageCount > 0 ||
-        needsProactiveCompaction;
+        (request.allowProactive && needsProactiveCompaction);
 
     if (!needsCompaction) {
       final fitted = hasCheckpoint
@@ -342,6 +378,7 @@ class SummarizationContextCompactor implements ContextCompactor {
         remainingBudget: initial.remainingBudget,
         omittedMessageCount: baseCompactedCount,
         compactedMessageCount: baseCompactedCount,
+        proactiveRecommended: needsProactiveCompaction,
       );
     }
 

@@ -13,7 +13,7 @@ enum LocalRuntime { llamaCpp, liteRtLm, cactus }
 /// Only one runtime holds a model in memory at a time: switching runtimes
 /// unloads the other first so a phone is never asked to keep two models
 /// resident.
-class LocalRuntimeRouter implements InferenceService {
+class LocalRuntimeRouter implements InferenceService, BackgroundPreemptible {
   final LlamaCppInferenceService llama;
   final LocalInferenceService cactus;
 
@@ -60,21 +60,68 @@ class LocalRuntimeRouter implements InferenceService {
 
   LocalRuntime? _lastUsed;
 
-  Future<InferenceService> _serviceFor(String modelId) async {
+  @override
+  Future<void> cancelBackgroundGeneration() async {
+    await llama.cancelBackgroundGeneration();
+    await cactus.cancelBackgroundGeneration();
+  }
+
+  @override
+  void addBackgroundPreemptListener(void Function() listener) {
+    llama.addBackgroundPreemptListener(listener);
+    cactus.addBackgroundPreemptListener(listener);
+  }
+
+  @override
+  void removeBackgroundPreemptListener(void Function() listener) {
+    llama.removeBackgroundPreemptListener(listener);
+    cactus.removeBackgroundPreemptListener(listener);
+  }
+
+  Future<InferenceService> _serviceFor(
+    String modelId, {
+    bool isBackground = false,
+  }) async {
+    if (!isBackground) {
+      await cancelBackgroundGeneration();
+    }
     final runtime = await runtimeFor(modelId);
-    _lastUsed = runtime;
+    if (!isBackground) {
+      _lastUsed = runtime;
+    }
     switch (runtime) {
       case LocalRuntime.llamaCpp:
       case LocalRuntime.liteRtLm:
+        if (isBackground) {
+          if (cactus.hasLoadedModel) {
+            throw const InferenceCancelledError(
+              'Runtime switched before background generation started.',
+            );
+          }
+          return llama;
+        }
         if (cactus.hasLoadedModel) await cactus.unloadAll();
         return llama;
       case LocalRuntime.cactus:
+        if (isBackground) {
+          if (llama.hasLoadedModel || llama.isGenerating) {
+            throw const InferenceCancelledError(
+              'Runtime switched before background generation started.',
+            );
+          }
+          return cactus;
+        }
         if (llama.isGenerating) {
           throw LlamaCppInferenceService.alreadyGeneratingError;
         }
         if (llama.hasLoadedModel) await llama.unloadAll();
         return cactus;
       case null:
+        if (isBackground) {
+          throw const InferenceCancelledError(
+            'Model unavailable for background generation.',
+          );
+        }
         throw const InferenceError(
           'This model is not installed on the device. Download it from the '
           'Model Store first.',
@@ -90,13 +137,17 @@ class LocalRuntimeRouter implements InferenceService {
 
   @override
   Future<void> unloadModel(String modelId) async {
+    await cancelBackgroundGeneration();
     await llama.unloadModel(modelId);
     await cactus.unloadModel(modelId);
   }
 
   @override
   Stream<ChatToken> chatStream(ChatRequest request) async* {
-    final service = await _serviceFor(request.modelId);
+    final service = await _serviceFor(
+      request.modelId,
+      isBackground: request.isBackground,
+    );
     yield* service.chatStream(request);
   }
 

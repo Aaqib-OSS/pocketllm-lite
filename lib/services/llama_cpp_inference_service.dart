@@ -215,7 +215,9 @@ bool isTruncatedToolArgsJson(String? raw) {
 /// This is the maintained replacement for the archived Cactus runtime. Cactus
 /// bundles keep working through [LocalInferenceService]; the two are combined
 /// by `LocalRuntimeRouter`.
-class LlamaCppInferenceService implements InferenceService {
+class LlamaCppInferenceService
+    with LocalBackgroundPreemption
+    implements InferenceService {
   final ErrorLogService? _errorLogService;
   int _contextSize;
   KvCacheType _cacheTypeK;
@@ -391,26 +393,27 @@ class LlamaCppInferenceService implements InferenceService {
     ComputeDevice? computeDevice,
     bool clearLearnedLimit = true,
     ProgressCallback? onProgress,
-  }) async {
-    if (_isGenerating) {
-      throw alreadyGeneratingError;
-    }
-    configureRuntime(
-      contextSize: contextSize,
-      cacheTypeK: cacheTypeK,
-      cacheTypeV: cacheTypeV,
-      computeDevice: computeDevice,
-    );
-    final target = modelId ?? _loadedModelId;
-    if (clearLearnedLimit && target != null && target.isNotEmpty) {
-      final guard = await _resolveRecoveryGuard();
-      guard.clearCeiling(target);
-    }
-    await _disposeEngine();
-    if (target != null && target.isNotEmpty) {
-      await loadModel(target, onProgress: onProgress);
-    }
-  }
+  }) =>
+      runForegroundOp(() async {
+        if (_isGenerating) {
+          throw alreadyGeneratingError;
+        }
+        configureRuntime(
+          contextSize: contextSize,
+          cacheTypeK: cacheTypeK,
+          cacheTypeV: cacheTypeV,
+          computeDevice: computeDevice,
+        );
+        final target = modelId ?? _loadedModelId;
+        if (clearLearnedLimit && target != null && target.isNotEmpty) {
+          final guard = await _resolveRecoveryGuard();
+          guard.clearCeiling(target);
+        }
+        await _disposeEngine();
+        if (target != null && target.isNotEmpty) {
+          await loadModel(target, onProgress: onProgress);
+        }
+      });
 
   /// Parses GGUF header metadata (layers, head dim, KV heads, sliding window,
   /// vocab size) for [modelId] without loading tensor weights into memory.
@@ -665,7 +668,14 @@ class LlamaCppInferenceService implements InferenceService {
   }
 
   @override
-  Future<void> loadModel(String modelId, {ProgressCallback? onProgress}) async {
+  Future<void> loadModel(String modelId, {ProgressCallback? onProgress}) =>
+      runForegroundOp(
+          () => _loadModelInternal(modelId, onProgress: onProgress));
+
+  Future<void> _loadModelInternal(
+    String modelId, {
+    ProgressCallback? onProgress,
+  }) async {
     if (_engine != null &&
         _loadedPreset == _performancePreset &&
         (_loadedModelId == modelId ||
@@ -865,12 +875,12 @@ class LlamaCppInferenceService implements InferenceService {
   }
 
   @override
-  Future<void> unloadModel(String modelId) async {
-    if (_loadedModelId == modelId) await _disposeEngine();
-  }
+  Future<void> unloadModel(String modelId) => runForegroundOp(() async {
+        if (_loadedModelId == modelId) await _disposeEngine();
+      });
 
   /// Unloads whatever is loaded. Used when switching runtimes to free memory.
-  Future<void> unloadAll() => _disposeEngine();
+  Future<void> unloadAll() => runForegroundOp(_disposeEngine);
 
   bool get hasLoadedModel => _engine != null;
 
@@ -1105,10 +1115,27 @@ class LlamaCppInferenceService implements InferenceService {
 
   @override
   Stream<ChatToken> chatStream(ChatRequest request) async* {
-    if (_isGenerating) {
-      throw alreadyGeneratingError;
+    if (request.isBackground) {
+      if (_isGenerating || hasPendingForeground) {
+        throw const InferenceCancelledError();
+      }
+      // Background work must reuse the already-loaded model; never load/switch.
+      final sameLoaded = _engine != null &&
+          _loadedPreset == _performancePreset &&
+          _loadedModelId != null &&
+          _loadedModelId!.toLowerCase() == request.modelId.toLowerCase();
+      if (!sameLoaded) {
+        throw const InferenceCancelledError(
+          'Model changed before background generation started.',
+        );
+      }
+    } else {
+      await runForegroundOp(() async {
+        if (_isGenerating) throw alreadyGeneratingError;
+        await loadModel(request.modelId);
+        if (_isGenerating) throw alreadyGeneratingError;
+      });
     }
-    await loadModel(request.modelId);
     final initialEngine = _engine;
     if (initialEngine == null) {
       throw const InferenceError('Model is not loaded.');
@@ -1131,6 +1158,7 @@ class LlamaCppInferenceService implements InferenceService {
       );
     }
     _isGenerating = true;
+    final generationDone = beginGeneration(isBackground: request.isBackground);
     try {
       final llamaTools = request.tools.isEmpty
           ? null
@@ -1141,6 +1169,9 @@ class LlamaCppInferenceService implements InferenceService {
           ? null
           : jsonEncode([for (final t in llamaTools) t.toJson()]);
 
+      if (request.isBackground && isBackgroundPreempted) {
+        throw const InferenceCancelledError();
+      }
       await counter.warmUp(
         [
           if (request.systemPrompt != null && request.systemPrompt!.isNotEmpty)
@@ -1150,6 +1181,9 @@ class LlamaCppInferenceService implements InferenceService {
         ],
         modelId: request.modelId,
       );
+      if (request.isBackground && isBackgroundPreempted) {
+        throw const InferenceCancelledError();
+      }
 
       // Leave room for the reply, structured tool schemas, and the chat
       // template's own tokens, then drop oldest turns in chunks as a safety cap.
@@ -1186,7 +1220,9 @@ class LlamaCppInferenceService implements InferenceService {
         isPinnedLeadingSummary: (m) =>
             TokenCounter.isRollingSummaryMessage(m.role, m.content),
       );
-      _lastDroppedTurns = fitted.droppedCount;
+      if (!request.isBackground) {
+        _lastDroppedTurns = fitted.droppedCount;
+      }
       final messages = <LlamaChatMessage>[
         if (request.systemPrompt?.isNotEmpty ?? false)
           LlamaChatMessage(role: 'system', content: request.systemPrompt!),
@@ -1248,7 +1284,11 @@ class LlamaCppInferenceService implements InferenceService {
         var forceAnswer = false;
         var insideInlineThinkTag = false;
         try {
-          await for (final chunk in openStream(messages, usedTools)) {
+          await for (final chunk in guardBackgroundStream(
+            openStream(messages, usedTools),
+            isBackground: request.isBackground,
+            onPreempt: engine.cancelGeneration,
+          )) {
             for (final choice in chunk.choices) {
               final thought = choice.delta.thinking;
               if (thought != null && thought.isNotEmpty) {
@@ -1330,6 +1370,12 @@ class LlamaCppInferenceService implements InferenceService {
           }
           break;
         } catch (error, stackTrace) {
+          if (request.isBackground) {
+            if (isBackgroundPreempted || error is InferenceCancelledError) {
+              throw const InferenceCancelledError();
+            }
+            rethrow;
+          }
           // LiteRT-LM defers native engine creation until the first generate
           // call. If GPU/NPU delegate creation fails, cleanly reload on CPU
           // once before surfacing an error.
@@ -1413,9 +1459,18 @@ class LlamaCppInferenceService implements InferenceService {
       }
       final tail = thinkWrapper.finish();
       if (tail.isNotEmpty) yield ChatToken(text: tail);
-      if (usage != null) _lastMetrics = metricsFromUsage(usage);
+      if (usage != null && !request.isBackground) {
+        _lastMetrics = metricsFromUsage(usage);
+      }
+    } on InferenceCancelledError {
+      rethrow;
     } catch (error, stackTrace) {
-      await _log(error, stackTrace, 'Local inference failed');
+      if (request.isBackground && isBackgroundPreempted) {
+        throw const InferenceCancelledError();
+      }
+      if (!request.isBackground) {
+        await _log(error, stackTrace, 'Local inference failed');
+      }
       if (error is InferenceException) rethrow;
       throw _friendly(
         error,
@@ -1424,30 +1479,32 @@ class LlamaCppInferenceService implements InferenceService {
       );
     } finally {
       _isGenerating = false;
+      endGeneration(generationDone);
     }
   }
 
   @override
-  Future<List<double>> generateEmbeddings(String text, String modelId) async {
-    if (_isGenerating) {
-      throw const InferenceError(
-        'Embedding generation cannot run during local chat generation.',
-      );
-    }
-    await loadModel(modelId);
-    final engine = _engine;
-    if (engine == null) throw const InferenceError('Model is not loaded.');
-    try {
-      return await engine.embed(text, normalize: true);
-    } catch (error, stackTrace) {
-      await _log(error, stackTrace, 'GGUF embedding failed');
-      throw InferenceError(
-        'This GGUF model could not produce embeddings. Use an embedding '
-        'model such as a Nomic or Qwen3 embedding GGUF.',
-        error,
-      );
-    }
-  }
+  Future<List<double>> generateEmbeddings(String text, String modelId) =>
+      runForegroundOp(() async {
+        if (_isGenerating) {
+          throw const InferenceError(
+            'Embedding generation cannot run during local chat generation.',
+          );
+        }
+        await loadModel(modelId);
+        final engine = _engine;
+        if (engine == null) throw const InferenceError('Model is not loaded.');
+        try {
+          return await engine.embed(text, normalize: true);
+        } catch (error, stackTrace) {
+          await _log(error, stackTrace, 'GGUF embedding failed');
+          throw InferenceError(
+            'This GGUF model could not produce embeddings. Use an embedding '
+            'model such as a Nomic or Qwen3 embedding GGUF.',
+            error,
+          );
+        }
+      });
 
   @override
   Future<InferenceMetrics> getMetrics() async => _lastMetrics;

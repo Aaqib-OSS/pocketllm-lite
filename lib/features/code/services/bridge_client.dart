@@ -55,6 +55,10 @@ class BridgeHealth {
   });
 }
 
+/// Title of the job a sub-agent activity read runs as. Those reads are the
+/// app's own, so they are left out of the background tasks list.
+const subagentActivityJobTitle = 'Sub-agent activity';
+
 class BridgeExecResult {
   final String jobId;
   final String sessionId;
@@ -325,7 +329,7 @@ class LocalBridgeClient {
     final list = map['jobs'] as List? ?? const [];
     return [
       for (final raw in list)
-        if (raw is Map)
+        if (raw is Map && raw['title'] != subagentActivityJobTitle)
           BridgeJobInfo.fromJson(
             Map<String, dynamic>.from(raw),
             device: device,

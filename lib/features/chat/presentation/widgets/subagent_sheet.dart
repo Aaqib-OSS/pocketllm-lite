@@ -214,25 +214,30 @@ class _Breadcrumbs extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(
-        children: [
-          crumb(root, onTap: onRoot),
-          for (var i = 0; i < path.length; i++) ...[
-            Icon(
-              LucideIcons.chevronRight,
-              size: 14,
-              color: colors.onSurfaceVariant,
-            ),
-            crumb(
-              path[i],
-              seed: path[i],
-              onTap: i == path.length - 1 ? null : () => onCrumb(i),
-            ),
+    // Starts at the left edge; once the chain is wider than the sheet it
+    // scrolls, with the open agent in view.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(
+          children: [
+            crumb(root, onTap: onRoot),
+            for (var i = 0; i < path.length; i++) ...[
+              Icon(
+                LucideIcons.chevronRight,
+                size: 14,
+                color: colors.onSurfaceVariant,
+              ),
+              crumb(
+                path[i],
+                seed: path[i],
+                onTap: i == path.length - 1 ? null : () => onCrumb(i),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

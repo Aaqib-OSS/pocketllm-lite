@@ -14,7 +14,7 @@ void main() {
       final command = subagentActivityCommand(name);
       expect(command, isNot(contains('drop table')));
       expect(command, isNot(contains('rm -rf')));
-      expect(command, isNot(contains(r'$')));
+      expect(command, isNot(contains(r'$(')));
       expect(command, isNot(contains('`')));
       final hex = RegExp("x'([0-9a-f]+)'").firstMatch(command)!.group(1)!;
       final bytes = [
@@ -23,6 +23,42 @@ void main() {
       ];
       expect(utf8.decode(bytes), name);
     });
+  });
+
+  test('reaches OpenCode inside a proot-distro container', () {
+    final command = subagentActivityCommand('Audit');
+    expect(command, contains(r'proot-distro login $d -- bash -lc'));
+    expect(command, contains(r'opencode db "$1" --format tsv'));
+  });
+
+  testWidgets('the breadcrumb starts at the left of the sheet', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subagentStepsLoaderProvider.overrideWithValue((_) async => null),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SubagentSheet(
+              record: const ToolCallRecord(
+                id: 'a1',
+                toolName: 'task',
+                appName: 'OpenCode',
+                humanSummary: 'Audit',
+                status: ToolCallStatus.failed,
+                arguments: {'description': 'Audit'},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getTopLeft(find.text('OpenCode')).dx, lessThan(120));
   });
 
   group('parseSubagentSteps', () {

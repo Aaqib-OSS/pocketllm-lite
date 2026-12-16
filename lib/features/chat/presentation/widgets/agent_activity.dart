@@ -216,7 +216,7 @@ class _SubagentRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 52),
           child: Row(
             children: [
-              InkfolkAvatar(seed: record.id, size: 36),
+              InkfolkAvatar(seed: name, size: 36),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

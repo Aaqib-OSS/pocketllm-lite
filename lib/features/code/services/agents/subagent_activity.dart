@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/code_providers.dart';
+import '../bridge_client.dart';
 
 /// One thing a sub-agent did: a tool it called, or a message it wrote.
 class SubagentStep {
@@ -58,7 +59,17 @@ String subagentActivityCommand(String description) {
       "cast(x'$hex' as text) || ' (@%' order by time_created desc limit 1) "
       "and data->>'type' in ('tool', 'text') "
       'order by c desc limit 45) order by c)';
-  return 'opencode db "$query" --format tsv';
+  // On Termux, OpenCode usually lives inside a proot-distro container, where
+  // the bridge launches it too. The query travels as an argument, so it is
+  // never re-parsed by the inner shell.
+  const inside =
+      r'''PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH" opencode db "$1" --format tsv''';
+  return 'q="$query"; '
+      'if command -v opencode >/dev/null 2>&1; '
+      r'''then opencode db "$q" --format tsv; '''
+      'else for d in debian ubuntu; do '
+      "proot-distro login \$d -- bash -lc '$inside' _ "
+      r'''"$q" 2>/dev/null && break; done; fi''';
 }
 
 /// Reads the output of [subagentActivityCommand], or returns null when it is
@@ -103,8 +114,8 @@ final subagentStepsLoaderProvider = Provider<SubagentStepsLoader>((ref) {
             device: device,
             token: token,
             command: subagentActivityCommand(description),
-            title: 'Sub-agent activity',
-            timeoutSeconds: 15,
+            title: subagentActivityJobTitle,
+            timeoutSeconds: 30,
           );
       return parseSubagentSteps(result.output);
     } catch (_) {

@@ -19,6 +19,7 @@ import '../../chat/presentation/providers/chat_provider.dart';
 import '../domain/code_models.dart';
 import '../presentation/widgets/pairing_confirm_dialog.dart';
 import '../services/agents/acp_engine.dart';
+import '../services/agents/agent_tool_records.dart';
 import '../services/agents/agent_engine.dart';
 import '../services/agents/claude_agent_engine.dart';
 import '../services/agents/codex_engine.dart';
@@ -122,6 +123,9 @@ final agentChatInferenceServiceProvider =
                 ),
               );
         case AgentToolCallEvent():
+          ref
+              .read(chatProvider.notifier)
+              .recordAgentToolCall(event, appName: kind.displayName);
           tasks.recordAgentToolCall(
             deviceId: device.id,
             deviceName: device.name,
@@ -2788,55 +2792,11 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
               event: event,
               model: sessionModel,
             );
-        final status = switch (event.status) {
-          'completed' => ToolCallStatus.success,
-          'failed' => ToolCallStatus.failed,
-          'cancelled' => ToolCallStatus.cancelled,
-          _ => ToolCallStatus.running,
-        };
-        final existingIdx =
-            state.activeToolCalls.indexWhere((r) => r.id == event.id);
-        final updatedCalls = List<ToolCallRecord>.from(state.activeToolCalls);
-        if (existingIdx >= 0) {
-          final prev = updatedCalls[existingIdx];
-          final nextOutput = event.output == null
-              ? prev.rawOutput
-              : (event.appendOutput
-                  ? '${prev.rawOutput ?? ''}${event.output!}'
-                  : event.output);
-          updatedCalls[existingIdx] = prev.copyWith(
-            humanSummary:
-                event.title.isNotEmpty ? event.title : prev.humanSummary,
-            status: status,
-            arguments: event.input.isNotEmpty ? event.input : prev.arguments,
-            rawOutput: nextOutput,
-            outputSummary: nextOutput,
-            error: event.error ?? prev.error,
-            diffPath: event.diffPath ?? prev.diffPath,
-            diffOldText: event.diffOldText ?? prev.diffOldText,
-            diffNewText: event.diffNewText ?? prev.diffNewText,
-            clearPermissionOptions:
-                status != ToolCallStatus.awaitingConfirmation,
-          );
-        } else {
-          updatedCalls.add(
-            ToolCallRecord(
-              id: event.id,
-              toolName: event.toolName,
-              appName: active.engine.kind.displayName,
-              humanSummary:
-                  event.title.isNotEmpty ? event.title : event.toolName,
-              status: status,
-              arguments: event.input,
-              rawOutput: event.output,
-              outputSummary: event.output,
-              error: event.error,
-              diffPath: event.diffPath,
-              diffOldText: event.diffOldText,
-              diffNewText: event.diffNewText,
-            ),
-          );
-        }
+        final updatedCalls = upsertAgentToolRecord(
+          state.activeToolCalls,
+          event,
+          appName: active.engine.kind.displayName,
+        );
         if (isCurrent) {
           state = state.copyWith(activeToolCalls: updatedCalls);
         }

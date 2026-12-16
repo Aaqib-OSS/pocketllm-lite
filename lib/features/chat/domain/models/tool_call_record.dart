@@ -24,6 +24,9 @@ class ToolCallRecord {
   final String? rawOutput;
   final String? error;
   final int? durationMs;
+
+  /// When the call started (epoch milliseconds), for calls that show a timer.
+  final int? startedAtMs;
   final String? targetPersonaId;
   final String? targetAvatarSeed;
   final String? targetName;
@@ -47,6 +50,7 @@ class ToolCallRecord {
     this.rawOutput,
     this.error,
     this.durationMs,
+    this.startedAtMs,
     this.targetPersonaId,
     this.targetAvatarSeed,
     this.targetName,
@@ -73,6 +77,30 @@ class ToolCallRecord {
       (diffPath != null && diffPath!.isNotEmpty) ||
       diffNewText != null ||
       diffOldText != null;
+
+  /// A sub-agent started by a coding agent (OpenCode's `task`, Claude's
+  /// `Task`). ACP reports these as ordinary tool calls of kind `think`, so
+  /// they are recognised by their arguments.
+  bool get isSubagentRun {
+    if (status == ToolCallStatus.awaitingConfirmation) return false;
+    if (arguments['subagent_type'] is String) return true;
+    final name = toolName.toLowerCase();
+    return arguments['prompt'] is String &&
+        arguments['description'] is String &&
+        (name == 'task' || name == 'think' || name == 'agent');
+  }
+
+  static final _imageGeneration = RegExp(
+    r'generat\w*[\s_-]+(an?[\s_-]+)?image|image[\s_-]*gen',
+    caseSensitive: false,
+  );
+
+  /// A call that is drawing a picture right now.
+  bool get isGeneratingImage =>
+      status == ToolCallStatus.running &&
+      !isSubagentRun &&
+      (_imageGeneration.hasMatch(toolName) ||
+          _imageGeneration.hasMatch(humanSummary));
 
   bool get hasSubagentIdentity =>
       (subagentSeed != null && subagentSeed!.trim().isNotEmpty) ||
@@ -122,6 +150,7 @@ class ToolCallRecord {
       rawOutput: rawOutput ?? this.rawOutput,
       error: error ?? this.error,
       durationMs: durationMs ?? this.durationMs,
+      startedAtMs: startedAtMs,
       targetPersonaId: targetPersonaId ?? this.targetPersonaId,
       targetAvatarSeed: targetAvatarSeed ?? this.targetAvatarSeed,
       targetName: targetName ?? this.targetName,
@@ -149,6 +178,7 @@ class ToolCallRecord {
         if (rawOutput != null) 'rawOutput': rawOutput,
         if (error != null) 'error': error,
         if (durationMs != null) 'durationMs': durationMs,
+        if (startedAtMs != null) 'startedAtMs': startedAtMs,
         if (targetPersonaId != null) 'targetPersonaId': targetPersonaId,
         if (targetAvatarSeed != null) 'targetAvatarSeed': targetAvatarSeed,
         if (targetName != null) 'targetName': targetName,
@@ -193,6 +223,7 @@ class ToolCallRecord {
         rawOutput: map['rawOutput'] as String?,
         error: map['error'] as String?,
         durationMs: (map['durationMs'] as num?)?.toInt(),
+        startedAtMs: (map['startedAtMs'] as num?)?.toInt(),
         targetPersonaId: map['targetPersonaId'] as String?,
         targetAvatarSeed: map['targetAvatarSeed'] as String?,
         targetName: map['targetName'] as String?,

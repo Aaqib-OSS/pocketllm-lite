@@ -17,6 +17,7 @@ class AcpEngine implements AgentEngine {
     this.kind = CodeEngineKind.agy,
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
+    this.reconnectDelays = defaultReconnectDelays,
   });
 
   final LocalBridgeClient client;
@@ -28,6 +29,70 @@ class AcpEngine implements AgentEngine {
     String bridgeSessionId,
   )? transportFactory;
   final Duration permissionTimeout;
+
+  /// Waits between attempts to reopen a dropped relay socket, about five
+  /// minutes in all. The agent keeps working on the bridge meanwhile.
+  final List<Duration> reconnectDelays;
+
+  static const defaultReconnectDelays = <Duration>[
+    Duration.zero,
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+  ];
+
+  /// What the agent has said in the current turn.
+  final StringBuffer _turnText = StringBuffer();
+
+  /// Antigravity's whole reply when Google wants the account verified. Over
+  /// ACP it sends only this; the link is printed by its command line.
+  static final _verificationRequired =
+      RegExp(r'^\u26A0\uFE0F?\s*Verification Required$');
+  static final _verificationLink =
+      RegExp(r'https://accounts\.google\.com/[^\s"<>]+');
+
+  Future<String> _verificationHelp() async {
+    const intro =
+        'Google wants to verify your account before Antigravity can answer.';
+    final device = _device;
+    final token = _token;
+    if (device != null && token != null) {
+      try {
+        final result = await client.execCommand(
+          device: device,
+          token: token,
+          command: 'agy -p hi 2>&1',
+          title: 'Antigravity verification link',
+          timeoutSeconds: 45,
+        );
+        final link = _verificationLink.firstMatch(result.output)?.group(0);
+        if (link != null) {
+          return '\n\n$intro\n\n[Verify with Google]($link)\n\n'
+              'When you are done, send your message again.';
+        }
+      } catch (_) {
+        // Fall through to the manual steps.
+      }
+    }
+    return '\n\n$intro Open a terminal, run `agy -p hi` and open the link '
+        'it prints. Then send your message again.';
+  }
+
+  /// The running attempt to reopen a dropped socket, if any.
+  Future<void>? _recovery;
+
+  /// Answers to the agent that could not be written while the socket was down.
+  final List<String> _unsentReplies = [];
 
   final StreamController<AgentTurnEvent> _events =
       StreamController<AgentTurnEvent>.broadcast();
@@ -261,15 +326,24 @@ class AcpEngine implements AgentEngine {
           },
     ];
     try {
+      if (_transport?.isConnected != true) await reconnect();
+      _turnText.clear();
+      // No deadline: a turn that runs sub-agents or a long build can stay
+      // silent for hours. It ends on the agent's answer, its exit, a lost
+      // bridge connection or the user pressing Stop.
       final res = await _sendRpc(
           'session/prompt',
           {
             'sessionId': sid,
             'prompt': blocks,
           },
-          timeout: const Duration(minutes: 15));
+          timeout: null);
       if (res['usage'] is Map) {
         _emitUsageFromMap(Map<String, dynamic>.from(res['usage'] as Map));
+      }
+      if (kind == CodeEngineKind.agy &&
+          _verificationRequired.hasMatch(_turnText.toString().trim())) {
+        _emit(AgentTextDelta(await _verificationHelp()));
       }
       final stopReason = (res['stopReason'] as String?) ?? 'end_turn';
       _emit(AgentTurnCompleted(stopReason));
@@ -424,9 +498,41 @@ class AcpEngine implements AgentEngine {
 
   @override
   Future<void> reconnect() async {
+    final recovering = _recovery;
+    if (recovering != null) return recovering;
     final transport = _transport;
     if (transport == null) return;
+    await _reopen(transport);
+  }
+
+  Future<void> _reopen(AgentLineTransport transport) async {
+    // Frames missed while the socket was down, the turn's answer included,
+    // are replayed by the bridge after this sequence number.
     await transport.connect(afterSeq: transport.lastSeq);
+    final replies = List<String>.of(_unsentReplies);
+    _unsentReplies.clear();
+    replies.forEach(transport.sendLine);
+  }
+
+  Future<void> _recoverTransport() async {
+    Object? lastError;
+    for (final delay in reconnectDelays) {
+      await Future<void>.delayed(delay);
+      final transport = _transport;
+      if (transport == null || _events.isClosed) return;
+      if (transport.isConnected) return;
+      try {
+        await _reopen(transport);
+        return;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    _failPendingRpcs(
+      'Lost the connection to the bridge and could not get it back. '
+      'Check that the bridge is running, then send your message again.'
+      '${lastError == null ? '' : ' ($lastError)'}',
+    );
   }
 
   @override
@@ -492,12 +598,9 @@ class AcpEngine implements AgentEngine {
       case 'transport_closed':
       case 'transport_error':
         // Connection dropped: any unanswered permission request is a DENY.
+        // The turn itself is still running on the bridge, so reconnect.
         _denyAllPendingPermissions();
-        if (type == 'transport_error') {
-          _emit(AgentErrorEvent(
-            frame['error'] as String? ?? 'Bridge relay connection lost.',
-          ));
-        }
+        _recovery ??= _recoverTransport().whenComplete(() => _recovery = null);
       default:
         // Unknown relay frame types are safely ignored.
         break;
@@ -583,6 +686,7 @@ class AcpEngine implements AgentEngine {
         if (_replayingHistory) return;
         final text = _extractTextContent(update['content']);
         if (text.isNotEmpty) {
+          _turnText.write(text);
           _emit(AgentTextDelta(
             text,
             messageId: update['messageId'] as String?,
@@ -1253,7 +1357,7 @@ class AcpEngine implements AgentEngine {
   Future<Map<String, dynamic>> _sendRpc(
     String method,
     Map<String, dynamic> params, {
-    Duration timeout = const Duration(seconds: 30),
+    Duration? timeout = const Duration(seconds: 30),
   }) {
     final transport = _transport;
     if (transport == null) {
@@ -1268,6 +1372,7 @@ class AcpEngine implements AgentEngine {
       'method': method,
       'params': params,
     }));
+    if (timeout == null) return completer.future;
     return completer.future.timeout(
       timeout,
       onTimeout: () {
@@ -1289,12 +1394,18 @@ class AcpEngine implements AgentEngine {
 
   void _sendRpcResult(dynamic id, Map<String, dynamic> result) {
     final transport = _transport;
-    if (transport == null || !transport.isConnected) return;
-    transport.sendLine(jsonEncode({
+    if (transport == null) return;
+    final line = jsonEncode({
       'jsonrpc': '2.0',
       'id': id,
       'result': result,
-    }));
+    });
+    if (!transport.isConnected) {
+      // Otherwise the agent would wait for this answer forever.
+      _unsentReplies.add(line);
+      return;
+    }
+    transport.sendLine(line);
   }
 
   void _sendRpcError(dynamic id, int code, String message) {

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:llamadart/llamadart.dart' show ImageGenerationCapabilities;
+import 'package:pocketllm_lite/features/chat/presentation/widgets/agent_activity.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -474,6 +475,8 @@ class _ImageStudioScreenState extends ConsumerState<ImageStudioScreen> {
                     color: colors.onSurface,
                     backgroundColor: colors.surfaceContainerHighest,
                   ),
+                  const SizedBox(height: 14),
+                  const Center(child: ImageGenerationPlaceholder()),
                   const SizedBox(height: 8),
                   Text(
                     _progress?.status ?? 'Generating…',

@@ -24,6 +24,25 @@ class _StubBridgeClient extends LocalBridgeClient {
   bool lastEgressFilter = false;
   int deleteCount = 0;
   final List<String> deletedSessionIds = [];
+  final List<String> commands = [];
+  String execOutput = '';
+
+  @override
+  Future<BridgeExecResult> execCommand({
+    required BridgeDevice device,
+    required String token,
+    required String command,
+    String? sessionId,
+    String? title,
+    String ownerType = 'agent',
+    String? ownerId,
+    String? cwd,
+    bool background = false,
+    int timeoutSeconds = 30,
+  }) async {
+    commands.add(command);
+    return BridgeExecResult.fromJson({'output': execOutput});
+  }
 
   @override
   Future<Map<String, dynamic>> startAgentSession({
@@ -268,6 +287,61 @@ class _FakeLineTransport implements AgentLineTransport {
   }
 }
 
+/// A relay whose socket the test can drop and refuse to reopen.
+class _DroppableTransport extends _FakeLineTransport {
+  int connects = 0;
+  bool refuse = false;
+
+  @override
+  Future<void> connect({int afterSeq = 0}) async {
+    if (refuse) throw const SocketException('Connection refused');
+    connects++;
+    await super.connect(afterSeq: afterSeq);
+  }
+
+  void drop() {
+    _connected = false;
+    pushFrame({'type': 'transport_closed'});
+  }
+}
+
+Future<(AcpEngine, _DroppableTransport, List<AgentTurnEvent>, List<int>)>
+    _startDroppableAcp() async {
+  final transport = _DroppableTransport();
+  final engine = AcpEngine(
+    client: _StubBridgeClient(),
+    kind: CodeEngineKind.opencode,
+    transportFactory: (_, __, ___) => transport,
+    reconnectDelays: const [Duration.zero, Duration(milliseconds: 5)],
+  );
+  final events = <AgentTurnEvent>[];
+  engine.events.listen(events.add);
+  final promptIds = <int>[];
+  transport.onSent = (line) {
+    final req = jsonDecode(line) as Map<String, dynamic>;
+    final id = req['id'];
+    switch (req['method']) {
+      case 'initialize':
+        transport.pushJson({'jsonrpc': '2.0', 'id': id, 'result': {}});
+      case 'session/new':
+        transport.pushJson({
+          'jsonrpc': '2.0',
+          'id': id,
+          'result': {'sessionId': 'ses_1'},
+        });
+      case 'session/prompt':
+        promptIds.add(id as int);
+    }
+  };
+  await engine.startOrResume(
+    device: _testDevice(),
+    token: 'tok',
+    cwd: '/tmp/ws',
+    permissionMode: CodePermissionMode.manual,
+  );
+  return (engine, transport, events, promptIds);
+}
+
 BridgeDevice _testDevice({String arch = 'arm64', String version = '1.2.2'}) =>
     BridgeDevice(
       id: 'dev_1',
@@ -354,6 +428,201 @@ void main() {
       });
       expect(desc.name, 'Claude Agent');
       expect(desc.availability, BridgeAgentAvailability.apiKeyRequired);
+    });
+  });
+
+  group('Antigravity account verification', () {
+    Future<(String, _StubBridgeClient)> replyTo(
+      String agentText, {
+      String execOutput = '',
+    }) async {
+      final bridge = _StubBridgeClient()..execOutput = execOutput;
+      final transport = _FakeLineTransport();
+      final engine = AcpEngine(
+        client: bridge,
+        kind: CodeEngineKind.agy,
+        transportFactory: (_, __, ___) => transport,
+      );
+      final text = StringBuffer();
+      engine.events.listen((event) {
+        if (event is AgentTextDelta) text.write(event.text);
+      });
+      transport.onSent = (line) {
+        final req = jsonDecode(line) as Map<String, dynamic>;
+        final id = req['id'];
+        switch (req['method']) {
+          case 'initialize':
+            transport.pushJson({'jsonrpc': '2.0', 'id': id, 'result': {}});
+          case 'session/new':
+            transport.pushJson({
+              'jsonrpc': '2.0',
+              'id': id,
+              'result': {'sessionId': 'ses_1'},
+            });
+          case 'session/prompt':
+            transport.pushJson({
+              'jsonrpc': '2.0',
+              'method': 'session/update',
+              'params': {
+                'sessionId': 'ses_1',
+                'update': {
+                  'sessionUpdate': 'agent_message_chunk',
+                  'content': {'type': 'text', 'text': agentText},
+                },
+              },
+            });
+            Future<void>.delayed(const Duration(milliseconds: 10), () {
+              transport.pushJson({
+                'jsonrpc': '2.0',
+                'id': id,
+                'result': {'stopReason': 'end_turn'},
+              });
+            });
+        }
+      };
+      await engine.startOrResume(
+        device: _testDevice(),
+        token: 'tok',
+        cwd: '/tmp/ws',
+        permissionMode: CodePermissionMode.manual,
+      );
+      await engine.prompt('hi');
+      await Future<void>.delayed(Duration.zero);
+      await engine.dispose();
+      return (text.toString(), bridge);
+    }
+
+    test('adds the Google link the command line prints', () async {
+      final (text, bridge) = await replyTo(
+        '\n\u26a0 Verification Required\n',
+        execOutput: 'error: Eligibility check failed.\nPlease verify:\n'
+            'https://accounts.google.com/v3/signin/continue?plt=abc&scc=1\n',
+      );
+      expect(bridge.commands, ['agy -p hi 2>&1']);
+      expect(
+        text,
+        contains('[Verify with Google]'
+            '(https://accounts.google.com/v3/signin/continue?plt=abc&scc=1)'),
+      );
+    });
+
+    test('gives the manual steps when no Google link is printed', () async {
+      final (text, _) = await replyTo(
+        '\u26a0 Verification Required',
+        execOutput: 'see https://example.com/not-google',
+      );
+      expect(text, contains('run `agy -p hi`'));
+      expect(text, isNot(contains('example.com')));
+    });
+
+    test('leaves an ordinary reply alone', () async {
+      final (text, bridge) = await replyTo('pong');
+      expect(text, 'pong');
+      expect(bridge.commands, isEmpty);
+    });
+  });
+
+  group('AcpEngine long turns', () {
+    testWidgets('a turn that is silent for hours still finishes',
+        (tester) async {
+      final (engine, transport, events, promptIds) =
+          (await tester.runAsync(_startDroppableAcp))!;
+      var finished = false;
+      Object? error;
+      unawaited(
+        engine
+            .prompt('Audit the app with five sub-agents')
+            .then((_) => finished = true)
+            .catchError((Object e) {
+          error = e;
+          return false;
+        }),
+      );
+      await tester.pump(const Duration(hours: 3));
+      expect(error, isNull);
+      expect(finished, isFalse);
+
+      transport.pushJson({
+        'jsonrpc': '2.0',
+        'id': promptIds.single,
+        'result': {'stopReason': 'end_turn'},
+      });
+      await tester.pump();
+      await tester.pump();
+      expect(finished, isTrue);
+      expect(events.whereType<AgentErrorEvent>(), isEmpty);
+    });
+
+    test('a dropped socket is reopened and the turn carries on', () async {
+      final (engine, transport, events, promptIds) = await _startDroppableAcp();
+      final turn = engine.prompt('Run sub-agents');
+      await Future<void>.delayed(Duration.zero);
+
+      transport.drop();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(transport.connects, 2);
+      expect(events.whereType<AgentErrorEvent>(), isEmpty);
+
+      transport.pushJson({
+        'jsonrpc': '2.0',
+        'id': promptIds.single,
+        'result': {'stopReason': 'end_turn'},
+      });
+      await turn;
+      await Future<void>.delayed(Duration.zero);
+      expect(events.whereType<AgentTurnCompleted>(), hasLength(1));
+      await engine.dispose();
+    });
+
+    test('a bridge that never comes back ends the turn with a message',
+        () async {
+      final (engine, transport, events, _) = await _startDroppableAcp();
+      final turn = engine.prompt('Run sub-agents');
+      final failure = expectLater(
+        turn,
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('Lost the connection to the bridge'),
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      transport
+        ..refuse = true
+        ..drop();
+      await failure;
+      await Future<void>.delayed(Duration.zero);
+      expect(events.whereType<AgentErrorEvent>(), hasLength(1));
+      await engine.dispose();
+    });
+
+    test('a permission denied while offline reaches the agent afterwards',
+        () async {
+      final (engine, transport, _, _) = await _startDroppableAcp();
+      transport.pushJson({
+        'jsonrpc': '2.0',
+        'id': 77,
+        'method': 'session/request_permission',
+        'params': {
+          'toolCall': {'toolCallId': 't1', 'title': 'Run rm'},
+          'options': [
+            {'optionId': 'yes', 'kind': 'allow_once', 'name': 'Allow'},
+          ],
+        },
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      transport.drop();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      final reply = transport.sentLines
+          .map((l) => jsonDecode(l) as Map<String, dynamic>)
+          .singleWhere((m) => m['id'] == 77);
+      expect(reply['result']['outcome']['outcome'], 'cancelled');
+      await engine.dispose();
     });
   });
 

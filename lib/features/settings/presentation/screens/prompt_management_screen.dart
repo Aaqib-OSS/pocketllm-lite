@@ -14,15 +14,15 @@ class PromptManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final storage = ref.watch(storageServiceProvider);
 
+    final router = GoRouter.maybeOf(context);
+    final canPop =
+        (router?.canPop() ?? false) || Navigator.of(context).canPop();
+
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (GoRouter.of(context).canPop()) {
-          context.pop();
-        } else {
-          context.go('/settings');
-        }
+        router?.go('/settings');
       },
       child: Scaffold(
         extendBodyBehindAppBar: true,

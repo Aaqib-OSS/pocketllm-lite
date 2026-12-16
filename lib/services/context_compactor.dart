@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '../features/chat/domain/models/chat_message.dart';
 import '../features/chat/domain/models/handoff_snapshot.dart';
 import 'context_budget_manager.dart';
+import 'token_counter.dart';
 
 /// Outcome of a context compaction pass (inspired by Google AI Edge Gallery's
 /// ContextCompactor contract).
@@ -208,6 +210,7 @@ class CompactionRequest {
   final int? responseReservationTokens;
   final int toolSchemaCount;
   final bool force;
+  final TokenCounter? tokenCounter;
 
   const CompactionRequest({
     required this.messages,
@@ -222,6 +225,7 @@ class CompactionRequest {
     this.responseReservationTokens,
     this.toolSchemaCount = 0,
     this.force = false,
+    this.tokenCounter,
   });
 }
 
@@ -287,6 +291,9 @@ class SummarizationContextCompactor implements ContextCompactor {
     ConversationSummarizer? summarizer,
     void Function(CompactionEvent event)? onEvent,
   ) async {
+    final counter = request.tokenCounter ??
+        TokenCounter.estimateOnly(modelId: request.modelId);
+
     // When a rolling checkpoint already covers the oldest prefix, skip those
     // turns so we never re-summarize or double-count old history.
     final hasCheckpoint = request.rollingSummary?.trim().isNotEmpty == true &&
@@ -298,7 +305,7 @@ class SummarizationContextCompactor implements ContextCompactor {
         ? request.messages.skip(baseCompactedCount).toList(growable: false)
         : request.messages;
 
-    final totalBefore = _estimateTotalTokens(request, activeMessages);
+    final totalBefore = _estimateTotalTokens(request, activeMessages, counter);
     final initial = _budgetManager.fitContext(
       messages: activeMessages,
       maxContextTokens: request.maxContextTokens,
@@ -308,6 +315,7 @@ class SummarizationContextCompactor implements ContextCompactor {
       modelId: request.modelId,
       rollingSummary: request.rollingSummary,
       responseReservationTokens: request.responseReservationTokens,
+      tokenCounter: counter,
     );
 
     final thresholdTokens = (request.maxContextTokens * thresholdRatio).round();
@@ -346,7 +354,9 @@ class SummarizationContextCompactor implements ContextCompactor {
     // Decide which newly aged-out delta turns to fold into the rolling summary.
     final deltaCount = initial.omittedMessageCount > 0
         ? initial.omittedMessageCount
-        : (activeMessages.length - 2).clamp(1, activeMessages.length - 1);
+        : (activeMessages.length <= 1
+            ? 0
+            : (activeMessages.length - 2).clamp(1, activeMessages.length - 1));
     if (deltaCount <= 0) {
       final fitted = hasCheckpoint
           ? _prependRollingSummary(
@@ -371,8 +381,10 @@ class SummarizationContextCompactor implements ContextCompactor {
 
     final deltaOlderMessages =
         activeMessages.take(deltaCount).toList(growable: false);
-    final recentMessages =
+    var remainingRecent =
         activeMessages.skip(deltaCount).toList(growable: false);
+    var totalDeltaCount = deltaCount;
+    var lastCompactedTimestamp = deltaOlderMessages.last.timestamp;
 
     final rawSummary =
         (await summarizer(deltaOlderMessages, request.rollingSummary)).trim();
@@ -382,11 +394,19 @@ class SummarizationContextCompactor implements ContextCompactor {
       );
     }
 
-    final boundedSummary = _capSummary(rawSummary, modelId: request.modelId);
+    var boundedSummary = await _capSummary(
+      rawSummary,
+      counter: counter,
+      modelId: request.modelId,
+    );
+    await counter.warmUp(
+      [TokenCounter.formatRollingSummary(boundedSummary)],
+      modelId: request.modelId,
+    );
 
     // Re-fit only the uncompacted recent turns with the merged rolling summary.
-    final refitted = _budgetManager.fitContext(
-      messages: recentMessages,
+    var refitted = _budgetManager.fitContext(
+      messages: remainingRecent,
       maxContextTokens: request.maxContextTokens,
       systemPrompt: request.systemPrompt,
       documentContext: request.documentContext,
@@ -394,19 +414,64 @@ class SummarizationContextCompactor implements ContextCompactor {
       modelId: request.modelId,
       rollingSummary: boundedSummary,
       responseReservationTokens: request.responseReservationTokens,
+      tokenCounter: counter,
     );
+
+    // If the new summary grew enough to push additional recent turns out of the
+    // window, fold those newly omitted turns into the summary so no message is
+    // both dropped and unsummarized, and none is summarized twice.
+    if (refitted.omittedMessageCount > 0 && remainingRecent.length > 1) {
+      final extraCount = refitted.omittedMessageCount;
+      final extraOlder =
+          remainingRecent.take(extraCount).toList(growable: false);
+      remainingRecent =
+          remainingRecent.skip(extraCount).toList(growable: false);
+      final prevSummaryMsgTokens = counter.countRollingSummarySync(
+        boundedSummary,
+        modelId: request.modelId,
+      );
+      final mergedRaw = (await summarizer(extraOlder, boundedSummary)).trim();
+      if (mergedRaw.length < minSummaryChars) {
+        throw const ContextSummaryError(
+          'The local summarizer returned an empty or too-short summary.',
+        );
+      }
+      boundedSummary = await _capSummaryToMessageBudget(
+        mergedRaw,
+        counter: counter,
+        modelId: request.modelId,
+        maxMessageTokens: prevSummaryMsgTokens,
+      );
+      await counter.warmUp(
+        [TokenCounter.formatRollingSummary(boundedSummary)],
+        modelId: request.modelId,
+      );
+      totalDeltaCount += extraCount;
+      lastCompactedTimestamp = extraOlder.last.timestamp;
+      refitted = _budgetManager.fitContext(
+        messages: remainingRecent,
+        maxContextTokens: request.maxContextTokens,
+        systemPrompt: request.systemPrompt,
+        documentContext: request.documentContext,
+        memoryContext: request.memoryContext,
+        modelId: request.modelId,
+        rollingSummary: boundedSummary,
+        responseReservationTokens: request.responseReservationTokens,
+        tokenCounter: counter,
+      );
+    }
 
     final withSummaryMessage = _prependRollingSummary(
       refitted.fittedMessages,
       boundedSummary,
-      deltaOlderMessages.last.timestamp,
+      lastCompactedTimestamp,
     );
 
     final afterTokens = refitted.totalTokensUsed;
-    final newCompactedCount = baseCompactedCount + deltaCount;
+    final newCompactedCount = baseCompactedCount + totalDeltaCount;
     final totalOmitted = newCompactedCount + refitted.omittedMessageCount;
     final notice =
-        'Compacted $deltaCount earlier turns ($totalBefore → $afterTokens tokens).';
+        'Compacted $totalDeltaCount earlier turns ($totalBefore → $afterTokens tokens).';
 
     onEvent?.call(
       CompactionEvent(
@@ -438,14 +503,16 @@ class SummarizationContextCompactor implements ContextCompactor {
     DateTime timestamp,
   ) {
     if (fitted.isNotEmpty &&
-        fitted.first.role == 'system' &&
-        fitted.first.content.startsWith('Rolling conversation summary:')) {
+        TokenCounter.isRollingSummaryMessage(
+          fitted.first.role,
+          fitted.first.content,
+        )) {
       return fitted;
     }
     return [
       ChatMessage(
         role: 'system',
-        content: 'Rolling conversation summary:\n$summary',
+        content: TokenCounter.formatRollingSummary(summary),
         timestamp: timestamp,
       ),
       ...fitted,
@@ -455,43 +522,71 @@ class SummarizationContextCompactor implements ContextCompactor {
   int _estimateTotalTokens(
     CompactionRequest request,
     List<ChatMessage> activeMessages,
+    TokenCounter counter,
   ) {
-    var total = _budgetManager.estimateTokens(
+    var total = counter.countSync(
           request.systemPrompt ?? '',
           modelId: request.modelId,
         ) +
-        _budgetManager.estimateTokens(
+        counter.countSync(
           request.documentContext ?? '',
           modelId: request.modelId,
         ) +
-        _budgetManager.estimateTokens(
+        counter.countSync(
           request.memoryContext ?? '',
           modelId: request.modelId,
         ) +
-        _budgetManager.estimateTokens(
-          request.rollingSummary ?? '',
+        counter.countRollingSummarySync(
+          request.rollingSummary,
           modelId: request.modelId,
         ) +
         request.toolSchemaCount * 64;
     for (final m in activeMessages) {
-      total += _budgetManager.estimateTokens(
+      total += counter.countMessageSync(
         m.content,
+        imageCount: m.images?.length ?? 0,
         modelId: request.modelId,
       );
     }
     return total;
   }
 
-  String _capSummary(String summary, {String? modelId}) {
+  Future<String> _capSummary(
+    String summary, {
+    required TokenCounter counter,
+    String? modelId,
+    int maxTokens = maxSummaryTokens,
+  }) async {
     var result = summary.trim();
     final words = result.split(RegExp(r'\s+'));
     if (words.length > maxSummaryWords) {
       result = words.take(maxSummaryWords).join(' ');
     }
-    while (_budgetManager.estimateTokens(result, modelId: modelId) >
-            maxSummaryTokens &&
+    while (await counter.count(result, modelId: modelId) > maxTokens &&
         result.length > 256) {
       result = result.substring(0, (result.length * 0.85).round()).trimRight();
+    }
+    return result;
+  }
+
+  Future<String> _capSummaryToMessageBudget(
+    String summary, {
+    required TokenCounter counter,
+    required int maxMessageTokens,
+    String? modelId,
+  }) async {
+    var result = await _capSummary(
+      summary,
+      counter: counter,
+      modelId: modelId,
+    );
+    while (result.length > minSummaryChars) {
+      final formatted = TokenCounter.formatRollingSummary(result);
+      final msgTokens = await counter.countMessage(formatted, modelId: modelId);
+      if (msgTokens <= maxMessageTokens) break;
+      final nextLen = math.max(minSummaryChars, (result.length * 0.85).round());
+      if (nextLen >= result.length) break;
+      result = result.substring(0, nextLen).trimRight();
     }
     return result;
   }
@@ -511,24 +606,40 @@ class TruncationContextCompactor implements ContextCompactor {
     ConversationSummarizer? summarizer,
     void Function(CompactionEvent event)? onEvent,
   }) async {
+    final counter = request.tokenCounter ??
+        TokenCounter.estimateOnly(modelId: request.modelId);
     final toolReserve = request.toolSchemaCount * 64;
     final effectiveWindow = (request.maxContextTokens - toolReserve)
         .clamp(256, request.maxContextTokens);
 
-    var totalBefore = _budgetManager.estimateTokens(
+    final hasCheckpoint = request.rollingSummary?.trim().isNotEmpty == true &&
+        request.previouslyCompactedCount > 0 &&
+        request.previouslyCompactedCount < request.messages.length;
+    final baseCompactedCount =
+        hasCheckpoint ? request.previouslyCompactedCount : 0;
+    final activeMessages = hasCheckpoint
+        ? request.messages.skip(baseCompactedCount).toList(growable: false)
+        : request.messages;
+
+    var totalBefore = counter.countSync(
           request.systemPrompt ?? '',
           modelId: request.modelId,
         ) +
+        counter.countRollingSummarySync(
+          request.rollingSummary,
+          modelId: request.modelId,
+        ) +
         toolReserve;
-    for (final m in request.messages) {
-      totalBefore += _budgetManager.estimateTokens(
+    for (final m in activeMessages) {
+      totalBefore += counter.countMessageSync(
         m.content,
+        imageCount: m.images?.length ?? 0,
         modelId: request.modelId,
       );
     }
 
     final fitted = _budgetManager.fitContext(
-      messages: request.messages,
+      messages: activeMessages,
       maxContextTokens: effectiveWindow,
       systemPrompt: request.systemPrompt,
       documentContext: request.documentContext,
@@ -536,8 +647,27 @@ class TruncationContextCompactor implements ContextCompactor {
       modelId: request.modelId,
       rollingSummary: request.rollingSummary,
       responseReservationTokens: request.responseReservationTokens,
+      tokenCounter: counter,
     );
 
+    var fittedMessages = fitted.fittedMessages;
+    if (hasCheckpoint &&
+        (fittedMessages.isEmpty ||
+            !TokenCounter.isRollingSummaryMessage(
+              fittedMessages.first.role,
+              fittedMessages.first.content,
+            ))) {
+      fittedMessages = [
+        ChatMessage(
+          role: 'system',
+          content: TokenCounter.formatRollingSummary(request.rollingSummary!),
+          timestamp: request.messages[baseCompactedCount - 1].timestamp,
+        ),
+        ...fittedMessages,
+      ];
+    }
+
+    final totalOmitted = baseCompactedCount + fitted.omittedMessageCount;
     final status = fitted.omittedMessageCount > 0
         ? CompactionStatus.truncatedFallback
         : CompactionStatus.notNeeded;
@@ -552,7 +682,7 @@ class TruncationContextCompactor implements ContextCompactor {
           status: status,
           tokensBefore: totalBefore,
           tokensAfter: fitted.totalTokensUsed,
-          omittedCount: fitted.omittedMessageCount,
+          omittedCount: totalOmitted,
           notice: notice,
         ),
       );
@@ -560,12 +690,13 @@ class TruncationContextCompactor implements ContextCompactor {
 
     return CompactionResult(
       status: status,
-      fittedMessages: fitted.fittedMessages,
+      fittedMessages: fittedMessages,
       rollingSummary: fitted.rollingSummary,
       tokensBefore: totalBefore,
       tokensAfter: fitted.totalTokensUsed,
       remainingBudget: fitted.remainingBudget,
-      omittedMessageCount: fitted.omittedMessageCount,
+      omittedMessageCount: totalOmitted,
+      compactedMessageCount: baseCompactedCount,
       notice: notice,
     );
   }

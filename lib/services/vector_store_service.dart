@@ -5,6 +5,10 @@ import 'bm25_scorer.dart';
 import 'reciprocal_rank_fusion.dart';
 
 class VectorStoreService {
+  static const double defaultMinimumSimilarity = 0.15;
+  static const double semanticRelativeCutoffRatio = 0.6;
+  static const double keywordRelativeCutoffRatio = 0.35;
+
   late Box<Map> _embeddingsBox;
   late Box<Map> _documentsBox;
   late Box<Map> _chunksBox;
@@ -247,10 +251,10 @@ class VectorStoreService {
     int topK = 5,
     String? filterDocId,
     Set<String>? filterDocIds,
-    double minimumSimilarity = 0.15,
+    double minimumSimilarity = defaultMinimumSimilarity,
   }) async {
     await init();
-    if (queryEmbedding.isEmpty) return const [];
+    if (queryEmbedding.isEmpty || topK <= 0) return const [];
     if (filterDocIds != null && filterDocIds.isEmpty) return const [];
 
     final results = <DocumentSearchResult>[];
@@ -285,10 +289,22 @@ class VectorStoreService {
       }
     }
 
+    if (results.isEmpty) return const [];
+
     // Sort descending by similarity
     results.sort((a, b) => b.similarity.compareTo(a.similarity));
 
-    return results.take(topK).toList(growable: false);
+    final cutoff = max(
+      minimumSimilarity,
+      semanticRelativeCutoffRatio * results.first.similarity,
+    );
+    final filtered = <DocumentSearchResult>[
+      results.first,
+      for (var i = 1; i < results.length; i++)
+        if (results[i].similarity >= cutoff) results[i],
+    ];
+
+    return filtered.take(topK).toList(growable: false);
   }
 
   Future<List<DocumentSearchResult>> searchKeyword({
@@ -298,6 +314,7 @@ class VectorStoreService {
     Set<String>? filterDocIds,
   }) async {
     await init();
+    if (topK <= 0) return const [];
     if (filterDocIds != null && filterDocIds.isEmpty) return const [];
     final queryTerms = _terms(queryText);
     if (queryTerms.isEmpty) return const [];
@@ -336,8 +353,15 @@ class VectorStoreService {
         );
       }
     }
+    if (results.isEmpty) return const [];
     results.sort((left, right) => right.similarity.compareTo(left.similarity));
-    return results.take(topK).toList(growable: false);
+    final cutoff = keywordRelativeCutoffRatio * results.first.similarity;
+    final filtered = <DocumentSearchResult>[
+      results.first,
+      for (var i = 1; i < results.length; i++)
+        if (results[i].similarity >= cutoff) results[i],
+    ];
+    return filtered.take(topK).toList(growable: false);
   }
 
   Future<List<DocumentSearchResult>> searchHybrid({
@@ -349,6 +373,7 @@ class VectorStoreService {
     @Deprecated('RRF uses rank positions instead of score weights.')
     double denseWeight = 0.6,
     double lambdaMmr = 0.75,
+    double minimumSimilarity = defaultMinimumSimilarity,
   }) async {
     await init();
     if (queryText.trim().isEmpty || queryEmbedding.isEmpty || topK <= 0) {
@@ -423,23 +448,47 @@ class VectorStoreService {
       final byScore = right.lexical.compareTo(left.lexical);
       return byScore != 0 ? byScore : left.chunk.id.compareTo(right.chunk.id);
     });
+    final filteredKeywordRanking = keywordRanking.isEmpty
+        ? const <_DocumentCandidate>[]
+        : <_DocumentCandidate>[
+            keywordRanking.first,
+            for (var i = 1; i < keywordRanking.length; i++)
+              if (keywordRanking[i].lexical >=
+                  keywordRelativeCutoffRatio * keywordRanking.first.lexical)
+                keywordRanking[i],
+          ];
 
     final semanticRanking = <_DocumentCandidate>[];
     for (final candidate in candidates) {
       final vector = candidate.embedding;
       if (vector == null) continue;
       candidate.dense = max(0.0, _cosineSimilarity(queryEmbedding, vector));
-      if (candidate.dense >= 0.15) semanticRanking.add(candidate);
+      if (candidate.dense >= minimumSimilarity) semanticRanking.add(candidate);
     }
     semanticRanking.sort((left, right) {
       final byScore = right.dense.compareTo(left.dense);
       return byScore != 0 ? byScore : left.chunk.id.compareTo(right.chunk.id);
     });
+    final filteredSemanticRanking = semanticRanking.isEmpty
+        ? const <_DocumentCandidate>[]
+        : <_DocumentCandidate>[
+            semanticRanking.first,
+            for (var i = 1; i < semanticRanking.length; i++)
+              if (semanticRanking[i].dense >=
+                  max(
+                    minimumSimilarity,
+                    semanticRelativeCutoffRatio * semanticRanking.first.dense,
+                  ))
+                semanticRanking[i],
+          ];
 
+    // Applying relative cutoffs to each ranking before RRF keeps candidates
+    // that pass either signal and prevents weak tail hits from inflating ranks
+    // or entering MMR selection.
     final rrfScores = reciprocalRankFusion(
       [
-        keywordRanking.map((candidate) => candidate.chunk.id).toList(),
-        semanticRanking.map((candidate) => candidate.chunk.id).toList(),
+        filteredKeywordRanking.map((candidate) => candidate.chunk.id).toList(),
+        filteredSemanticRanking.map((candidate) => candidate.chunk.id).toList(),
       ],
       k: defaultRrfK,
     );

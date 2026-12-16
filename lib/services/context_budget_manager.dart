@@ -1,4 +1,6 @@
 import '../features/chat/domain/models/chat_message.dart';
+import 'context_fit.dart';
+import 'token_counter.dart';
 
 typedef ConversationSummarizer = Future<String> Function(
   List<ChatMessage> olderMessages,
@@ -81,26 +83,8 @@ class ContextBudgetManager {
   factory ContextBudgetManager() => _instance;
   ContextBudgetManager._internal();
 
-  int estimateTokens(String text, {String? modelId}) {
-    if (text.isEmpty) return 0;
-    final normalizedModel = modelId?.toLowerCase() ?? '';
-    final cjkCharacters = RegExp(
-      r'[\u3400-\u4DBF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]',
-    ).allMatches(text).length;
-    final cjkRatio = cjkCharacters / text.length;
-    if (cjkRatio > 0.20) {
-      return (text.length / 1.7).ceil();
-    }
-    final charactersPerToken = normalizedModel.contains('qwen')
-        ? 3.5
-        : normalizedModel.contains('gemma')
-            ? 3.6
-            : normalizedModel.contains('llama') ||
-                    normalizedModel.contains('mistral')
-                ? 4.0
-                : 3.8;
-    return (text.length / charactersPerToken).ceil();
-  }
+  int estimateTokens(String text, {String? modelId}) =>
+      TokenCounter.estimateText(text, modelId: modelId);
 
   ContextBudgetResult fitContext({
     required List<ChatMessage> messages,
@@ -111,7 +95,9 @@ class ContextBudgetManager {
     String? modelId,
     String? rollingSummary,
     int? responseReservationTokens,
+    TokenCounter? tokenCounter,
   }) {
+    final counter = tokenCounter ?? TokenCounter.estimateOnly(modelId: modelId);
     final budget = ContextBudgetBreakdown.fromContextLength(
       maxContextTokens,
       responseReservationTokens: responseReservationTokens,
@@ -125,11 +111,12 @@ class ContextBudgetManager {
       );
     }
 
-    final sysTokens = estimateTokens(systemPrompt ?? '', modelId: modelId);
-    final docTokens = estimateTokens(documentContext ?? '', modelId: modelId);
-    final memTokens = estimateTokens(memoryContext ?? '', modelId: modelId);
-    final existingSummaryTokens = estimateTokens(
-      rollingSummary ?? '',
+    final sysTokens = counter.countSync(systemPrompt ?? '', modelId: modelId);
+    final docTokens =
+        counter.countSync(documentContext ?? '', modelId: modelId);
+    final memTokens = counter.countSync(memoryContext ?? '', modelId: modelId);
+    final existingSummaryTokens = counter.countRollingSummarySync(
+      rollingSummary,
       modelId: modelId,
     );
 
@@ -145,11 +132,14 @@ class ContextBudgetManager {
       );
     }
 
+    int messageCost(ChatMessage msg) => counter.countMessageSync(
+          msg.content,
+          imageCount: msg.images?.length ?? 0,
+          modelId: modelId,
+        );
+
     if (messages.isNotEmpty) {
-      final newestTokens = estimateTokens(
-        messages.last.content,
-        modelId: modelId,
-      );
+      final newestTokens = messageCost(messages.last);
       if (newestTokens > availableChatTokens) {
         throw ContextWindowError(
           'The newest message needs about $newestTokens tokens, but only '
@@ -159,24 +149,18 @@ class ContextBudgetManager {
       }
     }
 
-    int currentChatTokens = 0;
-    final List<ChatMessage> recentMessages = [];
-    final List<ChatMessage> olderMessages = [];
+    final fitted = fitToContext<ChatMessage>(
+      messages,
+      budget: availableChatTokens,
+      cost: messageCost,
+    );
 
-    // Process from newest to oldest
-    for (int i = messages.length - 1; i >= 0; i--) {
-      final msg = messages[i];
-      final msgTokens = estimateTokens(msg.content, modelId: modelId);
-
-      if (currentChatTokens + msgTokens <= availableChatTokens) {
-        recentMessages.insert(0, msg);
-        currentChatTokens += msgTokens;
-      } else {
-        olderMessages.insert(0, msg);
-      }
+    var currentChatTokens = 0;
+    for (final msg in fitted.kept) {
+      currentChatTokens += messageCost(msg);
     }
 
-    if (olderMessages.isEmpty) {
+    if (!fitted.trimmed) {
       return ContextBudgetResult(
         fittedMessages: messages,
         wasSummarized: false,
@@ -186,15 +170,16 @@ class ContextBudgetManager {
       );
     }
 
+    final lastOmitted = messages[fitted.droppedCount - 1];
     final hasSummary = rollingSummary?.trim().isNotEmpty == true;
     final resultMessages = <ChatMessage>[
       if (hasSummary)
         ChatMessage(
           role: 'system',
-          content: 'Rolling conversation summary:\n${rollingSummary!.trim()}',
-          timestamp: olderMessages.last.timestamp,
+          content: TokenCounter.formatRollingSummary(rollingSummary!),
+          timestamp: lastOmitted.timestamp,
         ),
-      ...recentMessages,
+      ...fitted.kept,
     ];
     return ContextBudgetResult(
       fittedMessages: resultMessages,
@@ -205,7 +190,7 @@ class ContextBudgetManager {
       totalTokensUsed: currentChatTokens + totalStaticTokens,
       remainingBudget: availableChatTokens - currentChatTokens,
       rollingSummary: rollingSummary,
-      omittedMessageCount: olderMessages.length,
+      omittedMessageCount: fitted.droppedCount,
     );
   }
 
@@ -219,6 +204,7 @@ class ContextBudgetManager {
     String? modelId,
     String? rollingSummary,
     int? responseReservationTokens,
+    TokenCounter? tokenCounter,
   }) async {
     final initial = fitContext(
       messages: messages,
@@ -229,6 +215,7 @@ class ContextBudgetManager {
       modelId: modelId,
       rollingSummary: rollingSummary,
       responseReservationTokens: responseReservationTokens,
+      tokenCounter: tokenCounter,
     );
     if (initial.omittedMessageCount == 0) return initial;
 
@@ -240,6 +227,12 @@ class ContextBudgetManager {
         'The local summarizer returned an empty conversation summary.',
       );
     }
+    if (tokenCounter != null) {
+      await tokenCounter.warmUp(
+        [TokenCounter.formatRollingSummary(generated)],
+        modelId: modelId,
+      );
+    }
     return fitContext(
       messages: messages,
       maxContextTokens: maxContextTokens,
@@ -249,6 +242,7 @@ class ContextBudgetManager {
       modelId: modelId,
       rollingSummary: generated,
       responseReservationTokens: responseReservationTokens,
+      tokenCounter: tokenCounter,
     );
   }
 }

@@ -1,4 +1,3 @@
-import 'context_fit.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -9,11 +8,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/presets/performance_preset.dart';
+import 'context_fit.dart';
 import 'error_log_service.dart';
 import 'gguf_header_parser.dart';
 import 'inference_service.dart';
 import 'load_recovery_guard.dart';
 import 'model_bundle_validator.dart';
+import 'token_counter.dart';
 
 /// Loads a llama.cpp or LiteRT-LM engine for a local model file. Injectable so
 /// the model discovery and lifecycle logic can be tested without the native
@@ -233,6 +234,50 @@ class LlamaCppInferenceService implements InferenceService {
   bool _isGenerating = false;
   bool _visionReady = false;
   bool _audioReady = false;
+  int _engineGeneration = 0;
+  static const InferenceError alreadyGeneratingError = InferenceError(
+    'The local runtime is already generating. Wait or cancel first.',
+  );
+
+  bool get isGenerating => _isGenerating;
+
+  late final TokenCounter _tokenCounter = TokenCounter(
+    exactCounter: _countExactTokens,
+    conservativeFallback: true,
+  );
+
+  /// Shared token counter for [modelId]. Uses cached exact tokenization via
+  /// `LlamaEngine.getTokenCount` when [modelId] is the loaded GGUF model, and
+  /// falls back to the conservative `(chars / 3).ceil() + 4` estimate for
+  /// LiteRT-LM or unloaded models.
+  TokenCounter tokenCounterFor(String modelId) {
+    if (_engine != null &&
+        !_loadedIsLiteRtLm &&
+        _loadedModelId != null &&
+        _loadedModelId!.toLowerCase() == modelId.toLowerCase()) {
+      return _tokenCounter;
+    }
+    return TokenCounter.estimateOnly(modelId: modelId, conservative: true);
+  }
+
+  Future<int?> _countExactTokens(String text) async {
+    final engine = _engine;
+    // LiteRT-LM defers native engine creation until the first generate or
+    // tokenizer call; probing getTokenCount before generation would create a
+    // text-only engine outside chatStream's GPU/NPU -> CPU fallback loop.
+    if (engine == null || _loadedIsLiteRtLm) return null;
+    return engine.getTokenCount(text);
+  }
+
+  void _syncTokenCounterScope() {
+    if (_engine == null || _loadedModelId == null || _loadedIsLiteRtLm) {
+      _tokenCounter.invalidateCache();
+    } else {
+      _tokenCounter.ensureScope(
+        '${_loadedModelId!.toLowerCase()}#$_engineGeneration',
+      );
+    }
+  }
 
   /// Effective context size after applying [_performancePreset].
   int get contextSize =>
@@ -347,6 +392,9 @@ class LlamaCppInferenceService implements InferenceService {
     bool clearLearnedLimit = true,
     ProgressCallback? onProgress,
   }) async {
+    if (_isGenerating) {
+      throw alreadyGeneratingError;
+    }
     configureRuntime(
       contextSize: contextSize,
       cacheTypeK: cacheTypeK,
@@ -627,6 +675,10 @@ class LlamaCppInferenceService implements InferenceService {
       );
       return;
     }
+    // A different model or preset would dispose the engine under the reply.
+    if (_isGenerating) {
+      throw alreadyGeneratingError;
+    }
     LoadRecoveryGuard? guard;
     var resolvedLiteRt = false;
     try {
@@ -785,6 +837,8 @@ class LlamaCppInferenceService implements InferenceService {
       _loadedModelId = modelId;
       _loadedIsLiteRtLm = location.isLiteRtLm;
       _loadedPreset = _performancePreset;
+      _engineGeneration++;
+      _syncTokenCounterScope();
       guard.markLoadSucceeded(modelId);
       onProgress?.call(
         const InferenceProgress(progress: 1, status: 'Model loaded'),
@@ -825,6 +879,43 @@ class LlamaCppInferenceService implements InferenceService {
   /// How many of the oldest turns were left out of the last request because
   /// they did not fit the context window. Zero when everything fit.
   int get lastDroppedTurns => _lastDroppedTurns;
+
+  /// Default min-P sampling floor for GGUF llama.cpp chat generations.
+  static const double defaultGgufMinP = 0.05;
+
+  /// Builds `GenerationParams` for local chat turns. Applies min-P sampling
+  /// only for GGUF (llama.cpp); LiteRT-LM does not support min-P and keeps
+  /// llamadart's default (`0.0`).
+  @visibleForTesting
+  static GenerationParams buildChatGenerationParams({
+    required int maxTokens,
+    required double temperature,
+    required int topK,
+    required double topP,
+    required bool isLiteRtLm,
+    int? thinkingBudgetTokens,
+  }) =>
+      GenerationParams(
+        maxTokens: maxTokens,
+        temp: temperature,
+        topK: topK,
+        topP: topP,
+        minP: isLiteRtLm ? const GenerationParams().minP : defaultGgufMinP,
+        thinkingBudget: thinkingBudgetTokens == null
+            ? null
+            : ThinkingBudget(
+                maxTokens: thinkingBudgetTokens,
+                // LiteRT-LM closes an exhausted thinking channel with its own
+                // end marker and rejects a forced message.
+                forcedMessage:
+                    isLiteRtLm ? null : '\n\nI have enough to answer now.',
+              ),
+      );
+
+  /// Serializes [tools] identically to what `chatStream` sends so the pipeline
+  /// and runtime reserve the exact same tool-schema token budget.
+  static String encodeToolSchemas(List<ToolSchema> tools) =>
+      jsonEncode([for (final t in tools) toLlamaToolDefinition(t).toJson()]);
 
   /// Converts an internal [ToolSchema] into a `llamadart` [ToolDefinition]
   /// that is guaranteed not to throw [LlamaUnsupportedException] on keywords
@@ -1015,9 +1106,7 @@ class LlamaCppInferenceService implements InferenceService {
   @override
   Stream<ChatToken> chatStream(ChatRequest request) async* {
     if (_isGenerating) {
-      throw const InferenceError(
-        'The local runtime is already generating. Wait or cancel first.',
-      );
+      throw alreadyGeneratingError;
     }
     await loadModel(request.modelId);
     final initialEngine = _engine;
@@ -1047,31 +1136,55 @@ class LlamaCppInferenceService implements InferenceService {
           ? null
           : [for (final tool in request.tools) toLlamaToolDefinition(tool)];
 
-      // Leave room for the reply, structured tool schemas, and the chat
-      // template's own tokens, then drop the oldest turns that do not fit.
-      final systemCost = estimateTokens(request.systemPrompt ?? '');
-      final toolsCost = llamaTools == null
-          ? 0
-          : estimateTokens(
-                jsonEncode([for (final t in llamaTools) t.toJson()]),
-              ) +
-              64;
-      final newestCost = request.messages.isEmpty
-          ? 0
-          : estimateTokens(request.messages.last.content) +
-              (request.messages.last.images?.length ?? 0) * 600;
+      final counter = tokenCounterFor(request.modelId);
+      final encodedTools = llamaTools == null
+          ? null
+          : jsonEncode([for (final t in llamaTools) t.toJson()]);
 
-      final availableWithoutReply = contextSize - systemCost - toolsCost - 64;
+      await counter.warmUp(
+        [
+          if (request.systemPrompt != null && request.systemPrompt!.isNotEmpty)
+            request.systemPrompt!,
+          if (encodedTools != null) encodedTools,
+          for (final m in request.messages) m.content,
+        ],
+        modelId: request.modelId,
+      );
+
+      // Leave room for the reply, structured tool schemas, and the chat
+      // template's own tokens, then drop oldest turns in chunks as a safety cap.
+      final systemCost = counter.countSync(
+        request.systemPrompt ?? '',
+        modelId: request.modelId,
+      );
+      final toolsCost = encodedTools == null
+          ? 0
+          : counter.countSync(encodedTools, modelId: request.modelId) +
+              TokenCounter.toolSchemaOverhead;
+      int messageCost(ChatRequestMessage m) => counter.countMessageSync(
+            m.content,
+            imageCount: m.images?.length ?? 0,
+            modelId: request.modelId,
+          );
+      final newestCost =
+          request.messages.isEmpty ? 0 : messageCost(request.messages.last);
+
+      final availableWithoutReply = contextSize -
+          systemCost -
+          toolsCost -
+          TokenCounter.baseTemplateOverhead;
       var effectiveMaxTokens = request.maxTokens;
       if (availableWithoutReply - effectiveMaxTokens < newestCost + 32) {
         effectiveMaxTokens = (availableWithoutReply - newestCost - 32)
             .clamp(128, request.maxTokens);
       }
       final rawBudget = availableWithoutReply - effectiveMaxTokens;
-      final fitted = fitToContext(
+      final fitted = fitToContext<ChatRequestMessage>(
         request.messages,
         budget: rawBudget < 256 ? 256 : rawBudget,
-        cost: (m) => estimateTokens(m.content) + (m.images?.length ?? 0) * 600,
+        cost: messageCost,
+        isPinnedLeadingSummary: (m) =>
+            TokenCounter.isRollingSummaryMessage(m.role, m.content),
       );
       _lastDroppedTurns = fitted.droppedCount;
       final messages = <LlamaChatMessage>[
@@ -1104,21 +1217,13 @@ class LlamaCppInferenceService implements InferenceService {
       ) =>
           engine.create(
             msgs,
-            params: GenerationParams(
+            params: buildChatGenerationParams(
               maxTokens: effectiveMaxTokens,
-              temp: request.temperature,
+              temperature: request.temperature,
               topK: request.topK,
               topP: request.topP,
-              thinkingBudget: useNativeBudget
-                  ? ThinkingBudget(
-                      maxTokens: budget,
-                      // LiteRT-LM closes an exhausted thinking channel with
-                      // its own end marker and rejects a forced message.
-                      forcedMessage: _loadedIsLiteRtLm
-                          ? null
-                          : '\n\nI have enough to answer now.',
-                    )
-                  : null,
+              isLiteRtLm: _loadedIsLiteRtLm,
+              thinkingBudgetTokens: useNativeBudget ? budget : null,
             ),
             // Structured tool definitions let llama.cpp constrain the model's
             // output to a valid call, which small models need to call tools
@@ -1401,6 +1506,8 @@ class LlamaCppInferenceService implements InferenceService {
     _loadedPreset = null;
     _visionReady = false;
     _audioReady = false;
+    _engineGeneration++;
+    _syncTokenCounterScope();
     if (engine != null) await engine.dispose();
   }
 

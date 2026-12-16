@@ -136,4 +136,34 @@ void main() {
       throwsA(isA<ContextWindowError>()),
     );
   });
+
+  test('stops at first non-fitting message and keeps a contiguous suffix', () {
+    final messages = [
+      ChatMessage(
+        role: 'user',
+        content: 'tiny old message',
+        timestamp: DateTime.utc(2026, 1, 1, 0, 0),
+      ),
+      ChatMessage(
+        role: 'assistant',
+        content: 'huge middle message ' * 150,
+        timestamp: DateTime.utc(2026, 1, 1, 0, 1),
+      ),
+      ChatMessage(
+        role: 'user',
+        content: 'newest short question',
+        timestamp: DateTime.utc(2026, 1, 1, 0, 2),
+      ),
+    ];
+
+    final result = manager.fitContext(
+      messages: messages,
+      maxContextTokens: 512,
+      responseReservationTokens: 128,
+    );
+
+    // Must not keep messages[0] across the dropped messages[1] (no holes).
+    expect(result.omittedMessageCount, 2);
+    expect(result.fittedMessages, [messages[2]]);
+  });
 }

@@ -69,6 +69,9 @@ class LocalRuntimeRouter implements InferenceService {
         if (cactus.hasLoadedModel) await cactus.unloadAll();
         return llama;
       case LocalRuntime.cactus:
+        if (llama.isGenerating) {
+          throw LlamaCppInferenceService.alreadyGeneratingError;
+        }
         if (llama.hasLoadedModel) await llama.unloadAll();
         return cactus;
       case null:

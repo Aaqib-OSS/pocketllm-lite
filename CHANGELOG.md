@@ -37,6 +37,10 @@ We use a specific versioning pattern:
 ### Changed
 
 - **Long replies stream smoothly:** only the part still being written is re-rendered.
+- **Long chats** drop older messages in larger steps instead of one every turn, so the on-device model can reuse what it has already read. Context size is counted with the model's own tokenizer when it has one.
+- **Answers from your documents** use only the passages close to the best match.
+- **On-device GGUF replies** use min-P sampling, which cuts off unlikely words.
+- Switching model or applying a new context size during a reply waits for the reply instead of unloading the model under it.
 - **Set up from chat:** ask for an automation or a project and an editable card appears. Nothing is created until you tap Create.
 - **Guided tour:** 1.0.68 now walks you to Projects, Automations, the composer and Lite mode.
 - **Fixed:** the new project and automation forms no longer collapse when the keyboard opens.

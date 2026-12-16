@@ -305,13 +305,13 @@ class _BackgroundCompactionPlan {
   });
 }
 
-class _BackgroundCompactionJob {
-  final String conversationId;
+class _BackgroundJob {
+  final String? conversationId;
   final InferenceService service;
   final GenerationCancellationToken cancellationToken;
   final Completer<void> done = Completer<void>();
 
-  _BackgroundCompactionJob({
+  _BackgroundJob({
     required this.conversationId,
     required this.service,
     required this.cancellationToken,
@@ -338,7 +338,7 @@ class GenerationPipeline {
   final NetworkPolicyService _networkPolicy;
 
   int _foregroundRequestsInFlight = 0;
-  final List<_BackgroundCompactionJob> _activeBackgroundJobs = [];
+  final List<_BackgroundJob> _activeBackgroundJobs = [];
   final Map<String, int> _conversationRevisions = {};
 
   GenerationPipeline({
@@ -371,12 +371,12 @@ class GenerationPipeline {
         _toolSelector = toolSelector ?? const ToolSelector(),
         _networkPolicy = networkPolicy ?? NetworkPolicyService();
 
-  /// Cancels any in-flight background compaction for [conversationId] and
-  /// ensures its result is discarded even if already summarizing.
+  /// Cancels any in-flight background work for [conversationId] and
+  /// ensures its result is discarded even if already running.
   void invalidateConversation(String conversationId) {
     _conversationRevisions[conversationId] =
         (_conversationRevisions[conversationId] ?? 0) + 1;
-    for (final job in List<_BackgroundCompactionJob>.of(
+    for (final job in List<_BackgroundJob>.of(
       _activeBackgroundJobs,
     )) {
       if (job.conversationId == conversationId) {
@@ -386,19 +386,20 @@ class GenerationPipeline {
     }
   }
 
-  /// Waits for any in-flight background compaction jobs to settle.
+  /// Waits for any in-flight post-reply background jobs (compaction and memory
+  /// extraction) to settle.
   @visibleForTesting
   Future<void> waitForBackgroundCompaction() async {
     while (_activeBackgroundJobs.isNotEmpty) {
-      final snapshot = List<_BackgroundCompactionJob>.of(
+      final snapshot = List<_BackgroundJob>.of(
         _activeBackgroundJobs,
       );
       await Future.wait([for (final job in snapshot) job.done.future]);
     }
   }
 
-  Future<void> _preemptBackgroundCompaction(InferenceService service) async {
-    final jobs = List<_BackgroundCompactionJob>.of(_activeBackgroundJobs);
+  Future<void> _preemptBackgroundWork(InferenceService service) async {
+    final jobs = List<_BackgroundJob>.of(_activeBackgroundJobs);
     for (final job in jobs) {
       job.cancellationToken.cancel();
       await _cancelLocalBackground(job.service);
@@ -448,7 +449,7 @@ class GenerationPipeline {
     _foregroundRequestsInFlight++;
     try {
       final service = await _resolveInference(request.modelId);
-      await _preemptBackgroundCompaction(service);
+      await _preemptBackgroundWork(service);
       return await _prepareWithService(request, service, options);
     } finally {
       _foregroundRequestsInFlight--;
@@ -1029,7 +1030,7 @@ class GenerationPipeline {
     var completedNormally = false;
     try {
       service = await _resolveInference(request.modelId);
-      await _preemptBackgroundCompaction(service);
+      await _preemptBackgroundWork(service);
       await _ensureLocalModelLoaded(service, request.modelId, options);
       prepared = await _prepareWithService(request, service, options);
       if (!options.effectiveEnableTools) {
@@ -1038,7 +1039,6 @@ class GenerationPipeline {
           replyBuffer.write(token.text);
           yield token;
         }
-        await _extractMemories(service, request, options);
       } else {
         await for (final token in _streamAgentLoop(
           service,
@@ -1049,13 +1049,12 @@ class GenerationPipeline {
           replyBuffer.write(token.text);
           yield token;
         }
-        await _extractMemories(service, request, options);
       }
       completedNormally = options.cancellationToken?.isCancelled != true;
     } finally {
       _foregroundRequestsInFlight--;
       if (completedNormally && service != null && prepared != null) {
-        _maybeScheduleBackgroundCompaction(
+        _maybeSchedulePostReplyWork(
           service: service,
           request: request,
           prepared: prepared,
@@ -1077,7 +1076,7 @@ class GenerationPipeline {
     var completedNormally = false;
     try {
       service = await _resolveInference(request.modelId);
-      await _preemptBackgroundCompaction(service);
+      await _preemptBackgroundWork(service);
       await _ensureLocalModelLoaded(service, request.modelId, options);
       prepared = await _prepareWithService(request, service, options);
       final output = options.effectiveEnableTools
@@ -1091,7 +1090,6 @@ class GenerationPipeline {
               await _collect(service.chatStream(prepared.request), options),
               const [],
             );
-      await _extractMemories(service, request, options);
       final metrics = await service.getMetrics();
       replyText = output.text;
       completedNormally = options.cancellationToken?.isCancelled != true;
@@ -1105,7 +1103,7 @@ class GenerationPipeline {
     } finally {
       _foregroundRequestsInFlight--;
       if (completedNormally && service != null && prepared != null) {
-        _maybeScheduleBackgroundCompaction(
+        _maybeSchedulePostReplyWork(
           service: service,
           request: request,
           prepared: prepared,
@@ -1151,7 +1149,21 @@ class GenerationPipeline {
     return plan.preReplyTotalTokens + replyTokens > thresholdTokens;
   }
 
-  void _maybeScheduleBackgroundCompaction({
+  String? _selectMemoryExtractionContent(
+    ChatRequest request,
+    GenerationOptions options,
+  ) {
+    if (!options.enableMemory || !options.enableMemoryExtraction) return null;
+    final userMessages = request.messages
+        .where((message) => message.role == 'user')
+        .toList(growable: false);
+    if (userMessages.isEmpty) return null;
+    final newest = userMessages.last;
+    if (_memoryService.isSensitive(newest.content)) return null;
+    return newest.content;
+  }
+
+  void _maybeSchedulePostReplyWork({
     required InferenceService service,
     required ChatRequest request,
     required PreparedGeneration prepared,
@@ -1160,42 +1172,89 @@ class GenerationPipeline {
   }) {
     if (_foregroundRequestsInFlight > 0) return;
     if (options.cancellationToken?.isCancelled == true) return;
-    final plan = prepared._backgroundCompactionPlan;
-    if (plan == null) return;
-    if ((_conversationRevisions[plan.conversationId] ?? 0) !=
-        plan.startRevision) {
-      return;
-    }
-    if (!_shouldScheduleBackground(plan, request.modelId, replyText)) return;
+    final rawPlan = prepared._backgroundCompactionPlan;
+    final compactionPlan = rawPlan != null &&
+            (_conversationRevisions[rawPlan.conversationId] ?? 0) ==
+                rawPlan.startRevision &&
+            _shouldScheduleBackground(rawPlan, request.modelId, replyText)
+        ? rawPlan
+        : null;
+    final extractionContent = _selectMemoryExtractionContent(request, options);
+    if (compactionPlan == null && extractionContent == null) return;
 
-    final job = _BackgroundCompactionJob(
-      conversationId: plan.conversationId,
+    final conversationId = compactionPlan?.conversationId ??
+        _nullIfEmpty(options.conversationId?.trim() ?? '');
+    final job = _BackgroundJob(
+      conversationId: conversationId,
       service: service,
       cancellationToken: GenerationCancellationToken(),
     );
     _activeBackgroundJobs.add(job);
     unawaited(
       Future<void>.microtask(
-        () => _runBackgroundCompaction(
+        () => _runBackgroundWork(
           job: job,
           service: service,
           request: request,
-          plan: plan,
+          compactionPlan: compactionPlan,
           replyText: replyText,
+          extractionContent: extractionContent,
         ),
       ),
     );
   }
 
+  Future<void> _runBackgroundWork({
+    required _BackgroundJob job,
+    required InferenceService service,
+    required ChatRequest request,
+    required _BackgroundCompactionPlan? compactionPlan,
+    required String replyText,
+    required String? extractionContent,
+  }) async {
+    void onPreempt() => job.cancellationToken.cancel();
+    _addLocalPreemptListener(service, onPreempt);
+    try {
+      if (job.cancellationToken.isCancelled ||
+          _foregroundRequestsInFlight > 0) {
+        return;
+      }
+      if (compactionPlan != null) {
+        await _runBackgroundCompaction(
+          job: job,
+          service: service,
+          request: request,
+          plan: compactionPlan,
+          replyText: replyText,
+        );
+      }
+      if (extractionContent != null &&
+          !job.cancellationToken.isCancelled &&
+          _foregroundRequestsInFlight == 0) {
+        await _extractMemories(
+          service,
+          request,
+          extractionContent,
+          job.cancellationToken,
+          onPreempt: onPreempt,
+        );
+      }
+    } finally {
+      _removeLocalPreemptListener(service, onPreempt);
+      _activeBackgroundJobs.remove(job);
+      if (!job.done.isCompleted) {
+        job.done.complete();
+      }
+    }
+  }
+
   Future<void> _runBackgroundCompaction({
-    required _BackgroundCompactionJob job,
+    required _BackgroundJob job,
     required InferenceService service,
     required ChatRequest request,
     required _BackgroundCompactionPlan plan,
     required String replyText,
   }) async {
-    void onPreempt() => job.cancellationToken.cancel();
-    _addLocalPreemptListener(service, onPreempt);
     try {
       if (job.cancellationToken.isCancelled ||
           _foregroundRequestsInFlight > 0 ||
@@ -1323,14 +1382,12 @@ class GenerationPipeline {
           snapshot: compactedSnapshot ?? plan.previousCheckpoint?.snapshot,
         ),
       );
+    } on GenerationCancelledError {
+      job.cancellationToken.cancel();
+    } on InferenceCancelledError {
+      job.cancellationToken.cancel();
     } catch (_) {
       // Background compaction failures and cancellations are silent.
-    } finally {
-      _removeLocalPreemptListener(service, onPreempt);
-      _activeBackgroundJobs.remove(job);
-      if (!job.done.isCompleted) {
-        job.done.complete();
-      }
     }
   }
 
@@ -2097,97 +2154,125 @@ class GenerationPipeline {
   Future<void> _extractMemories(
     InferenceService service,
     ChatRequest request,
-    GenerationOptions options,
-  ) async {
-    if (!options.enableMemory || !options.enableMemoryExtraction) return;
-    final userMessages = request.messages
-        .where((message) => message.role == 'user')
-        .toList(growable: false);
-    if (userMessages.isEmpty) return;
-    final newest = userMessages.last;
-    if (_memoryService.isSensitive(newest.content)) return;
-    final messages = [
-      ChatMessage(
-        role: 'user',
-        content: newest.content,
-        timestamp: DateTime.now(),
-      ),
-    ];
-    final extracted = await _memoryService.extractMemoriesFromConversation(
-      messages,
-      extractor: (_) async {
-        final extractionRequest = ChatRequest(
-          modelId: request.modelId,
-          systemPrompt:
-              'Extract only durable user memories explicitly stated by the user. '
-              'Return only a JSON array. Each item must contain key, type, '
-              'subject, fact, and confidence. Allowed types: personalFact, '
-              'preference, project, people, goal, writingStyle, '
-              'reusableInstruction. Do not extract secrets, transient requests, '
-              'assistant claims, guesses, or inferred sensitive information. '
-              'Use a stable snake_case key such as user_name or preferred_style.',
-          messages: [
-            ChatRequestMessage(role: 'user', content: newest.content),
-          ],
-          temperature: 0,
-          topP: 0.7,
-          topK: 10,
-          maxTokens: 256,
-        );
-        final raw =
-            await _collect(service.chatStream(extractionRequest), options);
-        final start = raw.indexOf('[');
-        final end = raw.lastIndexOf(']');
-        if (start < 0 || end <= start) return const [];
-        final decoded = jsonDecode(raw.substring(start, end + 1));
-        if (decoded is! List) return const [];
-        final candidates = <ExtractedMemoryCandidate>[];
-        for (final item in decoded) {
-          if (item is! Map) continue;
-          final map = Map<String, dynamic>.from(item);
-          final typeName = map['type'];
-          final key = map['key'];
-          final subject = map['subject'];
-          final fact = map['fact'];
-          final confidence = map['confidence'];
-          if (typeName is! String ||
-              key is! String ||
-              subject is! String ||
-              fact is! String ||
-              confidence is! num) {
-            continue;
+    String userContent,
+    GenerationCancellationToken cancellation, {
+    required void Function() onPreempt,
+  }) async {
+    try {
+      if (cancellation.isCancelled || _foregroundRequestsInFlight > 0) return;
+      final messages = [
+        ChatMessage(
+          role: 'user',
+          content: userContent,
+          timestamp: DateTime.now(),
+        ),
+      ];
+      final extracted = await _memoryService.extractMemoriesFromConversation(
+        messages,
+        extractor: (_) async {
+          cancellation.throwIfCancelled();
+          if (_foregroundRequestsInFlight > 0) {
+            throw const GenerationCancelledError();
           }
-          final type = MemoryType.values.where(
-            (value) => value.name == typeName,
+          final extractionRequest = ChatRequest(
+            modelId: request.modelId,
+            systemPrompt:
+                'Extract only durable user memories explicitly stated by the user. '
+                'Return only a JSON array. Each item must contain key, type, '
+                'subject, fact, and confidence. Allowed types: personalFact, '
+                'preference, project, people, goal, writingStyle, '
+                'reusableInstruction. Do not extract secrets, transient requests, '
+                'assistant claims, guesses, or inferred sensitive information. '
+                'Use a stable snake_case key such as user_name or preferred_style.',
+            messages: [
+              ChatRequestMessage(role: 'user', content: userContent),
+            ],
+            temperature: 0,
+            topP: 0.7,
+            topK: 10,
+            maxTokens: 256,
+            isBackground: true,
           );
-          if (type.isEmpty) continue;
-          candidates.add(
-            ExtractedMemoryCandidate(
-              key: key,
-              type: type.first,
-              subject: subject,
-              fact: fact,
-              confidence: confidence.toDouble(),
-            ),
+          final raw = await _collect(
+            service.chatStream(extractionRequest),
+            GenerationOptions(cancellationToken: cancellation),
           );
+          cancellation.throwIfCancelled();
+          if (_foregroundRequestsInFlight > 0) {
+            throw const GenerationCancelledError();
+          }
+          final start = raw.indexOf('[');
+          final end = raw.lastIndexOf(']');
+          if (start < 0 || end <= start) return const [];
+          final decoded = jsonDecode(raw.substring(start, end + 1));
+          if (decoded is! List) return const [];
+          final candidates = <ExtractedMemoryCandidate>[];
+          for (final item in decoded) {
+            if (item is! Map) continue;
+            final map = Map<String, dynamic>.from(item);
+            final typeName = map['type'];
+            final key = map['key'];
+            final subject = map['subject'];
+            final fact = map['fact'];
+            final confidence = map['confidence'];
+            if (typeName is! String ||
+                key is! String ||
+                subject is! String ||
+                fact is! String ||
+                confidence is! num) {
+              continue;
+            }
+            final type = MemoryType.values.where(
+              (value) => value.name == typeName,
+            );
+            if (type.isEmpty) continue;
+            candidates.add(
+              ExtractedMemoryCandidate(
+                key: key,
+                type: type.first,
+                subject: subject,
+                fact: fact,
+                confidence: confidence.toDouble(),
+              ),
+            );
+          }
+          cancellation.throwIfCancelled();
+          if (_foregroundRequestsInFlight > 0) {
+            throw const GenerationCancelledError();
+          }
+          return candidates;
+        },
+      );
+      for (final memory in extracted) {
+        if (cancellation.isCancelled || _foregroundRequestsInFlight > 0) return;
+        try {
+          // Local runtimes wrap generateEmbeddings in runForegroundOp, which
+          // notifies background preempt listeners. Detach our own listener so
+          // embedding one memory does not cancel the remaining loop.
+          _removeLocalPreemptListener(service, onPreempt);
+          final List<double> embedding;
+          try {
+            embedding = await service.generateEmbeddings(
+              memory.fact,
+              request.modelId,
+            );
+          } finally {
+            _addLocalPreemptListener(service, onPreempt);
+          }
+          if (cancellation.isCancelled || _foregroundRequestsInFlight > 0) {
+            return;
+          }
+          if (embedding.isNotEmpty) {
+            await _memoryService.saveMemory(
+              memory.copyWith(embedding: embedding, updatedAt: DateTime.now()),
+            );
+          }
+        } catch (_) {
+          // Embeddings are optional; validated lexical retrieval remains active.
         }
-        return candidates;
-      },
-    );
-    for (final memory in extracted) {
-      try {
-        final embedding = await service.generateEmbeddings(
-          memory.fact,
-          request.modelId,
-        );
-        if (embedding.isNotEmpty) {
-          await _memoryService.saveMemory(
-            memory.copyWith(embedding: embedding, updatedAt: DateTime.now()),
-          );
-        }
-      } catch (_) {
-        // Embeddings are optional; validated lexical retrieval remains active.
       }
+    } catch (_) {
+      // Background memory extraction failures and cancellations are silent.
     }
   }
 }

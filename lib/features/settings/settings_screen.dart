@@ -85,8 +85,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         profile.name.trim().isNotEmpty ? profile.name.trim() : 'Blorple User';
     final bioLine = profile.bio.trim();
 
+    final router = GoRouter.maybeOf(context);
+    final canPop =
+        (router?.canPop() ?? false) || Navigator.of(context).canPop();
+
     return PopScope(
-      onPopInvokedWithResult: (didPop, result) async => _goBack(),
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        router?.go('/chat');
+      },
       child: Scaffold(
         backgroundColor: colors.surface,
         extendBodyBehindAppBar: true,

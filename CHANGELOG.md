@@ -19,6 +19,7 @@ We use a specific versioning pattern:
 
 ### Fixed
 
+- Pressing system Back from Settings no longer crashes.
 - Debug and profile builds install over split-per-ABI release APKs instead of failing with `INSTALL_FAILED_VERSION_DOWNGRADE`.
 - The Termux installer puts `blorple` on PATH, so `blorple start` works right after setup instead of `No command blorple found`.
 
@@ -42,6 +43,8 @@ We use a specific versioning pattern:
 - **On-device GGUF replies** use min-P sampling, which cuts off unlikely words.
 - Switching model or applying a new context size during a reply waits for the reply instead of unloading the model under it.
 - **No wait when a chat gets long:** older messages are summarized after the reply instead of before it, unless they no longer fit at all.
+- **Auto memory extraction** runs in the background after a reply finishes instead of holding the reply open.
+- **Smaller GitHub APKs:** the APKs on GitHub compress their native libraries, so the download is much smaller.
 - **Set up from chat:** ask for an automation or a project and an editable card appears. Nothing is created until you tap Create.
 - **Guided tour:** 1.0.68 now walks you to Projects, Automations, the composer and Lite mode.
 - **Fixed:** the new project and automation forms no longer collapse when the keyboard opens.

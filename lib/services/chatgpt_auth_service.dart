@@ -276,6 +276,11 @@ class ChatGptAuthService {
     );
 
     final completer = Completer<ChatGptAccountState>();
+    // Callers may cancel the flow without awaiting `completion` (e.g. if
+    // launching the browser fails) or receive a fast callback before attaching
+    // a listener. Mark the future so an early error never surfaces as an
+    // unhandled async error while `await flow.completion` still throws it.
+    completer.future.ignore();
     Timer? timer;
 
     Future<void> cleanup() async {

@@ -303,6 +303,7 @@ class AutomationService {
           enableTools: false,
           enableMemory: false,
           enableMemoryExtraction: false,
+          enableBackgroundCompaction: false,
           projectMemory: project?.memory,
           performancePreset: preset,
         ),

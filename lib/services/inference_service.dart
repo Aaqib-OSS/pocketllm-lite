@@ -1,3 +1,5 @@
+import 'dart:async';
+
 typedef ProgressCallback = void Function(InferenceProgress progress);
 
 enum InferenceBackend { local, ollama, remote }
@@ -111,6 +113,11 @@ class ChatRequest {
   /// [tools] is empty; ignored by runtimes that do not support it.
   final Map<String, dynamic>? responseFormat;
 
+  /// True for low-priority background work (such as post-reply compaction)
+  /// that local runtimes must cancel and release whenever a foreground call
+  /// arrives.
+  final bool isBackground;
+
   const ChatRequest({
     required this.modelId,
     required this.messages,
@@ -126,6 +133,7 @@ class ChatRequest {
     this.thinkingBudgetTokens,
     this.requireToolCall = false,
     this.responseFormat,
+    this.isBackground = false,
   });
 
   /// This request with [requireToolCall] set to [value].
@@ -144,6 +152,7 @@ class ChatRequest {
         thinkingBudgetTokens: thinkingBudgetTokens,
         requireToolCall: value,
         responseFormat: responseFormat,
+        isBackground: isBackground,
       );
 }
 
@@ -176,6 +185,131 @@ class InferenceMetrics {
 /// behind the bridge), so the pipeline does not assume a small default.
 abstract interface class ContextWindowHint {
   int get contextWindow;
+}
+
+/// Local runtime contract for cancelling in-flight background work so
+/// foreground calls never fail or wait on background compaction.
+abstract interface class BackgroundPreemptible {
+  Future<void> cancelBackgroundGeneration();
+  void addBackgroundPreemptListener(void Function() listener);
+  void removeBackgroundPreemptListener(void Function() listener);
+}
+
+/// Shared preemption bookkeeping for single-slot local runtimes.
+mixin LocalBackgroundPreemption implements BackgroundPreemptible {
+  bool _isBackgroundGenerating = false;
+  bool _backgroundPreempted = false;
+  int _foregroundPendingCount = 0;
+  Completer<void>? _activeGenerationDone;
+  void Function()? _onCancelBackground;
+  final Set<void Function()> _backgroundPreemptListeners = {};
+
+  bool get isBackgroundGenerating => _isBackgroundGenerating;
+  bool get isBackgroundPreempted => _backgroundPreempted;
+  bool get hasPendingForeground => _foregroundPendingCount > 0;
+
+  @override
+  void addBackgroundPreemptListener(void Function() listener) {
+    _backgroundPreemptListeners.add(listener);
+  }
+
+  @override
+  void removeBackgroundPreemptListener(void Function() listener) {
+    _backgroundPreemptListeners.remove(listener);
+  }
+
+  /// Cancels any in-flight background generation and waits until the runtime
+  /// is released. Leaves foreground generations untouched.
+  @override
+  Future<void> cancelBackgroundGeneration() async {
+    for (final listener in List<void Function()>.of(
+      _backgroundPreemptListeners,
+    )) {
+      listener();
+    }
+    while (_isBackgroundGenerating) {
+      _backgroundPreempted = true;
+      _onCancelBackground?.call();
+      final done = _activeGenerationDone;
+      if (done == null) break;
+      await done.future;
+    }
+  }
+
+  Future<T> runForegroundOp<T>(Future<T> Function() action) async {
+    _foregroundPendingCount++;
+    try {
+      await cancelBackgroundGeneration();
+      return await action();
+    } finally {
+      _foregroundPendingCount--;
+    }
+  }
+
+  Completer<void> beginGeneration({required bool isBackground}) {
+    _isBackgroundGenerating = isBackground;
+    _backgroundPreempted = false;
+    final done = Completer<void>();
+    _activeGenerationDone = done;
+    return done;
+  }
+
+  void endGeneration(Completer<void> done) {
+    _onCancelBackground = null;
+    _isBackgroundGenerating = false;
+    _backgroundPreempted = false;
+    if (identical(_activeGenerationDone, done)) {
+      _activeGenerationDone = null;
+    }
+    if (!done.isCompleted) {
+      done.complete();
+    }
+  }
+
+  Stream<T> guardBackgroundStream<T>(
+    Stream<T> source, {
+    required bool isBackground,
+    void Function()? onPreempt,
+  }) =>
+      isBackground
+          ? _preemptibleBackgroundStream(source, onPreempt: onPreempt)
+          : source;
+
+  Stream<T> _preemptibleBackgroundStream<T>(
+    Stream<T> source, {
+    void Function()? onPreempt,
+  }) async* {
+    final iterator = StreamIterator<T>(source);
+    var completed = false;
+    var cancelledEngine = false;
+    void cancelOnce() {
+      if (cancelledEngine) return;
+      cancelledEngine = true;
+      try {
+        onPreempt?.call();
+      } catch (_) {}
+    }
+
+    _onCancelBackground = () {
+      cancelOnce();
+      unawaited(iterator.cancel().catchError((_) {}));
+    };
+    if (_backgroundPreempted) {
+      _onCancelBackground?.call();
+    }
+    try {
+      while (await iterator.moveNext()) {
+        if (_backgroundPreempted) throw const InferenceCancelledError();
+        yield iterator.current;
+      }
+      if (_backgroundPreempted) throw const InferenceCancelledError();
+      completed = true;
+    } finally {
+      _onCancelBackground = null;
+      if (!completed) cancelOnce();
+      await iterator.cancel();
+    }
+  }
 }
 
 abstract class InferenceService {
@@ -214,6 +348,14 @@ class ModelCorruptedError extends InferenceException {
 
 class InferenceError extends InferenceException {
   const InferenceError(super.message, [super.cause]);
+}
+
+/// Thrown when a preemptible background inference call is cancelled so a
+/// foreground operation can use the runtime.
+class InferenceCancelledError extends InferenceException {
+  const InferenceCancelledError([
+    super.message = 'Background inference was cancelled.',
+  ]);
 }
 
 /// Thrown when inference hits the active context window limit (including

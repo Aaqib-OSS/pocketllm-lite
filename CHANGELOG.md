@@ -41,6 +41,7 @@ We use a specific versioning pattern:
 - **Answers from your documents** use only the passages close to the best match.
 - **On-device GGUF replies** use min-P sampling, which cuts off unlikely words.
 - Switching model or applying a new context size during a reply waits for the reply instead of unloading the model under it.
+- **No wait when a chat gets long:** older messages are summarized after the reply instead of before it, unless they no longer fit at all.
 - **Set up from chat:** ask for an automation or a project and an editable card appears. Nothing is created until you tap Create.
 - **Guided tour:** 1.0.68 now walks you to Projects, Automations, the composer and Lite mode.
 - **Fixed:** the new project and automation forms no longer collapse when the keyboard opens.

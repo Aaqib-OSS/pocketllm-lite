@@ -287,17 +287,17 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
 
                           // Frosted Liquid Glass Action Pill: Star | Copy | Edit
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(14),
                             child: BackdropFilter(
                               filter: ui.ImageFilter.blur(
                                 sigmaX: 24,
                                 sigmaY: 24,
                               ),
                               child: Container(
-                                padding: const EdgeInsets.all(5),
+                                padding: const EdgeInsets.all(2),
                                 decoration: BoxDecoration(
                                   gradient: barGradient,
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: barBorder,
                                     width: 1.0,
@@ -329,7 +329,7 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
                                     ),
                                     Container(
                                       width: 1,
-                                      height: 18,
+                                      height: 14,
                                       color: sepColor,
                                     ),
                                     _FocusActionButton(
@@ -344,7 +344,7 @@ class _UserMessageFocusPageState extends State<_UserMessageFocusPage> {
                                     ),
                                     Container(
                                       width: 1,
-                                      height: 18,
+                                      height: 14,
                                       color: sepColor,
                                     ),
                                     _FocusActionButton(
@@ -483,20 +483,20 @@ class _FocusActionButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 32),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 6),
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 5),
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 12.8,
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: color,
                   ),

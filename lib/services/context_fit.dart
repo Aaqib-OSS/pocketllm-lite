@@ -78,15 +78,22 @@ ContextFitResult<T> fitToContext<T>(
   final excess = total - budget;
   final chunk =
       chunkFraction <= 0 ? 1 : math.max(1, (budget * chunkFraction).round());
-  final targetDrop = ((excess + chunk - 1) ~/ chunk) * chunk;
 
-  // Measure from the oldest turn and cut at a message boundary without ever
-  // dropping the newest turn.
+  // Advance from the oldest turn in chunk-sized steps so the cut point stays
+  // stable across consecutive turns while never dropping another message past
+  // excess + chunk once excess is covered (stepLimit is always < excess + chunk
+  // on the final step).
   var droppedTokens = 0;
   var dropCount = 0;
-  while (dropCount < turns.length - 1 && droppedTokens < targetDrop) {
+  while (dropCount < turns.length - 1 && droppedTokens < excess) {
+    final stepLimit = droppedTokens + chunk;
     droppedTokens += costs[dropCount];
     dropCount++;
+    while (dropCount < turns.length - 1 &&
+        droppedTokens + costs[dropCount] <= stepLimit) {
+      droppedTokens += costs[dropCount];
+      dropCount++;
+    }
   }
 
   final kept = turns.sublist(dropCount);

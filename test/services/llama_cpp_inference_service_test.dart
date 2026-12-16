@@ -232,4 +232,142 @@ void main() {
       );
     });
   });
+
+  group('chat GenerationParams min-P sampling', () {
+    test('sets minP 0.05 for GGUF and keeps default 0.0 for LiteRT-LM', () {
+      const defaults = GenerationParams();
+      final gguf = LlamaCppInferenceService.buildChatGenerationParams(
+        maxTokens: 512,
+        temperature: 0.7,
+        topK: 40,
+        topP: 0.9,
+        isLiteRtLm: false,
+      );
+      expect(gguf.minP, 0.05);
+      expect(gguf.penalty, defaults.penalty);
+      expect(gguf.maxTokens, 512);
+      expect(gguf.temp, 0.7);
+      expect(gguf.topK, 40);
+      expect(gguf.topP, 0.9);
+
+      final liteRt = LlamaCppInferenceService.buildChatGenerationParams(
+        maxTokens: 512,
+        temperature: 0.7,
+        topK: 40,
+        topP: 0.9,
+        isLiteRtLm: true,
+      );
+      expect(liteRt.minP, defaults.minP);
+      expect(liteRt.minP, 0.0);
+      expect(liteRt.penalty, defaults.penalty);
+    });
+
+    test(
+        'chatStream passes minP 0.05 on GGUF (including retries) and 0.0 on LiteRT-LM',
+        () async {
+      writeGguf('qwen.gguf');
+      File(p.join(root.path, 'gemma.litertlm'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([...'LITERTLM'.codeUnits, ...List.filled(16, 1)]);
+
+      final ggufEngine = _CapturingFakeEngine(failFirstWithBudgetError: true);
+      final liteEngine = _CapturingFakeEngine();
+      final svc = LlamaCppInferenceService(
+        contextSize: 2048,
+        modelsDirectory: () async => root,
+        configuredLoader: (path, ctx, proj,
+                {cacheTypeK = KvCacheType.f16,
+                cacheTypeV = KvCacheType.f16,
+                computeDevice = ComputeDevice.auto,
+                isLiteRtLm = false}) async =>
+            isLiteRtLm ? liteEngine : ggufEngine,
+      );
+
+      final ggufOut = await svc
+          .chatStream(
+            const ChatRequest(
+              modelId: 'qwen',
+              enableThinking: true,
+              messages: [ChatRequestMessage(role: 'user', content: 'Hi')],
+            ),
+          )
+          .map((t) => t.text)
+          .join();
+      expect(ggufOut, 'ok');
+      expect(ggufEngine.capturedParams, hasLength(2));
+      for (final params in ggufEngine.capturedParams) {
+        expect(params?.minP, 0.05);
+        expect(params?.penalty, const GenerationParams().penalty);
+      }
+
+      final liteOut = await svc
+          .chatStream(
+            const ChatRequest(
+              modelId: 'gemma',
+              messages: [ChatRequestMessage(role: 'user', content: 'Hi')],
+            ),
+          )
+          .map((t) => t.text)
+          .join();
+      expect(liteOut, 'ok');
+      expect(liteEngine.capturedParams, hasLength(1));
+      expect(liteEngine.capturedParams.single?.minP, 0.0);
+      expect(
+        liteEngine.capturedParams.single?.penalty,
+        const GenerationParams().penalty,
+      );
+    });
+  });
+}
+
+class _CapturingFakeEngine implements LlamaEngine {
+  _CapturingFakeEngine({this.failFirstWithBudgetError = false});
+
+  final bool failFirstWithBudgetError;
+  final List<GenerationParams?> capturedParams = [];
+  var _calls = 0;
+
+  @override
+  Future<int> getTokenCount(String text) async => (text.length / 4).ceil();
+
+  @override
+  Stream<LlamaCompletionChunk> create(
+    List<LlamaChatMessage> messages, {
+    GenerationParams? params,
+    List<ToolDefinition>? tools,
+    ToolChoice? toolChoice,
+    bool parallelToolCalls = false,
+    bool enableThinking = true,
+    Map<String, dynamic>? responseFormat,
+    String? sourceLangCode,
+    String? targetLangCode,
+    Map<String, dynamic>? chatTemplateKwargs,
+    DateTime? templateNow,
+  }) async* {
+    _calls++;
+    capturedParams.add(params);
+    if (failFirstWithBudgetError && _calls == 1) {
+      throw LlamaUnsupportedException('thinkingBudget unsupported');
+    }
+    yield LlamaCompletionChunk(
+      id: 'cap-1',
+      object: 'chat.completion.chunk',
+      created: 0,
+      model: 'fake',
+      choices: [
+        LlamaCompletionChunkChoice(
+          index: 0,
+          delta: LlamaCompletionChunkDelta(content: 'ok'),
+          finishReason: 'stop',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }

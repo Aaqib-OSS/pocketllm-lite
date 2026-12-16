@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,11 +19,13 @@ class _TokenizingFakeEngine implements LlamaEngine {
     this.replyText = 'ok',
     this.tokensPerChar = 0.5,
     this.throwOnTokenize,
+    this.streamGate,
   });
 
   final String replyText;
   final double tokensPerChar;
   final Object? throwOnTokenize;
+  final Completer<void>? streamGate;
 
   int tokenizeCalls = 0;
   final List<String> tokenizedTexts = [];
@@ -54,6 +57,21 @@ class _TokenizingFakeEngine implements LlamaEngine {
   }) async* {
     lastMessages = messages;
     lastTools = tools;
+    if (streamGate != null) {
+      yield LlamaCompletionChunk(
+        id: 'fake-1a',
+        object: 'chat.completion.chunk',
+        created: 0,
+        model: 'fake',
+        choices: [
+          LlamaCompletionChunkChoice(
+            index: 0,
+            delta: LlamaCompletionChunkDelta(content: 'part1-'),
+          ),
+        ],
+      );
+      await streamGate!.future;
+    }
     yield LlamaCompletionChunk(
       id: 'fake-1',
       object: 'chat.completion.chunk',
@@ -682,6 +700,178 @@ void main() {
       // Dropped turns + kept chat turns == total chat turns (excluding summary).
       final keptChatCount = sent.length - 2; // minus systemPrompt and summary
       expect(llama.lastDroppedTurns + keptChatCount, messages.length - 1);
+    });
+
+    test(
+        'request for model B while model A is generating never disposes A and throws already-generating error',
+        () async {
+      writeGguf('model-a.gguf');
+      writeGguf('model-b.gguf');
+      final gate = Completer<void>();
+      final firstTokenSeen = Completer<void>();
+      final engineA = _TokenizingFakeEngine(
+        replyText: 'part2',
+        streamGate: gate,
+      );
+      var loadedB = false;
+      final llama = LlamaCppInferenceService(
+        contextSize: 2048,
+        modelsDirectory: () async => root,
+        configuredLoader: (path, ctx, proj,
+            {cacheTypeK = KvCacheType.f16,
+            cacheTypeV = KvCacheType.f16,
+            computeDevice = ComputeDevice.auto,
+            isLiteRtLm = false}) async {
+          if (path.contains('model-b')) {
+            loadedB = true;
+            return _TokenizingFakeEngine(replyText: 'from-b');
+          }
+          return engineA;
+        },
+      );
+      final pipeline = GenerationPipeline(
+        resolveInference: (_) async => llama,
+      );
+
+      final collectedA = StringBuffer();
+      final subA = pipeline
+          .stream(
+        const ChatRequest(
+          modelId: 'model-a',
+          messages: [ChatRequestMessage(role: 'user', content: 'Hello A')],
+        ),
+        options: const GenerationOptions(enableMemory: false),
+      )
+          .listen((token) {
+        collectedA.write(token.text);
+        if (!firstTokenSeen.isCompleted) firstTokenSeen.complete();
+      });
+
+      await firstTokenSeen.future;
+
+      await expectLater(
+        pipeline.complete(
+          const ChatRequest(
+            modelId: 'model-b',
+            messages: [ChatRequestMessage(role: 'user', content: 'Hello B')],
+          ),
+          options: const GenerationOptions(enableMemory: false),
+        ),
+        throwsA(
+          isA<InferenceError>().having(
+            (e) => e.message,
+            'message',
+            'The local runtime is already generating. Wait or cancel first.',
+          ),
+        ),
+      );
+
+      expect(engineA.disposed, isFalse);
+      expect(loadedB, isFalse);
+      expect(llama.loadedModelId, 'model-a');
+
+      gate.complete();
+      await subA.asFuture<void>();
+      await subA.cancel();
+      expect(collectedA.toString(), 'part1-part2');
+    });
+
+    test(
+        'exact token counts use 8-token per-message template overhead while cloud estimate keeps model-aware heuristic',
+        () async {
+      final exact = TokenCounter(
+        exactCounter: (_) async => 10,
+        defaultModelId: 'qwen3-4b',
+      );
+      expect(await exact.countMessage('hello'), 18);
+      expect(exact.countMessageSync('hello'), 18);
+      expect(await exact.countMessage('hello', imageCount: 1), 618);
+
+      final cloud = TokenCounter.estimateOnly(modelId: 'llama-3.1-8b');
+      final sample = 'a' * 400; // 400 / 4.0 = 100
+      expect(cloud.countSync(sample), 100);
+      expect(cloud.countMessageSync(sample), 104);
+    });
+
+    test(
+        'LiteRT-LM and failed exact counting use conservative (chars / 3).ceil() + 4 in both pipeline and runtime',
+        () async {
+      writeLiteRtLm('gemma.litertlm');
+      writeGguf('qwen3.gguf');
+
+      final liteEngine = _TokenizingFakeEngine(replyText: 'ok');
+      final failingGgufEngine = _TokenizingFakeEngine(
+        replyText: 'ok',
+        throwOnTokenize: StateError('ffi failure'),
+      );
+      final llama = LlamaCppInferenceService(
+        contextSize: 1024,
+        modelsDirectory: () async => root,
+        configuredLoader: (path, ctx, proj,
+                {cacheTypeK = KvCacheType.f16,
+                cacheTypeV = KvCacheType.f16,
+                computeDevice = ComputeDevice.auto,
+                isLiteRtLm = false}) async =>
+            isLiteRtLm ? liteEngine : failingGgufEngine,
+      );
+
+      final jsonTurn = '{"key":"${'v' * 280}","n":1}'; // 298 chars
+      final expectedConservative = (jsonTurn.length / 3).ceil() + 4;
+
+      // LiteRT-LM counter uses conservative fallback.
+      await llama.loadModel('gemma');
+      final liteCounter = llama.tokenCounterFor('gemma');
+      expect(liteCounter.countSync(jsonTurn, modelId: 'gemma'),
+          expectedConservative);
+      expect(liteCounter.countMessageSync(jsonTurn, modelId: 'gemma'),
+          expectedConservative);
+
+      // 8 turns of 298 chars (~104 conservative tokens each = 832 > ~704 chat
+      // budget in a 1024 window, whereas 3.6 chars/token would estimate ~696
+      // and miss the trim). Pipeline trims conservatively and runtime agrees.
+      final pipeline = GenerationPipeline(
+        resolveInference: (_) async => llama,
+      );
+      final turns = List.generate(
+        8,
+        (i) => ChatRequestMessage(
+          role: i.isEven ? 'user' : 'assistant',
+          content: '$i$jsonTurn'.substring(0, jsonTurn.length),
+        ),
+      );
+      await pipeline.complete(
+        ChatRequest(
+          modelId: 'gemma',
+          maxTokens: 256,
+          messages: turns,
+        ),
+        options: const GenerationOptions(enableMemory: false),
+      );
+      expect(liteEngine.lastMessages!.length, lessThan(turns.length));
+      expect(llama.lastDroppedTurns, 0);
+
+      // GGUF with failing exact counter also falls back to (chars / 3).ceil() + 4
+      // in both pipeline and runtime.
+      await llama.loadModel('qwen3');
+      final ggufCounter = llama.tokenCounterFor('qwen3');
+      expect(
+        await ggufCounter.count(jsonTurn, modelId: 'qwen3'),
+        expectedConservative,
+      );
+      expect(
+        await ggufCounter.countMessage(jsonTurn, modelId: 'qwen3'),
+        expectedConservative,
+      );
+      await pipeline.complete(
+        ChatRequest(
+          modelId: 'qwen3',
+          maxTokens: 256,
+          messages: turns,
+        ),
+        options: const GenerationOptions(enableMemory: false),
+      );
+      expect(failingGgufEngine.lastMessages!.length, lessThan(turns.length));
+      expect(llama.lastDroppedTurns, 0);
     });
   });
 }

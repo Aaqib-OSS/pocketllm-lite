@@ -140,4 +140,21 @@ void main() {
     final chatTurns = turns.sublist(1);
     expect(r.kept.sublist(1), chatTurns.sublist(r.droppedCount));
   });
+
+  test(
+      'chunk rounding stops before dropping a huge message past excess + chunk',
+      () {
+    // Costs [100, 900, 50] with budget 1000: excess is 50, chunk is 250.
+    // Dropping the 100-token message covers the excess; dropping the 900-token
+    // assistant reply next would total 1000 > excess + chunk (300).
+    final turns = ['a' * 100, 'b' * 900, 'c' * 50];
+    final r = fitToContext(turns, budget: 1000, cost: cost);
+
+    expect(r.droppedCount, 1);
+    expect(r.kept, [turns[1], turns[2]]);
+    expect(
+      r.kept.fold<int>(0, (sum, t) => sum + cost(t)),
+      lessThanOrEqualTo(1000),
+    );
+  });
 }

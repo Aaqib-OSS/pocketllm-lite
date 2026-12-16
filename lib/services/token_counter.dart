@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
@@ -11,11 +12,13 @@ typedef ExactTokenCountCallback = Future<int?> Function(String text);
 /// Uses an exact runtime tokenizer (such as `LlamaEngine.getTokenCount` for
 /// GGUF llama.cpp) when available and caches counts in a bounded LRU map
 /// scoped to the loaded model so chat history is not re-tokenized every turn.
-/// Falls back to a conservative model-aware character heuristic whenever exact
-/// counting is unavailable or fails.
+/// Falls back to a conservative `(chars / 3).ceil() + 4` estimator for local
+/// llama-service models, or a model-aware character heuristic for cloud/Ollama.
 class TokenCounter {
   static const int tokensPerImage = 600;
   static const int perMessageOverhead = 4;
+  // ChatML and Gemma templates wrap each turn in 5-7 framing tokens.
+  static const int exactPerMessageOverhead = 8;
   static const int baseTemplateOverhead = 64;
   static const int toolSchemaOverhead = 64;
   static const String rollingSummaryPrefix = 'Rolling conversation summary:\n';
@@ -26,6 +29,7 @@ class TokenCounter {
 
   final ExactTokenCountCallback? _exactCounter;
   final String? defaultModelId;
+  final bool conservativeFallback;
   final int maxCacheEntries;
   final int maxCacheChars;
 
@@ -37,15 +41,23 @@ class TokenCounter {
   TokenCounter({
     ExactTokenCountCallback? exactCounter,
     this.defaultModelId,
+    this.conservativeFallback = false,
     String? cacheScopeKey,
     this.maxCacheEntries = 512,
     this.maxCacheChars = 2 * 1024 * 1024,
   })  : _exactCounter = exactCounter,
         _cacheScopeKey = cacheScopeKey;
 
-  /// Estimate-only counter for cloud, Ollama, LiteRT-LM, or unloaded models.
-  factory TokenCounter.estimateOnly({String? modelId}) =>
-      TokenCounter(defaultModelId: modelId);
+  /// Estimate-only counter. Set [conservative] for local llama-service models
+  /// without an exact tokenizer (LiteRT-LM or unloaded).
+  factory TokenCounter.estimateOnly({
+    String? modelId,
+    bool conservative = false,
+  }) =>
+      TokenCounter(
+        defaultModelId: modelId,
+        conservativeFallback: conservative,
+      );
 
   bool get hasExactCounter =>
       _exactCounter != null && !_exactUnsupportedForScope;
@@ -64,8 +76,20 @@ class TokenCounter {
   static bool isRollingSummaryMessage(String role, String content) =>
       role == 'system' && content.startsWith(rollingSummaryPrefix);
 
-  /// Conservative model-aware fallback estimator used when no exact runtime
-  /// tokenizer is active.
+  /// Conservative fallback for local llama-service models with no exact count
+  /// (LiteRT-LM or exact tokenization failure) so dense code/JSON does not
+  /// overflow the fixed on-device window.
+  static int estimateConservative(String text) {
+    if (text.isEmpty) return 0;
+    final base = (text.length / 3).ceil() + 4;
+    final cjkCharacters = _cjkRegex.allMatches(text).length;
+    if (cjkCharacters / text.length > 0.20) {
+      return math.max(base, (text.length / 1.7).ceil() + 4);
+    }
+    return base;
+  }
+
+  /// Model-aware fallback estimator used for Cloud / Ollama models.
   static int estimateText(String text, {String? modelId}) {
     if (text.isEmpty) return 0;
     final normalizedModel = modelId?.toLowerCase() ?? '';
@@ -100,11 +124,12 @@ class TokenCounter {
     _exactUnsupportedForScope = false;
   }
 
-  int estimate(String text, {String? modelId}) =>
-      estimateText(text, modelId: modelId ?? defaultModelId);
+  int estimate(String text, {String? modelId}) => conservativeFallback
+      ? estimateConservative(text)
+      : estimateText(text, modelId: modelId ?? defaultModelId);
 
   /// Returns a cached exact count if warmed, otherwise falls back to the
-  /// heuristic estimate.
+  /// configured heuristic estimate.
   int countSync(String text, {String? modelId}) {
     if (text.isEmpty) return 0;
     final cached = _getCached(text);
@@ -114,10 +139,16 @@ class TokenCounter {
 
   /// Counts [text] using the exact tokenizer when available, caching the
   /// result, or falls back to [estimate] on any error or unsupported backend.
-  Future<int> count(String text, {String? modelId}) async {
-    if (text.isEmpty) return 0;
+  Future<int> count(String text, {String? modelId}) async =>
+      (await _countDetailed(text, modelId: modelId)).tokens;
+
+  Future<({int tokens, bool isExact})> _countDetailed(
+    String text, {
+    String? modelId,
+  }) async {
+    if (text.isEmpty) return (tokens: 0, isExact: hasExactCounter);
     final cached = _getCached(text);
-    if (cached != null) return cached;
+    if (cached != null) return (tokens: cached, isExact: true);
 
     final exactCounter = _exactCounter;
     if (exactCounter != null && !_exactUnsupportedForScope) {
@@ -125,7 +156,7 @@ class TokenCounter {
         final exact = await exactCounter(text);
         if (exact != null && exact >= 0) {
           _putCached(text, exact);
-          return exact;
+          return (tokens: exact, isExact: true);
         }
       } on UnsupportedError {
         _exactUnsupportedForScope = true;
@@ -133,26 +164,48 @@ class TokenCounter {
         // Any transient runtime or FFI error falls back to the estimate.
       }
     }
-    return estimate(text, modelId: modelId);
+    return (tokens: estimate(text, modelId: modelId), isExact: false);
   }
 
   int countMessageSync(
     String content, {
     int imageCount = 0,
     String? modelId,
-  }) =>
-      countSync(content, modelId: modelId) +
-      imageCount * tokensPerImage +
-      perMessageOverhead;
+  }) {
+    final imageTokens = imageCount * tokensPerImage;
+    if (content.isEmpty) {
+      return imageTokens +
+          (hasExactCounter ? exactPerMessageOverhead : perMessageOverhead);
+    }
+    final cached = _getCached(content);
+    if (cached != null) {
+      return cached + imageTokens + exactPerMessageOverhead;
+    }
+    // estimateConservative already includes the +4 per-message padding.
+    return estimate(content, modelId: modelId) +
+        imageTokens +
+        (conservativeFallback ? 0 : perMessageOverhead);
+  }
 
   Future<int> countMessage(
     String content, {
     int imageCount = 0,
     String? modelId,
-  }) async =>
-      await count(content, modelId: modelId) +
-      imageCount * tokensPerImage +
-      perMessageOverhead;
+  }) async {
+    final imageTokens = imageCount * tokensPerImage;
+    if (content.isEmpty) {
+      return imageTokens +
+          (hasExactCounter ? exactPerMessageOverhead : perMessageOverhead);
+    }
+    final counted = await _countDetailed(content, modelId: modelId);
+    if (counted.isExact) {
+      return counted.tokens + imageTokens + exactPerMessageOverhead;
+    }
+    // estimateConservative already includes the +4 per-message padding.
+    return counted.tokens +
+        imageTokens +
+        (conservativeFallback ? 0 : perMessageOverhead);
+  }
 
   /// Cost of a rolling summary as it will be injected as a system message.
   int countRollingSummarySync(String? summary, {String? modelId}) {

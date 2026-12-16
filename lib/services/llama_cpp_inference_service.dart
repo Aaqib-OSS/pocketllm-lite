@@ -235,13 +235,21 @@ class LlamaCppInferenceService implements InferenceService {
   bool _visionReady = false;
   bool _audioReady = false;
   int _engineGeneration = 0;
+  static const InferenceError alreadyGeneratingError = InferenceError(
+    'The local runtime is already generating. Wait or cancel first.',
+  );
+
+  bool get isGenerating => _isGenerating;
+
   late final TokenCounter _tokenCounter = TokenCounter(
     exactCounter: _countExactTokens,
+    conservativeFallback: true,
   );
 
   /// Shared token counter for [modelId]. Uses cached exact tokenization via
   /// `LlamaEngine.getTokenCount` when [modelId] is the loaded GGUF model, and
-  /// falls back to the conservative estimate for LiteRT-LM or unloaded models.
+  /// falls back to the conservative `(chars / 3).ceil() + 4` estimate for
+  /// LiteRT-LM or unloaded models.
   TokenCounter tokenCounterFor(String modelId) {
     if (_engine != null &&
         !_loadedIsLiteRtLm &&
@@ -249,7 +257,7 @@ class LlamaCppInferenceService implements InferenceService {
         _loadedModelId!.toLowerCase() == modelId.toLowerCase()) {
       return _tokenCounter;
     }
-    return TokenCounter.estimateOnly(modelId: modelId);
+    return TokenCounter.estimateOnly(modelId: modelId, conservative: true);
   }
 
   Future<int?> _countExactTokens(String text) async {
@@ -384,6 +392,9 @@ class LlamaCppInferenceService implements InferenceService {
     bool clearLearnedLimit = true,
     ProgressCallback? onProgress,
   }) async {
+    if (_isGenerating) {
+      throw alreadyGeneratingError;
+    }
     configureRuntime(
       contextSize: contextSize,
       cacheTypeK: cacheTypeK,
@@ -664,6 +675,10 @@ class LlamaCppInferenceService implements InferenceService {
       );
       return;
     }
+    // A different model or preset would dispose the engine under the reply.
+    if (_isGenerating) {
+      throw alreadyGeneratingError;
+    }
     LoadRecoveryGuard? guard;
     var resolvedLiteRt = false;
     try {
@@ -865,6 +880,38 @@ class LlamaCppInferenceService implements InferenceService {
   /// they did not fit the context window. Zero when everything fit.
   int get lastDroppedTurns => _lastDroppedTurns;
 
+  /// Default min-P sampling floor for GGUF llama.cpp chat generations.
+  static const double defaultGgufMinP = 0.05;
+
+  /// Builds `GenerationParams` for local chat turns. Applies min-P sampling
+  /// only for GGUF (llama.cpp); LiteRT-LM does not support min-P and keeps
+  /// llamadart's default (`0.0`).
+  @visibleForTesting
+  static GenerationParams buildChatGenerationParams({
+    required int maxTokens,
+    required double temperature,
+    required int topK,
+    required double topP,
+    required bool isLiteRtLm,
+    int? thinkingBudgetTokens,
+  }) =>
+      GenerationParams(
+        maxTokens: maxTokens,
+        temp: temperature,
+        topK: topK,
+        topP: topP,
+        minP: isLiteRtLm ? const GenerationParams().minP : defaultGgufMinP,
+        thinkingBudget: thinkingBudgetTokens == null
+            ? null
+            : ThinkingBudget(
+                maxTokens: thinkingBudgetTokens,
+                // LiteRT-LM closes an exhausted thinking channel with its own
+                // end marker and rejects a forced message.
+                forcedMessage:
+                    isLiteRtLm ? null : '\n\nI have enough to answer now.',
+              ),
+      );
+
   /// Serializes [tools] identically to what `chatStream` sends so the pipeline
   /// and runtime reserve the exact same tool-schema token budget.
   static String encodeToolSchemas(List<ToolSchema> tools) =>
@@ -1059,9 +1106,7 @@ class LlamaCppInferenceService implements InferenceService {
   @override
   Stream<ChatToken> chatStream(ChatRequest request) async* {
     if (_isGenerating) {
-      throw const InferenceError(
-        'The local runtime is already generating. Wait or cancel first.',
-      );
+      throw alreadyGeneratingError;
     }
     await loadModel(request.modelId);
     final initialEngine = _engine;
@@ -1172,21 +1217,13 @@ class LlamaCppInferenceService implements InferenceService {
       ) =>
           engine.create(
             msgs,
-            params: GenerationParams(
+            params: buildChatGenerationParams(
               maxTokens: effectiveMaxTokens,
-              temp: request.temperature,
+              temperature: request.temperature,
               topK: request.topK,
               topP: request.topP,
-              thinkingBudget: useNativeBudget
-                  ? ThinkingBudget(
-                      maxTokens: budget,
-                      // LiteRT-LM closes an exhausted thinking channel with
-                      // its own end marker and rejects a forced message.
-                      forcedMessage: _loadedIsLiteRtLm
-                          ? null
-                          : '\n\nI have enough to answer now.',
-                    )
-                  : null,
+              isLiteRtLm: _loadedIsLiteRtLm,
+              thinkingBudgetTokens: useNativeBudget ? budget : null,
             ),
             // Structured tool definitions let llama.cpp constrain the model's
             // output to a valid call, which small models need to call tools

@@ -367,6 +367,9 @@ class GenerationPipeline {
       }
     }
     if (llama == null) return;
+    if (llama.isGenerating) {
+      throw LlamaCppInferenceService.alreadyGeneratingError;
+    }
     final alreadyLoaded = llama.hasLoadedModel &&
         llama.loadedPreset == llama.performancePreset &&
         llama.loadedModelId?.toLowerCase() == modelId.toLowerCase();

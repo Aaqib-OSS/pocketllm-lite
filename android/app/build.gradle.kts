@@ -134,6 +134,18 @@ android {
     }
 }
 
+// Debug and profile builds sit above every release versionCode, including
+// split-per-abi APKs (arm64 is 2000 higher, x86_64 4000 higher). Otherwise
+// `flutter run` over a split release hits INSTALL_FAILED_VERSION_DOWNGRADE,
+// and flutter's fallback is to uninstall the app, deleting chats and models.
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType != "release") {
+            variant.outputs.forEach { it.versionCode.set(flutter.versionCode + 8000) }
+        }
+    }
+}
+
 flutter {
     source = "../.."
 }

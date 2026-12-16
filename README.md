@@ -11,6 +11,7 @@ _Renamed from PocketLLM Lite to Blorple on 2026-12-02. Same app, same MIT code, 
 [Download](https://github.com/blorpleapp/blorple/releases/latest) ·
 [Watch the video](https://youtu.be/pXgtUoC0e4Q) ·
 [Website](https://www.blorple.app/) ·
+[Telegram](https://t.me/addlist/8zfGqfjcAp8xYTE9) ·
 [Offline AI Guide](https://www.blorple.app/use-cases/offline-ai-chat-android) ·
 [Local LLM RAM Guide](https://www.blorple.app/use-cases/run-local-llm-on-android) ·
 [GGUF Guide](https://www.blorple.app/blog/run-gguf-models-on-android) ·
@@ -264,6 +265,14 @@ test/                  unit, widget, accessibility and privacy regression suites
 The browser workspace in [`webapp/`](webapp/) connects to Ollama or
 OpenAI-compatible endpoints you control and stores conversations locally in
 IndexedDB. It does not include the Android `llama.cpp` runtime.
+
+## Community
+
+Join all Blorple Telegram spaces in one tap with the **[Blorple Telegram folder](https://t.me/addlist/8zfGqfjcAp8xYTE9)**, or join individually:
+
+- **Announcements and releases:** [@blorpleai](https://t.me/blorpleai)
+- **Community chat:** [@blorplechat](https://t.me/blorplechat)
+- **Feedback and bug reports:** [@blorplefeedback](https://t.me/blorplefeedback)
 
 ## Contributing
 

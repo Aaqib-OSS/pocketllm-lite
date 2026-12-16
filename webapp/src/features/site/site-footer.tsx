@@ -10,6 +10,7 @@ import {
   FOOTER_RESOURCES,
   FOOTER_USE_CASES,
   GITHUB_REPO,
+  TELEGRAM,
 } from "./config";
 
 /**
@@ -73,6 +74,27 @@ export function SiteFooter() {
                   <path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" />
                 </svg>
               </Link>
+              <a
+                href={TELEGRAM.folder}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Blorple on Telegram"
+                title="Telegram"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 4 3 11.2l6 2.1L18 7l-6.8 7.9L18.5 20 21 4ZM9 13.3V19l2.2-4.1" />
+                </svg>
+              </a>
               <a
                 href={`${GITHUB_REPO}/issues`}
                 target="_blank"
@@ -160,6 +182,16 @@ export function SiteFooter() {
               >
                 Code of conduct ↗
               </a>
+              {TELEGRAM.links.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {link.label} ↗
+                </a>
+              ))}
             </div>
             <div>
               <h2>Legal</h2>

@@ -125,6 +125,12 @@ const appPages = <AppPageInfo>[
     summary: 'Measure speed on this phone; copy a compatibility report.',
   ),
   AppPageInfo(
+    title: 'Diagnostics',
+    route: '/settings/diagnostics',
+    group: 'Settings',
+    summary: 'Recent chat turn performance and copyable bug-report summary.',
+  ),
+  AppPageInfo(
     title: 'Document manager',
     route: '/document-manager',
     group: 'Knowledge',

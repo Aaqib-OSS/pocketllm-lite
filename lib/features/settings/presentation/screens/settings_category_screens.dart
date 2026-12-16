@@ -601,6 +601,14 @@ class _SystemToolsSettingsScreenState
                 },
               ),
               _GlassSettingsTile(
+                title: 'Diagnostics',
+                icon: AppIcons.assignmentOutlined,
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  context.push('/settings/diagnostics');
+                },
+              ),
+              _GlassSettingsTile(
                 title: 'User Display Profile',
                 icon: AppIcons.personOutline,
                 onTap: () {

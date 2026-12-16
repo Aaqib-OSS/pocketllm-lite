@@ -7,9 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:llamadart/llamadart.dart' show ComputeDevice, KvCacheType;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/providers.dart';
+import '../../../../services/chat_diagnostics.dart';
 import '../../../../services/context_budget_manager.dart';
+import '../../../../services/context_compactor.dart' show CompactionStatus;
 import '../../../../services/device_model_fit_service.dart';
 import '../../../../services/llama_cpp_inference_service.dart';
 import '../../../../services/memory_estimator.dart';
@@ -316,6 +319,8 @@ class ChatState {
 }
 
 class ChatNotifier extends Notifier<ChatState> {
+  static String? _cachedAppVersion;
+
   GenerationCancellationToken? _activeCancellation;
   ThermalWatcher? _thermalWatcher;
   bool _thermalStopped = false;
@@ -772,14 +777,16 @@ class ChatNotifier extends Notifier<ChatState> {
     List<ChatMessage> baseMessages, {
     String? userInput,
   }) async {
+    final attemptStart = DateTime.now();
+    final selectedModel = state.selectedModel;
     final localState = ref.read(modelManagerProvider);
-    final isLocalModel = localState.models.containsKey(state.selectedModel) &&
-        localState.models[state.selectedModel]?.status ==
-            DownloadStatus.downloaded;
+    final isLocalModel = localState.models.containsKey(selectedModel) &&
+        localState.models[selectedModel]?.status == DownloadStatus.downloaded;
     // Lite saves the phone's memory and heat, so cloud replies keep full limits.
     final preset = isLocalModel
         ? ref.read(performancePresetProvider)
         : PerformancePreset.standard;
+    String? lastThermalState;
 
     final conversationId = state.currentSessionId ?? const Uuid().v4();
     if (isLocalModel) {
@@ -788,10 +795,14 @@ class ChatNotifier extends Notifier<ChatState> {
       // moderate (warm) starts run uninterrupted under both presets.
       final preFlight = await evaluateThermalPreFlight(
         preset: preset,
-        readThermalState: () async => (await ref
-                .read(deviceSpecServiceProvider)
-                .getHardwareProfile(refresh: true))
-            .thermalState,
+        readThermalState: () async {
+          final thermal = (await ref
+                  .read(deviceSpecServiceProvider)
+                  .getHardwareProfile(refresh: true))
+              .thermalState;
+          lastThermalState = thermal;
+          return thermal;
+        },
       );
       if (preFlight.blocked) {
         state = state.copyWith(
@@ -806,6 +817,19 @@ class ChatNotifier extends Notifier<ChatState> {
           currentSessionId: conversationId,
         );
         await _saveSession();
+        unawaited(
+          _recordChatDiagnostic(
+            selectedModel: selectedModel,
+            isLocalModel: isLocalModel,
+            preset: preset,
+            conversationId: conversationId,
+            baseMessages: baseMessages,
+            completionText: '',
+            totalTimeMs: DateTime.now().difference(attemptStart).inMilliseconds,
+            outcome: ChatDiagnosticOutcome.thermalStop,
+            thermalState: lastThermalState,
+          ),
+        );
         return;
       }
     }
@@ -817,10 +841,14 @@ class ChatNotifier extends Notifier<ChatState> {
         .models
         .containsKey(state.selectedModel)) {
       _thermalWatcher = ThermalWatcher(
-        readState: () async => (await ref
-                .read(deviceSpecServiceProvider)
-                .getHardwareProfile(refresh: true))
-            .thermalState,
+        readState: () async {
+          final thermal = (await ref
+                  .read(deviceSpecServiceProvider)
+                  .getHardwareProfile(refresh: true))
+              .thermalState;
+          lastThermalState = thermal;
+          return thermal;
+        },
         onLevel: (level) => ref.read(thermalLevelProvider.notifier).set(level),
         onHot: () {
           _thermalStopped = true;
@@ -853,6 +881,7 @@ class ChatNotifier extends Notifier<ChatState> {
           final profile = await ref
               .read(deviceSpecServiceProvider)
               .getHardwareProfile(refresh: !alreadyLoaded);
+          lastThermalState ??= profile.thermalState;
           final installed = alreadyLoaded
               ? const <LLMModel>[]
               : await factory.localRouter().listModels();
@@ -880,6 +909,21 @@ class ChatNotifier extends Notifier<ChatState> {
               modelFitAlert: assessment,
             );
             await _saveSession();
+            unawaited(
+              _recordChatDiagnostic(
+                selectedModel: selectedModel,
+                isLocalModel: isLocalModel,
+                preset: preset,
+                conversationId: conversationId,
+                baseMessages: baseMessages,
+                completionText: '',
+                totalTimeMs:
+                    DateTime.now().difference(attemptStart).inMilliseconds,
+                outcome: ChatDiagnosticOutcome.error,
+                errorType: 'ModelFitBlocked',
+                thermalState: lastThermalState,
+              ),
+            );
             return;
           }
         }
@@ -916,6 +960,19 @@ class ChatNotifier extends Notifier<ChatState> {
             kind: KeepAliveKind.reply,
           )
         : null;
+
+    final buffer = StringBuffer();
+    var diagnosticOutcome = ChatDiagnosticOutcome.completed;
+    Object? diagnosticError;
+    int? recordedTtftMs;
+    double? recordedTps;
+    String? resolvedSystemPromptForDiag;
+    String? documentContextForDiag;
+    DateTime? compactionStartedAt;
+    int? compactionDurationMs;
+    var turnsCompactedOrDropped = 0;
+    String? compactionMode;
+    var toolCallsCount = 0;
 
     try {
       final messages = <ChatRequestMessage>[];
@@ -988,6 +1045,7 @@ class ChatNotifier extends Notifier<ChatState> {
               );
           ragAttempted = true;
           documentContext = retrieved.promptContext;
+          documentContextForDiag = documentContext;
           replyCitations = retrieved.citations;
         }
       }
@@ -1024,6 +1082,7 @@ class ChatNotifier extends Notifier<ChatState> {
               rawSystemPrompt,
               userName: profileName,
             );
+      resolvedSystemPromptForDiag = resolvedSystemPrompt;
 
       final request = ChatRequest(
         modelId: state.selectedModel,
@@ -1147,7 +1206,6 @@ class ChatNotifier extends Notifier<ChatState> {
           .read(searchConfigSourceProvider)
           .readSettings()
           .searchBudgetPerTurn;
-      final buffer = StringBuffer();
       final stream = ref.read(generationPipelineProvider).stream(
             request.withToolRequirement(forceTool && turnUsesTools),
             options: GenerationOptions(
@@ -1186,6 +1244,27 @@ class ChatNotifier extends Notifier<ChatState> {
               ),
               cancellationToken: _activeCancellation,
               onCompactionEvent: (event) {
+                if (event.isRunning) {
+                  compactionStartedAt = DateTime.now();
+                } else {
+                  if (compactionStartedAt != null) {
+                    final elapsedMs = DateTime.now()
+                        .difference(compactionStartedAt!)
+                        .inMilliseconds;
+                    compactionDurationMs =
+                        (compactionDurationMs ?? 0) + elapsedMs;
+                    compactionStartedAt = null;
+                  }
+                  if (event.omittedCount > turnsCompactedOrDropped) {
+                    turnsCompactedOrDropped = event.omittedCount;
+                  }
+                  compactionMode = switch (event.status) {
+                    CompactionStatus.compacted => 'compacted',
+                    CompactionStatus.truncatedFallback => 'truncated',
+                    CompactionStatus.failed => 'failed',
+                    CompactionStatus.notNeeded || null => compactionMode,
+                  };
+                }
                 state = state.copyWith(
                   isCompactingContext: event.isRunning,
                   lastCompactionNotice: event.isRunning
@@ -1242,6 +1321,7 @@ class ChatNotifier extends Notifier<ChatState> {
                 final packageName = appInfo?.packageName;
 
                 if (event.type == GenerationToolEventType.call) {
+                  toolCallsCount++;
                   activeParsedCalls[event.call.id] = event.call;
                   String? targetPersonaId;
                   String? targetAvatarSeed;
@@ -1349,6 +1429,7 @@ class ChatNotifier extends Notifier<ChatState> {
         final now = DateTime.now();
         if (timeToFirstTokenMs == null) {
           timeToFirstTokenMs = now.difference(startTime).inMilliseconds;
+          recordedTtftMs = timeToFirstTokenMs;
           if (isLocalModel) {
             ref
                 .read(modelManagerProvider.notifier)
@@ -1426,6 +1507,8 @@ class ChatNotifier extends Notifier<ChatState> {
               finalMainContent,
               Duration(milliseconds: elapsed - (timeToFirstTokenMs ?? 0)),
             );
+      recordedTps = finalTps > 0 ? finalTps : null;
+      recordedTtftMs = timeToFirstTokenMs ?? elapsed;
 
       if (state.streamingContent != finalMainContent ||
           state.streamingThinkingContent != finalThinking) {
@@ -1462,6 +1545,9 @@ class ChatNotifier extends Notifier<ChatState> {
         lastTtftMs: timeToFirstTokenMs ?? elapsed,
       );
     } on GenerationCancelledError {
+      diagnosticOutcome = _thermalStopped
+          ? ChatDiagnosticOutcome.thermalStop
+          : ChatDiagnosticOutcome.cancelled;
       // User cancellation does not create a message. A stop caused by heat
       // does, so the person knows why the reply ended.
       if (_thermalStopped) {
@@ -1475,6 +1561,8 @@ class ChatNotifier extends Notifier<ChatState> {
         ]);
       }
     } on ContextExhaustedError catch (e) {
+      diagnosticOutcome = ChatDiagnosticOutcome.error;
+      diagnosticError = e;
       // Preserve any partial reply that already streamed (PocketPal pattern)
       // and surface the actionable Raise Context banner.
       final streamedPartial = state.streamingContent.trim().isNotEmpty
@@ -1503,11 +1591,15 @@ class ChatNotifier extends Notifier<ChatState> {
         contextFullReason: e.message,
       );
     } on ContextWindowError catch (e) {
+      diagnosticOutcome = ChatDiagnosticOutcome.error;
+      diagnosticError = e;
       state = state.copyWith(
         contextFullPrompt: true,
         contextFullReason: e.message,
       );
     } catch (e) {
+      diagnosticOutcome = ChatDiagnosticOutcome.error;
+      diagnosticError = e;
       // Handle potential errors, e.g., show a message to the user
       debugPrint('Inference Error: $e');
       ModelFitAssessment? fitAlert;
@@ -1565,7 +1657,176 @@ class ChatNotifier extends Notifier<ChatState> {
       _thermalWatcher?.stop();
       _thermalWatcher = null;
       _saveSession();
+      unawaited(
+        _recordChatDiagnostic(
+          selectedModel: selectedModel,
+          isLocalModel: isLocalModel,
+          preset: preset,
+          conversationId: conversationId,
+          baseMessages: baseMessages,
+          systemPrompt: resolvedSystemPromptForDiag,
+          documentContext: documentContextForDiag,
+          completionText: buffer.toString(),
+          timeToFirstTokenMs: recordedTtftMs,
+          tokensPerSecond: recordedTps,
+          totalTimeMs: DateTime.now().difference(attemptStart).inMilliseconds,
+          outcome: diagnosticOutcome,
+          error: diagnosticError,
+          turnsCompactedOrDropped: turnsCompactedOrDropped,
+          compactionMode: compactionMode,
+          compactionDurationMs: compactionDurationMs,
+          toolCallsCount: toolCallsCount,
+          thermalState: lastThermalState,
+        ),
+      );
     }
+  }
+
+  /// Best-effort local diagnostics recording off the streaming hot path.
+  Future<void> _recordChatDiagnostic({
+    required String selectedModel,
+    required bool isLocalModel,
+    required PerformancePreset preset,
+    required String conversationId,
+    required List<ChatMessage> baseMessages,
+    String? systemPrompt,
+    String? documentContext,
+    required String completionText,
+    int? timeToFirstTokenMs,
+    double? tokensPerSecond,
+    required int totalTimeMs,
+    required ChatDiagnosticOutcome outcome,
+    Object? error,
+    String? errorType,
+    int turnsCompactedOrDropped = 0,
+    String? compactionMode,
+    int? compactionDurationMs,
+    int toolCallsCount = 0,
+    String? thermalState,
+  }) async {
+    try {
+      final store = ref.read(chatDiagnosticsStoreProvider);
+      if (!store.isRecordingAllowed) return;
+
+      var appVersion = _cachedAppVersion;
+      if (appVersion == null) {
+        try {
+          final info = await PackageInfo.fromPlatform();
+          appVersion = info.version;
+          _cachedAppVersion = appVersion;
+        } catch (_) {
+          appVersion = 'unknown';
+        }
+      }
+
+      var effectiveThermal = thermalState;
+      if (effectiveThermal == null) {
+        try {
+          effectiveThermal =
+              (await ref.read(deviceSpecServiceProvider).getHardwareProfile())
+                  .thermalState;
+        } catch (_) {
+          // Leave null when platform telemetry is unavailable.
+        }
+      }
+
+      final localModel = ref.read(modelManagerProvider).models[selectedModel];
+      final backend = _resolveDiagnosticBackend(
+        selectedModel: selectedModel,
+        isLocalModel: isLocalModel,
+        localModel: localModel,
+      );
+      final modelName =
+          isLocalModel ? (localModel?.name ?? selectedModel) : selectedModel;
+      final quantFallback = isLocalModel
+          ? (localModel?.localPath != null
+              ? ChatDiagnosticEntry.sanitizeModelName(localModel!.localPath!)
+              : modelName)
+          : modelName;
+      final reported = ref.read(reportedContextProvider)[
+          ReportedContextNotifier.key(conversationId, selectedModel)];
+      final contextWindowTokens = isLocalModel
+          ? preset.effectiveContextLength(state.activeContextLength)
+          : (reported?.contextWindow ?? localModel?.manifest?.contextLength);
+
+      final budget = ContextBudgetManager();
+      var promptTokens = budget.estimateTokens(
+            systemPrompt ?? '',
+            modelId: selectedModel,
+          ) +
+          budget.estimateTokens(
+            documentContext ?? '',
+            modelId: selectedModel,
+          );
+      for (final msg in baseMessages) {
+        promptTokens += budget.estimateTokens(
+          _buildMessageContent(msg),
+          modelId: selectedModel,
+        );
+      }
+      final completionTokens = budget.estimateTokens(
+        completionText,
+        modelId: selectedModel,
+      );
+
+      final entry = ChatDiagnosticEntry(
+        timestampUtc: DateTime.now().toUtc(),
+        appVersion: appVersion,
+        modelName: modelName,
+        quantization: localModel?.manifest?.quantization,
+        quantizationFallbackSource: quantFallback,
+        backend: backend,
+        contextWindowTokens: contextWindowTokens,
+        promptTokens: promptTokens,
+        completionTokens: completionTokens,
+        tokenCountsEstimated: true,
+        timeToFirstTokenMs: timeToFirstTokenMs,
+        tokensPerSecond: tokensPerSecond,
+        totalTimeMs: totalTimeMs,
+        outcome: outcome,
+        error: error,
+        errorType: errorType,
+        historyMessageCount: baseMessages.length,
+        turnsCompactedOrDropped: turnsCompactedOrDropped,
+        compactionMode: compactionMode,
+        compactionDurationMs: compactionDurationMs,
+        toolCallsCount: toolCallsCount,
+        thermalState: effectiveThermal,
+      );
+      await store.record(entry);
+    } catch (_) {
+      // Diagnostics recording must never disrupt chat flow.
+    }
+  }
+
+  String _resolveDiagnosticBackend({
+    required String selectedModel,
+    required bool isLocalModel,
+    required LocalModel? localModel,
+  }) {
+    if (isLocalModel) {
+      final pathLower = (localModel?.localPath ?? '').toLowerCase();
+      if (pathLower.endsWith('.litertlm')) return 'litertlm';
+      if (pathLower.endsWith('.gguf')) return 'llama.cpp';
+      final compat = localModel?.manifest?.backendCompatibility ?? const [];
+      if (compat.any((b) => b.toLowerCase().contains('cactus'))) {
+        return 'cactus';
+      }
+      return 'local';
+    }
+    if (RemoteProviderConfig.decodeSelection(selectedModel) != null) {
+      return 'remote';
+    }
+    if (ChatGptResponsesInferenceService.isChatGptPlanModel(selectedModel)) {
+      return 'chatgpt_plan';
+    }
+    if (selectedModel.startsWith('agent:')) {
+      final rest = selectedModel.substring('agent:'.length);
+      final sep = rest.indexOf(':');
+      if (sep > 0) return 'agent:${rest.substring(0, sep)}';
+      return 'agent';
+    }
+    return 'ollama';
   }
 
   void clearModelFitAlert() {

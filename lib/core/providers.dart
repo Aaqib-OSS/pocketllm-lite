@@ -10,6 +10,7 @@ import '../services/tool_calling_service.dart';
 import '../services/generation_pipeline.dart';
 import '../services/storage_rolling_summary_repository.dart';
 import '../services/remote_provider_registry.dart';
+import '../services/chat_diagnostics.dart';
 import '../services/chatgpt_auth_service.dart';
 import '../services/openai_server_service.dart';
 import '../services/openai_compatible_inference_service.dart';
@@ -129,6 +130,10 @@ final localAppConnectorServiceProvider = Provider<LocalAppConnectorService>((
 
 final toolPermissionStoreProvider = Provider<ToolPermissionStore>((ref) {
   return ToolPermissionStore(ref.watch(storageServiceProvider));
+});
+
+final chatDiagnosticsStoreProvider = Provider<ChatDiagnosticsStore>((ref) {
+  return ChatDiagnosticsStore(ref.watch(storageServiceProvider));
 });
 
 final deviceHardwareProfileProvider = FutureProvider<DeviceHardwareProfile>((

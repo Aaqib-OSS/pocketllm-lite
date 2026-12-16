@@ -342,6 +342,7 @@ class StorageService {
     await _settingsBox.delete(AppConstants.chatTagsKey);
     await _settingsBox.delete(AppConstants.archivedChatsKey);
     await _settingsBox.delete(AppConstants.starredMessagesKey);
+    await _settingsBox.delete(AppConstants.chatDiagnosticsKey);
     _cachedStarredMessages = null;
     await logActivity('History Cleared', 'Deleted all chat history');
   }

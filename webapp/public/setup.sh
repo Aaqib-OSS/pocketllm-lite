@@ -1479,6 +1479,13 @@ ensure_local_bin_on_path() {
     *":${INSTALL_DIR}:"*) ;;
     *) export PATH="${INSTALL_DIR}:${PATH}" ;;
   esac
+  # Termux has no ~/.local/bin on PATH, and .bashrc cannot change the shell
+  # that ran setup. $PREFIX/bin is on PATH, so `blorple` works straight away.
+  local prefix_link="${PREFIX:-}/bin/blorple"
+  if [ "${BACKEND}" = "termux" ] && [ -n "${PREFIX:-}" ] && [ -d "${PREFIX}/bin" ] \
+    && { [ -L "${prefix_link}" ] || [ ! -e "${prefix_link}" ]; }; then
+    ln -sf "${BIN_PATH}" "${prefix_link}" 2>>"${SETUP_LOG}" || true
+  fi
 }
 ensure_local_bin_on_path
 

@@ -177,9 +177,10 @@ chmod 755 "${MOCK_BIN}/termux-wake-lock" "${MOCK_BIN}/termux-open-url"
 # ---------------------------------------------------------------------------
 echo "==> Test 1: Fresh install (--plain --no-agents)"
 H1="${TMP_ROOT}/home1"
-mkdir -p "${H1}"
+mkdir -p "${H1}/usr/bin"
 OUT1="$(
   HOME="${H1}" \
+  PREFIX="${H1}/usr" \
   PATH="${MOCK_BIN}:${PATH}" \
   TERMUX_VERSION="0.118.0" \
   BLORPLE_PRIMARY_BASE="${BASE_URL}" \
@@ -213,6 +214,13 @@ if [ ! -x "${H1}/.local/bin/blorple" ]; then
 fi
 if [ "${IS_WINDOWS}" -eq 0 ] && [ ! -L "${H1}/.local/bin/blorple" ]; then
   echo "FAIL [Test 1]: ~/.local/bin/blorple is not a symlink" >&2
+  exit 1
+fi
+
+# Termux does not put ~/.local/bin on PATH, and .bashrc cannot change the shell
+# that ran setup, so the command must also exist in $PREFIX/bin.
+if [ ! -x "${H1}/usr/bin/blorple" ]; then
+  echo "FAIL [Test 1]: \$PREFIX/bin/blorple missing, \`blorple\` would be command not found" >&2
   exit 1
 fi
 

@@ -1054,6 +1054,63 @@ export const SITE_PAGES: SitePage[] = [
     ],
   },
   {
+    path: '/blog/deepseek-v4-1-flash-android',
+    title: 'Can you run DeepSeek V4.1 Flash on Android?',
+    description:
+      'No: it has 763B parameters. The memory math, a 1.12 GB DeepSeek-R1 distill that fits on a phone, and two ways to use V4.1 Flash from Android.',
+    kicker: 'Guide',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-16',
+    type: 'article',
+    publishedTime: '2026-12-16',
+    modifiedTime: '2026-12-16',
+    keywords: [
+      'run deepseek on android',
+      'deepseek v4.1 flash android',
+      'deepseek offline android',
+    ],
+  },
+  {
+    path: '/blog/gemini-decision-2-vs-on-device',
+    title: 'Gemini Decision 2 vs a model on your phone',
+    description:
+      'What Gemini Decision 2 returns, what it costs ($0.10 per 1M input tokens), why it cannot run offline, and when a local model is the better choice.',
+    kicker: 'Engineering',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-16',
+    type: 'article',
+    publishedTime: '2026-12-16',
+    modifiedTime: '2026-12-16',
+    keywords: [
+      'gemini decision 2',
+      'gemini decisions api',
+      'gemini decision 2 offline',
+    ],
+  },
+  {
+    path: '/blog/stop-coding-agent-rm-rf',
+    title: 'How to stop a coding agent from running rm -rf',
+    description:
+      'What Claude Code 2.1.347 blocks, a deny rule and the commands that slip past it, and four habits that protect your files in Termux or on a laptop.',
+    kicker: 'Guide',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-16',
+    type: 'article',
+    publishedTime: '2026-12-16',
+    modifiedTime: '2026-12-16',
+    keywords: [
+      'stop coding agent from running rm -rf',
+      'claude code deny rm',
+      'coding agent termux safety',
+    ],
+  },
+  {
     path: '/privacy',
     title: 'Privacy policy',
     description:

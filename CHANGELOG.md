@@ -17,6 +17,10 @@ We use a specific versioning pattern:
 
 ## [1.0.68]
 
+### Fixed
+
+- Debug and profile builds install over split-per-ABI release APKs instead of failing with `INSTALL_FAILED_VERSION_DOWNGRADE`.
+
 ### Added
 
 - **Projects:** group chats, documents, a default persona and model, and project memory. Open **Projects** in the sidebar, or move a chat from its long-press menu. Deleting a project keeps its chats and files unless you choose otherwise.

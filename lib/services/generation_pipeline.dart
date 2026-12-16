@@ -18,6 +18,7 @@ import 'ollama_inference_service.dart';
 import 'openai_compatible_inference_service.dart';
 import 'prompt_composer.dart';
 import 'tiny_tool_router_service.dart';
+import 'token_counter.dart';
 import 'tool_calling_service.dart';
 import 'tool_permission_store.dart';
 import 'tool_selector.dart';
@@ -276,8 +277,12 @@ class GenerationPipeline {
     return _prepareWithService(request, service, options);
   }
 
-  Future<({int contextLength, bool usesNativeToolSchemas})>
-      _resolveRuntimeContextInfo(
+  Future<
+      ({
+        int contextLength,
+        bool usesNativeToolSchemas,
+        LlamaCppInferenceService? llamaService,
+      })> _resolveRuntimeContextInfo(
     InferenceService service,
     String modelId,
     GenerationOptions options,
@@ -290,6 +295,7 @@ class GenerationPipeline {
       return (
         contextLength: cap(service.contextSize),
         usesNativeToolSchemas: true,
+        llamaService: service,
       );
     }
     if (service is LocalRuntimeRouter) {
@@ -298,41 +304,75 @@ class GenerationPipeline {
         return (
           contextLength: cap(service.cactus.contextSize),
           usesNativeToolSchemas: false,
+          llamaService: null,
         );
       }
       return (
         contextLength: cap(service.llama.contextSize),
         usesNativeToolSchemas: true,
+        llamaService: service.llama,
       );
     }
     if (service is LocalInferenceService) {
       return (
         contextLength: cap(service.contextSize),
         usesNativeToolSchemas: false,
+        llamaService: null,
       );
     }
     if (service is OpenAiCompatibleInferenceService) {
       return (
         contextLength: cloud(service.config.contextLength),
         usesNativeToolSchemas: false,
+        llamaService: null,
       );
     }
     if (service is OllamaInferenceService) {
       return (
         contextLength: cap(service.savedContextLength?.call() ?? 8192),
         usesNativeToolSchemas: false,
+        llamaService: null,
       );
     }
     if (service is ContextWindowHint) {
       return (
         contextLength: cloud((service as ContextWindowHint).contextWindow),
         usesNativeToolSchemas: false,
+        llamaService: null,
       );
     }
     return (
       contextLength: cap(4096),
       usesNativeToolSchemas: false,
+      llamaService: null,
     );
+  }
+
+  /// Ensures a local llama.cpp model is loaded before fitting so the pipeline
+  /// and `LlamaCppInferenceService.chatStream` share the exact same tokenizer.
+  Future<void> _ensureLocalModelLoaded(
+    InferenceService service,
+    String modelId,
+    GenerationOptions options,
+  ) async {
+    options.cancellationToken?.throwIfCancelled();
+    LlamaCppInferenceService? llama;
+    if (service is LlamaCppInferenceService) {
+      llama = service;
+    } else if (service is LocalRuntimeRouter) {
+      final runtime = await service.runtimeFor(modelId);
+      if (runtime == LocalRuntime.llamaCpp ||
+          runtime == LocalRuntime.liteRtLm) {
+        llama = service.llama;
+      }
+    }
+    if (llama == null) return;
+    final alreadyLoaded = llama.hasLoadedModel &&
+        llama.loadedPreset == llama.performancePreset &&
+        llama.loadedModelId?.toLowerCase() == modelId.toLowerCase();
+    if (!alreadyLoaded) {
+      await service.loadModel(modelId);
+    }
   }
 
   Future<PreparedGeneration> _prepareWithService(
@@ -482,6 +522,11 @@ class GenerationPipeline {
       previousCheckpoint =
           await _summaryRepository.loadCheckpoint(options.conversationId!);
     }
+    final llamaService = runtimeInfo.llamaService;
+    final tokenCounter = llamaService != null
+        ? llamaService.tokenCounterFor(request.modelId)
+        : TokenCounter.estimateOnly(modelId: request.modelId);
+
     // A stored snapshot is re-rendered for the current window so a smaller
     // window never injects more than its token budget. Checkpoints written
     // before snapshots existed keep injecting their text unchanged until the
@@ -494,7 +539,7 @@ class GenerationPipeline {
         : _nullIfEmpty(
             previousSnapshot.renderForPrompt(
               maxTokens: handoffBudget,
-              estimateTokens: (text) => _contextBudgetManager.estimateTokens(
+              estimateTokens: (text) => tokenCounter.countSync(
                 text,
                 modelId: request.modelId,
               ),
@@ -502,58 +547,94 @@ class GenerationPipeline {
           );
     HandoffSnapshot? compactedSnapshot;
 
-    final nativeToolTokens =
+    final encodedNativeTools =
         (runtimeInfo.usesNativeToolSchemas && nativeToolSchemas.isNotEmpty)
-            ? _contextBudgetManager.estimateTokens(
-                  jsonEncode([
-                    for (final schema in nativeToolSchemas)
-                      {
-                        'name': schema.name,
-                        'description': schema.description,
-                        'parameters': schema.parameters,
-                      },
-                  ]),
-                  modelId: request.modelId,
-                ) +
-                64
-            : 0;
+            ? LlamaCppInferenceService.encodeToolSchemas(nativeToolSchemas)
+            : null;
+    final templateOverhead =
+        llamaService != null ? TokenCounter.baseTemplateOverhead : 0;
 
     final runtimeCtx = options.runtimeContext?.trim();
-    final runtimeTokens = runtimeCtx == null || runtimeCtx.isEmpty
-        ? 0
-        : _contextBudgetManager.estimateTokens(
-            '$runtimeCtx\n\n',
-            modelId: request.modelId,
-          );
+    final lastUserIdx =
+        contextMessages.lastIndexWhere((message) => message.role == 'user');
+    String? combinedLastUserContent(String? ephemeral) {
+      if (lastUserIdx < 0) return null;
+      final hasRuntime = runtimeCtx != null && runtimeCtx.isNotEmpty;
+      final hasEphemeral = ephemeral != null && ephemeral.isNotEmpty;
+      if (!hasRuntime && !hasEphemeral) return null;
+      final parts = <String>[
+        if (hasRuntime) runtimeCtx,
+        contextMessages[lastUserIdx].content,
+        if (hasEphemeral) ephemeral,
+      ];
+      return parts.join('\n\n');
+    }
+
     var composed = composePrompt();
-    int estimateEphemeralTokens(String? ephemeral) =>
-        runtimeTokens +
-        (ephemeral == null || ephemeral.isEmpty
-            ? 0
-            : _contextBudgetManager.estimateTokens(
-                '\n\n$ephemeral',
-                modelId: request.modelId,
-              ));
+
+    Future<void> warmComposed(PromptComposition comp) async {
+      final combined = combinedLastUserContent(comp.ephemeralTurnContext);
+      await tokenCounter.warmUp(
+        [
+          if (comp.stableSystemPrompt.isNotEmpty) comp.stableSystemPrompt,
+          if (combined != null) combined,
+        ],
+        modelId: request.modelId,
+      );
+    }
+
+    await tokenCounter.warmUp(
+      [
+        if (encodedNativeTools != null) encodedNativeTools,
+        if (previousSummary != null && previousSummary.trim().isNotEmpty)
+          TokenCounter.formatRollingSummary(previousSummary),
+        for (final message in contextMessages) message.content,
+      ],
+      modelId: request.modelId,
+    );
+    await warmComposed(composed);
+
+    final nativeToolTokens = encodedNativeTools == null
+        ? 0
+        : tokenCounter.countSync(encodedNativeTools, modelId: request.modelId) +
+            TokenCounter.toolSchemaOverhead;
+
+    int estimateEphemeralTokens(String? ephemeral) {
+      final combined = combinedLastUserContent(ephemeral);
+      if (combined == null) return 0;
+      final rawTokens = tokenCounter.countSync(
+        contextMessages[lastUserIdx].content,
+        modelId: request.modelId,
+      );
+      final combinedTokens = tokenCounter.countSync(
+        combined,
+        modelId: request.modelId,
+      );
+      return math.max(0, combinedTokens - rawTokens);
+    }
 
     final newestTokens = contextMessages.isEmpty
         ? 0
-        : _contextBudgetManager.estimateTokens(
+        : tokenCounter.countMessageSync(
             contextMessages.last.content,
+            imageCount: contextMessages.last.images?.length ?? 0,
             modelId: request.modelId,
           );
     int estimateStaticTokens(PromptComposition comp) =>
-        _contextBudgetManager.estimateTokens(
+        tokenCounter.countSync(
           comp.stableSystemPrompt,
           modelId: request.modelId,
         ) +
         estimateEphemeralTokens(comp.ephemeralTurnContext) +
-        _contextBudgetManager.estimateTokens(
-          previousSummary ?? '',
+        tokenCounter.countRollingSummarySync(
+          previousSummary,
           modelId: request.modelId,
         );
 
-    final availableWithoutTools =
-        math.max(512, runtimeInfo.contextLength - nativeToolTokens);
+    final availableWithoutTools = math.max(
+      512,
+      runtimeInfo.contextLength - nativeToolTokens - templateOverhead,
+    );
 
     const minReplyHeadroom = 256;
     if (estimateStaticTokens(composed) + newestTokens + minReplyHeadroom >=
@@ -561,6 +642,7 @@ class GenerationPipeline {
         currentDocumentContext != null) {
       currentDocumentContext = null;
       composed = composePrompt();
+      await warmComposed(composed);
     }
     if (estimateStaticTokens(composed) + newestTokens + minReplyHeadroom >=
             availableWithoutTools &&
@@ -569,22 +651,26 @@ class GenerationPipeline {
       currentProjectMemory = null;
       memories = const [];
       composed = composePrompt();
+      await warmComposed(composed);
     }
 
     final ephemeralTokens =
         estimateEphemeralTokens(composed.ephemeralTurnContext);
     final availableForBudgetManager = math.max(
       512,
-      runtimeInfo.contextLength - ephemeralTokens - nativeToolTokens,
+      runtimeInfo.contextLength -
+          ephemeralTokens -
+          nativeToolTokens -
+          templateOverhead,
     );
 
     final systemPrompt = composed.stableSystemPrompt;
-    final staticTokens = _contextBudgetManager.estimateTokens(
+    final staticTokens = tokenCounter.countSync(
           systemPrompt,
           modelId: request.modelId,
         ) +
-        _contextBudgetManager.estimateTokens(
-          previousSummary ?? '',
+        tokenCounter.countRollingSummarySync(
+          previousSummary,
           modelId: request.modelId,
         );
     final requestedMaxTokens = options.effectiveMaxTokensFor(request.maxTokens);
@@ -609,6 +695,7 @@ class GenerationPipeline {
         toolSchemaCount:
             runtimeInfo.usesNativeToolSchemas ? 0 : nativeToolSchemas.length,
         force: options.forceCompaction,
+        tokenCounter: tokenCounter,
       ),
       summarizer: (older, existing) async {
         final merged = await _compactToSnapshot(
@@ -620,6 +707,7 @@ class GenerationPipeline {
           options.cancellationToken,
           tokenBudget: handoffBudget,
           windowTokens: availableForBudgetManager,
+          tokenCounter: tokenCounter,
         );
         compactedSnapshot = merged.snapshot;
         return merged.rendered;
@@ -638,7 +726,7 @@ class GenerationPipeline {
         CompactionCheckpoint(
           summary: compaction.rollingSummary!,
           compactedMessageCount: compaction.compactedMessageCount,
-          summaryTokens: _contextBudgetManager.estimateTokens(
+          summaryTokens: tokenCounter.countSync(
             compaction.rollingSummary!,
             modelId: request.modelId,
           ),
@@ -708,6 +796,7 @@ class GenerationPipeline {
     GenerationOptions options = const GenerationOptions(),
   }) async* {
     final service = await _resolveInference(request.modelId);
+    await _ensureLocalModelLoaded(service, request.modelId, options);
     final prepared = await _prepareWithService(request, service, options);
     if (!options.effectiveEnableTools) {
       await for (final token in service.chatStream(prepared.request)) {
@@ -731,6 +820,7 @@ class GenerationPipeline {
     GenerationOptions options = const GenerationOptions(),
   }) async {
     final service = await _resolveInference(request.modelId);
+    await _ensureLocalModelLoaded(service, request.modelId, options);
     final prepared = await _prepareWithService(request, service, options);
     final output = options.effectiveEnableTools
         ? await _runAgentLoop(
@@ -1221,8 +1311,11 @@ class GenerationPipeline {
     GenerationCancellationToken? cancellation, {
     required int tokenBudget,
     required int windowTokens,
+    TokenCounter? tokenCounter,
   }) async {
     cancellation?.throwIfCancelled();
+    final counter =
+        tokenCounter ?? TokenCounter.estimateOnly(modelId: original.modelId);
     final now = DateTime.now().toUtc();
     HandoffSnapshot? incoming;
     try {
@@ -1256,7 +1349,7 @@ class GenerationPipeline {
         .mergeFromCompaction(incoming, updatedAt: now);
     final rendered = merged.renderForPrompt(
       maxTokens: tokenBudget,
-      estimateTokens: (text) => _contextBudgetManager.estimateTokens(
+      estimateTokens: (text) => counter.countSync(
         text,
         modelId: original.modelId,
       ),
@@ -1266,6 +1359,10 @@ class GenerationPipeline {
         'The local summarizer returned an empty hand-off snapshot.',
       );
     }
+    await counter.warmUp(
+      [rendered, TokenCounter.formatRollingSummary(rendered)],
+      modelId: original.modelId,
+    );
     return (snapshot: merged, rendered: rendered);
   }
 

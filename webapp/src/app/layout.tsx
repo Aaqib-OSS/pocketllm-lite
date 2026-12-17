@@ -110,7 +110,11 @@ export const metadata: Metadata = {
   creator: "Blorple contributors",
   manifest: "/manifest.json",
   verification: {
-    other: { "msvalidate.01": "AA04226B656D3072326DEAA267A13148" },
+    other: {
+      "msvalidate.01": "AA04226B656D3072326DEAA267A13148",
+      "trustpilot-one-time-domain-verification-id":
+        "0f0aa214-4584-46c1-8b05-f439eb5ace0f",
+    },
   },
   icons: {
     icon: [

@@ -1111,6 +1111,63 @@ export const SITE_PAGES: SitePage[] = [
     ],
   },
   {
+    path: '/blog/qwen4-android',
+    title: 'Can you run Qwen4 on Android? The smallest GGUF is 21.3 GB',
+    description:
+      'Qwen4-35B-A3B activates 3B parameters but its smallest GGUF is 21.3 GB. The phone RAM math, file sizes, and how to use Qwen4 from Android.',
+    kicker: 'Models',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-17',
+    type: 'article',
+    publishedTime: '2026-12-17',
+    modifiedTime: '2026-12-17',
+    keywords: [
+      'qwen4 android',
+      'run qwen4 on phone',
+      'qwen4 35b a3b gguf size',
+    ],
+  },
+  {
+    path: '/blog/embeddinggemma-2-android',
+    title: 'EmbeddingGemma 2 on Android: search by meaning from a 165 MB file',
+    description:
+      'Which EmbeddingGemma 2 file to download on Android, how fast Google says it is, how much space the vectors take, and how to try it offline.',
+    kicker: 'Models',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-17',
+    type: 'article',
+    publishedTime: '2026-12-17',
+    modifiedTime: '2026-12-17',
+    keywords: [
+      'embeddinggemma 2 android',
+      'on device semantic search android',
+      'local rag embedding model android',
+    ],
+  },
+  {
+    path: '/blog/litertlm-vs-gguf',
+    title: 'litertlm vs GGUF on Android: which model file should you download?',
+    description:
+      "When to pick .litertlm and when to pick GGUF on a phone, with file sizes for the same model and Google's CPU and GPU benchmarks.",
+    kicker: 'Guide',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-17',
+    type: 'article',
+    publishedTime: '2026-12-17',
+    modifiedTime: '2026-12-17',
+    keywords: [
+      'litertlm vs gguf',
+      'litert-lm android',
+      'gguf or litertlm',
+    ],
+  },
+  {
     path: '/privacy',
     title: 'Privacy policy',
     description:

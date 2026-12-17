@@ -3688,7 +3688,8 @@ export function CloudCodingAgentsPost() {
           Every approval path is strictly <strong>fail-closed</strong>: if a
           permission request times out, is cancelled, or the WebSocket drops,
           Blorple immediately sends a deny response. And{' '}
-          <strong>Bypass all</strong> is completely disabled for cloud agents.
+          <strong>Bypass all</strong> was disabled for cloud agents when this
+          shipped; from version 1.0.68 you can turn it on yourself.
         </p>
 
         <h2>4. Optional Sign in with ChatGPT in Chat</h2>

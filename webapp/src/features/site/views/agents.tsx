@@ -275,9 +275,9 @@ export function AgentsPage() {
                   'The app sends only allow-listed agent IDs (agy, opencode, gemini, qwen, pi, codex, claude) to 127.0.0.1. Arbitrary command templates are rejected.',
               },
               {
-                label: 'Bypass all disabled',
+                label: 'Bypass all is your choice',
                 value:
-                  'Bypass all is disabled for every cloud coding agent, and skip-permissions CLI flags are never passed.',
+                  'Off unless you turn it on for a session. Blorple then approves every request from the agent, including destructive ones. Skip-permissions CLI flags are never passed.',
               },
               {
                 label: 'Fail-closed approvals',

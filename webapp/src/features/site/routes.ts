@@ -1111,6 +1111,25 @@ export const SITE_PAGES: SitePage[] = [
     ],
   },
   {
+    path: '/blog/blorple-1-0-68',
+    title: 'Blorple 1.0.68: projects, automations and live web previews on Android',
+    description:
+      'What is new in Blorple 1.0.68: projects, automations, live web previews, draft cards, sub-agent activity in Code mode, Lite mode and a much smaller APK.',
+    kicker: 'News',
+    group: 'Blog',
+    priority: 0.8,
+    changeFrequency: 'monthly',
+    lastModified: '2026-12-17',
+    type: 'article',
+    publishedTime: '2026-12-17',
+    modifiedTime: '2026-12-17',
+    keywords: [
+      'blorple 1.0.68',
+      'offline ai chat android update',
+      'android ai app release',
+    ],
+  },
+  {
     path: '/blog/qwen4-android',
     title: 'Can you run Qwen4 on Android? The smallest GGUF is 21.3 GB',
     description:

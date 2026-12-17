@@ -1,6 +1,65 @@
 {
-  "fetchedAt": "2026-12-10T17:57:05.343Z",
+  "fetchedAt": "2026-12-17T10:35:30.866Z",
   "releases": [
+    {
+      "tag_name": "v1.0.68",
+      "name": "Blorple v1.0.68: Projects, automations and live previews",
+      "prerelease": false,
+      "draft": false,
+      "published_at": "2026-12-17T10:35:19Z",
+      "html_url": "https://github.com/blorpleapp/blorple/releases/tag/v1.0.68",
+      "body": "# Blorple v1.0.68: Projects, automations and live previews\n\n## Highlights\n\n### Projects\nKeep the chats, documents, persona, model and memory for one piece of work together. Start one from the sidebar, or just ask for one in chat.\n\n### Automations\nHave Blorple watch a web page, a feed, a project or your notes and tell you what changed. Background checks never run a model, and Strict Offline blocks web sources.\n\n### Drafts and live previews\n- Emails and text messages arrive as **draft cards** you can edit and open in your own app. Nothing is sent for you.\n- Web pages open in a **live preview** with Preview and Code views, including files a coding agent made on your device.\n\n### Code mode\n- **Watch sub-agents work:** each one has a live timer and opens to its task, tool calls and messages.\n- **Switch devices** from one row, and **speak your prompt** with voice input.\n- **`blorple` commands** in Termux, a **Start bridge** button and a redesigned installer (bridge 1.3.0).\n\n### Faster, lighter chat\n- Long replies stream smoothly and long chats no longer pause to summarize first.\n- Tools load on demand, so prompts stay smaller.\n- **Lite mode** for phones with little memory.\n- **Diagnostics** shows how your last 20 replies performed, without any chat content.\n- APK downloads from GitHub are much smaller.\n\n### Polish\n- UI fixes and improvements across the app: neutral theme, cleaner composers, foldable messages, a code font and smoother transitions.\n- A new guided tour shows you what is new.\n- You can support Blorple from Settings or with the Sponsor button on GitHub.\n\n## Fixes\n- Coding agents no longer lose their reply during long runs or a dropped connection.\n- OpenCode no longer loads forever when a usage limit is reached.\n- Antigravity no longer asks you to verify an account you already verified.\n- Links to files a coding agent made now open.\n- Chats open at the latest message, and Back from Settings no longer crashes.\n- Context usage is accurate for cloud models and coding agents.\n- **Bypass all** in Code mode now approves every request without asking, including file changes and destructive commands. It stays off until you turn it on for a session.\n\n## Install notes\n- APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.\n- Most phones need `arm64-v8a`.\n- **For Code mode, update the bridge to v1.3.0.** In Termux:\n  ```\n  curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh\n  bash ~/blorple-setup.sh\n  ```\n  Bridge binaries and `SHA256SUMS.bridge` are attached below.\n- Some phones delay automation checks to save battery.\n\n## Media\n\nRecorded on a Pixel 10.\n\n- [Guided tour (video)](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/videos/v1-0-68-tour.mp4)\n- [What's new tour](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-tour.png)\n- [Live web preview](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-web-preview.png)\n- [A file a coding agent made, in chat](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-agent-files.png)\n- [Projects](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-projects.png)\n- [Code mode devices](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-code-devices.png)\n- [Support Blorple](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-support.png)\n",
+      "assets": [
+        {
+          "name": "blorple-bridge-linux-amd64",
+          "size": 7614626,
+          "digest": "sha256:8d9363a7044f865a599324e5f1dd84e57ac7948b71213d4b647badfe79300ced",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/blorple-bridge-linux-amd64"
+        },
+        {
+          "name": "blorple-bridge-linux-arm",
+          "size": 7405730,
+          "digest": "sha256:1acc5f516b1cf466946201be89b0cfefb6c2b7f19dbfb2e2999027d0b89c032d",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/blorple-bridge-linux-arm"
+        },
+        {
+          "name": "blorple-bridge-linux-arm64",
+          "size": 7078050,
+          "digest": "sha256:efe378cd2c180930e03e97217f86eb3d081cd662c71abed3bb3d5de99fed3c96",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/blorple-bridge-linux-arm64"
+        },
+        {
+          "name": "Blorple-v1.0.68-arm64-v8a.apk",
+          "size": 86174317,
+          "digest": "sha256:f9b2bf66581e8d450d364b58f19cc8d4492e19e8126cdd1352906366db988e07",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/Blorple-v1.0.68-arm64-v8a.apk"
+        },
+        {
+          "name": "Blorple-v1.0.68-armeabi-v7a.apk",
+          "size": 32674511,
+          "digest": "sha256:b9081e61a90b0d6de60d5a8e3e7712db0781e35699c0657de460329fc97181a4",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/Blorple-v1.0.68-armeabi-v7a.apk"
+        },
+        {
+          "name": "Blorple-v1.0.68-x86_64.apk",
+          "size": 66989318,
+          "digest": "sha256:1524d384037cd8ff89ef0343d439c31b3e861dbd3d202d0ddbf7ab9cf73cbe82",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/Blorple-v1.0.68-x86_64.apk"
+        },
+        {
+          "name": "SHA256SUMS.bridge",
+          "size": 277,
+          "digest": "sha256:4e60ce3614dbe8aa19a4c55ff6b9d7d0dc5a78888b8458b43321955dec8135a9",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/SHA256SUMS.bridge"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "size": 287,
+          "digest": "sha256:b8fbbe49027afb1f4631d987b2980aa71b65e21eb85b8c7801f0d6211428ec4e",
+          "browser_download_url": "https://github.com/blorpleapp/blorple/releases/download/v1.0.68/SHA256SUMS.txt"
+        }
+      ]
+    },
     {
       "tag_name": "v1.0.67",
       "name": "Blorple v1.0.67: ChatGPT, coding agents in chat, MCP",

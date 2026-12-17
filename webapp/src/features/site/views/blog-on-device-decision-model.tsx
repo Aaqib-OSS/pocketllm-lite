@@ -39,7 +39,7 @@ const DECISION_MODEL_FAQ = [
   {
     question: 'Does Blorple have a decision mode today?',
     answer:
-      'No. Blorple has no decision or quick-answers mode today, and we have not tested MediaPipe Decision Maker or EmbeddingGemma 2 in Blorple yet. It is on our list as we explore quick yes/no checks and photo triage.',
+      'Yes, since v1.0.67. Tap + and then Decide for a yes/no, pick-one or 1 to 10 answer with a confidence and a one-line reason. It asks the model you already use. It is not a dedicated single-pass decision model, and we have not tested MediaPipe Decision Maker or EmbeddingGemma 2 in Blorple.',
   },
 ];
 
@@ -439,15 +439,16 @@ const folderResult = engine.evaluate(noteText, noteFolder);
           any OpenAI-compatible server, and supports MCP connectors.
         </p>
         <p>
-          Blorple does not have a decision or quick-answers mode today, and we
-          have not tested MediaPipe Decision Maker or EmbeddingGemma 2 in
-          Blorple yet. It is on our list. Because Blorple already runs LiteRT-LM
-          bundles on Android (see our{' '}
+          Since v1.0.67, Blorple also has a Decide option (tap + and then Decide)
+          for yes/no, pick-one and 1 to 10 answers with a confidence and a
+          one-line reason. It asks the model you already use, so it is not a
+          dedicated single-pass decision model, and we have not tested MediaPipe
+          Decision Maker or EmbeddingGemma 2 in Blorple. Blorple runs LiteRT-LM
+          bundles on Android too (see our{' '}
           <Link href="/blog/run-gemma-4-on-android-offline">
             Gemma 4 offline on Android guide
           </Link>
-          ), we are looking at on-device decision models for quick yes/no checks
-          and photo triage in future work.
+          ).
         </p>
 
         <h2>FAQ</h2>

@@ -32,7 +32,7 @@ const GEMINI_DECISION_2_FAQ = [
   {
     question: 'Does Blorple have a decision mode or support Gemini Decision 2?',
     answer:
-      'No. Blorple has no decision or quick-answers mode today, and we have not tested Gemini Decision 2 in Blorple yet. It is on our list. You can ask a local model in Blorple a yes/no question offline in normal chat, without calibrated probabilities.',
+      'Blorple has a Decide option since v1.0.67: tap + and then Decide for a yes/no, pick-one or 1 to 10 answer with a confidence and a one-line reason. It does not call Gemini Decision 2, we have not tested Gemini Decision 2 in Blorple, and its confidence is not a calibrated probability from a dedicated decision model.',
   },
 ];
 
@@ -454,10 +454,19 @@ export function GeminiDecision2Post() {
 
         <h2>Where Blorple fits today (and what it does not do yet)</h2>
         <p>
-          To be direct: <strong>Blorple has no decision or quick-answers mode
-          today.</strong> We have not tested <code>gemini-decision-2</code> in
-          Blorple yet, and dedicated decision support is on our list, not
-          shipped.
+          Since v1.0.67, Blorple has a <strong>Decide</strong> option: tap + and
+          then Decide for a yes/no, pick-one or 1 to 10 answer with a confidence
+          and a one-line reason (
+          <a
+            href="https://github.com/blorpleapp/blorple/releases/tag/v1.0.67"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            release notes
+          </a>
+          ). It asks the model you already use. It does not call{' '}
+          <code>gemini-decision-2</code>, and we have not tested that model in
+          Blorple.
         </p>
         <p>
           What <Link href="/">Blorple</Link> ships today is a free,

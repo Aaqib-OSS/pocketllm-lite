@@ -186,8 +186,12 @@ All runtime permissions are requested on demand, when you first use the feature.
   (your own Claude sign-in or an Anthropic API key). Models are read from each
   agent, tool calls follow your Code mode permission mode (Manual asks before
   each one; Accept edits and Build run some automatically), and the setup
-  script installs and signs in the ones you pick.
+  script installs and signs in the ones you pick. On `main`, coming in the next
+  release: a switcher for saved Code devices and a view of what an agent's
+  sub-agents are doing.
 - **Network audit log, activity log and error log**, all stored on the device.
+  On `main`, coming in the next release: a chat diagnostics page you can copy
+  into a bug report.
 - Prompt Lab, A/B comparison and the benchmark described above.
 
 Anything not listed here is not claimed. See

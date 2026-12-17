@@ -114,6 +114,7 @@ class ReleaseTourRegistry {
     GlobalKey? automationsKey,
     GlobalKey? projectsKey,
     GlobalKey? modelPickerKey,
+    GlobalKey? codeKey,
     VoidCallback? onOpenSidebar,
     VoidCallback? onCloseSidebar,
   }) {
@@ -126,7 +127,8 @@ class ReleaseTourRegistry {
             targetKey: projectsKey ?? sidebarToolsKey,
             title: 'Projects',
             description:
-                'Keep chats, documents, a persona and notes together. Tap + to start one.',
+                'Keep the chats, documents, persona and memory for one piece of work together.',
+            tip: 'You can also ask for a project in chat.',
             onBeforeEnter: onOpenSidebar,
             settleDelay: const Duration(milliseconds: 380),
           ),
@@ -134,32 +136,37 @@ class ReleaseTourRegistry {
             targetKey: automationsKey ?? sidebarToolsKey,
             title: 'Automations',
             description:
-                'Watch a page, feed, project or your notes and get a summary of what changed.',
+                'Have Blorple watch a page, a feed, a project or your notes and tell you what changed.',
             tip: 'A background check never runs a model.',
             onBeforeEnter: onOpenSidebar,
             settleDelay: const Duration(milliseconds: 380),
           ),
           ReleaseTourStep(
-            targetKey: composerKey,
-            title: 'Drafts and previews',
+            targetKey: codeKey ?? sidebarToolsKey,
+            title: 'Code mode',
             description:
-                'Ask for an email or text and edit it in a card before it opens. HTML replies have a Preview button.',
+                'Switch between your paired devices, speak your prompt, and watch each sub-agent work as it happens.',
+            tip: 'Tap a sub-agent to see its task, tool calls and messages.',
+            onBeforeEnter: onOpenSidebar,
+            settleDelay: const Duration(milliseconds: 380),
+          ),
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'Cards in your replies',
+            description:
+                'Emails and texts arrive as drafts you can edit. Web pages open in a live preview, including files a coding agent made.',
+            tip: 'Nothing is sent until you send it yourself.',
             spotlightRadius: 28,
             onBeforeEnter: onCloseSidebar,
             settleDelay: const Duration(milliseconds: 380),
           ),
           ReleaseTourStep(
             targetKey: menuButtonKey,
-            title: 'Lite mode',
+            title: 'New in Settings',
             description:
-                'On a phone with little memory, turn it on in Settings for shorter context and small models.',
-          ),
-          ReleaseTourStep(
-            targetKey: menuButtonKey,
-            title: 'Diagnostics',
-            description:
-                'Open Settings › System, Benchmark & Updates › Diagnostics to copy or share timing and runtime facts for your last 20 turns.',
-            tip: 'Never includes prompts, replies, or file paths.',
+                'Lite mode makes Blorple lighter on phones with little memory. Diagnostics shows how fast your last replies were.',
+            tip:
+                'Both are in Settings. Diagnostics is under System, Benchmark & Updates.',
             onBeforeEnter: onCloseSidebar,
           ),
         ],

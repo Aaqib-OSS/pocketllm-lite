@@ -184,6 +184,7 @@ class PocketGlassSidebarBody extends ConsumerWidget {
     required this.controller,
     required this.filterController,
     this.toolsTileKey,
+    this.codeTileKey,
     this.automationsTileKey,
     this.projectsHeaderKey,
     this.isCodeActive = false,
@@ -192,6 +193,7 @@ class PocketGlassSidebarBody extends ConsumerWidget {
   final LiquidGlassSidebarController controller;
   final PocketSidebarFilterController filterController;
   final GlobalKey? toolsTileKey;
+  final GlobalKey? codeTileKey;
   final GlobalKey? automationsTileKey;
   final GlobalKey? projectsHeaderKey;
   final bool isCodeActive;
@@ -358,16 +360,19 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               ),
             ),
             const _SidebarSectionLabel(label: 'Workspace'),
-            LiquidGlassSidebarTile(
-              leading: const Icon(LucideIcons.codeXml),
-              title: 'Code',
-              isActive: isCodeActive,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                controller.close();
-                // Pushed, so Back returns to the chat instead of leaving.
-                if (!isCodeActive) context.push('/code');
-              },
+            KeyedSubtree(
+              key: codeTileKey,
+              child: LiquidGlassSidebarTile(
+                leading: const Icon(LucideIcons.codeXml),
+                title: 'Code',
+                isActive: isCodeActive,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  controller.close();
+                  // Pushed, so Back returns to the chat instead of leaving.
+                  if (!isCodeActive) context.push('/code');
+                },
+              ),
             ),
             Container(
               key: toolsTileKey,

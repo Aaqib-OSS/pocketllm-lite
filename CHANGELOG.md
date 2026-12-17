@@ -17,75 +17,47 @@ We use a specific versioning pattern:
 
 ## [1.0.68]
 
-### Fixed
-- Website dependencies: Vite 8.4.4 and semver 7.8.6, which fixes GHSA-p4f5-76q4-ffq7 (critical, dev server only) and GHSA-rfgr-cjwv-66j6 (moderate).
-- Tapping a file a coding agent made in chat did nothing. An HTML file now opens in the live preview and a text file opens as code, from the link or from a card under the reply.
-- Antigravity kept asking you to verify your Google account after you had verified it. Blorple now restarts Antigravity, so your next message is answered.
-- **OpenCode no longer loads forever** when its free usage limit or a provider quota is used up. The turn ends and says why.
-
-- A coding agent no longer loses its reply when it runs sub-agents for a long time, or when the connection to the bridge drops mid-reply; the app reconnects and carries on.
-- **Sub-agents** show as a list with their own avatar and a live timer. Tap one to see its task, its tool calls and messages, and the agent that started it.
-- A picture being generated in chat or Image Studio shows an animated placeholder.
-- **Antigravity:** when Google asks to verify your account, the reply carries the verification link instead of only "Verification Required".
-- Pressing system Back from Settings no longer crashes.
-- Debug and profile builds install over split-per-ABI release APKs instead of failing with `INSTALL_FAILED_VERSION_DOWNGRADE`.
-- The Termux installer puts `blorple` on PATH, so `blorple start` works right after setup instead of `No command blorple found`.
-- A plain message such as `Hello` no longer gets a reply about calling `load_skill(skill_id)`: the "Available skills" list is added to the system prompt only on a turn that offers the `load_skill` tool. Skills you activate yourself are still included.
-
 ### Added
+- **Projects.** Group chats, documents, a default persona and model, and project memory in one place. Create one from the sidebar or by asking in chat.
+- **Automations.** Watch a web page, a feed, a project's files or your notes on a schedule, and get a summary when something changes. Background checks never run a model.
+- **Draft cards.** An email or text message written by the model opens as a card you can edit, copy, or hand to your mail or messaging app. Nothing is sent for you.
+- **Live web preview.** HTML in a reply opens full screen with Preview and Code views. Files a coding agent creates open the same way, straight from the chat.
+- **Sub-agent activity.** See every sub-agent an agent starts, with a live timer, and open one to read its task, tool calls and messages.
+- **Device switcher in Code mode.** Move between paired devices or add a new one from a single row.
+- **Voice input in Code mode**, with the same microphone as chat.
+- **Lite mode** for phones with little memory: smaller context, shorter replies and small starter models.
+- **On-demand tools.** Each reply loads the tools it is likely to need, and the model can find the rest when it needs them.
+- **Editable hand-off summary** for long chats: goal, decisions, progress and open questions.
+- **Diagnostics** for your last 20 replies (model, time to first token, speed, context) to share in a bug report. No prompts or replies are recorded.
+- **`blorple` commands in Termux** and a Start bridge button (bridge 1.3.0), with a redesigned installer.
+- **Inkfolk portraits** for your profile, skills and sub-agents.
+- **Support the project** from Settings, or with the Sponsor button on GitHub.
 
-- **Projects:** group chats, documents, a default persona and model, and project memory. Open **Projects** in the sidebar, or move a chat from its long-press menu. Deleting a project keeps its chats and files unless you choose otherwise.
-- **Automations:** check a web page, feed, project's files or your notes every hour, 6 hours or day. The background check never runs a model; you get a notification when something changed, and the summary is written while the app is open. Strict Offline blocks web and feed sources.
-- **Load tools when needed:** each turn sends the built-in tools, pinned MCP tools and the best matches, and a `find_tools` tool reveals the rest. Turn it off under Settings › Connectors.
-- **Editable hand-off snapshot:** long chats keep a goal, constraints, decisions, progress and open questions that you can edit from the context sheet.
-- **Lite mode** for budget phones: 2048 context, 512 output tokens, no tools or vision, small starter models, and no new reply while the phone is hot.
-- **Inkfolk portraits** for skills and subagents.
-- **Cloud agent commands in Background Tasks**, with their output, status and Stop.
-- **Diagnostics:** Settings › System, Benchmark & Updates › Diagnostics lists how your last 20 replies performed (model, time to first token, speed, context) to copy or share in a bug report. No prompts or replies are recorded.
-- **`blorple` commands** in Termux (start, stop, status, logs, pair, token rotate, doctor, update and more) and a **Start bridge** button (`blorple-bridge` v1.3.0).
-- **Voice input in Code mode:** the code composer shares Chat mode's speech-to-text microphone button.
-- **Improve** (rewrite what you typed) is in Code mode's + menu, as in Chat, and the microphone sits next to Send in both.
-- **Code font:** code blocks, diffs and tool output use Cascadia Mono. Terminals is opened from the + menu only.
-
-### Changed
-
-- **Code devices** are one row showing the active device. Tap it to switch between paired devices or add a new one.
-- **Loading orb** is the chat shark's blue in dark mode and ink black in light mode, instead of purple.
-- **Surfaces and controls** are neutral monochrome: no lavender tint, flat fields and dropdowns, and automation and project editors use the app's glass sheet.
-- **Profile avatar** is made with the offline Inkfolk editor.
-- **Long replies stream smoothly:** only the part still being written is re-rendered.
-- **Long chats** drop older messages in larger steps instead of one every turn, so the on-device model can reuse what it has already read. Context size is counted with the model's own tokenizer when it has one.
-- **Answers from your documents** use only the passages close to the best match.
-- **On-device GGUF replies** use min-P sampling, which cuts off unlikely words.
-- Switching model or applying a new context size during a reply waits for the reply instead of unloading the model under it.
-- **No wait when a chat gets long:** older messages are summarized after the reply instead of before it, unless they no longer fit at all.
-- **Auto memory extraction** runs in the background after a reply finishes instead of holding the reply open.
-- **Smaller GitHub APKs:** the APKs on GitHub compress their native libraries, so the download is much smaller.
-- **Set up from chat:** ask for an automation or a project and an editable card appears. Nothing is created until you tap Create.
-- **Guided tour:** 1.0.68 now walks you to Projects, Automations, the composer and Lite mode.
-- **Fixed:** the new project and automation forms no longer collapse when the keyboard opens.
-- **Tool is off:** when a request needs a switched-off tool, chat offers to turn it on and answers again.
-- **One look:** sub pages share the chat background, purple accents and stock widgets are gone, and tool cards are one family.
-- **Small local models:** told they cannot browse when web search is off.
-- **Web preview:** HTML code blocks have a Preview button. It opens the page full screen with a Preview | Code switch, plus Reload, Open in browser, Share file and Copy code. Under Strict Offline the page gets no network and no scripts.
-- **Draft cards:** an email or text the model writes now opens as a card you can edit (To, Subject, Message), copy, or open in your mail or messaging app. After that it says the draft was opened and not sent.
-- **Code mode headers** match the Chat header.
-- **Background tasks header:** title on the left, with Refresh and Close on the right.
-- **Code mode composer:** removed the pill row and token readout above the input, moved Provider, Permissions and Reasoning to the top of the **+** menu, and removed duplicate composer pills.
-- **Collapsible long messages:** long prompts collapse with a fade and **Show more** / **Show less** control while keeping Copy and other actions reachable.
+### Improved
+- Long replies stream smoothly, and long chats no longer pause to summarize before answering.
+- Better use of the on-device model: fewer re-reads of the chat history, tokenizer-accurate context counts, tighter document retrieval and min-P sampling.
+- Memory extraction runs in the background after a reply.
+- The context window sheet shows what is using the space, and applies new sizes in Chat, Code mode and Ollama.
+- When a request needs a tool that is switched off, chat offers to turn it on and answers again.
+- Much smaller APK downloads from GitHub.
+- UI refresh across the app: a neutral theme, cleaner composers, foldable long messages, a code font, and general polish and smoother transitions.
+- New guided tour of what is new in this version.
 
 ### Fixed
+- Coding agents no longer lose their reply during long sub-agent runs or a dropped connection.
+- OpenCode no longer loads forever when a usage limit or provider quota is reached.
+- Antigravity no longer keeps asking to verify a Google account that is already verified.
+- Links to files made by a coding agent now open instead of doing nothing.
+- Chats and Code sessions open at the latest message.
+- Code mode shows text, commands and compaction in the order they happened.
+- Context usage for cloud models and coding agents shows the numbers they report.
+- A plain greeting no longer gets a reply about loading skills. Thanks to @Moaz-Khur.
+- Back from Settings no longer crashes.
+- The Termux installer puts `blorple` on PATH, and the bridge keeps its access key private, runs as a single instance and keeps finished jobs across a restart.
 
-- **Context window sheet:** one bar and legend for what fills the window, sizes limited to what the model supports, and **Apply** now takes effect (also in Code mode and for Ollama).
-- **Code mode order:** text, commands and compaction appear in the order they happened.
-- **Replies:** code blocks show their language, highlighting and a Copy button; wide tables scroll instead of splitting words.
-- **Context for external models:** coding agents, ChatGPT plan and remote providers show the numbers they report, not an estimate. Codex, Claude Agent and pi no longer count a whole session as what is in context.
-- Lite mode no longer cuts cloud models' history to 2,048 tokens, and ChatGPT plan models no longer keep only 4,096.
-- Removed the reasoning chips in the model sheet that did nothing; reasoning is set next to the input.
-- **Bridge access key:** read from a file only you can read and never logged; only one bridge can run at a time, and finished jobs survive a restart.
-- **Recovering a cut-off reply** no longer drops the chat's other details.
-- **Bridge:** an agent version check no longer fails when the command leaves a background process behind.
-- **Opening saved conversations:** Chat and Code mode now land on the last message when opened or switched without animating from the top, and do not yank you back down if you scroll up.
+### Security
+- Bypass all in Code mode checks a cloud agent's file requests before approving them.
+- Website dependencies updated: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7) and semver 7.8.6 (GHSA-rfgr-cjwv-66j6).
 
 ## [1.0.67]
 

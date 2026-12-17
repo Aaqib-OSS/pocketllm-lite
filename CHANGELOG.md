@@ -50,13 +50,13 @@ We use a specific versioning pattern:
 - Links to files made by a coding agent now open instead of doing nothing.
 - Chats and Code sessions open at the latest message.
 - Code mode shows text, commands and compaction in the order they happened.
+- Bypass all in Code mode now approves every request, including file changes and destructive commands. It stays off until you turn it on for a session.
 - Context usage for cloud models and coding agents shows the numbers they report.
 - A plain greeting no longer gets a reply about loading skills. Thanks to @Moaz-Khur.
 - Back from Settings no longer crashes.
 - The Termux installer puts `blorple` on PATH, and the bridge keeps its access key private, runs as a single instance and keeps finished jobs across a restart.
 
 ### Security
-- Bypass all in Code mode checks a cloud agent's file requests before approving them.
 - Website dependencies updated: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7) and semver 7.8.6 (GHSA-rfgr-cjwv-66j6).
 
 ## [1.0.67]

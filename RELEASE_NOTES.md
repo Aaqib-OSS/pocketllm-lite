@@ -36,7 +36,7 @@ Have Blorple watch a web page, a feed, a project or your notes and tell you what
 - Links to files a coding agent made now open.
 - Chats open at the latest message, and Back from Settings no longer crashes.
 - Context usage is accurate for cloud models and coding agents.
-- Bypass all in Code mode checks a cloud agent's file requests before approving them.
+- **Bypass all** in Code mode now approves every request without asking, including file changes and destructive commands. It stays off until you turn it on for a session.
 
 ## Install notes
 - APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.

@@ -34,6 +34,7 @@ import 'activity_trace.dart';
 import 'cited_answer_view.dart';
 import 'thinking_trace.dart';
 import 'tool_calls_timeline.dart';
+import 'workspace_file_card.dart';
 import '../providers/audio_provider.dart';
 
 // Helper class for formatting timestamps
@@ -1005,6 +1006,11 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                               );
                               return;
                             }
+                            final path = workspaceFilePath(href);
+                            if (path != null) {
+                              await openWorkspaceFile(context, ref, path);
+                              return;
+                            }
                             final uri = Uri.tryParse(href);
                             if (uri != null && UrlValidator.isSecureUrl(uri)) {
                               try {
@@ -1044,6 +1050,9 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                         );
                       },
                     ),
+                  if (!widget.isStreaming)
+                    for (final path in workspaceFileLinks(rawBody).take(4))
+                      WorkspaceFileCard(key: ValueKey(path), path: path),
                   if (citedDoc == null &&
                       (citations.isNotEmpty || message.hasNoRetrievedSources))
                     Padding(

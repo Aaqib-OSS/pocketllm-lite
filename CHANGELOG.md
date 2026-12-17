@@ -18,6 +18,7 @@ We use a specific versioning pattern:
 ## [1.0.68]
 
 ### Fixed
+- Tapping a file a coding agent made in chat did nothing. An HTML file now opens in the live preview and a text file opens as code, from the link or from a card under the reply.
 - Antigravity kept asking you to verify your Google account after you had verified it. Blorple now restarts Antigravity, so your next message is answered.
 - **OpenCode no longer loads forever** when its free usage limit or a provider quota is used up. The turn ends and says why.
 

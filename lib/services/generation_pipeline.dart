@@ -678,11 +678,17 @@ class GenerationPipeline {
       }
     }
 
+    // The skill index tells the model to call load_skill, so it is only shown
+    // on a turn that offers that tool. Activated skills are always included.
+    final offersLoadSkill =
+        nativeToolSchemas.any((schema) => schema.name == 'load_skill');
+
     PromptComposition composePrompt() => _promptComposer.composePrefixStable(
           basePolicy: options.basePolicy,
           modelInstructions: options.modelInstructions,
           persona: request.systemPrompt,
-          skillIndex: options.skillIndexEntries,
+          skillIndex:
+              offersLoadSkill ? options.skillIndexEntries : const <String>[],
           skills: options.skillInstructions,
           toolInstructions: toolInstructions,
           memoryContext: currentMemoryContext,

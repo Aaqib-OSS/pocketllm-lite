@@ -51,6 +51,41 @@ void main() {
     expect(matches.single.chunk.metadata['page'], 4);
   });
 
+  // Regression for #415: Hive returns nested maps as Map<dynamic, dynamic>,
+  // but only once the box has been closed and read back from disk.
+  test('documents with metadata still load after the app restarts', () async {
+    await VectorStoreService().storeDocument(
+      IngestedDocument(
+        id: 'doc-1',
+        title: 'Notes',
+        filename: 'notes.txt',
+        totalChunks: 1,
+        sizeBytes: 42,
+        ingestedAt: DateTime.utc(2026),
+        metadata: const {'pageCount': 3},
+      ),
+      const [
+        DocumentChunk(
+          id: 'chunk-1',
+          documentId: 'doc-1',
+          content: 'lighthouse maintenance schedule',
+          index: 0,
+          metadata: {'page': 2},
+        ),
+      ],
+      null,
+    );
+    await Hive.close();
+
+    final store = VectorStoreService();
+    final document = (await store.getAllDocuments()).single;
+    expect(document.metadata['pageCount'], 3);
+    final matches = await store.searchKeyword(queryText: 'lighthouse');
+    expect(matches.single.chunk.metadata['page'], 2);
+    await store.deleteDocument('doc-1');
+    expect(await store.getAllDocuments(), isEmpty);
+  });
+
   test('invalid archives are rejected before changing the index', () async {
     final store = VectorStoreService();
     await expectLater(

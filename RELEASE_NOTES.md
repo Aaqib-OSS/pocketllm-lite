@@ -1,22 +1,76 @@
-# Blorple v1.0.68: Projects, automations, Lite mode
+# Blorple v1.0.68: Projects, automations and live previews
 
 ## Highlights
 
-- **Projects:** keep related chats, documents, a persona, a model and project notes together.
-- **Automations:** watch a page, feed, project or your notes, and get a summary only when something changed.
-- **Lite mode:** one switch in Settings for phones with little memory.
-- **Lighter tool use:** MCP tools load only when a turn needs them.
-- **Hand-off snapshot:** read and edit what a long chat carries forward.
-- **Code mode:** `blorple` commands in Termux, a **Start bridge** button, cloud agent commands in Background Tasks and a matching header.
-- **Inkfolk portraits** for skills and subagents.
-- **Diagnostics:** copy or share how your last 20 replies performed, without any chat content.
+### Projects
+Keep the chats, documents, persona, model and memory for one piece of work together. Start one from the sidebar, or just ask for one in chat.
+
+### Automations
+Have Blorple watch a web page, a feed, a project or your notes and tell you what changed. Background checks never run a model, and Strict Offline blocks web sources.
+
+### Drafts and live previews
+- Emails and text messages arrive as **draft cards** you can edit and open in your own app. Nothing is sent for you.
+- Web pages open in a **live preview** with Preview and Code views, including files a coding agent made on your device.
+
+### Code mode
+- **Watch sub-agents work:** each one has a live timer and opens to its task, tool calls and messages.
+- **Switch devices** from one row, and **speak your prompt** with voice input.
+- **`blorple` commands** in Termux, a **Start bridge** button and a redesigned installer (bridge 1.3.0).
+
+### Faster, lighter chat
+- Long replies stream smoothly and long chats no longer pause to summarize first.
+- Tools load on demand, so prompts stay smaller.
+- **Lite mode** for phones with little memory.
+- **Diagnostics** shows how your last 20 replies performed, without any chat content.
+- APK downloads from GitHub are much smaller.
+
+### Polish
+- UI fixes and improvements across the app: neutral theme, cleaner composers, foldable messages, a code font and smoother transitions.
+- A new guided tour shows you what is new.
+- You can support Blorple from Settings or with the Sponsor button on GitHub.
+
+## Fixes
+- Coding agents no longer lose their reply during long runs or a dropped connection.
+- OpenCode no longer loads forever when a usage limit is reached.
+- Antigravity no longer asks you to verify an account you already verified.
+- Links to files a coding agent made now open.
+- Chats open at the latest message, and Back from Settings no longer crashes.
+- Context usage is accurate for cloud models and coding agents.
+- **Bypass all** in Code mode now approves every request without asking, including file changes and destructive commands. It stays off until you turn it on for a session.
 
 ## Install notes
-
 - APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.
 - Most phones need `arm64-v8a`.
-- For Code mode, update the bridge to v1.3.0: rerun the setup command from the Code screen in Termux.
+- **For Code mode, update the bridge to v1.3.0.** In Termux:
+  ```
+  curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh
+  bash ~/blorple-setup.sh
+  ```
+  Bridge binaries and `SHA256SUMS.bridge` are attached below.
 - Some phones delay automation checks to save battery.
+
+## Everything Blorple does
+- **Chat** with GGUF and LiteRT-LM models on the phone, offline, or with Ollama, OpenAI-compatible servers, your ChatGPT plan and coding agents.
+- **Code mode** with OpenCode, Claude Agent, Codex, Antigravity, pi and local models over a bridge in Termux, with terminals, approvals and background tasks.
+- **Projects, automations, notes and memory** to keep work organised.
+- **Tools and connectors:** web search, device actions, MCP servers, skills and subagents, each behind permissions you control.
+- **Documents and vision:** ask about your files and images.
+- **Voice, translation and Image Studio**, including an offline translator.
+- **History** with search, pins, starred messages, export and backup.
+- **Customisation:** personas, prompts, themes, languages and per-chat settings.
+- **Privacy:** no account, a Privacy & Network Centre and a Strict Offline mode.
+
+## Media
+
+Recorded on a Pixel 10.
+
+- [Guided tour (video)](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/videos/v1-0-68-tour.mp4)
+- [What's new tour](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-tour.png)
+- [Live web preview](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-web-preview.png)
+- [A file a coding agent made, in chat](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-agent-files.png)
+- [Projects](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-projects.png)
+- [Code mode devices](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-code-devices.png)
+- [Support Blorple](https://github.com/blorpleapp/blorple/blob/v1.0.68/docs/screenshots/android/v1-0-68-support.png)
 
 ---
 

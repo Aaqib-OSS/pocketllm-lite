@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/build_config.dart';
 import '../../core/constants/legal_constants.dart';
 import '../../core/localization/language_picker.dart';
 import '../../core/presets/performance_preset.dart';
@@ -22,6 +23,12 @@ import '../chat/presentation/widgets/trace_style_sheet.dart';
 import '../profile/presentation/providers/profile_provider.dart';
 import 'presentation/screens/settings_category_screens.dart';
 import '../../core/widgets/beta_badge.dart';
+
+final Uri _buyMeACoffeeUri = Uri.parse('https://buymeacoffee.com/mrdarkdebug');
+
+/// Opens the repository's Sponsor dialog, which lists `.github/FUNDING.yml`.
+final Uri _sponsorUri =
+    Uri.parse('https://github.com/blorpleapp/blorple?sponsor=1');
 
 /// Shows the Design system page in Settings. Off for now.
 const bool _showDesignSystemPage = false;
@@ -60,6 +67,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _open(String route) {
     HapticFeedback.lightImpact();
     context.push(route);
+  }
+
+  Future<void> _openSupportLink(Uri uri) async {
+    HapticFeedback.lightImpact();
+    try {
+      await ref
+          .read(externalNavigationServiceProvider)
+          .openHttpUrl(uri, trigger: 'settings_support_link');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   void _openScreen(Widget screen) {
@@ -338,6 +359,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
 
               const SizedBox(height: 14),
+
+              // Play's payments policy does not allow links to outside
+              // payment pages, so these are left out of the Play build.
+              if (!BuildConfig.isPlayBuild) ...[
+                _SettingsGroupCard(
+                  children: [
+                    _SettingsArrowTile(
+                      icon: LucideIcons.coffee,
+                      title: 'Buy me a coffee',
+                      onTap: () => _openSupportLink(_buyMeACoffeeUri),
+                    ),
+                    _SettingsArrowTile(
+                      icon: LucideIcons.heart,
+                      title: 'Sponsor',
+                      onTap: () => _openSupportLink(_sponsorUri),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+              ],
 
               // ── Group 4: Support & Legal (Reference Image 2 bottom group) ──
               _SettingsGroupCard(

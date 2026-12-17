@@ -68,6 +68,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final GlobalKey _sidebarToolsKey =
       GlobalKey(debugLabel: 'tour_sidebar_tools');
   final GlobalKey _modelPickerKey = GlobalKey(debugLabel: 'tour_model_picker');
+  final GlobalKey _codeKey = GlobalKey(debugLabel: 'tour_code');
 
   @override
   void initState() {
@@ -83,6 +84,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         automationsKey: _automationsKey,
         projectsKey: _projectsKey,
         modelPickerKey: _modelPickerKey,
+        codeKey: _codeKey,
         onOpenSidebar: _sidebarController.open,
         onCloseSidebar: _sidebarController.close,
       ),
@@ -235,6 +237,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             controller: _sidebarController,
             filterController: _sidebarFilterController,
             toolsTileKey: _sidebarToolsKey,
+            codeTileKey: _codeKey,
             automationsTileKey: _automationsKey,
             projectsHeaderKey: _projectsKey,
           ),

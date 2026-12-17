@@ -106,6 +106,19 @@ export const LISTINGS: readonly Listing[] = [
     },
   },
   {
+    id: "saascity",
+    label: "SaaSCity",
+    href: "https://saascity.io",
+    group: "directory",
+    pending: true,
+    badge: {
+      src: "/badges/saascity.svg",
+      width: 150,
+      height: 54,
+      alt: "Featured on SaaSCity",
+    },
+  },
+  {
     id: "twelve",
     label: "Twelve Tools",
     href: "https://twelve.tools",

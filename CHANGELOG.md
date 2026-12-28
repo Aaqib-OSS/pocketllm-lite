@@ -24,11 +24,15 @@ We use a specific versioning pattern:
 - **"Hello Blorple" in Phone Control.** Teach it your voice and a name of your choice, then wake it from across the room. Timers, alarms, the time, battery, flashlight, volume and music work at once, also with the phone locked. For anything else it asks you to unlock first.
 - **Open an app from chat.** Ask Blorple to open an app or look something up in it ("open YouTube and play Katy Perry"). It asks first, then opens the app on the results. Apps that take no searches from other apps just open. Turn it on when the chat offers it, or in Settings.
 - **Phone Control 1.0.1.** Choose how much it asks: every time, only before it sends, posts, calls or deletes, or never. Start a task from a button at the side of any screen, and talk or type there. Move the bar anywhere or make it small. History keeps your tasks with every step, on the phone only. A task you do again repeats the steps that worked and asks the model only at the end, and waits between steps are shorter.
+- **Phone Control: start it from anywhere.** Open its bar with a tile in Quick Settings, or make it the phone's assistant and use that gesture or button.
+- **Phone Control: switch off for banking apps.** Some of them do not open while an app has accessibility access. With this option it switches itself off when you open one, and a notification leads back.
+- **Phone Control: a pointer with feelings.** It thinks, listens, concentrates, gets bored, squints when a step fails, sleeps while it is paused and celebrates a finished task. It looks where you touch and reacts when you poke it. The side button has the same face and dozes off when you do not need it.
 
 ### Changed
 - **One Reply settings.** Chat settings is gone from the chat menu. Its system prompt, context, knowledge base and tools are now in Reply settings, for every model.
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
+- Phone Control types like a keyboard in fields that ignore the usual way, and presses Search or Send there (Android 13 and later).
 
 ## [1.0.69]
 

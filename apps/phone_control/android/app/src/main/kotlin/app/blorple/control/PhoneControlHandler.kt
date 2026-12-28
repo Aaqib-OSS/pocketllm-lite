@@ -1,9 +1,11 @@
 package app.blorple.control
 
+import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import app.blorple.shared.AppLauncher
@@ -104,6 +106,40 @@ object PhoneControlHandler {
                 result.success(SideButton.isWanted(context))
                 return
             }
+            // Whether it switches off for banking apps, after a change if there is one.
+            "stepAside" -> {
+                val aside = StepAside(context)
+                call.argument<Boolean>("on")?.let {
+                    aside.want(it, call.argument<List<String>>("apps").orEmpty())
+                    PhoneControlService.instance?.listenAgain()
+                }
+                result.success(aside.isWanted)
+                return
+            }
+            // For the notification that leads back.
+            "allowNotes" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    activity.get()?.requestPermissions(
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0,
+                    )
+                }
+                result.success(null)
+                return
+            }
+            "canOfferTile" -> {
+                result.success(QuickStart.canOfferTile)
+                return
+            }
+            "offerTile" -> {
+                QuickStart.offerTile(activity.get() ?: context)
+                result.success(null)
+                return
+            }
+            "chooseAssistant" -> {
+                QuickStart.chooseAssistant(context)
+                result.success(null)
+                return
+            }
             "openSettings" -> {
                 openSettings(context)
                 result.success(null)
@@ -160,6 +196,7 @@ object PhoneControlHandler {
             "apps" -> service.installedApps()
             "usualApp" -> AppLauncher.usual(service, call.argument<String>("kind").orEmpty())
             "read" -> service.readScreen(call.argument<Boolean>("image") == true)
+                .also { service.thinks() }
             "act" -> service.act(call)
             "say" -> service.showStatus(call.argument<String>("text").orEmpty())
             "askInWords" -> service.askInWords(call.argument<String>("text").orEmpty())

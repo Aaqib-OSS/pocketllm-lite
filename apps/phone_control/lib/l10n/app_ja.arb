@@ -113,5 +113,9 @@
   "didScroll": "スクロールしました",
   "didBack": "前の画面に戻りました",
   "didHome": "ホーム画面に戻りました",
-  "sideButton": "サイドボタン"
+  "sideButton": "サイドボタン",
+  "stepAside": "銀行アプリではオフにする",
+  "quickStart": "どこからでも開始",
+  "quickTile": "クイック設定に追加",
+  "quickAssistant": "アシスタントに設定"
 }

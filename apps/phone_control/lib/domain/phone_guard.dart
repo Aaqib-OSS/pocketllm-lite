@@ -32,8 +32,14 @@ abstract final class PhoneGuard {
   /// refused again in the Android service, which this list cannot loosen.
   static bool isSensitiveApp(String package, String label) =>
       isOwnersStep(package) ||
-      _sensitivePackage.hasMatch(package.toLowerCase()) ||
-      _sensitiveLabel.hasMatch(label.toLowerCase()) ||
+      isMoneyApp(package, label) ||
+      _secretPackage.hasMatch(package.toLowerCase()) ||
+      _secretLabel.hasMatch(label.toLowerCase());
+
+  /// Banks, brokers, wallets and payment apps.
+  static bool isMoneyApp(String package, String label) =>
+      _moneyPackage.hasMatch(package.toLowerCase()) ||
+      _moneyLabel.hasMatch(label.toLowerCase()) ||
       _bankPackage.hasMatch(package.toLowerCase()) ||
       _bankLabel.hasMatch(label.toLowerCase());
 
@@ -55,22 +61,28 @@ abstract final class PhoneGuard {
     r'(^|[._])(dialer|incallui|telecom|truecaller|phone)($|[._])',
   );
 
-  static final _sensitivePackage = RegExp(
+  static final _moneyPackage = RegExp(
     r'(^|[._])(\w*bank\w*|\w*wallet\w*|paisa|'
     r'payments?|paypal\w*|venmo|cashapp|squareup|revolut|n26|number26|klarna|'
     r'transferwise|wise|phonepe|paytm|paytmbank|sparkasse|starfinanz\w*|alipay\w*|'
     r'coinbase|binance|kraken|metamask|trustwallet|crypto\w*|robinhood|etoro|'
-    r'traderepublic|authenticator\w*|\w*authenticator|authy|onepassword\w*|'
+    r'traderepublic)($|[._])',
+  );
+  static final _secretPackage = RegExp(
+    r'(^|[._])(authenticator\w*|\w*authenticator|authy|onepassword\w*|'
     r'agilebits|bitwarden|lastpass|dashlane|keepass\w*|keepassdroid|enpass|'
     r'protonpass|password\w*|settings|packageinstaller|permissioncontroller)'
     r'($|[._])',
   );
-  static final _sensitiveLabel = RegExp(
+  static final _moneyLabel = RegExp(
     r'\b(bank|banking|banco|banque|sparkasse|wallet|paypal|google pay|gpay|'
     r'samsung pay|paytm|phonepe|alipay|venmo|cash app|revolut|n26|klarna|wise|'
-    r'trade republic|crypto|coinbase|binance|authenticator|password|passwords|'
-    r'1password|bitwarden|lastpass|dashlane|keepass\w*|settings)\b'
+    r'trade republic|crypto|coinbase|binance)\b'
     r'|支付宝|银行|銀行|은행|बैंक',
+  );
+  static final _secretLabel = RegExp(
+    r'\b(authenticator|password|passwords|1password|bitwarden|lastpass|dashlane|'
+    r'keepass\w*|settings)\b',
   );
 
   // Banks, brokers and payment apps that do not say so in their name.

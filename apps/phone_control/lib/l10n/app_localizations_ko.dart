@@ -382,4 +382,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sideButton => '측면 버튼';
+
+  @override
+  String get stepAside => '은행 앱에서는 끄기';
+
+  @override
+  String get quickStart => '어디서나 시작';
+
+  @override
+  String get quickTile => '빠른 설정에 추가';
+
+  @override
+  String get quickAssistant => '어시스턴트로 설정';
 }

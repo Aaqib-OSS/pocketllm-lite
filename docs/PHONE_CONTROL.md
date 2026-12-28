@@ -35,6 +35,13 @@ Tap **Tap to talk** and say what you want, and it starts when you finish speakin
 
 You do not have to open the app first. A round button with the app's face waits at the side of the screen. Tap it in any app and a bar opens with **Talk** and **Type**. It listens only after you tap **Talk**, and **Stop talking** ends your sentence early. Drag the button to where it is not in the way. **Side button** in Options turns it off. It hides while a task runs, on the lock screen and in Phone Control itself.
 
+Two more ways open the same bar. Both are under **Start from anywhere** in Options:
+
+- **Add to Quick Settings** puts a tile next to Wi-Fi and Bluetooth.
+- **Set as assistant** opens Android's settings, where you can pick Phone control as the phone's assistant. The gesture or button that opened your assistant then opens the bar. Pick your old assistant there to go back.
+
+The pointer's face tells you how it is going. It looks up while the model thinks, narrows its eyes before it touches something, squints when a step did not work, sleeps while you have the phone, and does a somersault when the task is done. Touch it and it reacts.
+
 Your touches are held back during that time, so that you do not get in each other's way. The bar has three small buttons:
 
 - **The cross** stops the task at once. Locking the phone does too.
@@ -56,6 +63,12 @@ A task ends by itself after 30 rounds or 10 minutes of work.
 | **Bypass all** | Goes ahead | Goes ahead | Never |
 
 The phone app is asked about in every setting, unless you allowed it for good. **Bypass all** needs a second yes, because a model can make mistakes and text in an app or on a web page can trick it. Use it for tasks you are watching.
+
+## Banking apps that refuse to open
+
+Some banking apps do not open while any app has Android's accessibility access. Turn on **Switch off for banking apps** in Options, and Phone Control switches itself off when you open one. The banking app may still complain the first time, so open it again.
+
+Android lets only you switch the access on again. A notification takes you there when you are done. To know when a banking app opens, Phone Control hears which app comes to the front while this option is on. It reads nothing in the app and records nothing.
 
 ## See what it did
 

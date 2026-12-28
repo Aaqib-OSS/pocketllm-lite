@@ -113,5 +113,9 @@
   "didScroll": "滚动了屏幕",
   "didBack": "返回了上一页",
   "didHome": "回到了主屏幕",
-  "sideButton": "侧边按钮"
+  "sideButton": "侧边按钮",
+  "stepAside": "打开银行应用时关闭",
+  "quickStart": "随处开始",
+  "quickTile": "添加到快捷设置",
+  "quickAssistant": "设为助理"
 }

@@ -77,6 +77,7 @@ void main() {
   var isOn = false;
   var showHistory = false;
   var records = <PhoneRecord>[];
+  var aside = <Object?, Object?>{};
 
   setUp(() {
     calls = [];
@@ -84,6 +85,7 @@ void main() {
     isOn = false;
     showHistory = false;
     records = [];
+    aside = {'on': false};
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('blorple_control/phone'),
       (call) async {
@@ -91,7 +93,16 @@ void main() {
         return switch (call.method) {
           'isOn' => isOn,
           'takeHistory' => showHistory,
-          'apps' => const <Object?>[],
+          'apps' => const [
+              {'package': 'com.paypal.android.p2pmobile', 'label': 'PayPal'},
+              {'package': 'com.google.android.deskclock', 'label': 'Clock'},
+            ],
+          'stepAside' => () {
+              final change = call.arguments as Map<Object?, Object?>;
+              if (change['on'] != null) aside = change;
+              return aside['on'];
+            }(),
+          'canOfferTile' => true,
           _ => null,
         };
       },
@@ -129,7 +140,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text(text));
+    // In the middle, so that the app bar does not cover it.
+    await Scrollable.ensureVisible(tester.element(find.text(text)),
+        alignment: .5);
     await tester.pump();
     await tester.tap(find.text(text));
     await tester.pump();
@@ -137,6 +150,28 @@ void main() {
   }
 
   const ready = {'agreed': true, 'blorple_connected': true};
+
+  testWidgets('switches off for the banking apps on this phone',
+      (tester) async {
+    isOn = true;
+    await open(tester, saved: ready);
+    await tapText(tester, l10n.stepAside);
+    expect(aside, {
+      'on': true,
+      'apps': ['com.paypal.android.p2pmobile'],
+    });
+    expect(calls, contains('allowNotes'));
+    await tapText(tester, l10n.stepAside);
+    expect(aside, {'on': false, 'apps': <String>[]});
+  });
+
+  testWidgets('offers the tile and the assistant', (tester) async {
+    isOn = true;
+    await open(tester, saved: ready);
+    await tapText(tester, l10n.quickTile);
+    await tapText(tester, l10n.quickAssistant);
+    expect(calls, containsAll(['offerTile', 'chooseAssistant']));
+  });
 
   testWidgets('explains itself, connects, then helps with the switch',
       (tester) async {

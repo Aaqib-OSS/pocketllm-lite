@@ -113,5 +113,9 @@
   "didScroll": "스크롤하기",
   "didBack": "뒤로 가기",
   "didHome": "홈 화면으로 가기",
-  "sideButton": "측면 버튼"
+  "sideButton": "측면 버튼",
+  "stepAside": "은행 앱에서는 끄기",
+  "quickStart": "어디서나 시작",
+  "quickTile": "빠른 설정에 추가",
+  "quickAssistant": "어시스턴트로 설정"
 }

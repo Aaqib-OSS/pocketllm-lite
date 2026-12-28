@@ -378,4 +378,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sideButton => '侧边按钮';
+
+  @override
+  String get stepAside => '打开银行应用时关闭';
+
+  @override
+  String get quickStart => '随处开始';
+
+  @override
+  String get quickTile => '添加到快捷设置';
+
+  @override
+  String get quickAssistant => '设为助理';
 }

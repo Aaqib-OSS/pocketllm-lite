@@ -26,4 +26,6 @@
     <string name="bar_talk">말하기</string>
     <string name="bar_type">입력하기</string>
     <string name="bar_said">말하기 끝내기</string>
+    <string name="aside_title">휴대전화 제어가 꺼졌습니다</string>
+    <string name="aside_text">%1$s 앱을 열었습니다. 다시 켜려면 여기를 탭하세요.</string>
 </resources>

@@ -113,5 +113,9 @@
   "didScroll": "स्क्रॉल किया",
   "didBack": "वापस गया",
   "didHome": "होम स्क्रीन पर गया",
-  "sideButton": "साइड बटन"
+  "sideButton": "साइड बटन",
+  "stepAside": "बैंकिंग ऐप के लिए बंद करें",
+  "quickStart": "कहीं से भी शुरू करें",
+  "quickTile": "क्विक सेटिंग में जोड़ें",
+  "quickAssistant": "असिस्टेंट बनाएं"
 }

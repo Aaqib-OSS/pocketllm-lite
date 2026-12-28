@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.SweepGradient
 import android.os.Build
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.RoundedCorner
@@ -23,7 +24,7 @@ import kotlin.math.sin
 /**
  * The light that runs around the screen while Blorple uses the phone. It also
  * keeps the user's touches from the app below, so the two do not get in each
- * other's way; [onBlocked] hears about each one it held back.
+ * other's way; [onBlocked] hears where each one was.
  *
  * Paused, it stands still and dim, and touches go through.
  */
@@ -31,7 +32,7 @@ import kotlin.math.sin
 class EdgeGlow(
     context: Context,
     private val windows: WindowManager,
-    private val onBlocked: () -> Unit,
+    private val onBlocked: (Float, Float) -> Unit,
 ) : View(context) {
     private val dp = resources.displayMetrics.density
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -49,7 +50,7 @@ class EdgeGlow(
         addUpdateListener {
             phase = it.animatedValue as Float
             // As with the pointer, 30 frames a second are enough.
-            if (drawingTime - drawnAt >= 32) invalidate()
+            if (SystemClock.uptimeMillis() - drawnAt >= 30) invalidate()
         }
     }
 
@@ -109,7 +110,7 @@ class EdgeGlow(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) onBlocked()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onBlocked(event.rawX, event.rawY)
         return true
     }
 
@@ -126,7 +127,7 @@ class EdgeGlow(
     }
 
     override fun onDraw(canvas: Canvas) {
-        drawnAt = drawingTime
+        drawnAt = SystemClock.uptimeMillis()
         val light = light ?: return
         turn.setRotate(phase * 360f, width / 2f, height / 2f)
         light.setLocalMatrix(turn)

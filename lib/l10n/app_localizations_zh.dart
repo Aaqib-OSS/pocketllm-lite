@@ -4611,4 +4611,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneControlRemoveConfirm => '在你重新连接之前，它无法再使用你的模型。';
+
+  @override
+  String get composerRequestApproval => '请求批准';
+
+  @override
+  String get composerCustomApproval => '自定义批准';
+
+  @override
+  String get composerToolsOff => '工具已关闭';
+
+  @override
+  String get composerApprovalTooltip => '工具批准';
+
+  @override
+  String get composerWorkInFolder => '在文件夹中工作';
+
+  @override
+  String get composerConnectApps => '连接应用';
+
+  @override
+  String get composerReasoning => '推理';
 }

@@ -4651,4 +4651,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get phoneControlRemoveConfirm => 'もう一度接続するまで、モデルを使えなくなります。';
+
+  @override
+  String get composerRequestApproval => '承認を求める';
+
+  @override
+  String get composerCustomApproval => 'カスタム承認';
+
+  @override
+  String get composerToolsOff => 'ツールはオフ';
+
+  @override
+  String get composerApprovalTooltip => 'ツールの承認';
+
+  @override
+  String get composerWorkInFolder => 'フォルダで作業';
+
+  @override
+  String get composerConnectApps => 'アプリを接続';
+
+  @override
+  String get composerReasoning => '推論';
 }

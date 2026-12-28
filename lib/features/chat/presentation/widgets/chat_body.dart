@@ -200,7 +200,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
                   ),
                   child: EdgeFade(
                     top: 28,
-                    bottom: 176 + MediaQuery.paddingOf(context).bottom,
+                    bottom: 220 + MediaQuery.paddingOf(context).bottom,
                     child: ListView.builder(
                       controller: _bottomScroll.scrollController,
                       keyboardDismissBehavior:
@@ -209,7 +209,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
                       // would look washed out.
                       padding: EdgeInsets.only(
                         top: 28,
-                        bottom: 196 + MediaQuery.paddingOf(context).bottom,
+                        bottom: 240 + MediaQuery.paddingOf(context).bottom,
                       ),
                       itemCount: items.length + (isGenerating ? 1 : 0),
                       itemBuilder: (context, index) {

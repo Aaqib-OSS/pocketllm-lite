@@ -24,6 +24,7 @@ import '../../../../services/remote_usage.dart';
 import '../../../chat/presentation/providers/models_provider.dart';
 import '../../../code/domain/code_models.dart';
 import '../../../model_browser/presentation/widgets/company_logo_badge.dart';
+import '../../../code/presentation/widgets/agent_folder_dialog.dart';
 import '../../../code/presentation/widgets/device_setup_sheet.dart';
 import '../../../code/providers/code_providers.dart';
 import '../../../connected_apps/connected_apps_provider.dart';
@@ -584,55 +585,6 @@ class _ProvidersSettingsScreenState
     }
   }
 
-  Future<void> _editAgentFolder(
-    CodeEngineKind kind,
-    String currentFolder,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final ctrl = TextEditingController(text: currentFolder);
-    try {
-      final result = await showGlassDialog<String>(
-        context: context,
-        builder: (dialogCtx) => GlassDialog.alert(
-          title: Text(l10n.settingsProvidersAgentFolderTitle(kind.displayName)),
-          content: TextField(
-            controller: ctrl,
-            autocorrect: false,
-            enableSuggestions: false,
-            style: const TextStyle(fontFamily: 'CascadiaMono', fontSize: 13),
-            decoration: InputDecoration(
-              labelText: l10n.settingsProvidersWorkingFolderLabel,
-              hintText: '~/workspace',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(28),
-              ),
-            ),
-          ),
-          actions: [
-            PocketActionButton(
-              label: l10n.cancel,
-              variant: PocketButtonVariant.secondary,
-              onPressed: () => Navigator.pop(dialogCtx),
-            ),
-            PocketActionButton(
-              label: l10n.projectSave,
-              onPressed: () => Navigator.pop(dialogCtx, ctrl.text.trim()),
-            ),
-          ],
-        ),
-      );
-      if (result == null || !mounted) return;
-      await ref.read(agentDefaultsProvider.notifier).updateDefaults(
-            kind,
-            (cur) => result.isEmpty
-                ? cur.copyWith(clearWorkingFolder: true)
-                : cur.copyWith(workingFolder: result),
-          );
-    } finally {
-      ctrl.dispose();
-    }
-  }
-
   Future<void> _pickAgentModel(
     CodeEngineKind kind,
     List<AgentModelOption> models,
@@ -889,7 +841,8 @@ class _ProvidersSettingsScreenState
                     ScaffoldMessenger.of(this.context)
                         .showSnackBar(SnackBar(content: Text(error)));
                   },
-                  onEditFolder: (cur) => _editAgentFolder(kind, cur),
+                  onEditFolder: (cur) =>
+                      editAgentFolder(context, ref, kind, cur),
                   onPickModel: (models, currentId) =>
                       _pickAgentModel(kind, models, currentId),
                   onPickReasoning: (level) async {

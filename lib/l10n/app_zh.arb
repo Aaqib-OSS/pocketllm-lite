@@ -1381,5 +1381,12 @@
   "replySettingsPersona": "角色默认",
   "phoneControlOpen": "打开手机控制",
   "phoneControlConnect": "手机控制会在这里询问一次是否可以使用你的模型。",
-  "phoneControlRemoveConfirm": "在你重新连接之前，它无法再使用你的模型。"
+  "phoneControlRemoveConfirm": "在你重新连接之前，它无法再使用你的模型。",
+  "composerRequestApproval": "请求批准",
+  "composerCustomApproval": "自定义批准",
+  "composerToolsOff": "工具已关闭",
+  "composerApprovalTooltip": "工具批准",
+  "composerWorkInFolder": "在文件夹中工作",
+  "composerConnectApps": "连接应用",
+  "composerReasoning": "推理"
 }

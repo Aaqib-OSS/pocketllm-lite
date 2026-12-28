@@ -1301,6 +1301,23 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     return true;
   }
 
+  /// Starts the agent again in its new working folder. Only before the first
+  /// message: afterwards the conversation belongs to its folder.
+  Future<void> restartIdleAgent(String sessionId) async {
+    final target = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null || !target.isCloudAgent || target.messages.isNotEmpty) {
+      return;
+    }
+    await _disposeCloudAgent(sessionId, killRemoteSession: true);
+    final next = [
+      for (final s in state.sessions)
+        s.id == sessionId ? s.copyWith(clearAgentSessionId: true) : s,
+    ];
+    state = state.copyWith(sessions: next);
+    await _persist(next);
+    await discoverCloudAgentModels(sessionId);
+  }
+
   /// Connects the cloud agent session over the bridge (when installed & ready)
   /// to discover its live models and reasoning levels before the first turn.
   Future<List<AgentModelOption>> discoverCloudAgentModels(

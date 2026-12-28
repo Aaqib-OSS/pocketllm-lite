@@ -1,9 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Lifecycle states for the on-device Prompt Enhancer.
 enum PromptEnhanceState {
@@ -17,70 +17,60 @@ enum PromptEnhanceState {
   reviewing,
 }
 
-/// Crisp, Light/Dark-adaptive Liquid Glass composer shell.
-///
-/// Preserves existing [leadingActions] (e.g. `+` button, Voice Input button)
-/// and [trailingAction] (existing Send / Stop / Voice button) completely untouched.
-class LiquidGlassComposerShell extends StatefulWidget {
-  const LiquidGlassComposerShell({
+/// The message box of Chat and Code: a flat card with the text on top and one
+/// row of controls below it, resting on a [tray] for the things around the
+/// conversation, such as the folder and the connected apps.
+class ComposerShell extends StatefulWidget {
+  const ComposerShell({
     super.key,
     required this.inputChild,
-    required this.trailingAction,
-    this.leadingActions = const [],
+    required this.trailing,
+    this.leading = const [],
     this.topBanner,
+    this.tray,
     this.footerNote,
     this.enhanceState = PromptEnhanceState.idle,
-    this.canEnhance = true,
-    this.onEnhanceTap,
     this.onAcceptEnhance,
     this.onRejectEnhance,
     this.focusNode,
     this.composerKey,
-    this.enhanceButtonKey,
-    this.borderRadius = 26.0,
-    this.blurSigma = 26.0,
-    this.padding = const EdgeInsets.fromLTRB(17, 14, 14, 12),
-    this.showEnhanceButton = true,
   });
 
-  /// Existing `TextField` / multiline input widget.
+  /// The text field.
   final Widget inputChild;
 
-  /// Existing Send / Stop / Voice button widget — preserved completely unchanged.
-  final Widget trailingAction;
+  /// Controls on the left. Put a [ComposerPill] in a [Flexible], so it can
+  /// give up its label when the row gets tight.
+  final List<Widget> leading;
 
-  /// Existing left toolbar buttons (`+`, Voice Input mic, Web Search).
-  final List<Widget> leadingActions;
+  /// Controls on the right, ending with a [ComposerSendButton].
+  final List<Widget> trailing;
 
-  /// Optional banner rendered inside the glass shell above [inputChild] (edit mode / attachments).
+  /// Rendered above [inputChild] (edit mode, attachments).
   final Widget? topBanner;
 
-  /// Optional compact note rendered below the composer capsule.
+  /// The row the card rests on. See [ComposerTrayButton].
+  final Widget? tray;
+
+  /// Optional compact note below the composer.
   final Widget? footerNote;
 
   final PromptEnhanceState enhanceState;
-  final bool canEnhance;
-  final VoidCallback? onEnhanceTap;
   final VoidCallback? onAcceptEnhance;
   final VoidCallback? onRejectEnhance;
 
-  /// Optional FocusNode linked to the TextField for subtle spring lift on focus.
+  /// The text field's focus node, for a subtle lift on focus.
   final FocusNode? focusNode;
 
   final Key? composerKey;
-  final Key? enhanceButtonKey;
 
-  final double borderRadius;
-  final double blurSigma;
-  final EdgeInsetsGeometry padding;
-  final bool showEnhanceButton;
+  static const double radius = 24;
 
   @override
-  State<LiquidGlassComposerShell> createState() =>
-      _LiquidGlassComposerShellState();
+  State<ComposerShell> createState() => _ComposerShellState();
 }
 
-class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
+class _ComposerShellState extends State<ComposerShell>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
   late final _ComposerMotionState _motion;
@@ -108,7 +98,7 @@ class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
   }
 
   @override
-  void didUpdateWidget(covariant LiquidGlassComposerShell oldWidget) {
+  void didUpdateWidget(covariant ComposerShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode?.removeListener(_handleFocusChange);
@@ -223,31 +213,80 @@ class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(widget.borderRadius);
+    final radius = BorderRadius.circular(ComposerShell.radius);
     final showReview = widget.enhanceState == PromptEnhanceState.reviewing;
 
-    // Clean, neutral Liquid Glass palette without purple/lavender accent tint
-    final bodyGradient = isDark
-        ? LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colors.surfaceContainerHigh.withValues(alpha: 0.80),
-              colors.surfaceContainer.withValues(alpha: 0.84),
-            ],
-          )
-        : LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colors.surfaceBright.withValues(alpha: 0.86),
-              colors.surfaceContainerLow.withValues(alpha: 0.80),
-            ],
-          );
+    // Solid, so the card and the tray can share one line where they meet.
+    final card = isDark ? colors.surfaceContainer : colors.surfaceBright;
+    final tray =
+        isDark ? colors.surfaceContainerLowest : colors.surfaceContainer;
+    final line = Color.alphaBlend(
+      colors.onSurface.withValues(
+        alpha: _isFocused ? (isDark ? 0.22 : 0.20) : (isDark ? 0.10 : 0.11),
+      ),
+      card,
+    );
 
-    final idleBorderColor = _isFocused
-        ? colors.onSurface.withValues(alpha: isDark ? 0.26 : 0.18)
-        : colors.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.34);
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 3),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.topBanner != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: widget.topBanner!,
+            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topRight,
+            child: showReview
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        _GlassDecisionButton(
+                          label: 'Reject',
+                          icon: Icons.close_rounded,
+                          isAccept: false,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            widget.onRejectEnhance?.call();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        _GlassDecisionButton(
+                          label: 'Accept',
+                          icon: Icons.check_rounded,
+                          isAccept: true,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            widget.onAcceptEnhance?.call();
+                          },
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: widget.inputChild,
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Row(children: widget.leading),
+              ),
+              ...widget.trailing,
+            ],
+          ),
+        ],
+      ),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -258,15 +297,14 @@ class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
             builder: (context, child) {
               final glow = _motion.glowIntensity;
               return Transform.translate(
-                offset: Offset(0.0, _motion.liftY),
+                offset: Offset(0, _motion.liftY),
                 child: Transform.scale(
                   scale: _motion.scale,
-                  alignment: Alignment.center,
                   child: Stack(
                     key: widget.composerKey,
                     clipBehavior: Clip.none,
                     children: [
-                      // 1. Exterior Aurora Halo (strictly 0 when idle — zero resting edge haze!)
+                      // Colour shows only while a prompt is being improved.
                       if (glow > 0.005)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -274,201 +312,46 @@ class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
                               painter: _ComposerOuterAuraPainter(
                                 angleRad: _motion.glowAngle,
                                 intensity: glow * (isDark ? 0.84 : 0.50),
-                                borderRadius: widget.borderRadius,
+                                borderRadius: ComposerShell.radius,
                               ),
                             ),
                           ),
                         ),
-
-                      // 2. Main Frosted Liquid Glass Surface
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: radius,
-                          boxShadow: [
-                            BoxShadow(
-                              color: colors.shadow.withValues(
-                                alpha: isDark ? 0.44 : 0.12,
-                              ),
-                              blurRadius: _isFocused ? 34 : 28,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: radius,
-                          child: BackdropFilter(
-                            filter: ui.ImageFilter.blur(
-                              sigmaX: widget.blurSigma,
-                              sigmaY: widget.blurSigma,
-                            ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: bodyGradient,
-                                borderRadius: radius,
-                                border: Border.all(
-                                  color: idleBorderColor,
-                                  width: 1.0,
+                      child!,
+                      if (glow > 0.005)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: ClipRRect(
+                              borderRadius: radius,
+                              child: CustomPaint(
+                                painter: _ComposerInGlassCausticPainter(
+                                  sweepPhase: _motion.sweepPhase,
+                                  intensity: glow,
+                                  isDark: isDark,
+                                ),
+                                foregroundPainter: _ComposerPrismRimPainter(
+                                  angleRad: _motion.glowAngle,
+                                  intensity: glow,
+                                  borderRadius: ComposerShell.radius,
                                 ),
                               ),
-                              child: Stack(
-                                children: [
-                                  // Subtle 1px top specular glass lip (crisp, zero white wash)
-                                  Positioned(
-                                    top: 0,
-                                    left: widget.borderRadius * 0.6,
-                                    right: widget.borderRadius * 0.6,
-                                    height: 1.0,
-                                    child: IgnorePointer(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              Colors.white.withValues(
-                                                alpha: 0.0,
-                                              ),
-                                              Colors.white.withValues(
-                                                alpha: isDark ? 0.18 : 0.85,
-                                              ),
-                                              Colors.white.withValues(
-                                                alpha: 0.0,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  // 3. In-Glass Sweeping Caustic Aurora (ONLY during Enhance / Review)
-                                  if (glow > 0.005)
-                                    Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: CustomPaint(
-                                          painter:
-                                              _ComposerInGlassCausticPainter(
-                                            sweepPhase: _motion.sweepPhase,
-                                            intensity: glow,
-                                            isDark: isDark,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-
-                                  // 4. Composer Content
-                                  child!,
-
-                                  // 5. Orbiting Prismatic Bevel Rim (strictly 0 when idle!)
-                                  if (glow > 0.005)
-                                    Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: CustomPaint(
-                                          painter: _ComposerPrismRimPainter(
-                                            angleRad: _motion.glowAngle,
-                                            intensity: glow,
-                                            borderRadius: widget.borderRadius,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
               );
             },
-            child: Padding(
-              padding: widget.padding,
+            child: _ComposerSurface(
+              color: tray,
+              line: line,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.topBanner != null) widget.topBanner!,
-
-                  // Animated Accept / Reject Liquid Glass Bar
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 240),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topRight,
-                    child: showReview
-                        ? Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                _GlassDecisionButton(
-                                  label: 'Reject',
-                                  icon: Icons.close_rounded,
-                                  isAccept: false,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    widget.onRejectEnhance?.call();
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                                _GlassDecisionButton(
-                                  label: 'Accept',
-                                  icon: Icons.check_rounded,
-                                  isAccept: true,
-                                  onTap: () {
-                                    HapticFeedback.lightImpact();
-                                    widget.onAcceptEnhance?.call();
-                                  },
-                                ),
-                              ],
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-
-                  // Existing Chat TextField Slot
-                  widget.inputChild,
-
-                  const SizedBox(height: 10),
-
-                  // Bottom Toolbar: Existing Leading Actions + Enhance Pill + Trailing Send/Stop
-                  Row(
-                    children: [
-                      // Scrolls sideways instead of overflowing when the
-                      // pills (permission, reasoning, enhance) are wide.
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (int i = 0;
-                                  i < widget.leadingActions.length;
-                                  i++) ...[
-                                widget.leadingActions[i],
-                                const SizedBox(width: 8),
-                              ],
-                              if (widget.showEnhanceButton)
-                                LiquidGlassEnhanceButton(
-                                  key: widget.enhanceButtonKey,
-                                  isEnhancing: widget.enhanceState ==
-                                      PromptEnhanceState.enhancing,
-                                  onTap: widget.canEnhance &&
-                                          widget.enhanceState !=
-                                              PromptEnhanceState.enhancing
-                                      ? () {
-                                          HapticFeedback.selectionClick();
-                                          widget.onEnhanceTap?.call();
-                                        }
-                                      : null,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      widget.trailingAction,
-                    ],
-                  ),
+                  _ComposerSurface(color: card, line: line, child: content),
+                  if (widget.tray != null) widget.tray!,
                 ],
               ),
             ),
@@ -480,67 +363,325 @@ class _LiquidGlassComposerShellState extends State<LiquidGlassComposerShell>
   }
 }
 
-/// Frosted Liquid Glass "Enhance" pill button matching Dark & Light themes.
-class LiquidGlassEnhanceButton extends StatelessWidget {
-  const LiquidGlassEnhanceButton({
-    super.key,
-    required this.isEnhancing,
-    required this.onTap,
+class _ComposerSurface extends StatelessWidget {
+  const _ComposerSurface({
+    required this.color,
+    required this.line,
+    required this.child,
   });
 
-  final bool isEnhancing;
+  final Color color;
+  final Color line;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(ComposerShell.radius),
+      side: BorderSide(color: line),
+    );
+    return Material(
+      color: color,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
+/// A quiet text control in the composer's row, such as the approval mode or
+/// the reasoning level. With an [icon] it shows only that when the label does
+/// not fit.
+class ComposerPill extends StatelessWidget {
+  const ComposerPill({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+    this.icon,
+    this.color,
+    this.showChevron = false,
+    this.iconOnlyWhenTight = false,
+  });
+
+  final String label;
+  final String tooltip;
   final VoidCallback? onTap;
+  final IconData? icon;
+  final Color? color;
+  final bool showChevron;
+
+  /// Shows [icon] in place of the label, not next to it.
+  final bool iconOnlyWhenTight;
+
+  static const double _iconSize = 18;
+  static const double _gap = 7;
+  static const double _side = 8;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final fg = isEnhancing ? colors.surface : colors.onSurface;
-    final bg = isEnhancing
-        ? colors.onSurface
-        : colors.onSurface.withValues(alpha: isDark ? 0.12 : 0.07);
-    final borderCol = isEnhancing
-        ? colors.onSurface
-        : colors.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.42);
+    final fg = (color ?? colors.onSurfaceVariant)
+        .withValues(alpha: onTap == null ? 0.38 : 1);
+    final style = theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+      color: fg,
+    );
 
-    return Opacity(
-      opacity: (onTap == null && !isEnhancing) ? 0.5 : 1.0,
-      child: Material(
-        color: Colors.transparent,
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: '$tooltip: $label',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Tooltip(
+        message: tooltip,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 36,
-            padding: const EdgeInsets.only(left: 10, right: 13),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: bg,
-              border: Border.all(color: borderCol, width: 1.0),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.auto_awesome_rounded, size: 15, color: fg),
-                const SizedBox(width: 6),
-                Text(
-                  isEnhancing ? 'Enhancing' : 'Enhance',
-                  style: TextStyle(
-                    fontSize: 12.2,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.1,
-                    color: fg,
+          borderRadius: BorderRadius.circular(14),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final showLabel =
+                  icon == null || _labelFits(context, style, constraints);
+              final showIcon =
+                  icon != null && !(iconOnlyWhenTight && showLabel);
+              return ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _side),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (showIcon) Icon(icon, size: _iconSize, color: fg),
+                      if (showIcon && showLabel) const SizedBox(width: _gap),
+                      if (showLabel)
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style,
+                          ),
+                        ),
+                      if (showChevron && showLabel) ...[
+                        const SizedBox(width: 3),
+                        Icon(
+                          LucideIcons.chevronDown,
+                          size: 15,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool _labelFits(
+    BuildContext context,
+    TextStyle? style,
+    BoxConstraints constraints,
+  ) {
+    if (!constraints.hasBoundedWidth) return true;
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final needed = painter.width.ceilToDouble() +
+        (iconOnlyWhenTight ? 0 : _iconSize + _gap) +
+        _side * 2 +
+        (showChevron ? 18 : 0);
+    painter.dispose();
+    return needed <= constraints.maxWidth;
+  }
+}
+
+/// What the button at the end of the composer does right now.
+enum ComposerSendMode { send, stop, voice }
+
+/// The rounded square at the end of the composer. Solid when it sends or
+/// stops, quiet while there is nothing to send.
+class ComposerSendButton extends StatelessWidget {
+  const ComposerSendButton({
+    super.key,
+    required this.mode,
+    required this.tooltip,
+    required this.onTap,
+    this.ready = true,
+  });
+
+  final ComposerSendMode mode;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  /// Whether there is something to send.
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final solid = mode == ComposerSendMode.stop ||
+        (mode == ComposerSendMode.send && ready);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: tooltip,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: solid
+                      ? colors.onSurface
+                      : colors.onSurface.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Icon(
+                    switch (mode) {
+                      ComposerSendMode.send => LucideIcons.arrowUp,
+                      ComposerSendMode.stop => Icons.stop_rounded,
+                      ComposerSendMode.voice => LucideIcons.audioLines,
+                    },
+                    key: ValueKey(mode),
+                    size: 20,
+                    color: solid ? colors.surface : colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// One control on the tray under the composer card.
+class ComposerTrayButton extends StatelessWidget {
+  const ComposerTrayButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.leading,
+    this.trailing,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(ComposerShell.radius),
+        child: Opacity(
+          opacity: onTap == null ? 0.45 : 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (leading != null) ...[
+                    ExcludeSemantics(child: leading),
+                    const SizedBox(width: 9),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 9),
+                    ExcludeSemantics(child: trailing),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The blue folder on the composer tray.
+class ComposerFolderIcon extends StatelessWidget {
+  const ComposerFolderIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const CustomPaint(size: Size(19, 16), painter: _FolderPainter());
+}
+
+class _FolderPainter extends CustomPainter {
+  const _FolderPainter();
+
+  // An illustration, not chrome: the same two blues in every theme.
+  static const _back = Color(0xFF1597E5);
+  static const _front = Color(0xFF45BDFB);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    const r = Radius.circular(2.6);
+    canvas.drawRRect(
+      RRect.fromLTRBR(w * 0.06, 0, w * 0.52, h * 0.5, r),
+      Paint()..color = _back,
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(w * 0.06, h * 0.16, w * 0.94, h * 0.8, r),
+      Paint()..color = _back,
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(0, h * 0.38, w, h, const Radius.circular(3)),
+      Paint()..color = _front,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FolderPainter oldDelegate) => false;
 }
 
 class _GlassDecisionButton extends StatelessWidget {

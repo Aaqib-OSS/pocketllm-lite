@@ -8411,6 +8411,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It can no longer use your models until you connect it again.'**
   String get phoneControlRemoveConfirm;
+
+  /// No description provided for @composerRequestApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Request approval'**
+  String get composerRequestApproval;
+
+  /// No description provided for @composerCustomApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom approval'**
+  String get composerCustomApproval;
+
+  /// No description provided for @composerToolsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools off'**
+  String get composerToolsOff;
+
+  /// No description provided for @composerApprovalTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool approval'**
+  String get composerApprovalTooltip;
+
+  /// No description provided for @composerWorkInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Work in a folder'**
+  String get composerWorkInFolder;
+
+  /// No description provided for @composerConnectApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect apps'**
+  String get composerConnectApps;
+
+  /// No description provided for @composerReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get composerReasoning;
 }
 
 class _AppLocalizationsDelegate

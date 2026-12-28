@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers.dart';
+import '../../../../services/folder_connector_service.dart';
 import '../../../../services/mcp_client_service.dart';
 import '../../../../services/mcp_oauth_service.dart';
 
@@ -105,6 +106,51 @@ class ConnectorController extends Notifier<String?> {
 
 final connectorControllerProvider =
     NotifierProvider<ConnectorController, String?>(ConnectorController.new);
+
+/// The phone folders the user picked for the assistant.
+class ConnectedFolders extends AsyncNotifier<List<ConnectedFolder>> {
+  @override
+  Future<List<ConnectedFolder>> build() async {
+    try {
+      return await ref.watch(folderConnectorServiceProvider).list();
+    } catch (_) {
+      // Nothing to show; adding one reports its own problem.
+      return const [];
+    }
+  }
+
+  /// Opens the folder picker. False when the user backed out. Throws a
+  /// [StateError] with a readable message when the folder cannot be used.
+  Future<bool> add() async {
+    final before = await future;
+    if (!await ref.read(folderConnectorServiceProvider).pick()) return false;
+    if (before.isEmpty) await useTools(true);
+    ref.invalidateSelf();
+    await future;
+    return true;
+  }
+
+  Future<void> remove(ConnectedFolder folder) async {
+    final before = await future;
+    await ref.read(folderConnectorServiceProvider).remove(folder);
+    if (before.length == 1) await useTools(false);
+    ref.invalidateSelf();
+    await future;
+  }
+
+  /// Switches the tools that search, read and write in the folders.
+  Future<void> useTools(bool on) async {
+    final store = ref.read(toolPermissionStoreProvider);
+    for (final id in FolderConnectorService.toolIds) {
+      await store.setToolEnabled(id, on);
+    }
+  }
+}
+
+final connectedFoldersProvider =
+    AsyncNotifierProvider<ConnectedFolders, List<ConnectedFolder>>(
+  ConnectedFolders.new,
+);
 
 /// One plain sentence for a failed connection.
 String connectorErrorText(Object error) {

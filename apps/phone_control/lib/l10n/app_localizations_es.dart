@@ -397,4 +397,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sideButton => 'Botón lateral';
+
+  @override
+  String get stepAside => 'Desactivar con apps de bancos';
+
+  @override
+  String get quickStart => 'Empezar desde cualquier sitio';
+
+  @override
+  String get quickTile => 'Añadir a Ajustes rápidos';
+
+  @override
+  String get quickAssistant => 'Usar como asistente';
 }

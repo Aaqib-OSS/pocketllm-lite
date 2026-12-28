@@ -789,6 +789,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Side button'**
   String get sideButton;
+
+  /// No description provided for @stepAside.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch off for banking apps'**
+  String get stepAside;
+
+  /// No description provided for @quickStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from anywhere'**
+  String get quickStart;
+
+  /// No description provided for @quickTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Quick Settings'**
+  String get quickTile;
+
+  /// No description provided for @quickAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as assistant'**
+  String get quickAssistant;
 }
 
 class _AppLocalizationsDelegate

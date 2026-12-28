@@ -26,4 +26,6 @@
     <string name="bar_talk">Talk</string>
     <string name="bar_type">Type</string>
     <string name="bar_said">Stop talking</string>
+    <string name="aside_title">Phone control is off</string>
+    <string name="aside_text">You opened %1$s. Tap here when you want it back on.</string>
 </resources>

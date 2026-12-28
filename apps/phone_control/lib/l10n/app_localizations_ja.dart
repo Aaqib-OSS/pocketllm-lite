@@ -380,4 +380,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sideButton => 'サイドボタン';
+
+  @override
+  String get stepAside => '銀行アプリではオフにする';
+
+  @override
+  String get quickStart => 'どこからでも開始';
+
+  @override
+  String get quickTile => 'クイック設定に追加';
+
+  @override
+  String get quickAssistant => 'アシスタントに設定';
 }

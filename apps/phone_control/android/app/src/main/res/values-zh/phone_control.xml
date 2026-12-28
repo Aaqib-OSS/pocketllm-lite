@@ -26,4 +26,6 @@
     <string name="bar_talk">说话</string>
     <string name="bar_type">输入</string>
     <string name="bar_said">说完了</string>
+    <string name="aside_title">手机控制已关闭</string>
+    <string name="aside_text">你打开了%1$s。想重新开启时点按这里。</string>
 </resources>

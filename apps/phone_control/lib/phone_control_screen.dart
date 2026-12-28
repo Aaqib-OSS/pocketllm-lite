@@ -25,6 +25,7 @@ import 'history_page.dart';
 import 'l10n/app_localizations.dart';
 import 'phone_control_provider.dart';
 import 'services/blorple_link.dart';
+import 'services/phone_channel.dart';
 import 'services/updater.dart';
 import 'services/voice.dart';
 import 'services/wake_word.dart';
@@ -37,6 +38,22 @@ final _appNamesProvider = FutureProvider.autoDispose<Map<String, String>>(
 
 final _sideButtonProvider = FutureProvider.autoDispose<bool>(
   (ref) => ref.watch(phoneChannelProvider).sideButton(),
+);
+
+final _stepAsideProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final phone = ref.watch(phoneChannelProvider);
+  if (!await phone.stepAside()) return false;
+  // A banking app installed since then counts too.
+  return phone.stepAside(on: true, apps: await _moneyApps(phone));
+});
+
+Future<List<String>> _moneyApps(PhoneChannel phone) async => [
+      for (final app in (await phone.apps()).entries)
+        if (PhoneGuard.isMoneyApp(app.key, app.value)) app.key,
+    ];
+
+final _canOfferTileProvider = FutureProvider<bool>(
+  (ref) => ref.watch(phoneChannelProvider).canOfferTile(),
 );
 
 /// The app's one page: set it up, then give it a task.
@@ -87,6 +104,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     // The switch is in Android settings and the models are in Blorple, so
     // look again on return.
     ref.invalidate(phoneIsOnProvider);
+    ref.invalidate(_stepAsideProvider);
     if (ref.read(blorpleLinkProvider).isConnected &&
         !ref.read(phoneControlProvider).running) {
       unawaited(ref.read(blorpleProvider.notifier).connect());
@@ -738,6 +756,38 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     ];
   }
 
+  List<Widget> _quickStart(AppLocalizations l10n) {
+    final phone = ref.read(phoneChannelProvider);
+    return [
+      const SizedBox(height: 8),
+      AppSectionLabel(l10n.quickStart),
+      AppGroup(
+        margin: EdgeInsets.zero,
+        children: [
+          if (ref.watch(_canOfferTileProvider).asData?.value ?? false)
+            AppListTile(
+              icon: AppIcons.tuneRounded,
+              title: l10n.quickTile,
+              onTap: () => unawaited(phone.offerTile()),
+            ),
+          AppListTile(
+            icon: AppIcons.smartToyOutlined,
+            title: l10n.quickAssistant,
+            onTap: () => unawaited(phone.chooseAssistant()),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Future<void> _setStepAside(bool on) async {
+    final phone = ref.read(phoneChannelProvider);
+    await phone.stepAside(
+        on: on, apps: on ? await _moneyApps(phone) : const []);
+    if (on) await phone.allowNotes();
+    ref.invalidate(_stepAsideProvider);
+  }
+
   /// Only Bypass needs a second yes: nothing asks after it.
   Future<void> _setMode(PhoneMode mode, AppLocalizations l10n) async {
     if (mode == PhoneMode.bypass &&
@@ -816,6 +866,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     final all = ref.watch(blorpleProvider.select((s) => s.models));
     final picked = ref.watch(phoneModelProvider);
     final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? true;
+    final stepAside = ref.watch(_stepAsideProvider).asData?.value ?? false;
     final names = ref.watch(_appNamesProvider).asData?.value ?? const {};
     final apps = {
       ...names.keys.where(PhoneGuard.isBlockedByDefault),
@@ -848,6 +899,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
                   await ref.read(phoneChannelProvider).sideButton(on);
                   ref.invalidate(_sideButtonProvider);
                 }),
+                _toggle(l10n.stepAside, stepAside,
+                    (on) => unawaited(_setStepAside(on))),
                 _toggle(l10n.phoneAloud, state.readAloud,
                     (on) => unawaited(notifier.setReadAloud(on))),
                 _toggle(l10n.phoneSlow, state.slow,
@@ -862,6 +915,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
           ),
         ),
       ),
+      ..._quickStart(l10n),
       ..._wakeWord(l10n),
       if (apps.isNotEmpty) ...[
         const SizedBox(height: 8),

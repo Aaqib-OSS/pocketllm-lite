@@ -26,4 +26,6 @@
     <string name="bar_talk">話す</string>
     <string name="bar_type">入力する</string>
     <string name="bar_said">話し終える</string>
+    <string name="aside_title">スマホ操作はオフです</string>
+    <string name="aside_text">%1$s を開きました。オンに戻すときはここをタップしてください。</string>
 </resources>

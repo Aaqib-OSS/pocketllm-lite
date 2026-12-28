@@ -113,5 +113,9 @@
   "didScroll": "Se desplazó",
   "didBack": "Volvió atrás",
   "didHome": "Fue a la pantalla de inicio",
-  "sideButton": "Botón lateral"
+  "sideButton": "Botón lateral",
+  "stepAside": "Desactivar con apps de bancos",
+  "quickStart": "Empezar desde cualquier sitio",
+  "quickTile": "Añadir a Ajustes rápidos",
+  "quickAssistant": "Usar como asistente"
 }

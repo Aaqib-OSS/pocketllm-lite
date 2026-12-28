@@ -110,7 +110,8 @@ class PhoneControlOverlay(
     private val outline = outlineView()
     private val hideOutline = Runnable { outline.visibility = View.GONE }
 
-    private val glow = EdgeGlow(context, windows) {
+    private val glow = EdgeGlow(context, windows) { x, y ->
+        mascot.touched(x, y)
         // The screen is taken. Show where to get it back.
         pause.nudge()
     }
@@ -240,7 +241,8 @@ class PhoneControlOverlay(
 
     /** A small sign for what is going on. It moves only while Blorple works. */
     private class StateSign(context: Context) : View(context) {
-        private val face = checkNotNull(context.getDrawable(R.drawable.mascot))
+        private val face = Face(context).apply { mood = Mood.CURIOUS }
+        private var blinkAt = 0L
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
@@ -276,7 +278,8 @@ class PhoneControlOverlay(
         var state = State.WORKING
             set(value) {
                 field = value
-                val moves = (value == State.WORKING || value == State.LISTENING) &&
+                val moves = 
+                    (value == State.WORKING || value == State.LISTENING || value == State.READY) &&
                     ValueAnimator.areAnimatorsEnabled()
                 if (moves && !turn.isStarted) turn.start()
                 if (!moves) turn.cancel()
@@ -296,8 +299,16 @@ class PhoneControlOverlay(
             val c = width / 2f
             val r = c * .8f
             if (state == State.READY) {
-                face.setBounds(0, 0, width, height)
-                face.draw(canvas)
+                val time = SystemClock.uptimeMillis()
+                if (time >= blinkAt) {
+                    if (blinkAt > 0) face.blink()
+                    blinkAt = time + Face.nextBlink()
+                }
+                face.step(time)
+                val size = height / Face.HEIGHT.toFloat()
+                canvas.translate((width - Face.WIDTH * size) / 2f, 0f)
+                canvas.scale(size, size)
+                face.draw(canvas, big = 1.3f)
                 return
             }
             line.color = if (state == State.DONE) letter.color else Color.WHITE
@@ -701,6 +712,12 @@ class PhoneControlOverlay(
 
     private fun state(now: State) {
         sign.state = now
+        mascot.mood = when (now) {
+            State.LISTENING -> Mood.LISTENING
+            State.PAUSED -> Mood.ASLEEP
+            State.ASKING -> Mood.CURIOUS
+            else -> Mood.CALM
+        }
         mascot.visibility = if (now == State.READY) View.INVISIBLE else View.VISIBLE
         glow.active = now == State.WORKING || now == State.LISTENING
         glow.blocksTouches = now == State.WORKING
@@ -795,6 +812,7 @@ class PhoneControlOverlay(
     fun begin(task: String) {
         heard(task)
         state(State.WORKING)
+        mascot.hop(Mood.HAPPY)
     }
 
     /** How loud the user speaks, from 0 to 1. The pointer grows with it. */

@@ -393,4 +393,16 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get sideButton => 'साइड बटन';
+
+  @override
+  String get stepAside => 'बैंकिंग ऐप के लिए बंद करें';
+
+  @override
+  String get quickStart => 'कहीं से भी शुरू करें';
+
+  @override
+  String get quickTile => 'क्विक सेटिंग में जोड़ें';
+
+  @override
+  String get quickAssistant => 'असिस्टेंट बनाएं';
 }

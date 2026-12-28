@@ -26,4 +26,6 @@
     <string name="bar_talk">बोलें</string>
     <string name="bar_type">टाइप करें</string>
     <string name="bar_said">बोलना खत्म करें</string>
+    <string name="aside_title">फ़ोन कंट्रोल बंद है</string>
+    <string name="aside_text">आपने %1$s खोला। इसे फिर चालू करने के लिए यहां टैप करें।</string>
 </resources>

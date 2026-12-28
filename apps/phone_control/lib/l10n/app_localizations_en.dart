@@ -393,4 +393,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sideButton => 'Side button';
+
+  @override
+  String get stepAside => 'Switch off for banking apps';
+
+  @override
+  String get quickStart => 'Start from anywhere';
+
+  @override
+  String get quickTile => 'Add to Quick Settings';
+
+  @override
+  String get quickAssistant => 'Set as assistant';
 }

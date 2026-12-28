@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/design_system/pocket_design_system.dart';
+import '../../../../core/widgets/auto_scroll_text.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../model_browser/presentation/widgets/company_logo_badge.dart';
 import '../providers/models_provider.dart';
@@ -642,10 +643,8 @@ class _ModelSheetState extends State<_ModelSheet>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                AutoScrollText(
                                   model.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: colors.onSurface,

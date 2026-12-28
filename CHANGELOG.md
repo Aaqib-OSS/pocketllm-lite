@@ -30,6 +30,9 @@ We use a specific versioning pattern:
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
 
+### Fixed
+- Long model names in the model picker now scroll instead of being cut off with an ellipsis.
+
 ## [1.0.69]
 
 ### Added

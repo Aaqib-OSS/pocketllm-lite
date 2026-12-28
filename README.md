@@ -166,6 +166,20 @@ Handing data to another Android app through an intent (for example opening your
 mail app with a confirmed draft) leaves Blorple's sandbox. Full policy:
 [`SECURITY.md`](SECURITY.md).
 
+## Coming in the next release
+
+These are on `main` and not in v1.0.69.
+
+- **Open an app from chat.** "Open YouTube and play Katy Perry" asks first, then
+  opens the app on the results.
+- **Connected apps.** Another app on the phone can use your Blorple models after
+  you allow it. It gets answers only, no chats, files or keys.
+- **Reminders in Settings.** See, edit, delete and add the reminders still to
+  come.
+- **[Phone Control](docs/PHONE_CONTROL.md).** A separate app from GitHub that
+  does tasks in other apps with your models. It needs Blorple 1.0.70, so it
+  cannot connect until that release is out.
+
 ## Permissions
 
 All runtime permissions are requested on demand, when you first use the feature.
@@ -196,12 +210,10 @@ All runtime permissions are requested on demand, when you first use the feature.
   (your own Claude sign-in or an Anthropic API key). Models are read from each
   agent, tool calls follow your Code mode permission mode (Manual asks before
   each one; Accept edits and Build run some automatically), and the setup
-  script installs and signs in the ones you pick. On `main`, coming in the next
-  release: a switcher for saved Code devices and a view of what an agent's
-  sub-agents are doing.
+  script installs and signs in the ones you pick. A switcher holds your saved
+  Code devices, and a view shows what an agent's sub-agents are doing.
 - **Network audit log, activity log and error log**, all stored on the device. Error log controls follow the app language. Diagnostic messages and exported logs retain their original text.
-  On `main`, coming in the next release: a chat diagnostics page you can copy
-  into a bug report.
+  A chat diagnostics page can be copied into a bug report.
 - Prompt Lab, A/B comparison and the benchmark described above.
 
 Anything not listed here is not claimed. See

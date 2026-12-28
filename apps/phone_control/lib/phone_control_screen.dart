@@ -149,6 +149,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     if (ref.read(listeningProvider)) return speech.stop();
     HapticFeedback.selectionClick();
     _task.clear();
+    // The usual way asks for the microphone first, which only an app can.
+    if (await ref.read(phoneChannelProvider).listen()) return;
     _spoken = true;
     await speech.start((words) {
       if (!mounted || !_spoken) return;

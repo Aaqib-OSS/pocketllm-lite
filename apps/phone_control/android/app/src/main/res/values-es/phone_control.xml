@@ -3,6 +3,8 @@
     <string name="phone_control_label">Control del teléfono</string>
     <string name="phone_control_description">Permite que Blorple use apps por ti, solo mientras se ejecuta una tarea que tú iniciaste. Lee los controles de la pantalla, toca y escribe. Tú eliges qué puede hacer sin preguntar. Nunca escribe contraseñas ni paga.</string>
     <string name="voice_listening">Te escucho</string>
+    <string name="voice_muted">En silencio</string>
+    <string name="voice_moment">Un momento</string>
     <string name="voice_unlock">Desbloquea el teléfono y sigo.</string>
     <string name="voice_done">Listo</string>
     <string name="voice_none">El reconocimiento de voz no funcionó. Inténtalo de nuevo.</string>
@@ -25,7 +27,8 @@
     <string name="bar_move_down">Mover abajo</string>
     <string name="bar_talk">Hablar</string>
     <string name="bar_type">Escribir</string>
-    <string name="bar_said">Terminar de hablar</string>
+    <string name="bar_mute">Silenciar</string>
+    <string name="bar_unmute">Activar micrófono</string>
     <string name="aside_title">El control del teléfono está desactivado</string>
     <string name="aside_text">Has abierto %1$s. Toca aquí cuando quieras volver a activarlo.</string>
 </resources>

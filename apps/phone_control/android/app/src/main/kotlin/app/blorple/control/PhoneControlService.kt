@@ -120,6 +120,7 @@ class PhoneControlService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        EdgeGlow.warmUp()
         StepAside(this).clear()
         listenAgain()
         registerReceiver(
@@ -277,8 +278,19 @@ class PhoneControlService : AccessibilityService() {
         }, 60_000)
     }
 
-    /** Someone [afar] may not see the bar, so the task answers aloud. */
-    private fun listenTo(shown: PhoneControlOverlay, afar: Boolean) {
+    /** Listens over the app itself. False when it cannot now. */
+    fun listenHere(): Boolean {
+        if (command != null) return true
+        if (working || !mayRecord(this)) return false
+        listenTo(panel().also { it.show() }, afar = false, again = false)
+        return true
+    }
+
+    /**
+     * Someone [afar] may not see the bar, so the task answers aloud. After
+     * silence the bar stays to try [again].
+     */
+    private fun listenTo(shown: PhoneControlOverlay, afar: Boolean, again: Boolean = !afar) {
         val task = working
         WakeService.resting = true
         command = VoiceCommand(
@@ -294,7 +306,7 @@ class PhoneControlService : AccessibilityService() {
                     task -> shown.resumeAfterVoice()
                     overlay !== shown -> Unit
                     // Nothing was said. The user is right here and can try again.
-                    text == null && !afar && !shown.halted -> ask(shown)
+                    text == null && again && !shown.halted -> ask(shown)
                     else -> {
                         overlay = null
                         BlorpleHold.release(this, "task")

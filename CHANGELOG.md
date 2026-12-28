@@ -27,12 +27,14 @@ We use a specific versioning pattern:
 - **Phone Control: start it from anywhere.** Open its bar with a tile in Quick Settings, or make it the phone's assistant and use that gesture or button.
 - **Phone Control: switch off for banking apps.** Some of them do not open while an app has accessibility access. With this option it switches itself off when you open one, and a notification leads back.
 - **Phone Control: a pointer with feelings.** It thinks, listens, concentrates, gets bored, squints when a step fails, sleeps while it is paused and celebrates a finished task. It looks where you touch and reacts when you poke it. The side button has the same face and dozes off when you do not need it.
+- **Phone Control: a light that follows your voice.** It rises from the bottom while you speak, in the same moving colours as the sides of the screen, and sweeps from side to side until the task begins. Your words appear one by one between a mute button and a cross. Mute it to pause in the middle of a sentence.
 
 ### Changed
 - **One Reply settings.** Chat settings is gone from the chat menu. Its system prompt, context, knowledge base and tools are now in Reply settings, for every model.
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
 - Phone Control types like a keyboard in fields that ignore the usual way, and presses Search or Send there (Android 13 and later).
+- Phone Control keeps its bar and side button in place on a turned phone with a camera cutout.
 
 ## [1.0.69]
 

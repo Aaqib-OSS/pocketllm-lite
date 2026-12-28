@@ -32,7 +32,7 @@ We use a specific versioning pattern:
 - **Phone Control: a pointer with feelings.** It thinks, listens, concentrates, gets bored, squints when a step fails, sleeps while it is paused and celebrates a finished task. It looks where you touch and reacts when you poke it. The side button has the same face and dozes off when you do not need it.
 
 ### Changed
-- **A new message box in Chat and Code.** One flat card with the approval mode, the reasoning level, the microphone and Send in a row. In Chat, the row below picks a folder to work in and shows your connected apps. In Code, permissions and reasoning moved here from the + menu, and a new cloud agent session shows its working folder.
+- **A new message box in Chat and Code.** One liquid glass card with the approval mode, the reasoning level, the microphone and Send in a row. In Chat, the row below picks a folder to work in and shows your connected apps. In Code, permissions and reasoning moved here from the + menu, and a new cloud agent session shows its working folder.
 - **One Reply settings.** Chat settings is gone from the chat menu. Its system prompt, context, knowledge base and tools are now in Reply settings, for every model.
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.

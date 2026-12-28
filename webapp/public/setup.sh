@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-BRIDGE_VERSION="1.4.0"
+BRIDGE_VERSION="1.5.0"
 PRIMARY_BASE="${BLORPLE_PRIMARY_BASE:-https://www.blorple.app/bridge}"
 RELEASE_BASE="${BLORPLE_RELEASE_BASE:-https://github.com/blorpleapp/blorple/releases/download/v${BRIDGE_VERSION}}"
 INSTALL_DIR="${HOME}/.local/bin"

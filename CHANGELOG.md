@@ -30,6 +30,9 @@ We use a specific versioning pattern:
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
 
+### Fixed
+- Coding agent models (OpenCode, Claude Code, Codex) now run without Blorple tool schemas or tool-loop instructions, which could confuse the agent and make its replies look truncated.
+
 ## [1.0.69]
 
 ### Added

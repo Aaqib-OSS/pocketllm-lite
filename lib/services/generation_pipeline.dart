@@ -929,7 +929,12 @@ class GenerationPipeline {
     String? currentLorebookContext = options.lorebookContext;
     String? currentDocumentContext = options.documentContext;
 
-    final toolsEnabled = options.effectiveEnableTools;
+    // Coding agents (OpenCode, Claude Code, Codex) run their own tools and
+    // permission loop. Sending Blorple's JSON tool instructions alongside
+    // them confuses the agent and makes its reasoning look like a truncated
+    // Blorple tool call, so let the agent own the whole turn.
+    final toolsEnabled =
+        options.effectiveEnableTools && !_isCodingAgentModel(request.modelId);
     final toolService = _toolService;
     ToolSelectionResult? toolSelection;
     Set<String>? effectiveAllowedTools = options.allowedTools;
@@ -1395,7 +1400,8 @@ class GenerationPipeline {
       await _ensureLocalModelLoaded(service, request.modelId, options);
       prepared = await _prepareWithService(request, service, options);
       RemoteUsage? accumulatedRemoteUsage;
-      if (!options.effectiveEnableTools) {
+      if (!options.effectiveEnableTools ||
+          _isCodingAgentModel(request.modelId)) {
         await for (final token in _ReplyBudgetMeter(options.replyBudget)
             .guard(service.chatStream(prepared.request))) {
           options.cancellationToken?.throwIfCancelled();
@@ -1466,22 +1472,23 @@ class GenerationPipeline {
       await _preemptBackgroundWork(service);
       await _ensureLocalModelLoaded(service, request.modelId, options);
       prepared = await _prepareWithService(request, service, options);
-      final output = options.effectiveEnableTools
-          ? await _runAgentLoop(
-              service,
-              prepared.request,
-              options,
-              question: request.messages.last.content,
-              toolSelection: prepared.toolSelection,
-            )
-          : _AgentOutput(
-              await _collect(
-                _ReplyBudgetMeter(options.replyBudget)
-                    .guard(service.chatStream(prepared.request)),
-                options,
-              ),
-              const [],
-            );
+      final output =
+          options.effectiveEnableTools && !_isCodingAgentModel(request.modelId)
+              ? await _runAgentLoop(
+                  service,
+                  prepared.request,
+                  options,
+                  question: request.messages.last.content,
+                  toolSelection: prepared.toolSelection,
+                )
+              : _AgentOutput(
+                  await _collect(
+                    _ReplyBudgetMeter(options.replyBudget)
+                        .guard(service.chatStream(prepared.request)),
+                    options,
+                  ),
+                  const [],
+                );
       final metrics = await service.getMetrics();
       replyText = output.text;
       completedNormally = options.cancellationToken?.isCancelled != true;
@@ -2276,6 +2283,11 @@ class GenerationPipeline {
     'wikipedia_search',
     'arxiv_search',
   };
+
+  /// Coding agents run their own tool loop; Blorple must not inject tool
+  /// schemas or JSON tool instructions into their requests.
+  static bool _isCodingAgentModel(String modelId) =>
+      modelId.startsWith('agent:');
 
   static bool _isSearchBudgetTool(String name) =>
       _searchBudgetToolNames.contains(name);

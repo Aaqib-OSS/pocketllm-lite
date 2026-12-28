@@ -445,6 +445,58 @@ void main() {
     expect(backend.calls, 2);
   });
 
+  test('coding agent models run without Blorple tool schemas or loop',
+      () async {
+    final backend = _FakeInference();
+    final pipeline = GenerationPipeline(
+      resolveInference: (_) async => backend,
+      toolService: ToolCallingService(),
+    );
+    const request = ChatRequest(
+      modelId: 'agent:opencode:opencode/big-pickle',
+      messages: [ChatRequestMessage(role: 'user', content: 'hello')],
+    );
+
+    final result = await pipeline.complete(
+      request,
+      options: const GenerationOptions(
+        enableTools: true,
+        allowedTools: {'calculator'},
+      ),
+    );
+
+    expect(result.text, 'real output');
+    expect(result.toolResults, isEmpty);
+    expect(backend.received?.tools, isEmpty);
+    expect(backend.received?.modelId, 'agent:opencode:opencode/big-pickle');
+  });
+
+  test('coding agent models do not enter Blorple tool loop when streaming',
+      () async {
+    final backend = _ToolLoopInference();
+    final pipeline = GenerationPipeline(
+      resolveInference: (_) async => backend,
+      toolService: ToolCallingService(),
+    );
+    const request = ChatRequest(
+      modelId: 'agent:opencode:opencode/big-pickle',
+      messages: [ChatRequestMessage(role: 'user', content: 'Calculate')],
+    );
+
+    final chunks = await pipeline
+        .stream(
+          request,
+          options: const GenerationOptions(
+            enableTools: true,
+            allowedTools: {'calculator'},
+          ),
+        )
+        .toList();
+
+    expect(backend.calls, 1);
+    expect(chunks.map((token) => token.text).join(), contains('calculator'));
+  });
+
   test('malformed tool arguments are rejected without executing the handler',
       () async {
     final backend = _ToolLoopInference(malformed: true);

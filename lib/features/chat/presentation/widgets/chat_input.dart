@@ -11,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/attachment_tiles.dart';
-import '../../../../core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
 import '../../../connected_apps/phone_control_app.dart';
 import '../providers/chat_provider.dart';
 import '../providers/prompt_enhancer_provider.dart';
@@ -27,6 +26,7 @@ import 'chat_reasoning_chip.dart';
 import 'composer_dictation.dart';
 import 'composer_improve.dart';
 import 'composer_plus_sheet.dart';
+import 'composer_tray.dart';
 import 'connect_mcp_sheet.dart';
 import 'connector_card.dart';
 import 'connector_picker_sheet.dart';
@@ -42,14 +42,9 @@ import '../../../settings/presentation/widgets/web_search_connectors.dart'
     show providerDisplayName, showWebSearchPickerSheet, webSearchViewProvider;
 
 class ChatInput extends ConsumerStatefulWidget {
-  const ChatInput({
-    super.key,
-    this.composerKey,
-    this.enhanceButtonKey,
-  });
+  const ChatInput({super.key, this.composerKey});
 
   final GlobalKey? composerKey;
-  final GlobalKey? enhanceButtonKey;
 
   @override
   ConsumerState<ChatInput> createState() => _ChatInputState();
@@ -710,6 +705,8 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     final compactComposer = mediaQuery.size.width < 420 ||
         mediaQuery.size.height < 700 ||
         mediaQuery.textScaler.scale(16) > 19.2;
+    final l10n = AppLocalizations.of(context);
+    final useWebSearch = ref.watch(chatProvider.select((s) => s.useWebSearch));
     final enhancerConfigured =
         ref.watch(promptEnhancerProvider).selectedModelId != null;
 
@@ -810,14 +807,10 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                     meta: true,
                   ): _send,
                 },
-                child: LiquidGlassComposerShell(
+                child: ComposerShell(
                   composerKey: widget.composerKey,
-                  enhanceButtonKey: widget.enhanceButtonKey,
                   focusNode: _focusNode,
-                  showEnhanceButton: false,
                   enhanceState: _improve.state,
-                  canEnhance: !isGenerating,
-                  onEnhanceTap: isListening ? null : _enhancePrompt,
                   onAcceptEnhance: _improve.accept,
                   onRejectEnhance: _improve.reject,
                   topBanner: (editingMessage != null ||
@@ -1067,7 +1060,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                               filled: false,
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
-                                vertical: 8,
+                                vertical: 12,
                                 horizontal: 6,
                               ),
                             ),
@@ -1076,194 +1069,114 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       ),
                     ],
                   ),
-                  leadingActions: [
-                    // Left action buttons - Hidden during voice dictation to save space and focus user
+                  leading: [
+                    // Hidden while dictating, so the words get the attention.
                     if (!isListening) ...[
-                      // Plus: attachments, prompt tools, web
-                      // search and the persona picker.
-                      _InputActionButton(
+                      AppIconButton(
                         icon: AppIcons.add,
-                        tooltip:
-                            AppLocalizations.of(context).chatInputMoreActions,
-                        onTap: () => _showPlusSheet(
-                          supportsImageInput: supportsImageInput,
-                          visionUserAsserted: visionUserAsserted,
-                          isGenerating: isGenerating,
-                          hasEnhancer: enhancerConfigured,
+                        tooltip: l10n.chatInputMoreActions,
+                        size: 21,
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: isGenerating ? 0.38 : 1,
                         ),
-                        isDisabled: isGenerating,
-                        colorScheme: colorScheme,
+                        onPressed: isGenerating
+                            ? null
+                            : () => _showPlusSheet(
+                                  supportsImageInput: supportsImageInput,
+                                  visionUserAsserted: visionUserAsserted,
+                                  isGenerating: isGenerating,
+                                  hasEnhancer: enhancerConfigured,
+                                ),
                       ),
-                      const SizedBox(width: 1),
+                      Flexible(
+                        child: ComposerApprovalPill(enabled: !isGenerating),
+                      ),
+                      if (useWebSearch)
+                        AppIconButton(
+                          icon: AppIcons.globe,
+                          tooltip: l10n.chatInputWebSearchEnabled,
+                          size: 20,
+                          color: colorScheme.onSurface.withValues(
+                            alpha: isGenerating ? 0.38 : 1,
+                          ),
+                          onPressed: isGenerating ? null : _toggleWebSearch,
+                        ),
                     ],
-                    if (!isListening) const ChatReasoningChip(),
-                    if (!isListening)
-                      Consumer(
-                        builder: (context, ref, child) {
-                          final useWebSearch = ref.watch(
-                            chatProvider.select((s) => s.useWebSearch),
-                          );
-                          if (!useWebSearch && compactComposer) {
-                            return const SizedBox.shrink();
-                          }
-                          final activeBlue = theme.brightness == Brightness.dark
-                              ? const Color(0xFF60A5FA)
-                              : const Color(0xFF2563EB);
-                          return Padding(
-                            padding: const EdgeInsets.only(left: 1),
-                            child: DecoratedBox(
-                              decoration: useWebSearch
-                                  ? BoxDecoration(
-                                      color: activeBlue.withValues(alpha: 0.14),
-                                      shape: BoxShape.circle,
-                                    )
-                                  : const BoxDecoration(),
-                              child: _InputActionButton(
-                                icon: AppIcons.globe,
-                                tooltip: useWebSearch
-                                    ? AppLocalizations.of(context)
-                                        .chatInputWebSearchEnabled
-                                    : AppLocalizations.of(context)
-                                        .chatInputWebSearchDisabled,
-                                onTap: _toggleWebSearch,
-                                isDisabled: isGenerating,
-                                colorScheme: colorScheme,
-                                iconColor: useWebSearch ? activeBlue : null,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
                   ],
-                  trailingAction: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Character counter
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _controller,
-                        builder: (context, value, child) {
-                          final charCount = value.text.length;
-                          final maxLength = AppConstants.maxInputLength;
-                          final remaining = maxLength - charCount;
-                          if (charCount == 0) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ExcludeSemantics(
-                              child: Text(
-                                '$charCount/$maxLength',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: remaining <= 200
-                                      ? colorScheme.error
-                                      : colorScheme.onSurfaceVariant.withValues(
-                                          alpha: 0.5,
-                                        ),
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                  fontSize: 10,
-                                ),
+                  trailing: [
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _controller,
+                      builder: (context, value, _) {
+                        const max = AppConstants.maxInputLength;
+                        final left = max - value.text.length;
+                        // Only worth the space when the limit is close.
+                        if (left > max ~/ 10) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ExcludeSemantics(
+                            child: Text(
+                              '$left',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: left <= 200
+                                    ? colorScheme.error
+                                    : colorScheme.onSurfaceVariant,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
+                          ),
+                        );
+                      },
+                    ),
+                    if (!isListening) const ChatReasoningChip(),
+                    ComposerVoiceButton(
+                      textController: _controller,
+                      dictation: _dictation,
+                      isDisabled: isGenerating,
+                    ),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _controller,
+                      builder: (context, value, _) {
+                        final canSend = value.text.trim().isNotEmpty ||
+                            _selectedImages.isNotEmpty ||
+                            _selectedFiles.isNotEmpty;
+                        if (isGenerating) {
+                          return ComposerSendButton(
+                            mode: ComposerSendMode.stop,
+                            tooltip: l10n.chatInputStopGenerating,
+                            onTap: ref
+                                .read(chatProvider.notifier)
+                                .cancelGeneration,
                           );
-                        },
-                      ),
-                      ComposerVoiceButton(
-                        textController: _controller,
-                        dictation: _dictation,
-                        isDisabled: isGenerating,
-                      ),
-                      const SizedBox(width: 4),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _controller,
-                        builder: (context, value, child) {
-                          final canSend = (value.text.trim().isNotEmpty ||
-                                  _selectedImages.isNotEmpty ||
-                                  _selectedFiles.isNotEmpty) &&
-                              !isGenerating;
-
-                          return AnimatedContainer(
-                            duration: const Duration(
-                              milliseconds: 200,
-                            ),
-                            curve: Curves.easeOutCubic,
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: isGenerating
-                                  ? colorScheme.errorContainer
-                                  : colorScheme.onSurface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: IconButton(
-                              onPressed: isGenerating
-                                  ? () => ref
-                                      .read(chatProvider.notifier)
-                                      .cancelGeneration()
-                                  : canSend
-                                      ? _send
-                                      : () {
-                                          HapticFeedback.selectionClick();
-                                          context.push('/voice');
-                                        },
-                              icon: AnimatedSwitcher(
-                                duration: const Duration(
-                                  milliseconds: 200,
-                                ),
-                                transitionBuilder: (child, animation) =>
-                                    ScaleTransition(
-                                  scale: animation,
-                                  child: child,
-                                ),
-                                child: isGenerating
-                                    ? AppIcon(
-                                        AppIcons.stop,
-                                        key: const ValueKey(
-                                          'stop_icon',
-                                        ),
-                                        color: colorScheme.onErrorContainer,
-                                        size: 20,
-                                        playOnAppear: true,
-                                      )
-                                    : canSend
-                                        ? AppIcon(
-                                            AppIcons.send,
-                                            key: const ValueKey(
-                                              'send_icon',
-                                            ),
-                                            color: colorScheme.surface,
-                                            size: 20,
-                                            playOnAppear: true,
-                                          )
-                                        : Icon(
-                                            Icons.graphic_eq_rounded,
-                                            key: const ValueKey(
-                                              'voice_icon',
-                                            ),
-                                            color: colorScheme.surface,
-                                            size: 20,
-                                          ),
-                              ),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              tooltip: isGenerating
-                                  ? AppLocalizations.of(context)
-                                      .chatInputStopGenerating
-                                  : canSend
-                                      ? AppLocalizations.of(context)
-                                          .chatInputSendShortcut
-                                      : AppLocalizations.of(context)
-                                          .chatMenuVoice,
-                            ),
+                        }
+                        if (canSend) {
+                          return ComposerSendButton(
+                            mode: ComposerSendMode.send,
+                            tooltip: l10n.chatInputSendShortcut,
+                            onTap: _send,
                           );
-                        },
-                      ),
-                    ],
-                  ),
+                        }
+                        return ComposerSendButton(
+                          mode: ComposerSendMode.voice,
+                          tooltip: l10n.chatMenuVoice,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            context.push('/voice');
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                  // Too little height, such as a phone on its side with the
+                  // keyboard open: the text needs the room more.
+                  tray: mediaQuery.size.height - mediaQuery.viewInsets.bottom <
+                          360
+                      ? null
+                      : ComposerTray(
+                          enabled: !isGenerating,
+                          onConnectApps: _connectMcpServer,
+                        ),
                   footerNote: Semantics(
                     button: true,
                     label: AppLocalizations.of(context)
@@ -1314,71 +1227,6 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InputActionButton extends StatefulWidget {
-  /// The icon (see `AppIcons`). Plays its motion when tapped.
-  final AppIconSpec icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool isDisabled;
-  final ColorScheme colorScheme;
-  final Color? iconColor;
-
-  const _InputActionButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    required this.isDisabled,
-    required this.colorScheme,
-    this.iconColor,
-  });
-
-  @override
-  State<_InputActionButton> createState() => _InputActionButtonState();
-}
-
-class _InputActionButtonState extends State<_InputActionButton> {
-  final _pulsoController = PulsoIconController();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = widget.colorScheme;
-    final color = widget.iconColor ??
-        colorScheme.onSurfaceVariant.withValues(
-          alpha: widget.isDisabled ? 0.35 : 0.8,
-        );
-    return Semantics(
-      label: widget.tooltip,
-      button: true,
-      enabled: !widget.isDisabled,
-      child: Tooltip(
-        message: widget.tooltip,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.isDisabled
-                ? null
-                : () {
-                    _pulsoController.play();
-                    widget.onTap();
-                  },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: AppIcon(
-                widget.icon,
-                size: 20,
-                color: color,
-                pulsoController: _pulsoController,
-              ),
-            ),
           ),
         ),
       ),

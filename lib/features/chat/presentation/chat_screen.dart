@@ -70,7 +70,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   final GlobalKey _menuBtnKey = GlobalKey(debugLabel: 'tour_menu_btn');
   final GlobalKey _composerKey = GlobalKey(debugLabel: 'tour_composer');
-  final GlobalKey _enhanceBtnKey = GlobalKey(debugLabel: 'tour_enhance_btn');
   final GlobalKey _automationsKey = GlobalKey(debugLabel: 'tour_automations');
   final GlobalKey _projectsKey = GlobalKey(debugLabel: 'tour_projects');
   final GlobalKey _sidebarToolsKey =
@@ -87,7 +86,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       storage: StorageReleaseTourStorage(ref.read(storageServiceProvider)),
       releases: ReleaseTourRegistry.buildReleases(
         composerKey: _composerKey,
-        enhanceButtonKey: _enhanceBtnKey,
         menuButtonKey: _menuBtnKey,
         sidebarToolsKey: _sidebarToolsKey,
         automationsKey: _automationsKey,
@@ -611,10 +609,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                 left: 0,
                                 right: 0,
                                 bottom: 0,
-                                child: ChatInput(
-                                  composerKey: _composerKey,
-                                  enhanceButtonKey: _enhanceBtnKey,
-                                ),
+                                child: ChatInput(composerKey: _composerKey),
                               ),
                             ],
                           ),

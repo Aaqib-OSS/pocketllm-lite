@@ -4829,4 +4829,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get phoneControlRemoveConfirm =>
       'No podrá usar tus modelos hasta que lo conectes de nuevo.';
+
+  @override
+  String get composerRequestApproval => 'Pedir aprobación';
+
+  @override
+  String get composerCustomApproval => 'Aprobación personalizada';
+
+  @override
+  String get composerToolsOff => 'Herramientas desactivadas';
+
+  @override
+  String get composerApprovalTooltip => 'Aprobación de herramientas';
+
+  @override
+  String get composerWorkInFolder => 'Trabajar en una carpeta';
+
+  @override
+  String get composerConnectApps => 'Conectar apps';
+
+  @override
+  String get composerReasoning => 'Razonamiento';
 }

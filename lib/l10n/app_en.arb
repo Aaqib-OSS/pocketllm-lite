@@ -1714,5 +1714,12 @@
   "replySettingsPersona": "Persona default",
   "phoneControlOpen": "Open Phone control",
   "phoneControlConnect": "Phone control asks here once whether it may use your models.",
-  "phoneControlRemoveConfirm": "It can no longer use your models until you connect it again."
+  "phoneControlRemoveConfirm": "It can no longer use your models until you connect it again.",
+  "composerRequestApproval": "Request approval",
+  "composerCustomApproval": "Custom approval",
+  "composerToolsOff": "Tools off",
+  "composerApprovalTooltip": "Tool approval",
+  "composerWorkInFolder": "Work in a folder",
+  "composerConnectApps": "Connect apps",
+  "composerReasoning": "Reasoning"
 }

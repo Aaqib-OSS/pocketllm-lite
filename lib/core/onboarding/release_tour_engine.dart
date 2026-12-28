@@ -109,7 +109,6 @@ class ReleaseTourRegistry {
 
   static Map<String, ReleaseTourDefinition> buildReleases({
     required GlobalKey composerKey,
-    required GlobalKey enhanceButtonKey,
     required GlobalKey menuButtonKey,
     required GlobalKey sidebarToolsKey,
     GlobalKey? automationsKey,
@@ -125,6 +124,14 @@ class ReleaseTourRegistry {
         version: '1.0.70',
         badgeLabel: "What's New · v1.0.70",
         steps: [
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'A new message box',
+            description:
+                'See when Blorple asks before it uses a tool. Below the box, pick a folder to work in or connect your apps.',
+            tip: 'With models that think, set how hard next to the microphone.',
+            spotlightRadius: 28,
+          ),
           ReleaseTourStep(
             targetKey: composerKey,
             title: 'Open your apps from chat',
@@ -653,7 +660,7 @@ class ReleaseTourRegistry {
             onBeforeEnter: onCloseSidebar,
           ),
           ReleaseTourStep(
-            targetKey: enhanceButtonKey,
+            targetKey: composerKey,
             title: 'Accept & Reject Prompt Review',
             description:
                 'Compare local prompt refinements right inside the composer before sending.',

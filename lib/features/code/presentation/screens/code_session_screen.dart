@@ -17,7 +17,6 @@ import '../../../../core/design_system/pocket_design_tokens.dart';
 import '../../../../core/widgets/attachment_tiles.dart';
 import '../../../../core/widgets/chat_bottom_scroll_controller.dart';
 import '../../../../core/widgets/context_window_packer.dart';
-import '../../../../core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../providers/model_manager_provider.dart';
 import '../../../chat/domain/models/chat_message.dart';
@@ -29,6 +28,7 @@ import '../../../chat/presentation/widgets/active_persona_orb.dart';
 import '../../../chat/presentation/widgets/chat_bubble.dart';
 import '../../../chat/presentation/providers/prompt_enhancer_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../chat/presentation/widgets/chat_reasoning_chip.dart';
 import '../../../chat/presentation/widgets/composer_dictation.dart';
 import '../../../chat/presentation/widgets/composer_improve.dart';
 import '../../../chat/presentation/widgets/increase_context_sheet.dart';
@@ -37,18 +37,18 @@ import '../../../chat/presentation/widgets/model_setup_sheet.dart';
 import '../../domain/code_models.dart';
 import '../../providers/code_providers.dart';
 import '../widgets/agent_consent_sheet.dart';
+import '../widgets/agent_folder_dialog.dart';
 import '../widgets/agent_picker_sheet.dart';
 import '../widgets/background_tasks_sheet.dart';
 import '../widgets/device_setup_sheet.dart';
 import '../widgets/multi_terminal_sheet.dart';
 import '../widgets/permission_mode_sheet.dart';
-import '../widgets/reasoning_level_sheet.dart';
 import '../../../chat/presentation/providers/reported_context_provider.dart';
 
 /// Active Code Mode session screen (`/code/session/:id`).
 ///
 /// Preserves Blorple's existing top app bar (`ModelPickerChip` + `ActivePersonaOrb`)
-/// and `LiquidGlassComposerShell`, adding the connected device picker pill,
+/// and `ComposerShell`, adding the connected device picker pill,
 /// cloud coding engine picker pill, multi-terminal switcher, permission mode
 /// selector (hiding Bypass all for cloud agents), background tasks monitor,
 /// inline approval cards with diffs, and artifact preview/export.
@@ -198,27 +198,13 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   ) {
     final models = sessionsState.activeAgentModels.isNotEmpty
         ? sessionsState.activeAgentModels
-        : (ref.read(cachedAgentModelsProvider)[session.engine.wireId] ??
+        : (ref.watch(cachedAgentModelsProvider)[session.engine.wireId] ??
             const <AgentModelOption>[]);
     final model = models.where((m) => m.id == selectedModel).firstOrNull;
     if (model != null && model.reasoningLevels.isNotEmpty) {
       return model.reasoningLevels;
     }
     return sessionsState.activeReasoningLevels;
-  }
-
-  static String _reasoningLabel(String level) => formatReasoningLevel(level);
-
-  Future<void> _pickReasoning(CodeSession session, List<String> levels) async {
-    final picked = await showReasoningLevelSheet(
-      context,
-      levels: levels,
-      current: session.reasoningLevel ?? levels.first,
-    );
-    if (picked == null || !mounted) return;
-    await ref
-        .read(codeSessionsProvider.notifier)
-        .setSessionReasoningLevel(session.id, picked);
   }
 
   Future<void> _pickPermission(CodeSession session) async {
@@ -232,6 +218,19 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
           .read(codeSessionsProvider.notifier)
           .setPermissionMode(session.id, next);
     }
+  }
+
+  Future<void> _pickFolder(CodeSession session) async {
+    HapticFeedback.selectionClick();
+    final changed = await editAgentFolder(
+      context,
+      ref,
+      session.engine,
+      ref.read(agentDefaultsProvider)[session.engine.wireId]?.workingFolder ??
+          '',
+    );
+    if (!changed || !mounted) return;
+    await ref.read(codeSessionsProvider.notifier).restartIdleAgent(session.id);
   }
 
   Future<void> _pickEngine(
@@ -320,13 +319,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
   ) async {
     HapticFeedback.selectionClick();
     final sessionsState = ref.read(codeSessionsProvider);
-    final reasoningLevels = session.isCloudAgent
-        ? _agentReasoningLevels(
-            session,
-            sessionsState,
-            selectedModel,
-          )
-        : const <String>[];
     final canImprove =
         ref.read(promptEnhancerProvider).selectedModelId != null &&
             !_improve.isRunning;
@@ -337,7 +329,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         final colors = theme.colorScheme;
         final tokens = PocketDesignTokens.of(sheetCtx);
         final engine = session.engine;
-        final mode = session.permissionMode;
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
           child: Column(
@@ -386,27 +377,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                 ),
                 onTap: () => Navigator.pop(sheetCtx, 'provider'),
               ),
-              const SizedBox(height: 6),
-              _PlusRow(
-                icon: permissionModeIcon(mode),
-                label: 'Permissions',
-                trailingText: mode.title,
-                trailingColor:
-                    mode.isDangerous ? colors.error : colors.onSurfaceVariant,
-                onTap: () => Navigator.pop(sheetCtx, 'permission'),
-              ),
-              if (reasoningLevels.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                _PlusRow(
-                  icon: LucideIcons.brain,
-                  label: 'Reasoning',
-                  trailingText: _reasoningLabel(
-                    session.reasoningLevel ?? reasoningLevels.first,
-                  ),
-                  trailingColor: colors.onSurfaceVariant,
-                  onTap: () => Navigator.pop(sheetCtx, 'reasoning'),
-                ),
-              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -490,10 +460,6 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             },
           );
         }
-      case 'permission':
-        await _pickPermission(session);
-      case 'reasoning':
-        await _pickReasoning(session, reasoningLevels);
       case 'improve':
         await _improvePrompt(session.isCloudAgent ? null : selectedModel);
     }
@@ -671,6 +637,14 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
         ? session.model
         : ref.watch(chatProvider.select((s) => s.selectedModel));
     final isGenerating = sessionsState.isGenerating;
+    final reasoningLevels = session.isCloudAgent
+        ? _agentReasoningLevels(session, sessionsState, selectedModel)
+        : const <String>[];
+    final agentFolder = ref
+            .watch(agentDefaultsProvider)[session.engine.wireId]
+            ?.workingFolder ??
+        device?.workspaceRoot ??
+        '';
     final isListening = ref.watch(sttProvider.select((s) => s.isListening));
     final sessionTasks = ref.watch(codeTasksProvider);
     _bottomScroll.syncSession(
@@ -1155,7 +1129,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
             Padding(
               padding: EdgeInsets.only(
                 top: LiquidGlassDetachedAppBar.bodyInset(context),
-                bottom: 148,
+                bottom: 170,
               ),
               child: Center(
                 child: Padding(
@@ -1301,7 +1275,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
               ),
             ),
 
-          // Floating Device/Shell pills + LiquidGlassComposerShell directly on page
+          // The composer sits directly on the page.
           Positioned(
             left: 0,
             right: 0,
@@ -1386,11 +1360,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                         ),
                       ),
                     ),
-                  // Existing LiquidGlassComposerShell
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                    child: LiquidGlassComposerShell(
-                      showEnhanceButton: false,
+                    child: ComposerShell(
                       enhanceState: _improve.state,
                       onAcceptEnhance: _improve.accept,
                       onRejectEnhance: _improve.reject,
@@ -1513,21 +1485,21 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                               filled: false,
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
-                                vertical: 8,
+                                vertical: 12,
                                 horizontal: 6,
                               ),
                             ),
                           ),
                         ),
                       ),
-                      leadingActions: [
-                        if (!isListening)
+                      leading: [
+                        if (!isListening) ...[
                           AppIconButton(
                             icon: AppIcons.add,
                             tooltip: 'More actions',
-                            size: 20,
+                            size: 21,
                             color: colors.onSurfaceVariant.withValues(
-                              alpha: isGenerating ? 0.35 : 0.8,
+                              alpha: isGenerating ? 0.38 : 1,
                             ),
                             onPressed: isGenerating
                                 ? null
@@ -1537,48 +1509,80 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                       selectedModel,
                                     ),
                           ),
-                      ],
-                      trailingAction: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ComposerVoiceButton(
-                            textController: _inputCtrl,
-                            dictation: _dictation,
-                            isDisabled: isGenerating,
-                          ),
-                          const SizedBox(width: 4),
-                          Tooltip(
-                            message: isGenerating ? 'Stop generating' : 'Send',
-                            child: Material(
-                              color: isGenerating
+                          Flexible(
+                            child: ComposerPill(
+                              icon: permissionModeIcon(session.permissionMode),
+                              label: session.permissionMode.title,
+                              tooltip: 'Permissions',
+                              color: session.permissionMode.isDangerous
                                   ? colors.error
-                                  : colors.onSurface,
-                              shape: const CircleBorder(),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: isGenerating
-                                    ? () => ref
-                                        .read(codeSessionsProvider.notifier)
-                                        .stopGeneration()
-                                    : () => _send(session),
-                                child: SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Icon(
-                                    isGenerating
-                                        ? Icons.stop_rounded
-                                        : LucideIcons.arrowUp,
-                                    size: 20,
-                                    color: isGenerating
-                                        ? colors.onError
-                                        : colors.surface,
-                                  ),
-                                ),
-                              ),
+                                  : null,
+                              onTap: isGenerating
+                                  ? null
+                                  : () => _pickPermission(session),
                             ),
                           ),
                         ],
-                      ),
+                      ],
+                      trailing: [
+                        if (!isListening && reasoningLevels.isNotEmpty)
+                          ComposerReasoningPill(
+                            levels: reasoningLevels,
+                            current:
+                                session.reasoningLevel ?? reasoningLevels.first,
+                            enabled: !isGenerating,
+                            onPicked: (level) => ref
+                                .read(codeSessionsProvider.notifier)
+                                .setSessionReasoningLevel(session.id, level),
+                          ),
+                        ComposerVoiceButton(
+                          textController: _inputCtrl,
+                          dictation: _dictation,
+                          isDisabled: isGenerating,
+                        ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _inputCtrl,
+                          builder: (context, value, _) {
+                            final ready = value.text.trim().isNotEmpty;
+                            return ComposerSendButton(
+                              mode: isGenerating
+                                  ? ComposerSendMode.stop
+                                  : ComposerSendMode.send,
+                              tooltip:
+                                  isGenerating ? 'Stop generating' : 'Send',
+                              ready: ready,
+                              onTap: isGenerating
+                                  ? () => ref
+                                      .read(codeSessionsProvider.notifier)
+                                      .stopGeneration()
+                                  : ready
+                                      ? () => _send(session)
+                                      : null,
+                            );
+                          },
+                        ),
+                      ],
+                      // The folder is fixed once the agent has started work.
+                      tray: session.isCloudAgent &&
+                              session.messages.isEmpty &&
+                              !isGenerating
+                          ? Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: ComposerTrayButton(
+                                leading: const ComposerFolderIcon(),
+                                label: agentFolder.isEmpty
+                                    ? AppLocalizations.of(context)
+                                        .composerWorkInFolder
+                                    : agentFolder
+                                        .split(RegExp(r'[/\\]'))
+                                        .lastWhere(
+                                          (part) => part.isNotEmpty,
+                                          orElse: () => agentFolder,
+                                        ),
+                                onTap: () => _pickFolder(session),
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ],
@@ -1861,17 +1865,13 @@ class _PlusRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.trailingText,
-    this.trailingColor,
-    this.trailing,
+    required this.trailing,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final String? trailingText;
-  final Color? trailingColor;
-  final Widget? trailing;
+  final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1893,7 +1893,7 @@ class _PlusRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                Icon(icon, size: 19, color: trailingColor ?? colors.onSurface),
+                Icon(icon, size: 19, color: colors.onSurface),
                 const SizedBox(width: 14),
                 Text(
                   label,
@@ -1905,19 +1905,7 @@ class _PlusRow extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: trailing ??
-                        (trailingText != null
-                            ? Text(
-                                trailingText!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color:
-                                      trailingColor ?? colors.onSurfaceVariant,
-                                ),
-                              )
-                            : const SizedBox.shrink()),
+                    child: trailing,
                   ),
                 ),
               ],

@@ -517,6 +517,13 @@ class ToolPermissionStore {
         ToolExecutionPolicy.askBeforeRunning;
   }
 
+  /// Whether the user lets a tool run freely that normally asks first.
+  bool get skipsSomeApprovals => _readConfig().keys.any(
+        (id) =>
+            policyFor(id) == ToolExecutionPolicy.autoRun &&
+            ToolCatalog.byId[id]?.defaultPolicy != ToolExecutionPolicy.autoRun,
+      );
+
   /// [policyFor], except that a connector tool the user never set runs without
   /// asking when its server is allowed to read freely.
   ToolExecutionPolicy policyForTool(ToolDefinition tool) {

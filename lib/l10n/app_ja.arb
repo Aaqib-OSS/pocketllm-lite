@@ -1381,5 +1381,12 @@
   "replySettingsPersona": "ペルソナの既定",
   "phoneControlOpen": "スマホ操作を開く",
   "phoneControlConnect": "モデルを使ってよいか、スマホ操作がここで一度だけ確認します。",
-  "phoneControlRemoveConfirm": "もう一度接続するまで、モデルを使えなくなります。"
+  "phoneControlRemoveConfirm": "もう一度接続するまで、モデルを使えなくなります。",
+  "composerRequestApproval": "承認を求める",
+  "composerCustomApproval": "カスタム承認",
+  "composerToolsOff": "ツールはオフ",
+  "composerApprovalTooltip": "ツールの承認",
+  "composerWorkInFolder": "フォルダで作業",
+  "composerConnectApps": "アプリを接続",
+  "composerReasoning": "推論"
 }

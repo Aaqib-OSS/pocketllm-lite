@@ -135,6 +135,33 @@ void main() {
     expect(escaped.single.arguments['expression'], '3+3');
   });
 
+  test('parses XML-ish function calls emitted by Qwen-style models', () async {
+    const raw = '\x3ctool_call\x3e \x3cfunction=web_search\x3e '
+        '\x3cparameter=query\x3e 今日新闻 2026年12月14日 \x3c/parameter\x3e '
+        '\x3cparameter=max_results\x3e 8 \x3c/parameter\x3e '
+        '\x3cparameter=search_depth\x3e normal \x3c/parameter\x3e '
+        '\x3c/function\x3e \x3c/tool_call\x3e';
+    final calls = service.parseToolCalls(raw);
+    expect(calls, hasLength(1));
+    expect(calls.single.name, 'web_search');
+    expect(calls.single.arguments['query'], '今日新闻 2026年12月14日');
+
+    final denied = await service.execute(
+      calls.single,
+      confirm: (tool, call) async => false,
+    );
+    expect(denied.error, contains('not confirmed'));
+    expect(denied.call.arguments['max_results'], 8);
+    expect(denied.call.arguments['search_depth'], 'basic');
+
+    final named = service.parseToolCalls(
+      '\x3cfunction name="device_telemetry"\x3e\x3c/function\x3e',
+    );
+    expect(named, hasLength(1));
+    expect(named.single.name, 'device_telemetry');
+    expect(named.single.arguments, isEmpty);
+  });
+
   test('does not expose canned knowledge search', () {
     expect(service.getTool('knowledge_search'), isNull);
   });

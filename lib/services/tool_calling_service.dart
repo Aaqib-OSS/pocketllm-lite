@@ -1512,6 +1512,49 @@ class ToolCallingService {
     }
     if (calls.isNotEmpty) return calls;
 
+    // Qwen-style runtimes sometimes put their native function template in the
+    // visible content instead of returning structured tool_calls:
+    // <tool_call><function=web_search><parameter=query>...
+    final xmlFunctions = RegExp(
+      r'\x3cfunction(?:\s*=\s*([A-Za-z0-9_.-]+)'
+      r'|\s+name\s*=\s*"([^"]+)"'
+      r'|\s+name\s*=\s*([A-Za-z0-9_.-]+))\s*>'
+      r'([\s\S]*?)\x3c/function\s*>',
+      caseSensitive: false,
+    );
+    final xmlParameters = RegExp(
+      r'\x3cparameter(?:\s*=\s*([A-Za-z0-9_.-]+)'
+      r'|\s+name\s*=\s*"([^"]+)"'
+      r'|\s+name\s*=\s*([A-Za-z0-9_.-]+))\s*>'
+      r'([\s\S]*?)\x3c/parameter\s*>',
+      caseSensitive: false,
+    );
+    for (final functionMatch in xmlFunctions.allMatches(cleaned)) {
+      final name = functionMatch.group(1) ??
+          functionMatch.group(2) ??
+          functionMatch.group(3);
+      if (name == null || !_tools.containsKey(name)) continue;
+      final arguments = <String, dynamic>{};
+      for (final parameterMatch
+          in xmlParameters.allMatches(functionMatch.group(4) ?? '')) {
+        final key = parameterMatch.group(1) ??
+            parameterMatch.group(2) ??
+            parameterMatch.group(3);
+        if (key == null) continue;
+        arguments[key] = _decodeHtmlEntities(
+          (parameterMatch.group(4) ?? '').trim(),
+        );
+      }
+      calls.add(
+        ParsedToolCall(
+          id: 'xml_${DateTime.now().microsecondsSinceEpoch}_${calls.length}',
+          name: name,
+          arguments: arguments,
+        ),
+      );
+    }
+    if (calls.isNotEmpty) return calls;
+
     // JSON arguments always contain double quotes, so the attribute is either
     // single-quoted or double-quoted with HTML entities.
     final legacy = RegExp(
@@ -1567,6 +1610,21 @@ class ToolCallingService {
         normalized['start'] = normalized.remove('start_iso');
       } else if (normalized.containsKey('date')) {
         normalized['start'] = normalized.remove('date');
+      }
+    }
+
+    if (tool.name == 'web_search' && normalized['search_depth'] is String) {
+      const depthAliases = {
+        'normal': 'basic',
+        'standard': 'basic',
+        'default': 'basic',
+        'auto': 'basic',
+        'advanced': 'deep',
+      };
+      final depth = normalized['search_depth']!.toString().trim().toLowerCase();
+      final canonicalDepth = depthAliases[depth];
+      if (canonicalDepth != null) {
+        normalized['search_depth'] = canonicalDepth;
       }
     }
 

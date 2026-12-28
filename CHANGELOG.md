@@ -30,6 +30,9 @@ We use a specific versioning pattern:
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
 
+### Fixed
+- Qwen-style XML `<tool_call>` / `<function=...>` tool calls are parsed instead of being treated as plain text, and `web_search` depth aliases (`normal`, `standard`, `default`, `auto`, `advanced`) are normalized to the values the search tool accepts.
+
 ## [1.0.69]
 
 ### Added

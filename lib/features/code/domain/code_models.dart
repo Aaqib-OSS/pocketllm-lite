@@ -123,7 +123,7 @@ class BridgeDevice {
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
   /// Latest recommended `blorple-bridge` version shipped with this release.
-  static const String latestBridgeVersion = '1.4.0';
+  static const String latestBridgeVersion = '1.5.0';
 
   /// First bridge version that ships the `blorple` CLI (`start`, `update`, etc.).
   static const String blorpleCliMinVersion = '1.3.0';

@@ -3,6 +3,8 @@
     <string name="phone_control_label">휴대전화 제어</string>
     <string name="phone_control_description">직접 시작한 작업이 실행되는 동안에만 Blorple이 대신 앱을 사용합니다. 화면의 항목을 읽고 탭하고 입력합니다. 묻지 않고 할 수 있는 일은 직접 정합니다. 비밀번호를 입력하거나 결제하지 않습니다.</string>
     <string name="voice_listening">듣고 있어요</string>
+    <string name="voice_muted">음소거됨</string>
+    <string name="voice_moment">잠시만요</string>
     <string name="voice_unlock">잠금을 해제하면 계속할게요.</string>
     <string name="voice_done">완료</string>
     <string name="voice_none">음성 인식에 실패했습니다. 다시 시도하세요.</string>
@@ -25,7 +27,8 @@
     <string name="bar_move_down">아래로 이동</string>
     <string name="bar_talk">말하기</string>
     <string name="bar_type">입력하기</string>
-    <string name="bar_said">말하기 끝내기</string>
+    <string name="bar_mute">음소거</string>
+    <string name="bar_unmute">음소거 해제</string>
     <string name="aside_title">휴대전화 제어가 꺼졌습니다</string>
     <string name="aside_text">%1$s 앱을 열었습니다. 다시 켜려면 여기를 탭하세요.</string>
 </resources>

@@ -1,4 +1,5 @@
 import 'package:blorple_shared/app_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,13 @@ import 'settings.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Its MIT licence asks to be shipped with the app.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['voice-glow (motion of the light while you speak)'],
+      await rootBundle.loadString('third_party/voice-glow/LICENSE'),
+    );
+  });
   final settings = await SharedPreferences.getInstance();
   runApp(
     ProviderScope(

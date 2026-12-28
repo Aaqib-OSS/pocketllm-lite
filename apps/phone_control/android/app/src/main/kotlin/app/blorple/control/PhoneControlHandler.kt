@@ -37,8 +37,9 @@ object PhoneControlHandler {
         channel = MethodChannel(messenger, CHANNEL).also { created ->
             created.setMethodCallHandler { call, result -> handle(app, call, result) }
         }
-        // A new engine means the Dart task that drove a session is gone.
-        PhoneControlService.instance?.endSession(null, ok = false)
+        // A new engine means the Dart task that drove a session is gone. One that
+        // was opened for a task begins it, and the bar waits for that.
+        if (!openedForTask) PhoneControlService.instance?.endSession(null, ok = false)
     }
 
     /** The app was closed, and with it the Dart task that drove a session. */
@@ -124,6 +125,11 @@ object PhoneControlHandler {
                     )
                 }
                 result.success(null)
+                return
+            }
+            // Whether it listens now, with the light and the words over this app.
+            "listen" -> {
+                result.success(PhoneControlService.instance?.listenHere() == true)
                 return
             }
             "canOfferTile" -> {

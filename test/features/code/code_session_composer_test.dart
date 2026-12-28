@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/core/theme/app_theme.dart';
+import 'package:pocketllm_lite/design_system/design_system.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_message.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_persona.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_session.dart';
@@ -214,7 +215,7 @@ void main() {
   }
 
   testWidgets(
-    'removes clutter pills/usage chip above and inside composer, keeps model in app bar and Switch device in overflow',
+    'composer shows permissions and reasoning, no device or usage pills; model stays in the app bar',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -273,8 +274,12 @@ void main() {
       expect(find.text('Shell'), findsNothing);
       expect(find.text('12.4k / 128k'), findsNothing);
       expect(find.text('· Cloud'), findsNothing);
-      expect(find.text('Manual'), findsNothing);
-      expect(find.text('Medium'), findsNothing);
+
+      // Permissions and reasoning sit in the composer and open their sheets.
+      expect(find.byTooltip('Permissions'), findsOneWidget);
+      expect(find.text('Medium'), findsOneWidget);
+      // The folder is fixed once the conversation has started.
+      expect(find.byType(ComposerTrayButton), findsNothing);
 
       // Switch device remains in the three-dot overflow menu.
       await tester.tap(find.byTooltip('Session options'));
@@ -286,7 +291,7 @@ void main() {
   );
 
   testWidgets(
-    '+ menu starts with Provider (name, logo, Cloud label), Permissions, Reasoning then Camera/Photos/Terminals',
+    '+ menu starts with Provider (name, logo, Cloud label), then Camera/Photos/Terminals',
     (tester) async {
       tester.view.physicalSize = const Size(520, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -338,8 +343,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Provider'), findsOneWidget);
-      expect(find.text('Permissions'), findsOneWidget);
-      expect(find.text('Reasoning'), findsOneWidget);
+      expect(find.text('Permissions'), findsNothing);
+      expect(find.text('Reasoning'), findsNothing);
       expect(find.text('Camera'), findsOneWidget);
       expect(find.text('Photos'), findsOneWidget);
       expect(find.text('Terminals'), findsOneWidget);
@@ -347,18 +352,12 @@ void main() {
       // Provider row shows name, cloud label, and untinted logo.
       expect(find.text('Antigravity'), findsOneWidget);
       expect(find.text('· Cloud'), findsOneWidget);
-      expect(find.text('Manual'), findsOneWidget);
-      expect(find.text('High'), findsOneWidget);
       expect(find.byType(Image), findsWidgets);
 
       final providerTop = tester.getTopLeft(find.text('Provider')).dy;
-      final permissionsTop = tester.getTopLeft(find.text('Permissions')).dy;
-      final reasoningTop = tester.getTopLeft(find.text('Reasoning')).dy;
       final cameraTop = tester.getTopLeft(find.text('Camera')).dy;
 
-      expect(providerTop, lessThan(permissionsTop));
-      expect(permissionsTop, lessThan(reasoningTop));
-      expect(reasoningTop, lessThan(cameraTop));
+      expect(providerTop, lessThan(cameraTop));
 
       // Tapping Provider opens the existing Coding engine picker sheet.
       await tester.tap(find.text('Provider'));
@@ -369,7 +368,7 @@ void main() {
   );
 
   testWidgets(
-    '+ menu hides Reasoning when the selected model has no reasoning levels',
+    'a local session has permissions but no reasoning and no folder',
     (tester) async {
       final now = DateTime(2026, 12, 16, 12, 0);
       final session = CodeSession(
@@ -398,11 +397,43 @@ void main() {
       expect(find.text('Provider'), findsOneWidget);
       expect(find.text('Local'), findsOneWidget);
       expect(find.text('· Cloud'), findsNothing);
-      expect(find.text('Permissions'), findsOneWidget);
-      expect(find.text('Reasoning'), findsNothing);
       expect(find.text('Terminals'), findsOneWidget);
+      expect(find.byTooltip('Permissions'), findsOneWidget);
+      expect(find.byTooltip('Reasoning'), findsNothing);
+      expect(find.byType(ComposerTrayButton), findsNothing);
     },
   );
+
+  testWidgets('a cloud agent offers its folder before the first message',
+      (tester) async {
+    final now = DateTime(2026, 12, 28);
+    await tester.pumpWidget(
+      buildHarness(
+        session: CodeSession(
+          id: 'sess_new',
+          title: 'New',
+          deviceId: 'dev_1',
+          terminalSessionId: 'term_1',
+          engine: CodeEngineKind.agy,
+          model: 'gemini-2.5-pro',
+          permissionMode: CodePermissionMode.bypassAll,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        sttNotifier: _FakeSttNotifier(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Bypass all'), findsOneWidget);
+    await tester.tap(find.text('Work in a folder'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byType(TextField).last, '~/shop');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('shop'), findsOneWidget);
+  });
 
   testWidgets(
     'CodeSessionScreen reuses ComposerVoiceButton for speech-to-text into the code input',

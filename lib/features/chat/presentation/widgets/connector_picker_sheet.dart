@@ -53,7 +53,6 @@ class ConnectorPickerSheet extends ConsumerStatefulWidget {
 
 class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
   String? _error;
-  List<ConnectedFolder> _folders = const [];
 
   late final ConnectorController _controller;
 
@@ -61,34 +60,19 @@ class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
   void initState() {
     super.initState();
     _controller = ref.read(connectorControllerProvider.notifier);
-    _loadFolders();
-  }
-
-  Future<void> _loadFolders() async {
-    try {
-      final folders = await ref.read(folderConnectorServiceProvider).list();
-      if (mounted) setState(() => _folders = folders);
-    } catch (_) {
-      // Nothing to show; adding one reports its own problem.
-    }
-  }
-
-  Future<void> _useFolderTools(bool on) async {
-    final store = ref.read(toolPermissionStoreProvider);
-    for (final id in FolderConnectorService.toolIds) {
-      await store.setToolEnabled(id, on);
-    }
+    // A folder can be gone since the last look, or its SD card out.
+    Future.microtask(() {
+      if (mounted) ref.invalidate(connectedFoldersProvider);
+    });
   }
 
   Future<void> _addFolder() async {
     HapticFeedback.selectionClick();
     setState(() => _error = null);
     try {
-      final before = _folders.length;
-      if (!await ref.read(folderConnectorServiceProvider).pick()) return;
-      if (before == 0) await _useFolderTools(true);
-      widget.onConnected();
-      await _loadFolders();
+      if (await ref.read(connectedFoldersProvider.notifier).add()) {
+        widget.onConnected();
+      }
     } on StateError catch (error) {
       if (mounted) setState(() => _error = error.message);
     }
@@ -96,9 +80,7 @@ class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
 
   Future<void> _removeFolder(ConnectedFolder folder) async {
     HapticFeedback.selectionClick();
-    await ref.read(folderConnectorServiceProvider).remove(folder);
-    if (_folders.length == 1) await _useFolderTools(false);
-    await _loadFolders();
+    await ref.read(connectedFoldersProvider.notifier).remove(folder);
   }
 
   @override
@@ -150,6 +132,7 @@ class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
     final offline = NetworkPolicyService().isStrictOfflineMode;
     final registry = ref.watch(mcpToolRegistryProvider);
     final folderService = ref.watch(folderConnectorServiceProvider);
+    final folders = ref.watch(connectedFoldersProvider).value ?? const [];
     final servers = [
       for (final server in registry.listServers())
         if (server.enabled || !widget.forChat) server,
@@ -242,13 +225,13 @@ class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
             ],
           ),
         ),
-        if (widget.forChat && _folders.isNotEmpty)
+        if (widget.forChat && folders.isNotEmpty)
           LiquidGlassSheetTile(
             key: const ValueKey('connector-folders'),
             title: l10n.connectorFolders,
             icon: LucideIcons.folder,
             iconTone: GlassIconTone.neutral,
-            badge: '${_folders.length}',
+            badge: '${folders.length}',
             onTap: () => _setOn(
               FolderConnectorService.chatId,
               offHere.contains(FolderConnectorService.chatId),
@@ -267,7 +250,7 @@ class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
             ),
           ),
         if (!widget.forChat)
-          for (final folder in _folders)
+          for (final folder in folders)
             LiquidGlassSheetTile(
               key: ValueKey('connector-folder-${folder.uri}'),
               title: folder.name,
@@ -284,7 +267,7 @@ class _ConnectorPickerSheetState extends ConsumerState<ConnectorPickerSheet> {
                 onPressed: () => _removeFolder(folder),
               ),
             ),
-        if ((servers.isNotEmpty || _folders.isNotEmpty) && presets.isNotEmpty)
+        if ((servers.isNotEmpty || folders.isNotEmpty) && presets.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
             child: Text(

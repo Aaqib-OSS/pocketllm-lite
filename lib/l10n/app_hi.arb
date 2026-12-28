@@ -1381,5 +1381,12 @@
   "replySettingsPersona": "पर्सोना का डिफ़ॉल्ट",
   "phoneControlOpen": "फ़ोन कंट्रोल खोलें",
   "phoneControlConnect": "फ़ोन कंट्रोल यहां एक बार पूछेगा कि क्या वह आपके मॉडल इस्तेमाल कर सकता है।",
-  "phoneControlRemoveConfirm": "दोबारा जोड़ने तक यह आपके मॉडल इस्तेमाल नहीं कर पाएगा।"
+  "phoneControlRemoveConfirm": "दोबारा जोड़ने तक यह आपके मॉडल इस्तेमाल नहीं कर पाएगा।",
+  "composerRequestApproval": "मंज़ूरी माँगें",
+  "composerCustomApproval": "कस्टम मंज़ूरी",
+  "composerToolsOff": "टूल बंद",
+  "composerApprovalTooltip": "टूल की मंज़ूरी",
+  "composerWorkInFolder": "फ़ोल्डर में काम करें",
+  "composerConnectApps": "ऐप जोड़ें",
+  "composerReasoning": "रीज़निंग"
 }

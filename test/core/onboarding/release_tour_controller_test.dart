@@ -104,7 +104,6 @@ void main() {
       () {
     final releases = ReleaseTourRegistry.buildReleases(
       composerKey: GlobalKey(),
-      enhanceButtonKey: GlobalKey(),
       menuButtonKey: GlobalKey(),
       sidebarToolsKey: GlobalKey(),
       modelPickerKey: GlobalKey(),
@@ -203,7 +202,6 @@ void main() {
       storage: storage,
       releases: ReleaseTourRegistry.buildReleases(
         composerKey: GlobalKey(),
-        enhanceButtonKey: GlobalKey(),
         menuButtonKey: GlobalKey(),
         sidebarToolsKey: GlobalKey(),
         modelPickerKey: GlobalKey(),

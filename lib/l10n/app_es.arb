@@ -1381,5 +1381,12 @@
   "replySettingsPersona": "Predeterminado del personaje",
   "phoneControlOpen": "Abrir Control del teléfono",
   "phoneControlConnect": "Control del teléfono preguntará aquí una vez si puede usar tus modelos.",
-  "phoneControlRemoveConfirm": "No podrá usar tus modelos hasta que lo conectes de nuevo."
+  "phoneControlRemoveConfirm": "No podrá usar tus modelos hasta que lo conectes de nuevo.",
+  "composerRequestApproval": "Pedir aprobación",
+  "composerCustomApproval": "Aprobación personalizada",
+  "composerToolsOff": "Herramientas desactivadas",
+  "composerApprovalTooltip": "Aprobación de herramientas",
+  "composerWorkInFolder": "Trabajar en una carpeta",
+  "composerConnectApps": "Conectar apps",
+  "composerReasoning": "Razonamiento"
 }

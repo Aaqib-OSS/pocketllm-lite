@@ -615,6 +615,8 @@ String formatReasoningLevel(String raw) {
   final id = raw.trim();
   if (id.isEmpty) return id;
   if (id.toLowerCase() == 'xhigh') return 'X-High';
+  // The model decides.
+  if (id.toLowerCase() == 'default') return 'Auto';
   return id
       .split(RegExp(r'[_\-\s]+'))
       .where((w) => w.isNotEmpty)

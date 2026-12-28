@@ -7,6 +7,8 @@ import '../../../code/presentation/widgets/reasoning_level_sheet.dart';
 import '../../../code/providers/code_providers.dart';
 import '../../../code/services/agent_chat_inference_service.dart';
 import '../../../../core/providers.dart';
+import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../services/chatgpt_responses_inference_service.dart';
 import '../providers/chat_provider.dart';
 import '../providers/models_provider.dart';
@@ -42,8 +44,7 @@ class ChatReasoningChip extends ConsumerWidget {
                 levels.contains(model!.defaultReasoning))
             ? model.defaultReasoning!
             : levels.first;
-    return _chip(
-      context,
+    return ComposerReasoningPill(
       levels: levels,
       current: current,
       onPicked: (picked) =>
@@ -67,8 +68,7 @@ class ChatReasoningChip extends ConsumerWidget {
           : reported,
     ];
     final saved = ref.watch(chatGptReasoningProvider);
-    return _chip(
-      context,
+    return ComposerReasoningPill(
       levels: levels,
       current: levels.contains(saved) ? saved! : levels.first,
       onPicked: (picked) => ref
@@ -76,61 +76,47 @@ class ChatReasoningChip extends ConsumerWidget {
           .set(picked == levels.first ? null : picked),
     );
   }
+}
 
-  Widget _chip(
-    BuildContext context, {
-    required List<String> levels,
-    required String current,
-    required Future<void> Function(String level) onPicked,
-  }) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Tooltip(
-        message: 'Reasoning',
-        child: Material(
-          color: colors.onSurface.withValues(alpha: 0.08),
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: colors.outlineVariant.withValues(alpha: 0.3),
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () async {
-              final picked = await showReasoningLevelSheet(
-                context,
-                levels: levels,
-                current: current,
-              );
-              if (picked != null) await onPicked(picked);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.brain, size: 14, color: colors.onSurface),
-                  const SizedBox(width: 6),
-                  Text(
-                    formatReasoningLevel(current),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 15,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+/// The reasoning level in the Chat and Code composers. Tapping it opens the
+/// list of [levels].
+class ComposerReasoningPill extends StatelessWidget {
+  const ComposerReasoningPill({
+    super.key,
+    required this.levels,
+    required this.current,
+    required this.onPicked,
+    this.enabled = true,
+  });
+
+  final List<String> levels;
+  final String current;
+  final Future<void> Function(String level) onPicked;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    // What the composer has left beside its other five controls.
+    final room = MediaQuery.sizeOf(context).width - 32 - 5 * 48;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: room.clamp(48, 120)),
+      child: ComposerPill(
+        icon: LucideIcons.brain,
+        iconOnlyWhenTight: true,
+        label: formatReasoningLevel(current),
+        tooltip: AppLocalizations.of(context).composerReasoning,
+        color: Theme.of(context).colorScheme.onSurface,
+        showChevron: true,
+        onTap: enabled
+            ? () async {
+                final picked = await showReasoningLevelSheet(
+                  context,
+                  levels: levels,
+                  current: current,
+                );
+                if (picked != null) await onPicked(picked);
+              }
+            : null,
       ),
     );
   }

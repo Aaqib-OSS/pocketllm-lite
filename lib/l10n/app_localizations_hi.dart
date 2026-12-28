@@ -4768,4 +4768,25 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get phoneControlRemoveConfirm =>
       'दोबारा जोड़ने तक यह आपके मॉडल इस्तेमाल नहीं कर पाएगा।';
+
+  @override
+  String get composerRequestApproval => 'मंज़ूरी माँगें';
+
+  @override
+  String get composerCustomApproval => 'कस्टम मंज़ूरी';
+
+  @override
+  String get composerToolsOff => 'टूल बंद';
+
+  @override
+  String get composerApprovalTooltip => 'टूल की मंज़ूरी';
+
+  @override
+  String get composerWorkInFolder => 'फ़ोल्डर में काम करें';
+
+  @override
+  String get composerConnectApps => 'ऐप जोड़ें';
+
+  @override
+  String get composerReasoning => 'रीज़निंग';
 }

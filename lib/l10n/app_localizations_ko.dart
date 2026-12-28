@@ -4651,4 +4651,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get phoneControlRemoveConfirm => '다시 연결할 때까지 모델을 사용할 수 없습니다.';
+
+  @override
+  String get composerRequestApproval => '승인 요청';
+
+  @override
+  String get composerCustomApproval => '맞춤 승인';
+
+  @override
+  String get composerToolsOff => '도구 꺼짐';
+
+  @override
+  String get composerApprovalTooltip => '도구 승인';
+
+  @override
+  String get composerWorkInFolder => '폴더에서 작업';
+
+  @override
+  String get composerConnectApps => '앱 연결';
+
+  @override
+  String get composerReasoning => '추론';
 }

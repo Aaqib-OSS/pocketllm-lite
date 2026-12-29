@@ -18,7 +18,7 @@ We use a specific versioning pattern:
 ## [Unreleased]
 
 ### Changed
-- **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it.
+- **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it. If the website cannot be reached, setup now gets the same files from GitHub.
 
 ### Added
 - **Connected apps.** Another app on the phone can use the models you set up in Blorple after you allow it. It gets the model's answers and nothing else: no chats, files or keys. Remove it in Settings > Providers.

@@ -65,21 +65,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mientras trabaja, tus toques no llegan a las apps. Toca pausa para tomar el control o la cruz para detenerlo. Un modelo puede equivocarse, así que vigila lo que hace.';
 
   @override
-  String get phoneSwitchTitle => 'Falta un interruptor';
-
-  @override
-  String get phoneSwitchStep1 =>
-      'Abre los ajustes de Android con el botón de abajo.';
-
-  @override
-  String phoneSwitchStep2(String name) {
-    return 'Elige $name y actívalo.';
-  }
-
-  @override
-  String get phoneSwitchStep3 => 'Vuelve aquí.';
-
-  @override
   String get phoneGreyedHelp =>
       'Android retiene este interruptor en apps que no vienen de una tienda. En la página siguiente, toca los tres puntos de arriba y luego Permitir ajustes restringidos.';
 
@@ -88,7 +73,27 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esto también apaga el interruptor en los ajustes de Android. Para volver a usarlo, tendrás que activarlo allí.';
 
   @override
-  String get phoneTurnOn => 'Activar';
+  String get setupStart => 'Configurar';
+
+  @override
+  String get setupTitle => 'Tres pasos y listo';
+
+  @override
+  String get setupBlorple => 'Instala Blorple';
+
+  @override
+  String get setupModels => 'Conecta tus modelos';
+
+  @override
+  String get setupSwitch => 'Activa el interruptor en Android';
+
+  @override
+  String setupSwitchHelp(String name) {
+    return 'Elige $name, actívalo y toca Permitir. Si primero ves una lista, búscalo en Apps descargadas o Apps instaladas. Esta app se vuelve a abrir sola.';
+  }
+
+  @override
+  String get setupAppInfo => 'Abrir Información de la app';
 
   @override
   String get phoneTurnOff => 'Desactivar el control del teléfono';
@@ -174,7 +179,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get phoneContinue => 'Continuar';
 
   @override
-  String get phoneOnce => 'Solo esta vez';
+  String get phoneOnce => 'Permitir una vez';
 
   @override
   String get phoneAlways => 'Permitir siempre';
@@ -229,9 +234,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'El modelo no respondió. Compruébalo en Blorple e inténtalo de nuevo.';
 
   @override
-  String get linkGetTitle => 'Primero, instala Blorple';
-
-  @override
   String get linkGet =>
       'El control del teléfono usa los modelos que configuras en Blorple.';
 
@@ -244,9 +246,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get linkOld =>
       'El control del teléfono necesita una versión más reciente de Blorple.';
-
-  @override
-  String get linkConnectTitle => 'Conecta con Blorple';
 
   @override
   String get linkConnect =>

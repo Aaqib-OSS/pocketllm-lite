@@ -208,30 +208,6 @@ abstract class AppLocalizations {
   /// **'Your touches are held back while it works. Tap pause to take over, or the cross to stop. A model can make mistakes, so watch what it does.'**
   String get phoneIntroStop;
 
-  /// No description provided for @phoneSwitchTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'One switch left'**
-  String get phoneSwitchTitle;
-
-  /// No description provided for @phoneSwitchStep1.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Android settings with the button below.'**
-  String get phoneSwitchStep1;
-
-  /// No description provided for @phoneSwitchStep2.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose {name} and switch it on.'**
-  String phoneSwitchStep2(String name);
-
-  /// No description provided for @phoneSwitchStep3.
-  ///
-  /// In en, this message translates to:
-  /// **'Come back here.'**
-  String get phoneSwitchStep3;
-
   /// No description provided for @phoneGreyedHelp.
   ///
   /// In en, this message translates to:
@@ -244,11 +220,47 @@ abstract class AppLocalizations {
   /// **'This also turns the switch in Android settings off. To use phone control again, you turn it on there.'**
   String get phoneTurnOffConfirm;
 
-  /// No description provided for @phoneTurnOn.
+  /// No description provided for @setupStart.
   ///
   /// In en, this message translates to:
-  /// **'Turn on'**
-  String get phoneTurnOn;
+  /// **'Set up'**
+  String get setupStart;
+
+  /// No description provided for @setupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Three steps and it is ready'**
+  String get setupTitle;
+
+  /// No description provided for @setupBlorple.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Blorple'**
+  String get setupBlorple;
+
+  /// No description provided for @setupModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your models'**
+  String get setupModels;
+
+  /// No description provided for @setupSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the switch in Android'**
+  String get setupSwitch;
+
+  /// No description provided for @setupSwitchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose {name}, switch it on and tap Allow. If you see a list first, look under Downloaded apps or Installed apps. This app opens again by itself.'**
+  String setupSwitchHelp(String name);
+
+  /// No description provided for @setupAppInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open App info'**
+  String get setupAppInfo;
 
   /// No description provided for @phoneTurnOff.
   ///
@@ -409,7 +421,7 @@ abstract class AppLocalizations {
   /// No description provided for @phoneOnce.
   ///
   /// In en, this message translates to:
-  /// **'Only this time'**
+  /// **'Allow once'**
   String get phoneOnce;
 
   /// No description provided for @phoneAlways.
@@ -496,12 +508,6 @@ abstract class AppLocalizations {
   /// **'The model did not answer. Check it in Blorple and try again.'**
   String get phoneModelFailed;
 
-  /// No description provided for @linkGetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'First, get Blorple'**
-  String get linkGetTitle;
-
   /// No description provided for @linkGet.
   ///
   /// In en, this message translates to:
@@ -525,12 +531,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phone control needs a newer version of Blorple.'**
   String get linkOld;
-
-  /// No description provided for @linkConnectTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect to Blorple'**
-  String get linkConnectTitle;
 
   /// No description provided for @linkConnect.
   ///

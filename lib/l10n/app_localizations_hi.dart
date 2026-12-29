@@ -4718,14 +4718,44 @@ class AppLocalizationsHi extends AppLocalizations {
   String get whatsNewTour => 'नई सुविधाओं का टूर';
 
   @override
+  String get phoneControlSetUp => 'फ़ोन कंट्रोल सेट अप करें';
+
+  @override
+  String get phoneControlStepInstall => 'ऐप इंस्टॉल करें';
+
+  @override
+  String get phoneControlStepConnect => 'उसे अपने मॉडल से कनेक्ट करें';
+
+  @override
+  String get phoneControlStepSwitch => 'Android में स्विच चालू करें';
+
+  @override
+  String get phoneControlSwitchHelp =>
+      'फ़ोन कंट्रोल खुलेगा और दिखाएगा कि वह कहां है।';
+
+  @override
+  String get phoneControlInstall => 'इंस्टॉल करें';
+
+  @override
+  String get phoneControlTurnOn => 'चालू करें';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Blorple से इंस्टॉल की अनुमति दें, फिर वापस आएं। आगे का काम अपने आप होगा।';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'यह नहीं हो पाया। फिर कोशिश करें या GitHub से लें।';
+
+  @override
+  String get phoneControlGithub => 'GitHub खोलें';
+
+  @override
   String get phoneControlTitle => 'फ़ोन कंट्रोल';
 
   @override
   String get phoneControlAbout =>
-      'यह GitHub पर मिलने वाला अलग ऐप है। यह आपके यहां के मॉडल से आपके दूसरे ऐप में काम करता है।';
-
-  @override
-  String get phoneControlGet => 'पाएं';
+      'यह GitHub पर मिलने वाला अलग ऐप है, Android 11 या नए के लिए। यह आपके यहां के मॉडल से आपके दूसरे ऐप में काम करता है।';
 
   @override
   String get remindersTitle => 'रिमाइंडर';

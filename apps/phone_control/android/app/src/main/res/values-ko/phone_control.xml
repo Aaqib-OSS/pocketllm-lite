@@ -19,6 +19,7 @@
     <string name="bar_tell">새 지시</string>
     <string name="bar_answer">답하기</string>
     <string name="bar_send">보내기</string>
+    <string name="bar_more">다른 답변</string>
     <string name="bar_cancel">취소</string>
     <string name="bar_close">닫기</string>
     <string name="bar_minimize">최소화</string>

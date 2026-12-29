@@ -25,9 +25,15 @@ private const val CORNER = 28f
 
 /**
  * Dark glass that catches the light at two corners of its rim. The app below shines through when [clear], but
- * never so much that white text on it gets hard to read.
+ * never so much that white text on it gets hard to read. [done] glass is green.
  */
 internal class Glass(private val dp: Float, private val clear: () -> Boolean) : Drawable() {
+    var done = false
+        set(value) {
+            field = value
+            invalidateSelf()
+        }
+
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -47,7 +53,11 @@ internal class Glass(private val dp: Float, private val clear: () -> Boolean) : 
     }
 
     override fun draw(canvas: Canvas) {
-        fill.color = Color.argb(if (clear()) CLEAR else SOLID, 24, 24, 27)
+        fill.color = if (done) {
+            Color.argb(if (clear()) GREEN else SOLID, 0, 92, 62)
+        } else {
+            Color.argb(if (clear()) CLEAR else SOLID, 24, 24, 27)
+        }
         ring(canvas, 0, fill)
         // The bright line, and the light it throws a little way into the glass.
         for (step in 0..4) {
@@ -75,6 +85,9 @@ internal class Glass(private val dp: Float, private val clear: () -> Boolean) : 
     companion object {
         /** White text on this over a white app still has a contrast of 5 to 1. */
         private const val CLEAR = 166
+
+        /** The same contrast needs more of the lighter colour. */
+        private const val GREEN = 215
         private const val SOLID = 238
     }
 }
@@ -203,7 +216,7 @@ internal class GlassBlur(
     }
 
     private companion object {
-        /** The most pieces that are visible at once: a question, the cross, three answers. */
+        /** The most pieces that are visible at once: a question, the cross and its answers. */
         const val MOST = 5
     }
 }

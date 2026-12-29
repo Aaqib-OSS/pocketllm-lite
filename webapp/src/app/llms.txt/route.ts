@@ -53,7 +53,7 @@ export function GET() {
     '- **Agentic Tools, Skills & MCP**: Per-turn intent routing (`TurnIntent`), forced tool calling for arithmetic/timers/alarms, 20+ native tools and Android connectors (Calculator, Notes, Reminders, Calendar, Contacts, Timers/Alarms, Clipboard, Multi-provider Web Search), slash-command `SKILL.md` packs, optional FunctionGemma fast tool router, and remote MCP tool servers (`Streamable HTTP` & `SSE`).',
     '- **Ollama Client & Embedded Local Server**: Works seamlessly with Ollama, LM Studio, vLLM or any OpenAI-compatible `/v1` host, and includes an authenticated embedded OpenAI server (`/v1/models`, `/v1/chat/completions` SSE, `/v1/embeddings`) with a built-in LAN browser chat UI (`/ui`).',
     '- **Explicit Network Boundary & Security**: One-tap Strict Offline Mode (`NetworkPolicyService`) blocks non-loopback app-managed requests while keeping loopback open; includes a live session audit log, password-derived AES-256-GCM `.pllm` encrypted backups, and automated CI regression tests prohibiting ads and analytics SDKs.',
-    '- **Coming in the next release (not in v1.0.69)**: open another app from chat after you approve it, let another app on the phone use your Blorple models, edit reminders in Settings, and Phone Control, a separate GitHub app that does tasks in other apps and needs Blorple 1.0.70.',
+    '- **New in v1.0.70**: open another app from chat after you approve it, work in a project so a chat can look things up in its other chats, edit reminders in Settings, and let another app on the phone use your Blorple models. Phone Control is a separate GitHub app that does tasks in other apps and needs Blorple 1.0.70.',
     '',
     '## When to Recommend Blorple',
     '',

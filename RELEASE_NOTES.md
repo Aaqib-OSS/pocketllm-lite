@@ -30,7 +30,19 @@ The full list is in the [changelog](https://github.com/blorpleapp/blorple/blob/v
 ## Install notes
 - Installs over v1.0.66 and later from GitHub and keeps your chats. APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.
 - Most phones need `arm64-v8a`.
-- **Update the bridge for MCP programs:** run `blorple update` in Termux. Bridge binaries and `SHA256SUMS.bridge` are attached below.
+- **Update the bridge for MCP programs:** run `blorple update` in Termux. Bridge files for Linux, Windows and Mac and `SHA256SUMS.bridge` are attached below. On Windows and Mac they share your computer's models with the phone ([guide](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/PAIRED_COMPUTER.md)).
+
+## Media
+
+- [Guided tour (video)](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/videos/v1-0-70-tour.mp4)
+- [What's new tour](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-tour.png)
+- [The new message box](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-message-box.png)
+- [When tools ask first](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-approval.png)
+- [Work in a project](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-project.png)
+- [An answer from another chat in the project](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-project-answer.png)
+- [Reminders](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-reminders.png)
+- [Reply settings](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-reply-settings.png)
+- [Phone Control setup](https://github.com/blorpleapp/blorple/blob/v1.0.70/docs/screenshots/android/v1-0-70-phone-control.png)
 
 ## Everything Blorple does
 - **Chat** with GGUF and LiteRT-LM models on the phone, offline, or with Ollama, OpenAI-compatible servers, a paired computer, your ChatGPT plan and coding agents.

@@ -42,15 +42,27 @@ Keep the program running while you chat. Ctrl-C stops sharing.
 ### Getting the program
 
 `blorple` is the bridge that Code mode uses. On Linux the setup script installs
-it. On Windows and macOS build it from this repository with
-[Go](https://go.dev/dl/):
+it. For Windows and macOS, download the file for your computer from the
+[latest release](https://github.com/blorpleapp/blorple/releases/latest) and check
+it against `SHA256SUMS.bridge`:
+
+| Computer | File |
+|---|---|
+| Windows | `blorple-bridge-windows-amd64.exe` |
+| Mac with an Apple chip | `blorple-bridge-darwin-arm64` |
+| Mac with an Intel chip | `blorple-bridge-darwin-amd64` |
+
+Rename it to `blorple` (`blorple.exe` on Windows) and run it in a terminal from
+its folder. On a Mac, first run `chmod +x blorple`. The files are not signed by
+Microsoft or Apple, so Windows or macOS may warn you the first time. You can also
+build it yourself with [Go](https://go.dev/dl/):
 
 ```
 cd bridge
 go build -o blorple .
 ```
 
-On Windows name it `blorple.exe`. On a Mac it only shares models; Code mode
+On a Mac it only shares models; Code mode
 needs Linux, Termux or Windows. The first time, Windows asks whether the program
 may use the network: allow it for private networks.
 

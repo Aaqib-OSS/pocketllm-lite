@@ -391,5 +391,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get quickTile => 'クイック設定に追加';
 
   @override
-  String get quickAssistant => '電源ボタンで開く';
+  String get quickAssistant => 'アシスタントに設定';
+
+  @override
+  String get volumeKeys => '音量ボタンの同時押しで開く';
 }

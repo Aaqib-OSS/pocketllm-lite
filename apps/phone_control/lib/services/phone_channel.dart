@@ -125,6 +125,16 @@ class PhoneChannel implements Phone {
     }
   }
 
+  /// Whether pressing both volume buttons opens the bar, after setting it to
+  /// [on] if that is given.
+  Future<bool> volumeKeys([bool? on]) async {
+    try {
+      return await _channel.invokeMethod<bool>('volumeKeys', on) ?? false;
+    } on MissingPluginException {
+      return false; // not Android
+    }
+  }
+
   /// Whether phone control switches itself off when one of the banking apps
   /// opens, after setting it to [on] with those [apps] if that is given.
   Future<bool> stepAside({bool? on, List<String> apps = const []}) async =>
@@ -138,9 +148,6 @@ class PhoneChannel implements Phone {
       await _call<bool>('canOfferTile') ?? false;
 
   Future<void> offerTile() => _call('offerTile');
-
-  /// Whether this app is the phone's assistant, which the power button opens.
-  Future<bool> isAssistant() async => await _call<bool>('isAssistant') ?? false;
 
   /// Opens the settings where the user picks the phone's assistant.
   Future<void> chooseAssistant() => _call('chooseAssistant');

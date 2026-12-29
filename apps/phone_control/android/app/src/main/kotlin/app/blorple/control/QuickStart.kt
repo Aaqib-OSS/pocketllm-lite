@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.StatusBarManager
-import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -75,13 +74,6 @@ object QuickStart {
             context.mainExecutor,
         ) {}
     }
-
-    /**
-     * Whether this app is the phone's assistant. Holding the power button then
-     * opens the bar, on phones where that button calls the assistant.
-     */
-    fun isAssistant(context: Context) =
-        context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
 
     /** Only the user can choose the phone's assistant. */
     fun chooseAssistant(context: Context) = context.startActivity(

@@ -77,7 +77,7 @@ void main() {
   late _Link link;
   var isOn = false;
   var showHistory = false;
-  var isAssistant = false;
+  var volumeKeys = false;
   var records = <PhoneRecord>[];
   var aside = <Object?, Object?>{};
 
@@ -86,7 +86,7 @@ void main() {
     link = _Link();
     isOn = false;
     showHistory = false;
-    isAssistant = false;
+    volumeKeys = false;
     records = [];
     aside = {'on': false};
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -106,7 +106,7 @@ void main() {
               return aside['on'];
             }(),
           'canOfferTile' => true,
-          'isAssistant' => isAssistant,
+          'volumeKeys' => volumeKeys = call.arguments as bool? ?? volumeKeys,
           _ => null,
         };
       },
@@ -172,21 +172,20 @@ void main() {
   testWidgets('offers the tile and the assistant', (tester) async {
     isOn = true;
     await open(tester, saved: ready);
-    expect(find.byIcon(LucideIcons.power), findsOneWidget);
-    await tapText(tester, l10n.quickAssistant);
     await tapText(tester, l10n.quickTile);
+    await tapText(tester, l10n.quickAssistant);
     expect(calls, containsAll(['offerTile', 'chooseAssistant']));
   });
 
-  testWidgets('offers the power button only until it is the assistant',
-      (tester) async {
+  testWidgets('one tap lets both volume buttons open it', (tester) async {
     isOn = true;
-    isAssistant = true;
     await open(tester, saved: ready);
-    expect(find.byIcon(LucideIcons.power), findsNothing);
-    // It can still be changed back under the options.
-    await tapText(tester, l10n.quickAssistant);
-    expect(calls, contains('chooseAssistant'));
+    await tapText(tester, l10n.volumeKeys);
+    expect(volumeKeys, isTrue);
+    expect(find.byIcon(LucideIcons.volume2), findsNothing);
+    // The switch in the options turns it off again.
+    await tapText(tester, l10n.volumeKeys);
+    expect(volumeKeys, isFalse);
   });
 
   testWidgets('explains itself, connects, then helps with the switch',

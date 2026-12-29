@@ -1,6 +1,7 @@
 package app.blorple.control
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -20,6 +21,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Base64
 import android.view.Display
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -167,6 +169,9 @@ class PhoneControlService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** Only comes with the volume shortcut on, see [listenAgain]. */
+    override fun onKeyEvent(event: KeyEvent) = volumeKeys.take(event)
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             // The bar itself causes these too, so they say nothing about the app.
@@ -194,12 +199,15 @@ class PhoneControlService : AccessibilityService() {
 
     /**
      * Events are only wanted with a bar: when a screen settles, and where the
-     * keyboard is. To step aside it also has to hear which app opens.
+     * keyboard is. To step aside it also has to hear which app opens. The
+     * phone's buttons are only wanted for the volume shortcut.
      */
     fun listenAgain() {
         // Android has none any more once it switches the service off.
         val info = serviceInfo?.takeIf { instance === this } ?: return
         serviceInfo = info.apply {
+            val keys = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            flags = if (VolumeKeys.isWanted(this@PhoneControlService)) flags or keys else flags and keys.inv()
             eventTypes = when {
                 overlay != null ->
                     AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
@@ -327,6 +335,7 @@ class PhoneControlService : AccessibilityService() {
     }
 
     private val side by lazy { SideButton(this, ::askForTask) }
+    private val volumeKeys by lazy { VolumeKeys(this, ::askForTask) }
 
     /** Opens the bar for a new task, unless there is one or the app itself is open. */
     fun askForTask() {

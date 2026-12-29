@@ -404,5 +404,8 @@ class AppLocalizationsHi extends AppLocalizations {
   String get quickTile => 'क्विक सेटिंग में जोड़ें';
 
   @override
-  String get quickAssistant => 'पावर बटन से खोलें';
+  String get quickAssistant => 'असिस्टेंट बनाएं';
+
+  @override
+  String get volumeKeys => 'दोनों वॉल्यूम बटन से खोलें';
 }

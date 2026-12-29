@@ -389,5 +389,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickTile => '添加到快捷设置';
 
   @override
-  String get quickAssistant => '用电源键打开';
+  String get quickAssistant => '设为助理';
+
+  @override
+  String get volumeKeys => '同时按两个音量键打开';
 }

@@ -204,5 +204,6 @@
   "stepAside": "Switch off for banking apps",
   "quickStart": "Start from anywhere",
   "quickTile": "Add to Quick Settings",
-  "quickAssistant": "Open with the power button"
+  "quickAssistant": "Set as assistant",
+  "volumeKeys": "Open with both volume buttons"
 }

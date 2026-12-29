@@ -393,5 +393,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get quickTile => '빠른 설정에 추가';
 
   @override
-  String get quickAssistant => '전원 버튼으로 열기';
+  String get quickAssistant => '어시스턴트로 설정';
+
+  @override
+  String get volumeKeys => '볼륨 버튼 두 개를 함께 눌러 열기';
 }

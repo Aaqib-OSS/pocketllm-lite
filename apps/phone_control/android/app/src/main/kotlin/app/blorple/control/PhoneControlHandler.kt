@@ -107,6 +107,13 @@ object PhoneControlHandler {
                 result.success(SideButton.isWanted(context))
                 return
             }
+            // Whether both volume buttons open the bar, after a change if there is one.
+            "volumeKeys" -> {
+                (call.arguments as? Boolean)?.let { VolumeKeys.want(context, it) }
+                PhoneControlService.instance?.listenAgain()
+                result.success(VolumeKeys.isWanted(context))
+                return
+            }
             // Whether it switches off for banking apps, after a change if there is one.
             "stepAside" -> {
                 val aside = StepAside(context)
@@ -139,10 +146,6 @@ object PhoneControlHandler {
             "offerTile" -> {
                 QuickStart.offerTile(activity.get() ?: context)
                 result.success(null)
-                return
-            }
-            "isAssistant" -> {
-                result.success(QuickStart.isAssistant(context))
                 return
             }
             "chooseAssistant" -> {

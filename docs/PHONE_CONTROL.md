@@ -35,17 +35,15 @@ Tap **Tap to talk** and say what you want, and it starts when you finish speakin
 
 While you speak, a soft blue and violet light rises from the bottom of the screen with your voice, and your words appear one by one above it. The microphone button mutes it, so you can pause in the middle of a sentence and go on. The arrow sends what you said without waiting, and the cross takes it back. When you have finished, the light sweeps from side to side until the task begins.
 
-You do not have to open the app first. Hold the power button in any app and the row opens at the bottom with **Talk** and **Type**. It listens only after you tap **Talk**. To set this up once:
+You do not have to open the app first. Tap **Open with both volume buttons** in Phone Control once. From then on, press volume up and down together in any app and the row opens at the bottom with a microphone and a keyboard. It listens only after you tap the microphone. The volume stays as it was, and each button still works on its own. Your phone's assistant does not change. Turn the shortcut off in Options.
 
-1. Tap **Open with the power button** in Phone Control. Android's settings open. Pick Phone control as the digital assistant app.
-2. If holding the power button still shows the power menu, look for the power button's setting in the phone's settings (on a Pixel: **System > Gestures > Press & hold power button**) and pick the digital assistant.
+While the shortcut is on, Android shows Phone Control the presses of the phone's buttons and of a connected keyboard. It looks only at the two volume buttons and keeps nothing.
 
-Pick your old assistant in the same place to go back. Android gives apps no other press of the power button: a double press belongs to the camera or wallet, and power with a volume key to the phone.
+Other ways to open the same row are in Options:
 
-Two more ways open the same row. Both are in Options:
-
+- **Side button** puts a small button with the app's face at the side of the screen. Drag it to where it is not in the way. It hides while a task runs, on the lock screen and in Phone Control itself.
 - **Add to Quick Settings** puts a tile next to Wi-Fi and Bluetooth.
-- **Side button** puts a small button with the app's face at the side of the screen. It is off until you turn it on. Drag it to where it is not in the way. It hides while a task runs, on the lock screen and in Phone Control itself.
+- **Set as assistant** opens Android's settings, where you can pick Phone control as the phone's assistant. The gesture or button that opened your assistant then opens the row. Pick your old assistant there to go back.
 
 The pointer's face tells you how it is going. It looks up while the model thinks, narrows its eyes before it touches something, squints when a step did not work, sleeps while you have the phone, and does a somersault when the task is done. Touch it and it reacts.
 

@@ -811,8 +811,14 @@ abstract class AppLocalizations {
   /// No description provided for @quickAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Open with the power button'**
+  /// **'Set as assistant'**
   String get quickAssistant;
+
+  /// No description provided for @volumeKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with both volume buttons'**
+  String get volumeKeys;
 }
 
 class _AppLocalizationsDelegate

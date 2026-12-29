@@ -141,6 +141,10 @@ object PhoneControlHandler {
                 result.success(null)
                 return
             }
+            "isAssistant" -> {
+                result.success(QuickStart.isAssistant(context))
+                return
+            }
             "chooseAssistant" -> {
                 QuickStart.chooseAssistant(context)
                 result.success(null)

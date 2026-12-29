@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Link extends BlorpleLink {
@@ -76,6 +77,7 @@ void main() {
   late _Link link;
   var isOn = false;
   var showHistory = false;
+  var isAssistant = false;
   var records = <PhoneRecord>[];
   var aside = <Object?, Object?>{};
 
@@ -84,6 +86,7 @@ void main() {
     link = _Link();
     isOn = false;
     showHistory = false;
+    isAssistant = false;
     records = [];
     aside = {'on': false};
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -103,6 +106,7 @@ void main() {
               return aside['on'];
             }(),
           'canOfferTile' => true,
+          'isAssistant' => isAssistant,
           _ => null,
         };
       },
@@ -168,9 +172,21 @@ void main() {
   testWidgets('offers the tile and the assistant', (tester) async {
     isOn = true;
     await open(tester, saved: ready);
-    await tapText(tester, l10n.quickTile);
+    expect(find.byIcon(LucideIcons.power), findsOneWidget);
     await tapText(tester, l10n.quickAssistant);
+    await tapText(tester, l10n.quickTile);
     expect(calls, containsAll(['offerTile', 'chooseAssistant']));
+  });
+
+  testWidgets('offers the power button only until it is the assistant',
+      (tester) async {
+    isOn = true;
+    isAssistant = true;
+    await open(tester, saved: ready);
+    expect(find.byIcon(LucideIcons.power), findsNothing);
+    // It can still be changed back under the options.
+    await tapText(tester, l10n.quickAssistant);
+    expect(calls, contains('chooseAssistant'));
   });
 
   testWidgets('explains itself, connects, then helps with the switch',

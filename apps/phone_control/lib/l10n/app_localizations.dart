@@ -811,7 +811,7 @@ abstract class AppLocalizations {
   /// No description provided for @quickAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Set as assistant'**
+  /// **'Open with the power button'**
   String get quickAssistant;
 }
 

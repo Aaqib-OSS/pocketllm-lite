@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -29,9 +29,9 @@ enum class Glow {
  * Works out the light, as a small picture that is stretched over the screen.
  * Everything in it is soft, so few pixels are enough.
  *
- * The seven colours run along the edge of the whole screen. What passes the
- * bottom goes on up the side, across the top and down the other side, so the
- * sides always match the bottom.
+ * Its seven colours lie between the blue and the violet of the icon, and run
+ * along the edge of the whole screen. What passes the bottom goes on up the
+ * side, across the top and down the other side, so the sides always match it.
  *
  * The motion of the voice and of the beam comes from voice-glow by Jakub Antalik
  * (MIT, third_party/voice-glow/LICENSE), in its `mobile` size. Sizes are in dp.
@@ -72,8 +72,6 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
     private val lobeX = FloatArray(7)
     private val lobeWide = FloatArray(7)
     private val lobeHigh = FloatArray(7)
-    private val lineY = FloatArray(columns)
-    private val lineSlope = FloatArray(columns)
 
     // What all rows of one picture share.
     private var clock = 0f
@@ -85,9 +83,6 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
     private var maskWide = 1f
     private var maskHigh = 1f
     private var shine = 0f
-    private var lineOn = 0f
-    private var apart = 0f
-    private var thick = 1f
     private var ripple = 0f
     private var beat = 1f
     private var beamAt = 0f
@@ -107,19 +102,27 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         val side = height - 2 * r
         around = 4 * flat + 4 * arc + 2 * side
         lead = 2 * PI.toFloat() / around
+        // The light reaches further in than the corners are round. Bending it over its whole depth
+        // keeps a crease out of the corners, and the power makes its outer line meet the real one.
+        val bend = max(r, min(DEEPEST, min(width, height) / 2f))
+        val square = min(16f, ln(2f) / ln(bend / (bend - .293f * r)))
+        val before = width / 2f - bend
+        val turn = arc + 2 * (bend - r)
         for (row in 0 until rows) for (column in 0 until columns) {
             val x = column * cell - width / 2f
             val up = height - row * cell
             val across = abs(x)
-            val inX = across - flat
-            val low = r - up
-            val high = up - (height - r)
+            val inX = across - before
+            val low = bend - up
+            val high = up - (height - bend)
             val i = row * columns + column
             val (deep, at) = when {
                 inX > 0 && low > 0 ->
-                    r - hypot(inX, low) to flat + r * atan2(inX, low)
+                    bend - (inX.pow(square) + low.pow(square)).pow(1 / square) to
+                        before + turn * atan2(inX, low) / QUARTER
                 inX > 0 && high > 0 ->
-                    r - hypot(inX, high) to flat + arc + side + r * atan2(high, inX)
+                    bend - (inX.pow(square) + high.pow(square)).pow(1 / square) to
+                        around / 2f - before - turn * atan2(inX, high) / QUARTER
                 else -> {
                     val toSide = width / 2f - across
                     val nearest = min(toSide, min(up, height - up))
@@ -190,19 +193,13 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
             val edge = x / (ring / 2f + 4f)
             val dance = (.6f + .7f * bands[LOBE_BAND[i]]) * max(0f, 1 - edge * edge)
             lobeX[i] = centre + x * packed * spread
-            lobeWide[i] = LOBE_WIDTH[i] * 1.65f * spread * wide
+            lobeWide[i] = LOBE_WIDTH[i] * 2f * spread * wide
             lobeHigh[i] = max(1f, LOBE_HEIGHT[i] * 3.94f * rise * dance)
         }
-        maskWide = 312f * spread * reach * wide
-        maskHigh = 234f * rise + BEND * power * tall
+        maskWide = 360f * spread * reach * wide
+        maskHigh = 280f * rise + BEND * power * tall
         shine = min(.9f, .3f + .9f * power) * voice
 
-        lineOn = min(1f, power * 1.15f) * voice
-        val crest = min(height * .5f, (96f * rise + BEND * power * tall) * LINE_AT)
-        line(centre, 265f * spread * reach * wide, crest, h)
-        val fringe = .89f * (.35f + .65f * level)
-        apart = (4 + 12 * fringe) * 1.25f
-        thick = 9.5f * (1 + .35f * level)
         ripple = 46f * power * calm
 
         beat = 1 + .22f * sin(clock * 2.4f)
@@ -240,13 +237,12 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         alpha = 0f
         if (inBeam) {
             var x = column * cell
-            // Below the line the colours shimmer sideways.
-            if (ripple > .5f && up < lineY[column]) {
+            // The colours sway sideways, more so further up.
+            if (ripple > .5f) {
                 val a = x * .021f
-                x += ripple * .5f * (sin(a) * waveCos + cos(a) * waveSin)
+                x += ripple * (.35f + up / maskHigh) * (sin(a) * waveCos + cos(a) * waveSin)
             }
             beam(x, up)
-            if (lineOn > .01f) stroke(column, up, .42f * lineOn)
         }
         val deep = depth[i]
         if (deep < DEEPEST) edge(along[i], deep, up / height)
@@ -264,10 +260,10 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         val size = (18f + 40f * power * swell + 10f * swell) * voice +
             (20f + 14f * swell) * beat * (1 - voice)
         val fade = 1 - deep / DEEPEST
-        val soft = 1 / (1 + deep / size)
+        val soft = exp(-.5f * (deep / size) * (deep / size))
         val away = abs(at)
         val place = if (away < width / 2f) away / spread else half + (away - width / 2f) * stretch
-        shade((if (at < 0) -place else place) - flow, min(1f, .92f * strength * soft * soft * fade * fade))
+        shade((if (at < 0) -place else place) - flow, min(1f, .8f * strength * soft * fade))
     }
 
     /** The seven soft lights at the bottom. */
@@ -283,50 +279,24 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
             val dy = up / lobeHigh[n]
             val d = sqrt(dx * dx + dy * dy)
             if (d >= SOFT) continue
-            val near = 1 - d * d / (SOFT * SOFT)
-            val a = .9f * near * sqrt(near)
+            val a = .85f * exp(-3.2f * d * d)
             val c = lobes[n]
             red += left * a * c[0]
             green += left * a * c[1]
             blue += left * a * c[2]
             left *= 1 - a
         }
+        // One wide wash under them, so that the light has no gaps.
+        val wash = left * .6f * exp(-6f * my * my)
+        val n = shadeAt((x - centre) / spread - flow)
+        red += wash * palette[n]
+        green += wash * palette[n + 1]
+        blue += wash * palette[n + 2]
+        left -= wash
         red *= mask
         green *= mask
         blue *= mask
         alpha = (1 - left) * mask
-    }
-
-    /** The bright line on top of them, white with coloured edges. */
-    private fun stroke(column: Int, up: Float, strength: Float) {
-        val off = (up - lineY[column]) * lineSlope[column]
-        over(1f, 1f, 1f, strength * .3f * bell(off / (thick * 3.2f)))
-        over(1f, .27f, .31f, strength * .84f * bell((off - apart) / thick))
-        over(.35f, 1f, .59f, strength * .5f * bell((off - apart * .35f) / thick))
-        over(.31f, .55f, 1f, strength * .84f * bell((off + apart) / thick))
-        over(1f, 1f, 1f, strength * 1.1f * bell(off / (thick * .7f)))
-    }
-
-    /** Works out the line: a bell in the middle that rises again at the sides. */
-    private fun line(centre: Float, reach: Float, crest: Float, h: Float) {
-        val tail = .62f * (1 - smooth(min(1f, h * 1.6f)))
-        for (column in 0 until columns) {
-            val x = column * cell
-            val off = ((x - centre) / reach).coerceIn(-1f, 1f)
-            val wide = max(.05f, .9f * if (off < 0) .88f else 1.12f)
-            val foot = exp(-(1 / wide).pow(1.9f))
-            val bell = max(0f, (exp(-(abs(off) / wide).pow(1.9f)) - foot) / (1 - foot))
-            val span = (if (x < centre) centre else width - centre) + 27f
-            val from = span * .42f
-            val hook = ((abs(x - centre) - from) / max(1f, span - from)).coerceIn(0f, 1f)
-            lineY[column] = crest * (bell + tail * hook.pow(2.7f)) - SUNK
-        }
-        for (column in 0 until columns) {
-            val a = lineY[max(0, column - 1)]
-            val b = lineY[min(columns - 1, column + 1)]
-            val slope = (b - a) / (2 * cell)
-            lineSlope[column] = 1 / sqrt(1 + slope * slope)
-        }
     }
 
     private fun over(r: Float, g: Float, b: Float, a: Float) {
@@ -337,15 +307,18 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         alpha = a + alpha * left
     }
 
-    /** The colour at [place] along the edge. */
+    /** Where in the palette the colour at [place] along the edge is. */
+    private fun shadeAt(place: Float) =
+        ((place / ring + .5f).mod(1f) * SHADES).toInt().coerceAtMost(SHADES - 1) * 3
+
     private fun shade(place: Float, a: Float) {
-        val n = ((place / ring + .5f).mod(1f) * SHADES).toInt().coerceAtMost(SHADES - 1) * 3
+        val n = shadeAt(place)
         over(palette[n], palette[n + 1], palette[n + 2], a)
     }
 
-    /** The colours drift a little through the rainbow. */
+    /** The colours drift a little, but stay blue and violet. */
     private fun colours() {
-        val drift = if (moves) -24f * cos(2 * PI.toFloat() * time / 12f) else 0f
+        val drift = if (moves) -7f * cos(2 * PI.toFloat() * time / 12f) else 0f
         val c = cos(Math.toRadians(drift.toDouble())).toFloat()
         val s = sin(Math.toRadians(drift.toDouble())).toFloat()
         for (i in 0 until 7) {
@@ -370,6 +343,7 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
     private companion object {
         const val SHADES = 112
         const val DEEPEST = 72f
+        const val QUARTER = PI.toFloat() / 2f
 
         const val ATTACK = .325f
         const val RELEASE = .86f
@@ -378,7 +352,7 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         const val REACH = 1.9f
         const val SPREAD = .45f
         const val BEND = 87f
-        const val SOFT = .79f
+        const val SOFT = 1.4f
 
         /** Distance between the lights, and after which they come around again. */
         const val SPACING = 1.69f
@@ -394,22 +368,19 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         const val CURVE = 2.1f
         const val MORPH = .6f
 
-        const val LINE_AT = .62f
-        const val SUNK = 22f
-
         val LOBE_X = floatArrayOf(0f, -36f, 36f, -72f, 72f, -108f, 108f)
         val LOBE_WIDTH = floatArrayOf(74f, 54f, 54f, 48f, 48f, 42f, 42f)
         val LOBE_HEIGHT = floatArrayOf(46f, 40f, 40f, 32f, 32f, 26f, 26f)
         val LOBE_BAND = intArrayOf(0, 1, 1, 2, 2, 1, 1)
         val LEFT_TO_RIGHT = intArrayOf(5, 3, 1, 0, 2, 4, 6)
         val COLOURS = arrayOf(
-            floatArrayOf(1f, .2f, .45f),
-            floatArrayOf(.12f, .74f, 1f),
-            floatArrayOf(.68f, .2f, 1f),
-            floatArrayOf(.12f, .88f, .5f),
-            floatArrayOf(1f, .57f, .08f),
-            floatArrayOf(.3f, .35f, 1f),
-            floatArrayOf(.06f, .8f, .76f),
+            floatArrayOf(.42f, .23f, 1f),
+            floatArrayOf(.25f, .52f, 1f),
+            floatArrayOf(.58f, .36f, 1f),
+            floatArrayOf(.34f, .6f, 1f),
+            floatArrayOf(.62f, .46f, 1f),
+            floatArrayOf(.29f, .31f, 1f),
+            floatArrayOf(.3f, .42f, 1f),
         )
 
         fun curve(loud: Float): Float {
@@ -421,12 +392,6 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
             now + (to - now) * (1 - exp(-seconds / if (to > now) up else down))
 
         fun smooth(t: Float) = t * t * (3 - 2 * t)
-
-        /** Close to a bell curve, without the cost of one. */
-        fun bell(x: Float): Float {
-            val q = 1 + x * x * .25f
-            return 1 / (q * q * q * q)
-        }
 
         fun wrap(x: Float, ring: Float) = (x + ring / 2f).mod(ring) - ring / 2f
 

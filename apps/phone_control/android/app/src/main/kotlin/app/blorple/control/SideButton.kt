@@ -26,7 +26,8 @@ import kotlin.random.Random
 
 /**
  * A small button at the edge of the screen, over every app, to give a task
- * without opening Phone control. It can be dragged along both edges.
+ * without opening Phone control. It is off until the user wants it, and can be
+ * dragged along both edges.
  *
  * It has the pointer's face. Now and then it blinks or looks around, and after a
  * while without the user it falls asleep. It draws nothing in between, since it
@@ -43,7 +44,7 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
         private fun settings(context: Context) =
             context.getSharedPreferences("side", Context.MODE_PRIVATE)
 
-        fun isWanted(context: Context) = settings(context).getBoolean("on", true)
+        fun isWanted(context: Context) = settings(context).getBoolean("on", false)
 
         fun want(context: Context, on: Boolean) =
             settings(context).edit().putBoolean("on", on).apply()

@@ -18,8 +18,8 @@ import android.view.animation.PathInterpolator
 import android.widget.TextView
 
 /**
- * The user's words as they are understood: each new one fades in. Before the
- * first word it says what is going on, and changes that with a short swap.
+ * The words in the bar, the user's as they are understood and Blorple's own:
+ * each new one fades in. A [caption] says what is going on, with a short swap.
  *
  * Without animations the text just changes.
  */
@@ -30,7 +30,8 @@ class SpokenText(context: Context) : TextView(context) {
     private var stream: ValueAnimator? = null
 
     /** The last text, also while the one before it still leaves. */
-    private var now = ""
+    var now = ""
+        private set
     var hasWords = false
         private set
 

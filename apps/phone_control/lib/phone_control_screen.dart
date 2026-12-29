@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:blorple_shared/agent_orb.dart';
 import 'package:blorple_shared/app_group.dart';
+import 'package:blorple_shared/app_icon.dart';
 import 'package:blorple_shared/app_icons.dart';
 import 'package:blorple_shared/app_list_tile.dart';
 import 'package:blorple_shared/app_overlays.dart';
@@ -56,6 +57,10 @@ final _canOfferTileProvider = FutureProvider<bool>(
   (ref) => ref.watch(phoneChannelProvider).canOfferTile(),
 );
 
+final _isAssistantProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(phoneChannelProvider).isAssistant(),
+);
+
 /// The app's one page: set it up, then give it a task.
 class PhoneControlScreen extends ConsumerStatefulWidget {
   const PhoneControlScreen({super.key});
@@ -105,6 +110,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     // look again on return.
     ref.invalidate(phoneIsOnProvider);
     ref.invalidate(_stepAsideProvider);
+    ref.invalidate(_isAssistantProvider);
     if (ref.read(blorpleLinkProvider).isConnected &&
         !ref.read(phoneControlProvider).running) {
       unawaited(ref.read(blorpleProvider.notifier).connect());
@@ -621,6 +627,16 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
         label: listening ? l10n.phoneStop : l10n.phoneTapToTalk,
         onPressed: _speak,
       ),
+      if (ref.watch(_isAssistantProvider).asData?.value == false) ...[
+        const SizedBox(height: 14),
+        LiquidGlassPrimaryButton(
+          height: 56,
+          secondary: true,
+          icon: LucideIcons.power,
+          label: l10n.quickAssistant,
+          onPressed: _chooseAssistant,
+        ),
+      ],
       const SizedBox(height: 14),
       GlassPanel(
         radius: 22,
@@ -670,6 +686,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
       ),
     ];
   }
+
+  void _chooseAssistant() =>
+      unawaited(ref.read(phoneChannelProvider).chooseAssistant());
 
   Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) {
     final colors = Theme.of(context).colorScheme;
@@ -772,11 +791,14 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
               title: l10n.quickTile,
               onTap: () => unawaited(phone.offerTile()),
             ),
-          AppListTile(
-            icon: AppIcons.smartToyOutlined,
-            title: l10n.quickAssistant,
-            onTap: () => unawaited(phone.chooseAssistant()),
-          ),
+          // Until it is, a button at the top of the page offers it.
+          if (ref.watch(_isAssistantProvider).asData?.value ?? false)
+            AppListTile(
+              icon: AppIcons.powerSettingsNewRounded,
+              title: l10n.quickAssistant,
+              trailing: const AppIcon(AppIcons.check),
+              onTap: _chooseAssistant,
+            ),
         ],
       ),
     ];
@@ -867,7 +889,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     final notifier = ref.read(phoneControlProvider.notifier);
     final all = ref.watch(blorpleProvider.select((s) => s.models));
     final picked = ref.watch(phoneModelProvider);
-    final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? true;
+    final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? false;
     final stepAside = ref.watch(_stepAsideProvider).asData?.value ?? false;
     final names = ref.watch(_appNamesProvider).asData?.value ?? const {};
     final apps = {

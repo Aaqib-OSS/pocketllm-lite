@@ -404,5 +404,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickTile => 'Add to Quick Settings';
 
   @override
-  String get quickAssistant => 'Set as assistant';
+  String get quickAssistant => 'Open with the power button';
 }

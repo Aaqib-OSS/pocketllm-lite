@@ -119,7 +119,7 @@ class PhoneChannel implements Phone {
   /// [on] if that is given.
   Future<bool> sideButton([bool? on]) async {
     try {
-      return await _channel.invokeMethod<bool>('sideButton', on) ?? true;
+      return await _channel.invokeMethod<bool>('sideButton', on) ?? false;
     } on MissingPluginException {
       return false; // not Android
     }
@@ -138,6 +138,9 @@ class PhoneChannel implements Phone {
       await _call<bool>('canOfferTile') ?? false;
 
   Future<void> offerTile() => _call('offerTile');
+
+  /// Whether this app is the phone's assistant, which the power button opens.
+  Future<bool> isAssistant() async => await _call<bool>('isAssistant') ?? false;
 
   /// Opens the settings where the user picks the phone's assistant.
   Future<void> chooseAssistant() => _call('chooseAssistant');

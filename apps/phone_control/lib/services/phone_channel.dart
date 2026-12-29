@@ -119,7 +119,17 @@ class PhoneChannel implements Phone {
   /// [on] if that is given.
   Future<bool> sideButton([bool? on]) async {
     try {
-      return await _channel.invokeMethod<bool>('sideButton', on) ?? true;
+      return await _channel.invokeMethod<bool>('sideButton', on) ?? false;
+    } on MissingPluginException {
+      return false; // not Android
+    }
+  }
+
+  /// Whether pressing both volume buttons opens the bar, after setting it to
+  /// [on] if that is given.
+  Future<bool> volumeKeys([bool? on]) async {
+    try {
+      return await _channel.invokeMethod<bool>('volumeKeys', on) ?? false;
     } on MissingPluginException {
       return false; // not Android
     }

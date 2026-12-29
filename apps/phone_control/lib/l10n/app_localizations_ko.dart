@@ -394,4 +394,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get quickAssistant => '어시스턴트로 설정';
+
+  @override
+  String get volumeKeys => '볼륨 버튼 두 개를 함께 눌러 열기';
 }

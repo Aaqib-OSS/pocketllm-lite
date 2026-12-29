@@ -117,5 +117,6 @@
   "stepAside": "Desactivar con apps de bancos",
   "quickStart": "Empezar desde cualquier sitio",
   "quickTile": "Añadir a Ajustes rápidos",
-  "quickAssistant": "Usar como asistente"
+  "quickAssistant": "Usar como asistente",
+  "volumeKeys": "Abrir con los dos botones de volumen"
 }

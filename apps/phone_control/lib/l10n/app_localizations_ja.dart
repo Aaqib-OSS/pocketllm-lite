@@ -392,4 +392,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get quickAssistant => 'アシスタントに設定';
+
+  @override
+  String get volumeKeys => '音量ボタンの同時押しで開く';
 }

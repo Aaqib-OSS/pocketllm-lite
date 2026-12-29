@@ -409,4 +409,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get quickAssistant => 'Usar como asistente';
+
+  @override
+  String get volumeKeys => 'Abrir con los dos botones de volumen';
 }

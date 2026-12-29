@@ -390,4 +390,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickAssistant => '设为助理';
+
+  @override
+  String get volumeKeys => '同时按两个音量键打开';
 }

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Link extends BlorpleLink {
@@ -76,6 +77,7 @@ void main() {
   late _Link link;
   var isOn = false;
   var showHistory = false;
+  var volumeKeys = false;
   var records = <PhoneRecord>[];
   var aside = <Object?, Object?>{};
 
@@ -84,6 +86,7 @@ void main() {
     link = _Link();
     isOn = false;
     showHistory = false;
+    volumeKeys = false;
     records = [];
     aside = {'on': false};
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -103,6 +106,7 @@ void main() {
               return aside['on'];
             }(),
           'canOfferTile' => true,
+          'volumeKeys' => volumeKeys = call.arguments as bool? ?? volumeKeys,
           _ => null,
         };
       },
@@ -171,6 +175,17 @@ void main() {
     await tapText(tester, l10n.quickTile);
     await tapText(tester, l10n.quickAssistant);
     expect(calls, containsAll(['offerTile', 'chooseAssistant']));
+  });
+
+  testWidgets('one tap lets both volume buttons open it', (tester) async {
+    isOn = true;
+    await open(tester, saved: ready);
+    await tapText(tester, l10n.volumeKeys);
+    expect(volumeKeys, isTrue);
+    expect(find.byIcon(LucideIcons.volume2), findsNothing);
+    // The switch in the options turns it off again.
+    await tapText(tester, l10n.volumeKeys);
+    expect(volumeKeys, isFalse);
   });
 
   testWidgets('explains itself, connects, then helps with the switch',

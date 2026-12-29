@@ -28,11 +28,11 @@ We use a specific versioning pattern:
 - **Work in a project.** Pick a project below the message box, or make a new one there. The chat then knows the titles of the other chats in that project, and the model can search and read them. On-device models and chats with tools off get the parts that fit your message. Temporary chats stay out of projects.
 - **Choose when tools ask, per chat.** The approval button in the message box opens a menu: ask first, use your own rules from Settings, or run without asking. Opening links, calls, and reading or sending messages always ask. A new chat asks again.
 - **Open an app from chat.** Ask Blorple to open an app or look something up in it ("open YouTube and play Katy Perry"). It asks first, then opens the app on the results. Apps that take no searches from other apps just open. Turn it on when the chat offers it, or in Settings.
-- **Phone Control 1.0.1.** Choose how much it asks: every time, only before it sends, posts, calls or deletes, or never. Start a task from a button at the side of any screen, and talk or type there. Move the bar anywhere or make it small. History keeps your tasks with every step, on the phone only. A task you do again repeats the steps that worked and asks the model only at the end, and waits between steps are shorter.
-- **Phone Control: start it from anywhere.** Open its bar with a tile in Quick Settings, or make it the phone's assistant and use that gesture or button.
+- **Phone Control 1.0.1.** Choose how much it asks: every time, only before it sends, posts, calls or deletes, or never. Start a task from any screen, and talk or type there. Move the bar anywhere or make it small. History keeps your tasks with every step, on the phone only. A task you do again repeats the steps that worked and asks the model only at the end, and waits between steps are shorter.
+- **Phone Control: start it from anywhere.** Press both volume buttons together, once you have turned that on with one tap. A tile in Quick Settings and the phone's assistant button work too. The small button at the side of the screen is off unless you turn it on in Options.
 - **Phone Control: switch off for banking apps.** Some of them do not open while an app has accessibility access. With this option it switches itself off when you open one, and a notification leads back.
 - **Phone Control: a pointer with feelings.** It thinks, listens, concentrates, gets bored, squints when a step fails, sleeps while it is paused and celebrates a finished task. It looks where you touch and reacts when you poke it. The side button has the same face and dozes off when you do not need it.
-- **Phone Control: a light that follows your voice.** It rises from the bottom while you speak, in the same moving colours as the sides of the screen, and sweeps from side to side until the task begins. Your words appear one by one between a mute button and a cross. Mute it to pause in the middle of a sentence.
+- **Phone Control: a light that follows your voice.** It rises from the bottom while you speak, in the same soft, moving blue and violet as the sides of the screen, and sweeps from side to side until the task begins. Your words appear one by one between a mute button and a cross. Mute it to pause in the middle of a sentence.
 
 ### Changed
 - **A new message box in Chat and Code.** One liquid glass card with the approval mode, the reasoning level, the microphone and Send in a row. In Chat, the row below picks a project to work in and shows your connected apps. Phone folders are in Connect apps. In Code, permissions and reasoning moved here from the + menu, and a new cloud agent session shows its working folder.
@@ -41,6 +41,7 @@ We use a specific versioning pattern:
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
 - Phone Control types like a keyboard in fields that ignore the usual way, and presses Search or Send there (Android 13 and later).
+- Phone Control shows everything in one place at the bottom, in separate pieces of liquid glass: your words, each step, its questions and the result. Nothing floats at the top any more, and the row moves only as far as it must to leave a control free. The pointer is a little over half its old size.
 - Phone Control keeps its bar and side button in place on a turned phone with a camera cutout.
 
 ## [1.0.69]

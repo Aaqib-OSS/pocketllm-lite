@@ -33,7 +33,8 @@ import kotlin.math.sin
  */
 @SuppressLint("ViewConstructor")
 class Mascot(context: Context, private val windows: WindowManager) : View(context) {
-    private val dp = resources.displayMetrics.density
+    /** Pixels for one unit of the drawing below, which is larger than the pointer. */
+    private val dp = resources.displayMetrics.density * SMALL
     private val face = Face(context)
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
@@ -141,7 +142,7 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
     fun touched(x: Float, y: Float) {
         val fromX = x - (tipX + 25f * dp)
         val fromY = y - (tipY + 27f * dp)
-        if (hypot(fromX, fromY) > 46f * dp) {
+        if (hypot(fromX, fromY) > 46f * dp / SMALL) {
             face.target = Face.towards(fromX, fromY)
             postDelayed({ face.target = null }, 900)
             return feel(Mood.SURPRISED, 900)
@@ -200,11 +201,11 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
             return place()
         }
         // It looks where it goes.
-        if (hypot(x - fromX, y - fromY) > 24f * dp) {
+        if (hypot(x - fromX, y - fromY) > 24f * dp / SMALL) {
             face.target = Face.towards(x - fromX, y - fromY)
             postDelayed({ face.target = null }, millis)
         }
-        val far = (hypot(x - fromX, y - fromY) / (300f * dp)).coerceAtMost(1f)
+        val far = (hypot(x - fromX, y - fromY) / (300f * dp / SMALL)).coerceAtMost(1f)
         heading = Math.toDegrees(atan2(y - fromY, x - fromX).toDouble()).toFloat()
         val lean = ((x - fromX) / resources.displayMetrics.widthPixels * 40f).coerceIn(-18f, 18f)
         glide = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -472,7 +473,10 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
     companion object {
         const val GLIDE_MILLIS = 260L
 
-        /** In dp: the window, and the tip in it. */
+        /** The pointer is this much of the size it is drawn in. */
+        private const val SMALL = .58f
+
+        /** In units of the drawing: the window, and the tip in it. */
         private const val SIZE = 168f
         private const val TIP = 66f
         private val VIOLET = Color.rgb(106, 59, 255)

@@ -405,4 +405,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickAssistant => 'Set as assistant';
+
+  @override
+  String get volumeKeys => 'Open with both volume buttons';
 }

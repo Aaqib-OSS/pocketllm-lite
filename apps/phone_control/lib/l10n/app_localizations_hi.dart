@@ -405,4 +405,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get quickAssistant => 'असिस्टेंट बनाएं';
+
+  @override
+  String get volumeKeys => 'दोनों वॉल्यूम बटन से खोलें';
 }

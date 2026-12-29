@@ -813,6 +813,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set as assistant'**
   String get quickAssistant;
+
+  /// No description provided for @volumeKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with both volume buttons'**
+  String get volumeKeys;
 }
 
 class _AppLocalizationsDelegate

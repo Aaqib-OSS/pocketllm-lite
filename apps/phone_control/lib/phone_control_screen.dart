@@ -40,6 +40,10 @@ final _sideButtonProvider = FutureProvider.autoDispose<bool>(
   (ref) => ref.watch(phoneChannelProvider).sideButton(),
 );
 
+final _volumeKeysProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(phoneChannelProvider).volumeKeys(),
+);
+
 final _stepAsideProvider = FutureProvider.autoDispose<bool>((ref) async {
   final phone = ref.watch(phoneChannelProvider);
   if (!await phone.stepAside()) return false;
@@ -621,6 +625,16 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
         label: listening ? l10n.phoneStop : l10n.phoneTapToTalk,
         onPressed: _speak,
       ),
+      if (ref.watch(_volumeKeysProvider).asData?.value == false) ...[
+        const SizedBox(height: 14),
+        LiquidGlassPrimaryButton(
+          height: 56,
+          secondary: true,
+          icon: LucideIcons.volume2,
+          label: l10n.volumeKeys,
+          onPressed: () => unawaited(_setVolumeKeys(true)),
+        ),
+      ],
       const SizedBox(height: 14),
       GlassPanel(
         radius: 22,
@@ -669,6 +683,11 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
         ],
       ),
     ];
+  }
+
+  Future<void> _setVolumeKeys(bool on) async {
+    await ref.read(phoneChannelProvider).volumeKeys(on);
+    ref.invalidate(_volumeKeysProvider);
   }
 
   Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) {
@@ -867,7 +886,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     final notifier = ref.read(phoneControlProvider.notifier);
     final all = ref.watch(blorpleProvider.select((s) => s.models));
     final picked = ref.watch(phoneModelProvider);
-    final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? true;
+    final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? false;
+    final volumeKeys = ref.watch(_volumeKeysProvider).asData?.value ?? false;
     final stepAside = ref.watch(_stepAsideProvider).asData?.value ?? false;
     final names = ref.watch(_appNamesProvider).asData?.value ?? const {};
     final apps = {
@@ -897,6 +917,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
                       all.isEmpty ? null : () => _pickModel(all, picked, l10n),
                 ),
                 const SizedBox(height: 8),
+                _toggle(l10n.volumeKeys, volumeKeys,
+                    (on) => unawaited(_setVolumeKeys(on))),
                 _toggle(l10n.sideButton, sideButton, (on) async {
                   await ref.read(phoneChannelProvider).sideButton(on);
                   ref.invalidate(_sideButtonProvider);

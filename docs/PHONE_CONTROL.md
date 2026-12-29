@@ -31,26 +31,31 @@ To switch it off, use **Turn off phone control** on the same page. In Blorple, *
 
 ## Run a task
 
-Tap **Tap to talk** and say what you want, and it starts when you finish speaking. Or type it and tap **Start**, or tap one of the examples. While it works, a glow moves around the edges of the screen. A bar shows the app it is in and each step, and the control it is about to use gets an outline. A small pointer with eyes glides to it and taps, so you always see where it is working.
+Tap **Tap to talk** and say what you want, and it starts when you finish speaking. Or type it and tap **Start**, or tap one of the examples. While it works, a glow moves around the edges of the screen. A row of glass pieces at the bottom shows the app it is in and each step, and the control it is about to use gets an outline. A small pointer with eyes glides to it and taps, so you always see where it is working.
 
-While you speak, a light rises from the bottom of the screen with your voice, and your words appear one by one above it. The microphone button mutes it, so you can pause in the middle of a sentence and go on. The arrow sends what you said without waiting, and the cross takes it back. When you have finished, the light sweeps from side to side until the task begins.
+While you speak, a soft blue and violet light rises from the bottom of the screen with your voice, and your words appear one by one above it. The microphone button mutes it, so you can pause in the middle of a sentence and go on. The arrow sends what you said without waiting, and the cross takes it back. When you have finished, the light sweeps from side to side until the task begins.
 
-You do not have to open the app first. A round button with the app's face waits at the side of the screen. Tap it in any app and a bar opens with **Talk** and **Type**. It listens only after you tap **Talk**. Drag the button to where it is not in the way. **Side button** in Options turns it off. It hides while a task runs, on the lock screen and in Phone Control itself.
+You do not have to open the app first. Tap **Open with both volume buttons** in Phone Control once. From then on, press volume up and down together in any app and the row opens at the bottom with a microphone and a keyboard. It listens only after you tap the microphone. The volume stays as it was, and each button still works on its own. Your phone's assistant does not change. Turn the shortcut off in Options.
 
-Two more ways open the same bar. Both are under **Start from anywhere** in Options:
+While the shortcut is on, Android shows Phone Control the presses of the phone's buttons and of a connected keyboard. It looks only at the two volume buttons and keeps nothing.
 
+Other ways to open the same row are in Options:
+
+- **Side button** puts a small button with the app's face at the side of the screen. Drag it to where it is not in the way. It hides while a task runs, on the lock screen and in Phone Control itself.
 - **Add to Quick Settings** puts a tile next to Wi-Fi and Bluetooth.
-- **Set as assistant** opens Android's settings, where you can pick Phone control as the phone's assistant. The gesture or button that opened your assistant then opens the bar. Pick your old assistant there to go back.
+- **Set as assistant** opens Android's settings, where you can pick Phone control as the phone's assistant. The gesture or button that opened your assistant then opens the row. Pick your old assistant there to go back.
 
 The pointer's face tells you how it is going. It looks up while the model thinks, narrows its eyes before it touches something, squints when a step did not work, sleeps while you have the phone, and does a somersault when the task is done. Touch it and it reacts.
 
-Your touches are held back during that time, so that you do not get in each other's way. The bar has three small buttons:
+Everything Phone Control says is in that one place at the bottom: your words while you speak, each step, its questions and the result. When it needs a control that lies there, the row moves right above it for a moment.
+
+Your touches are held back during that time, so that you do not get in each other's way. The row has three buttons:
 
 - **The cross** stops the task at once. Locking the phone does too.
 - **Pause** gives the phone back to you. Do what you want, then tap play. It looks at the screen again and goes on from there.
 - **The keyboard** adds an instruction. You can speak it with your keyboard's microphone.
 
-Drag the bar by its handle to any height. The arrow makes it a small pill, and a tap opens it again. It stays where you put it, also for the next task. With TalkBack, use the actions **Move up** and **Move down**.
+Drag the row to any height. Tap its words to make it small, and tap the sign to open it again. It stays where you put it, also for the next task. With TalkBack, use the actions **Move up** and **Move down**.
 
 A task ends by itself after 30 rounds or 10 minutes of work.
 

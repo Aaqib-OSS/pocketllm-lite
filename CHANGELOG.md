@@ -19,9 +19,6 @@ We use a specific versioning pattern:
 
 ## [1.0.70]
 
-### Changed
-- **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it. If the website cannot be reached, setup now gets the same files from GitHub.
-
 ### Added
 - **Connected apps.** Another app on the phone can use the models you set up in Blorple after you allow it. It gets the model's answers and nothing else: no chats, files or keys. Remove it in Settings > Providers.
 - **Reminders you can change.** Settings > Reminders lists every reminder still to come, also the ones made in chat. Edit the text or the time, delete one, or add a new one.
@@ -48,6 +45,7 @@ We use a specific versioning pattern:
 - Phone Control asks about an app with one button. Tap it to allow once, or open the arrow for "Always allow" and "Don't allow".
 - **Setting up Phone Control is three ticked steps**, in Blorple and in the app itself. Each page sees what is already installed, connected and switched on, and offers the next step. Blorple outside Google Play downloads, checks and installs the app for you.
 - Phone Control keeps its bar and side button in place on a turned phone with a camera cutout.
+- **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it. If the website cannot be reached, setup now gets the same files from GitHub.
 
 ## [1.0.69]
 

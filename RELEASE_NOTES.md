@@ -15,7 +15,7 @@ Type "open YouTube and play Katy Perry". Blorple asks first, then opens the app 
 Settings > Reminders lists every reminder still to come, also the ones made in chat. Edit, delete or add one there.
 
 ### Phone Control, a separate app
-Give it a task and it uses the apps on your phone with the models you have in Blorple. A pointer shows every tap, and you can pause or stop at any time. It asks before it sends, posts, calls or deletes, never types passwords or pays, and stays out of banking apps. It comes from GitHub only: [get Phone Control](https://github.com/blorpleapp/blorple/releases/tag/phone-control).
+Give it a task and it uses the apps on your phone with the models you have in Blorple. A pointer shows every tap, and you can pause or stop at any time. It asks before it sends, posts, calls or deletes, never types passwords or pays, and stays out of banking apps. In Blorple, tap **+ > Phone** and three steps set it up. It is not offered in the Google Play version. [More about Phone Control](https://github.com/blorpleapp/blorple/releases/tag/phone-control).
 
 ### Connected apps
 Another app on the phone can use your Blorple models after you allow it. It gets answers only: no chats, files or keys.

@@ -80,7 +80,7 @@ export function ClaudeCodeOnAndroidPost() {
         },
       ]}
       ctaTitle="Run Claude Code alongside local models on Android."
-      ctaBody="Blorple 1.0.67 connects to blorple-bridge 1.3.0 in Termux for Claude Agent while keeping local GGUF and LiteRT-LM models offline by default. Free, MIT, no account."
+      ctaBody="Blorple 1.0.67 connects to blorple-bridge in Termux for Claude Agent while keeping local GGUF and LiteRT-LM models offline by default. Free, MIT, no account."
     >
       <JsonLd data={faqPage(CLAUDE_CODE_ANDROID_FAQ)} />
       <Prose>
@@ -234,7 +234,7 @@ export function ClaudeCodeOnAndroidPost() {
         <p>
           <strong>Blorple 1.0.67</strong> does not bundle Claude Code or any
           other coding binary inside the Android APK. Instead, Code mode talks
-          to a small local bridge (<code>blorple-bridge</code> 1.3.0) running in
+          to a small local bridge (<code>blorple-bridge</code>) running in
           Termux on the same phone at <code>127.0.0.1:8765</code>. That keeps
           the app lightweight and lets you run Anthropic&apos;s unmodified CLI
           with approval cards, diffs, and session controls on top.
@@ -289,7 +289,7 @@ export function ClaudeCodeOnAndroidPost() {
         </p>
         <ol>
           <li>
-            Downloads <code>blorple-bridge</code> 1.3.0 and verifies its SHA-256
+            Downloads <code>blorple-bridge</code> and verifies its SHA-256
             checksum before placing it in <code>~/.local/bin</code>.
           </li>
           <li>

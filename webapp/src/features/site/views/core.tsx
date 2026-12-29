@@ -487,7 +487,7 @@ export function FeaturesPage() {
               {
                 label: 'Code mode',
                 value:
-                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token in a mode-600 file, multi-terminal switcher, Background Tasks for bridge jobs and cloud agent commands, 5 permission modes, and blorple CLI commands (bridge v1.3.0). Optional cloud coding agents: Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent.',
+                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token in a mode-600 file, multi-terminal switcher, Background Tasks for bridge jobs and cloud agent commands, 5 permission modes, and blorple CLI commands. Optional cloud coding agents: Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent.',
               },
               {
                 label: 'Local API',

@@ -207,7 +207,7 @@ class ToolCallingService {
       ToolDefinition(
         name: ProjectChats.searchToolId,
         description:
-            "Search the user's other chats in this project, by words. Use it when an earlier chat may hold a decision, fact or draft you need. Leave query empty for the newest chats. Input: {\"query\": \"launch date\"}",
+            'Search other chats in this project. Input: {"query": "launch date"}',
         parameters: {
           'type': 'object',
           'properties': {
@@ -222,19 +222,18 @@ class ToolCallingService {
     registerTool(
       ToolDefinition(
         name: ProjectChats.readToolId,
-        description:
-            'Read another chat in this project. chat is its title or its chat_id from project_chat_search. For a long chat, pass next_offset as offset to go on. Input: {"chat": "Launch plan"}',
+        description: 'Read one by title. Input: {"title": "Launch plan"}',
         parameters: {
           'type': 'object',
           'properties': {
-            'chat': {'type': 'string', 'minLength': 1},
+            'title': {'type': 'string', 'minLength': 1},
             'offset': {'type': 'integer', 'minimum': 0},
           },
-          'required': ['chat'],
+          'required': ['title'],
         },
         handler: (args) async => jsonEncode(
           chats().read(
-            args['chat'] as String,
+            args['title'] as String,
             offset: (args['offset'] as num?)?.toInt() ?? 0,
           ),
         ),
@@ -742,8 +741,7 @@ class ToolCallingService {
     registerTool(
       ToolDefinition(
         name: 'system_info',
-        description:
-            'Get local system details, local time, and platform parameters. Input format: {}',
+        description: 'Local time and platform details. Input format: {}',
         parameters: {'type': 'object', 'properties': {}},
         handler: (args) async {
           final profile = await _deviceSpecs.getHardwareProfile(refresh: true);

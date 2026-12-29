@@ -174,7 +174,7 @@ List<ToolActivity> parseToolActivities(Iterable<ChatMessage> messages) {
       return (
         label: 'Read chat',
         icon: LucideIcons.messagesSquare,
-        detail: pick(['chat']),
+        detail: pick(['title']),
         mono: false,
       );
     case 'folder_search':

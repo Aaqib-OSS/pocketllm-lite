@@ -88,7 +88,7 @@ class ProjectChats {
     if (hits.isEmpty) return null;
     return [
       for (final hit in hits)
-        'From "${hit['chat']}" (${hit['date']}), ${hit['by']}: '
+        'From "${hit['title']}" (${hit['date']}), ${hit['by']}: '
             '${hit['excerpt']}',
     ].join('\n');
   }
@@ -116,7 +116,7 @@ class ProjectChats {
     final start = offset.clamp(0, text.length);
     final end = (start + _pageLength).clamp(0, text.length);
     return {
-      'chat': match.title,
+      'title': match.title,
       'date': _day(_lastActive(match)),
       'text': text.substring(start, end),
       if (end < text.length) 'next_offset': end,
@@ -138,8 +138,8 @@ class ProjectChats {
     List<RegExp> terms,
   ) =>
       {
-        'chat': chat.title,
-        'chat_id': chat.id,
+        'title': chat.title,
+        'id': chat.id,
         'date': _day(message?.timestamp ?? _lastActive(chat)),
         if (message != null) 'by': _speaker(message),
         if (message != null) 'excerpt': _excerpt(message.content, terms),

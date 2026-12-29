@@ -37,11 +37,11 @@ void main() {
 
   test('search ranks by shared words and leaves the open chat out', () {
     final hits = chats.search('what is the hotel budget?');
-    expect(hits.first['chat_id'], 'b');
-    expect(hits.map((h) => h['chat_id']), isNot(contains('open')));
+    expect(hits.first['id'], 'b');
+    expect(hits.map((h) => h['id']), isNot(contains('open')));
     expect(chats.search('zebra'), isEmpty);
     expect(chats.search('what about the'), isEmpty);
-    expect(chats.search('').first['chat'], 'Budget');
+    expect(chats.search('').first['title'], 'Budget');
   });
 
   test('a title match counts even when no message has the word', () {
@@ -79,7 +79,7 @@ void main() {
 
   test('reads by id or title, page by page, never the open chat', () {
     expect(chats.read('a')['text'], contains('Assistant: We launch on 14'));
-    expect(chats.read('launch PLAN')['chat'], 'Launch plan');
+    expect(chats.read('launch PLAN')['title'], 'Launch plan');
     expect(() => chats.read('open'), throwsStateError);
     expect(() => chats.read('Open chat'), throwsStateError);
 

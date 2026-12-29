@@ -1717,9 +1717,13 @@
   "phoneControlRemoveConfirm": "It can no longer use your models until you connect it again.",
   "composerRequestApproval": "Request approval",
   "composerCustomApproval": "Custom approval",
-  "composerToolsOff": "Tools off",
   "composerApprovalTooltip": "Tool approval",
   "composerWorkInFolder": "Work in a folder",
+  "composerWorkInProject": "Work in a project",
+  "composerRunWithoutAsking": "Run without asking",
+  "composerRunWithoutAskingTitle": "Let tools run without asking?",
+  "composerRunWithoutAskingBody": "In this chat, tools can change notes, files, your calendar and connected apps without asking first. Opening links, calls, and reading or sending messages still ask.",
+  "composerRunWithoutAskingAllow": "Allow",
   "composerConnectApps": "Connect apps",
   "composerReasoning": "Reasoning"
 }

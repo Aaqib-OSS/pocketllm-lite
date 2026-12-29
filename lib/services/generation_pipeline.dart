@@ -404,6 +404,9 @@ class GenerationOptions {
   final Iterable<String> skillIndexEntries;
   final Iterable<String> skillInstructions;
   final String? projectMemory;
+
+  /// Titles or excerpts of the other chats in the project.
+  final String? projectChats;
   final String? lorebookContext;
   final String? documentContext;
 
@@ -483,6 +486,7 @@ class GenerationOptions {
     this.skillIndexEntries = const [],
     this.skillInstructions = const [],
     this.projectMemory,
+    this.projectChats,
     this.lorebookContext,
     this.documentContext,
     this.runtimeContext,
@@ -926,6 +930,7 @@ class GenerationPipeline {
             : (rawProjectMemory.length > 1600
                 ? '${rawProjectMemory.substring(0, 1600)}…'
                 : rawProjectMemory);
+    String? currentProjectChats = options.projectChats;
     String? currentLorebookContext = options.lorebookContext;
     String? currentDocumentContext = options.documentContext;
 
@@ -1020,6 +1025,7 @@ class GenerationPipeline {
           lorebookContext: currentLorebookContext,
           memoryContext: currentMemoryContext,
           projectMemory: currentProjectMemory,
+          projectChats: currentProjectChats,
           documentContext: currentDocumentContext,
         );
 
@@ -1178,9 +1184,12 @@ class GenerationPipeline {
     }
     if (estimateStaticTokens(composed) + newestTokens + minReplyHeadroom >=
             availableWithoutTools &&
-        (currentMemoryContext != null || currentProjectMemory != null)) {
+        (currentMemoryContext != null ||
+            currentProjectMemory != null ||
+            currentProjectChats != null)) {
       currentMemoryContext = null;
       currentProjectMemory = null;
+      currentProjectChats = null;
       memories = const [];
       composed = composePrompt();
       await warmComposed(composed);

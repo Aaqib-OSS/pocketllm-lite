@@ -4837,13 +4837,27 @@ class AppLocalizationsEs extends AppLocalizations {
   String get composerCustomApproval => 'Aprobación personalizada';
 
   @override
-  String get composerToolsOff => 'Herramientas desactivadas';
-
-  @override
   String get composerApprovalTooltip => 'Aprobación de herramientas';
 
   @override
   String get composerWorkInFolder => 'Trabajar en una carpeta';
+
+  @override
+  String get composerWorkInProject => 'Trabajar en un proyecto';
+
+  @override
+  String get composerRunWithoutAsking => 'Ejecutar sin preguntar';
+
+  @override
+  String get composerRunWithoutAskingTitle =>
+      '¿Dejar que las herramientas se ejecuten sin preguntar?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'En este chat, las herramientas pueden cambiar notas, archivos, tu calendario y las apps conectadas sin preguntar antes. Abrir enlaces, llamar y leer o enviar mensajes sigue pidiendo permiso.';
+
+  @override
+  String get composerRunWithoutAskingAllow => 'Permitir';
 
   @override
   String get composerConnectApps => 'Conectar apps';

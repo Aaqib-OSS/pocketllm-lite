@@ -4776,13 +4776,26 @@ class AppLocalizationsHi extends AppLocalizations {
   String get composerCustomApproval => 'कस्टम मंज़ूरी';
 
   @override
-  String get composerToolsOff => 'टूल बंद';
-
-  @override
   String get composerApprovalTooltip => 'टूल की मंज़ूरी';
 
   @override
   String get composerWorkInFolder => 'फ़ोल्डर में काम करें';
+
+  @override
+  String get composerWorkInProject => 'प्रोजेक्ट में काम करें';
+
+  @override
+  String get composerRunWithoutAsking => 'बिना पूछे चलाएँ';
+
+  @override
+  String get composerRunWithoutAskingTitle => 'टूल को बिना पूछे चलने दें?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'इस चैट में टूल बिना पहले पूछे नोट्स, फ़ाइलें, आपका कैलेंडर और जुड़े ऐप बदल सकते हैं। लिंक खोलने, कॉल करने और मैसेज पढ़ने या भेजने से पहले फिर भी पूछा जाएगा।';
+
+  @override
+  String get composerRunWithoutAskingAllow => 'अनुमति दें';
 
   @override
   String get composerConnectApps => 'ऐप जोड़ें';

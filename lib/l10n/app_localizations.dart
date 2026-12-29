@@ -8424,12 +8424,6 @@ abstract class AppLocalizations {
   /// **'Custom approval'**
   String get composerCustomApproval;
 
-  /// No description provided for @composerToolsOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Tools off'**
-  String get composerToolsOff;
-
   /// No description provided for @composerApprovalTooltip.
   ///
   /// In en, this message translates to:
@@ -8441,6 +8435,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Work in a folder'**
   String get composerWorkInFolder;
+
+  /// No description provided for @composerWorkInProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Work in a project'**
+  String get composerWorkInProject;
+
+  /// No description provided for @composerRunWithoutAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Run without asking'**
+  String get composerRunWithoutAsking;
+
+  /// No description provided for @composerRunWithoutAskingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let tools run without asking?'**
+  String get composerRunWithoutAskingTitle;
+
+  /// No description provided for @composerRunWithoutAskingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In this chat, tools can change notes, files, your calendar and connected apps without asking first. Opening links, calls, and reading or sending messages still ask.'**
+  String get composerRunWithoutAskingBody;
+
+  /// No description provided for @composerRunWithoutAskingAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get composerRunWithoutAskingAllow;
 
   /// No description provided for @composerConnectApps.
   ///

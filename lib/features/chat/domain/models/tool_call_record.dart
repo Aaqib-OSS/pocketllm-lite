@@ -307,6 +307,9 @@ class ToolCallRecord {
         return 'Clock';
       case 'search_contacts':
         return 'Contacts';
+      case 'project_chat_search':
+      case 'project_chat_read':
+        return 'Project';
       case 'folder_search':
       case 'folder_read':
       case 'folder_write':
@@ -421,6 +424,17 @@ class ToolCallRecord {
         if (waiting) return 'Draft email to $to?';
         if (failed) return 'Could not draft email';
         return 'Prepared email to $to';
+      case 'project_chat_search':
+        final q = str('query');
+        final what = q == null ? 'project chats' : 'project chats for "$q"';
+        if (running) return 'Searching $what...';
+        if (failed) return 'Project chat search failed';
+        return 'Searched $what';
+      case 'project_chat_read':
+        // The model may pass an id, which says nothing to a reader.
+        if (running) return 'Reading a project chat...';
+        if (failed) return 'Could not read the chat';
+        return 'Read a project chat';
       case 'folder_search':
         final q = str('query');
         final what = q == null ? 'your folders' : 'your folders for "$q"';

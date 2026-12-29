@@ -1,3 +1,50 @@
+# Blorple v1.0.70: Work in projects, open apps from chat
+
+## Highlights
+
+### A new message box
+Chat and Code share one message box. Choose when tools ask you first, set how hard a model thinks, dictate and send, all in one row. It no longer covers the text above it.
+
+### Work in a project
+Pick a project below the message box. The chat then knows the other chats in that project, and the model can search and read them. Ask "What did we decide about the budget?" and it looks it up.
+
+### Open apps from chat
+Type "open YouTube and play Katy Perry". Blorple asks first, then opens the app on the results.
+
+### Reminders you can change
+Settings > Reminders lists every reminder still to come, also the ones made in chat. Edit, delete or add one there.
+
+### Phone Control, a separate app
+Give it a task and it uses the apps on your phone with the models you have in Blorple. A pointer shows every tap, and you can pause or stop at any time. It asks before it sends, posts, calls or deletes, never types passwords or pays, and stays out of banking apps. It comes from GitHub only: [get Phone Control](https://github.com/blorpleapp/blorple/releases/tag/phone-control).
+
+### Connected apps
+Another app on the phone can use your Blorple models after you allow it. It gets answers only: no chats, files or keys.
+
+## Also new
+- **One Reply settings.** System prompt, context, knowledge base and tools moved there from Chat settings.
+- **Bridge 1.5.0** runs MCP programs and shares your computer's models with the phone.
+- The close button of every sheet is easier to hit.
+
+The full list is in the [changelog](https://github.com/blorpleapp/blorple/blob/v1.0.70/CHANGELOG.md).
+
+## Install notes
+- Installs over v1.0.66 and later from GitHub and keeps your chats. APKs are signed with the production certificate, SHA-256 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`. Verify downloads with `SHA256SUMS.txt`.
+- Most phones need `arm64-v8a`.
+- **Update the bridge for MCP programs:** run `blorple update` in Termux. Bridge binaries and `SHA256SUMS.bridge` are attached below.
+
+## Everything Blorple does
+- **Chat** with GGUF and LiteRT-LM models on the phone, offline, or with Ollama, OpenAI-compatible servers, a paired computer, your ChatGPT plan and coding agents.
+- **Code mode** with OpenCode, Claude Agent, Codex, Antigravity, pi and local models over a bridge in Termux, with terminals, approvals and background tasks.
+- **Projects, automations, reminders, notes, memory and lorebooks** to keep work organised.
+- **Tools and connectors:** web search, device actions, other apps, connected services, MCP servers, skills and subagents, each behind permissions you control.
+- **Documents and vision:** ask about your files and images, and open the source.
+- **Voice, transcripts, translation and Image Studio**, including an offline translator.
+- **History** with search, pins, starred messages, export, backup files and Supabase backup.
+- **Customisation:** personas, prompts, themes, languages and per-chat settings.
+- **Privacy:** no account, a Privacy & Network Centre and a Strict Offline mode.
+
+---
+
 # Blorple v1.0.69: Connectors, backup and your computer's models
 
 ## Highlights

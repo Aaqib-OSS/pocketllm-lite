@@ -5,7 +5,7 @@
 _Renamed from PocketLLM Lite to Blorple on 2026-12-02. Same app, same MIT code, same developer._
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.41-02569B?logo=flutter)](https://flutter.dev)
-[![Version](https://img.shields.io/badge/version-1.0.69-6750A4)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.70-6750A4)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2E7D32.svg)](LICENSE)
 
 [Download](https://github.com/blorpleapp/blorple/releases/latest) ·
@@ -132,6 +132,7 @@ or per persona. Anything that acts outside the app shows a confirmation first.
 | Set timer / alarm | Open the clock app with it ready to save | alarm |
 | Search maps, dial a number | Open Maps or the dialer; never places a call | nothing |
 | Open web URL | Open an address in your browser | nothing |
+| Open an app | Open another app on what you asked for, after you approve it | nothing |
 | Web search, read web page, Wikipedia, arXiv | Search and read the web (see Connections) | network |
 | On-demand skills | Load a `SKILL.md` skill when asked | nothing |
 | MCP tool servers | Tools from remote MCP servers you add (Streamable HTTP or SSE); tokens are stored encrypted | network |
@@ -162,23 +163,13 @@ one switch. On-device inference never sends prompts or completions anywhere.
 | Google Play services (ML Kit) | Background removal in Image Studio | none from the app |
 | Google (ML Kit diagnostics) | When translation, text recognition, language identification or background removal run; not controlled by Strict Offline | device model and OS, app version, per-installation identifier, performance figures, input and output sizes, event types, error codes |
 
+Apps you allow under **Connected apps** can send prompts to your Blorple models
+and get the answers, and nothing else. [Phone Control](docs/PHONE_CONTROL.md) is
+one of them: a separate app from GitHub that does tasks in other apps.
+
 Handing data to another Android app through an intent (for example opening your
 mail app with a confirmed draft) leaves Blorple's sandbox. Full policy:
 [`SECURITY.md`](SECURITY.md).
-
-## Coming in the next release
-
-These are on `main` and not in v1.0.69.
-
-- **Open an app from chat.** "Open YouTube and play Katy Perry" asks first, then
-  opens the app on the results.
-- **Connected apps.** Another app on the phone can use your Blorple models after
-  you allow it. It gets answers only, no chats, files or keys.
-- **Reminders in Settings.** See, edit, delete and add the reminders still to
-  come.
-- **[Phone Control](docs/PHONE_CONTROL.md).** A separate app from GitHub that
-  does tasks in other apps with your models. It needs Blorple 1.0.70, so it
-  cannot connect until that release is out.
 
 ## Permissions
 

@@ -17,6 +17,8 @@ We use a specific versioning pattern:
 
 ## [Unreleased]
 
+## [1.0.70]
+
 ### Changed
 - **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it.
 

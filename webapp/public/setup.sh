@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-BRIDGE_VERSION="1.5.0"
+BRIDGE_VERSION="1.5.1"
 PRIMARY_BASE="${BLORPLE_PRIMARY_BASE:-https://www.blorple.app/bridge}"
 # Same files as PRIMARY_BASE, for when the website cannot be reached.
 RELEASE_BASE="${BLORPLE_RELEASE_BASE:-https://raw.githubusercontent.com/blorpleapp/blorple/main/webapp/public/bridge}"

@@ -24,7 +24,7 @@ export const APP_VERSION = '1.0.70';
 export const APP_RELEASED_AT = '2026-12-29';
 export const CONTENT_UPDATED = '2026-12-10';
 /** The bridge that setup.sh installs. config.test.ts keeps the two the same. */
-export const BRIDGE_VERSION = '1.5.0';
+export const BRIDGE_VERSION = '1.5.1';
 export const ANDROID_MIN = 'Android 7.0 (API 24)';
 export const PACKAGE_ID = 'app.blorple.android';
 

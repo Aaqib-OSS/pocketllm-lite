@@ -19,6 +19,7 @@
     <string name="bar_tell">新しい指示</string>
     <string name="bar_answer">答える</string>
     <string name="bar_send">送信</string>
+    <string name="bar_more">ほかの答え</string>
     <string name="bar_cancel">キャンセル</string>
     <string name="bar_close">閉じる</string>
     <string name="bar_minimize">最小化</string>

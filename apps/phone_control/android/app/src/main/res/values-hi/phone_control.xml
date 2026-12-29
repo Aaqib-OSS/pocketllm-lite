@@ -19,6 +19,7 @@
     <string name="bar_tell">नया निर्देश</string>
     <string name="bar_answer">जवाब दें</string>
     <string name="bar_send">भेजें</string>
+    <string name="bar_more">और जवाब</string>
     <string name="bar_cancel">रद्द करें</string>
     <string name="bar_close">बंद करें</string>
     <string name="bar_minimize">छोटा करें</string>

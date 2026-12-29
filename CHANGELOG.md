@@ -44,6 +44,9 @@ We use a specific versioning pattern:
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
 - Phone Control types like a keyboard in fields that ignore the usual way, and presses Search or Send there (Android 13 and later).
 - Phone Control shows everything in one place at the bottom, in separate pieces of liquid glass: your words, each step, its questions and the result. Nothing floats at the top any more, and the row moves only as far as it must to leave a control free. The pointer is a little over half its old size.
+- Phone Control ends a task in that same place: the row turns green with a tick and the result, and the microphone is there for the next task.
+- Phone Control asks about an app with one button. Tap it to allow once, or open the arrow for "Always allow" and "Don't allow".
+- **Setting up Phone Control is three ticked steps**, in Blorple and in the app itself. Each page sees what is already installed, connected and switched on, and offers the next step. Blorple outside Google Play downloads, checks and installs the app for you.
 - Phone Control keeps its bar and side button in place on a turned phone with a camera cutout.
 
 ## [1.0.69]

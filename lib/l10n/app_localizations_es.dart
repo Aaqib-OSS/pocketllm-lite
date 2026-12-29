@@ -4779,14 +4779,44 @@ class AppLocalizationsEs extends AppLocalizations {
   String get whatsNewTour => 'Recorrido de novedades';
 
   @override
+  String get phoneControlSetUp => 'Configura el control del teléfono';
+
+  @override
+  String get phoneControlStepInstall => 'Instala la app';
+
+  @override
+  String get phoneControlStepConnect => 'Conéctala a tus modelos';
+
+  @override
+  String get phoneControlStepSwitch => 'Activa el interruptor en Android';
+
+  @override
+  String get phoneControlSwitchHelp =>
+      'Se abre Control del teléfono y te enseña dónde está.';
+
+  @override
+  String get phoneControlInstall => 'Instalar';
+
+  @override
+  String get phoneControlTurnOn => 'Activar';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Permite instalar desde Blorple y vuelve. Sigue solo.';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'No funcionó. Inténtalo otra vez o descárgala de GitHub.';
+
+  @override
+  String get phoneControlGithub => 'Abrir GitHub';
+
+  @override
   String get phoneControlTitle => 'Control del teléfono';
 
   @override
   String get phoneControlAbout =>
-      'Es una app aparte que está en GitHub. Usa tus modelos de aquí para hacer tareas en tus otras apps.';
-
-  @override
-  String get phoneControlGet => 'Obtener';
+      'Es una app aparte que está en GitHub, para Android 11 o posterior. Usa tus modelos de aquí para hacer tareas en tus otras apps.';
 
   @override
   String get remindersTitle => 'Recordatorios';

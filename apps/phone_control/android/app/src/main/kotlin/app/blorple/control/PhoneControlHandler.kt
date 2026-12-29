@@ -1,13 +1,16 @@
 package app.blorple.control
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import app.blorple.shared.AppLauncher
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -50,6 +53,19 @@ object PhoneControlHandler {
         PhoneControlService.instance?.endSession(null, ok = false)
     }
 
+    /** When the user left for the switch in Android's settings, or 0. */
+    private var leftAt = 0L
+
+    /** The switch the user left for is on, so the app comes back by itself. */
+    fun comeBack(context: Context) {
+        val away = SystemClock.elapsedRealtime() - leftAt
+        if (leftAt == 0L || away > 10 * 60_000) return
+        leftAt = 0
+        context.startActivity(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
     private var task: Map<String, Any>? = null
 
     /** Another app asked for the list of past tasks. */
@@ -87,7 +103,11 @@ object PhoneControlHandler {
     private fun handle(context: Context, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isOn" -> {
-                result.success(PhoneControlService.instance != null)
+                // Android can forget to stop a service that was switched off.
+                val on = context.getSystemService(AccessibilityManager::class.java)
+                    .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                    .any { it.resolveInfo.serviceInfo.packageName == context.packageName }
+                result.success(on && PhoneControlService.instance != null)
                 return
             }
             "takeTask" -> {
@@ -154,6 +174,7 @@ object PhoneControlHandler {
                 return
             }
             "openSettings" -> {
+                leftAt = SystemClock.elapsedRealtime()
                 openSettings(context)
                 result.success(null)
                 return

@@ -134,6 +134,7 @@ class PhoneControlService : AccessibilityService() {
         )
         syncSide()
         PhoneControlHandler.emit("connected")
+        PhoneControlHandler.comeBack(this)
         WakeService.sync(this)
     }
 
@@ -374,7 +375,11 @@ class PhoneControlService : AccessibilityService() {
 
     private fun leave(shown: PhoneControlOverlay, text: String?, ok: Boolean, brief: Boolean = false) {
         if (text.isNullOrBlank()) return shown.remove()
-        shown.finish(text, ok, brief)
+        shown.finish(text, ok, brief) {
+            // Without the microphone it can still be typed there.
+            val next = panel().also { it.show(asks = true) }
+            if (mayRecord(this)) listenTo(next, afar = false) else ask(next)
+        }
         ended = shown
     }
 

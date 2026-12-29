@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,14 +15,18 @@ import 'package:pocketllm_lite/features/chat/domain/models/chat_session.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/skill.dart';
 import 'package:pocketllm_lite/features/chat/presentation/providers/audio_provider.dart';
 import 'package:pocketllm_lite/features/chat/presentation/providers/chat_provider.dart';
+import 'package:pocketllm_lite/features/chat/presentation/providers/connection_status_provider.dart';
 import 'package:pocketllm_lite/features/chat/presentation/providers/models_provider.dart';
+import 'package:pocketllm_lite/features/chat/presentation/widgets/chat_body.dart';
 import 'package:pocketllm_lite/features/chat/presentation/widgets/chat_input.dart';
 import 'package:pocketllm_lite/features/chat/presentation/widgets/connector_picker_sheet.dart';
+import 'package:pocketllm_lite/features/projects/domain/project.dart';
 import 'package:pocketllm_lite/features/settings/presentation/widgets/web_search_connectors.dart'
     show webSearchViewProvider;
 import 'package:pocketllm_lite/l10n/app_localizations.dart';
 import 'package:pocketllm_lite/providers/model_manager_provider.dart';
-import 'package:pocketllm_lite/services/folder_connector_service.dart';
+import 'package:pocketllm_lite/services/background_task_service.dart';
+import 'package:pocketllm_lite/services/error_log_service.dart';
 import 'package:pocketllm_lite/services/storage_service.dart';
 import 'package:pocketllm_lite/services/tool_permission_store.dart';
 
@@ -78,6 +81,35 @@ class _MemoryStorage extends StorageService {
     _settingsListenable.notify();
   }
 
+  final Map<String, Project> projects = {};
+  final Map<String, ChatSession> sessions = {};
+
+  @override
+  Listenable get projectsBoxListenable => _settingsListenable;
+
+  @override
+  List<Project> getProjects({bool includeArchived = false}) => [
+        for (final project in projects.values)
+          if (includeArchived || !project.archived) project,
+      ];
+
+  @override
+  Project? getProject(String id) => projects[id];
+
+  @override
+  Future<void> saveProject(Project project, {bool log = true}) async {
+    projects[project.id] = project;
+    _settingsListenable.notify();
+  }
+
+  @override
+  ChatSession? getChatSession(String id) => sessions[id];
+
+  @override
+  Future<void> saveChatSession(ChatSession session, {bool log = true}) async {
+    sessions[session.id] = session;
+  }
+
   @override
   List<Skill> getSkills() => const [];
 
@@ -115,14 +147,21 @@ class _Chat extends ChatNotifier {
   void toggleTools() => state = state.copyWith(useTools: !state.useTools);
 }
 
+class _Connection extends ConnectionCheckerNotifier {
+  _Connection(this._connected);
+
+  final bool _connected;
+
+  @override
+  Future<bool> build() async => _connected;
+}
+
 class _Stt extends SttNotifier {
   @override
   SttState build() => SttState(isAvailable: true);
 }
 
 void main() {
-  const channel = MethodChannel('test/composer_folders');
-
   Future<ProviderContainer> pump(
     WidgetTester tester, {
     double width = 412,
@@ -133,24 +172,34 @@ void main() {
     bool useTools = true,
     bool useWebSearch = false,
     bool isGenerating = false,
+    bool isTemporary = false,
+    bool? connected,
+    String? sessionId,
+    List<String> projects = const [],
   }) async {
     tester.view.physicalSize = Size(width, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    var picked = false;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (call) async => call.method == 'pick'
-          ? picked = true
-          : [
-              if (picked) {'name': 'Vault', 'uri': 'content://v'},
-            ],
-    );
+    final storage = _MemoryStorage();
+    for (final name in projects) {
+      storage.projects[name] = Project(
+        id: name,
+        name: name,
+        avatarSeed: 'av1_12345678',
+        createdAt: DateTime(2026),
+      );
+    }
+    if (sessionId != null) {
+      storage.sessions[sessionId] = ChatSession(
+        id: sessionId,
+        title: 'Saved',
+        model: model,
+        messages: const [],
+        createdAt: DateTime(2026),
+      );
+    }
     final container = ProviderContainer(overrides: [
-      storageServiceProvider.overrideWithValue(_MemoryStorage()),
-      folderConnectorServiceProvider.overrideWithValue(
-        FolderConnectorService(channel: channel, supported: true),
-      ),
+      storageServiceProvider.overrideWithValue(storage),
       chatProvider.overrideWith(
         () => _Chat(ChatState(
           messages: const [],
@@ -158,27 +207,31 @@ void main() {
           useTools: useTools,
           useWebSearch: useWebSearch,
           isGenerating: isGenerating,
+          isTemporary: isTemporary,
+          currentSessionId: sessionId,
         )),
       ),
       unifiedModelsProvider.overrideWith((ref) async => const []),
+      errorLogServiceProvider.overrideWithValue(ErrorLogService()),
+      backgroundTaskServiceProvider.overrideWithValue(BackgroundTaskService()),
       modelManagerProvider.overrideWith(_Models.new),
       sttProvider.overrideWith(_Stt.new),
+      autoConnectionStatusProvider
+          .overrideWith(() => _Connection(connected ?? false)),
       webSearchViewProvider.overrideWith((ref) => Completer<Never>().future),
     ]);
     addTearDown(container.dispose);
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: ChatInput(),
-          ),
+        builder: (_, __) => Scaffold(
+          body: connected == null
+              ? const Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ChatInput(),
+                )
+              : const ComposerStage(body: ChatBody(), composer: ChatInput()),
         ),
-      ),
-      GoRoute(
-        path: '/settings/tool-permissions',
-        builder: (_, __) => const Scaffold(body: Text('Permissions page')),
       ),
     ]);
     addTearDown(router.dispose);
@@ -207,7 +260,7 @@ void main() {
     await pump(tester, width: 800);
     expect(find.byTooltip('Tool approval'), findsOneWidget);
     expect(find.text('Auto'), findsOneWidget);
-    expect(find.text('Work in a folder'), findsOneWidget);
+    expect(find.text('Work in a project'), findsOneWidget);
     expect(find.text('Connect apps'), findsOneWidget);
     expect(find.byType(BrandLogo), findsNWidgets(3));
     // Voice mode while the box is empty, Send once there is text.
@@ -245,7 +298,34 @@ void main() {
     expect(find.byTooltip('Tool approval'), findsOneWidget);
   });
 
-  testWidgets('the approval pill tells the truth and opens the permissions',
+  testWidgets('the approval pill opens a menu with the choices',
+      (tester) async {
+    final container = await pump(tester, model: 'local', width: 800);
+    ToolApprovalMode mode() => container.read(chatProvider).approvalMode;
+    await tester.tap(find.byTooltip('Tool approval'));
+    await tester.pumpAndSettle();
+    expect(find.text('Request approval'), findsNWidgets(2));
+    expect(find.text('Custom approval'), findsNothing);
+
+    // Nothing changes until the warning is accepted.
+    await tester.tap(find.text('Run without asking'));
+    await tester.pumpAndSettle();
+    expect(find.text('Let tools run without asking?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(mode(), ToolApprovalMode.saved);
+
+    await tester.tap(find.byTooltip('Tool approval'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run without asking'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+    expect(mode(), ToolApprovalMode.never);
+    expect(find.text('Run without asking'), findsOneWidget);
+  });
+
+  testWidgets('own rules from Settings show as custom and can be overruled',
       (tester) async {
     final container = await pump(tester, model: 'local', width: 800);
     await container
@@ -255,39 +335,96 @@ void main() {
     expect(find.text('Custom approval'), findsOneWidget);
     await tester.tap(find.text('Custom approval'));
     await tester.pumpAndSettle();
-    expect(find.text('Permissions page'), findsOneWidget);
-  });
-
-  testWidgets('with tools off, a tap turns them on', (tester) async {
-    final container =
-        await pump(tester, model: 'local', useTools: false, width: 800);
-    await tester.tap(find.text('Tools off'));
+    await tester.tap(find.text('Request approval'));
     await tester.pumpAndSettle();
-    expect(container.read(chatProvider).useTools, isTrue);
     expect(find.text('Request approval'), findsOneWidget);
+    expect(container.read(chatProvider).approvalMode, ToolApprovalMode.ask);
   });
 
-  testWidgets('picking a folder names it and turns its tools on',
-      (tester) async {
-    final container = await pump(tester, useTools: false);
-    await tester.tap(find.text('Work in a folder'));
-    await tester.pumpAndSettle();
-    expect(find.text('Vault'), findsOneWidget);
-    expect(container.read(chatProvider).useTools, isTrue);
-    expect(
-      container.read(toolPermissionStoreProvider).isToolEnabled('folder_read'),
-      isTrue,
-    );
+  testWidgets('no approval pill while the chat uses no tools', (tester) async {
+    await pump(tester, useTools: false, width: 800);
+    expect(find.byTooltip('Tool approval'), findsNothing);
+  });
 
-    // Off for this chat: the tray offers it again and switches it back on
-    // without asking for a folder.
-    await container
-        .read(chatProvider.notifier)
-        .setConnectorOn(FolderConnectorService.chatId, false);
+  testWidgets('the text on the home page never goes under the message box',
+      (tester) async {
+    for (final connected in const [false, true]) {
+      for (final scale in const [1.0, 2.0]) {
+        await pump(
+          tester,
+          model: 'local',
+          textScale: scale,
+          connected: connected,
+        );
+        final text = find.textContaining(
+          connected ? 'is active' : 'Tap Set up a model',
+        );
+        void check(String when) {
+          expect(tester.takeException(), isNull, reason: when);
+          expect(
+            tester.getBottomLeft(text).dy,
+            lessThan(tester.getTopLeft(find.byType(ComposerShell)).dy),
+            reason: '$when, connected $connected, text $scale',
+          );
+        }
+
+        for (final width in const [320.0, 412.0]) {
+          tester.view.physicalSize = Size(width, 860);
+          await tester.pumpAndSettle();
+          check('$width wide');
+        }
+        await tester.enterText(find.byType(TextField), 'line\n' * 6);
+        await tester.pumpAndSettle();
+        check('with a long message');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+        await tester.pumpAndSettle();
+        check('with the keyboard');
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('Work in a project lists the projects and joins one',
+      (tester) async {
+    final container =
+        await pump(tester, projects: ['Trip', 'Thesis'], sessionId: 'c1');
+    String? saved() =>
+        container.read(storageServiceProvider).getChatSession('c1')!.projectId;
+    await tester.tap(find.text('Work in a project'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Work in a folder'));
+    expect(find.text('Thesis'), findsOneWidget);
+    expect(find.text('New project'), findsOneWidget);
+    expect(find.text('No project'), findsNothing);
+    await tester.tap(find.text('Trip'));
     await tester.pumpAndSettle();
-    expect(find.text('Vault'), findsOneWidget);
+    expect(container.read(chatProvider).currentProjectId, 'Trip');
+    expect(saved(), 'Trip');
+    expect(find.text('Trip'), findsOneWidget);
+
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No project'));
+    await tester.pumpAndSettle();
+    expect(container.read(chatProvider).currentProjectId, isNull);
+    expect(saved(), isNull);
+    expect(find.text('Work in a project'), findsOneWidget);
+  });
+
+  testWidgets('a long project list and a long name fit', (tester) async {
+    final names = [for (var i = 0; i < 30; i++) 'Project with a long name $i'];
+    await pump(tester, width: 320, projects: names);
+    await tester.tap(find.text('Work in a project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(names.first));
+    await tester.pumpAndSettle();
+    expect(find.text(names.first), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a temporary chat cannot join a project', (tester) async {
+    await pump(tester, isTemporary: true, projects: ['Trip']);
+    expect(find.text('Work in a project'), findsNothing);
+    expect(find.text('Connect apps'), findsOneWidget);
   });
 
   testWidgets('Connect apps opens the connectors', (tester) async {

@@ -144,6 +144,7 @@ class PromptComposer {
     String? lorebookContext,
     String? memoryContext,
     String? projectMemory,
+    String? projectChats,
     String? documentContext,
   }) {
     final sortedIndex = skillIndex.where(_present).map((s) => s.trim()).toList()
@@ -192,6 +193,14 @@ class PromptComposer {
           content:
               frameUntrusted('notes saved for this project', projectMemory!),
         ),
+      if (_present(projectChats))
+        PromptLayer(
+          name: 'Other chats in this project',
+          content: frameUntrusted(
+            "the user's other chats in this project",
+            projectChats!,
+          ),
+        ),
       if (_present(documentContext))
         PromptLayer(
           name: 'Retrieved documents',
@@ -220,6 +229,7 @@ class PromptComposer {
     String? lorebookContext,
     String? memoryContext,
     String? projectMemory,
+    String? projectChats,
     String? documentContext,
     String? runtimeContext,
   }) {
@@ -243,6 +253,9 @@ class PromptComposer {
       if (_present(projectMemory))
         '## Project memory\n'
             '${frameUntrusted('notes saved for this project', projectMemory!)}',
+      if (_present(projectChats))
+        '## Other chats in this project\n'
+            '${frameUntrusted("the user's other chats in this project", projectChats!)}',
       if (_present(documentContext))
         '## Retrieved documents\n'
             '${frameUntrusted("excerpts from the user's documents", documentContext!)}',

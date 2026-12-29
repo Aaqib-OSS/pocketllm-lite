@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/avatar/pixel_orb_avatar.dart';
+import '../../../../core/avatar/pixel_orb_engine.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/connector_presets.dart';
-import '../../../../services/folder_connector_service.dart';
+import '../../../../services/tool_permission_store.dart';
+import '../../../projects/domain/project.dart';
+import '../../../projects/presentation/widgets/project_sheets.dart';
 import '../providers/chat_provider.dart';
-import '../providers/connector_provider.dart';
 
-/// Shows whether tools ask before they run in this chat, and opens the page
-/// where that is set. With tools off, a tap turns them on.
+/// Shows whether tools ask before they run in this chat, and changes it in a
+/// menu. Only there while the chat uses tools.
 class ComposerApprovalPill extends ConsumerWidget {
   const ComposerApprovalPill({super.key, this.enabled = true});
 
@@ -21,35 +22,158 @@ class ComposerApprovalPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(chatProvider.select((s) => s.useTools))) {
+      return const SizedBox.shrink();
+    }
     final l10n = AppLocalizations.of(context);
-    final useTools = ref.watch(chatProvider.select((s) => s.useTools));
+    final mode = ref.watch(chatProvider.select((s) => s.approvalMode));
     final store = ref.watch(toolPermissionStoreProvider);
     return ListenableBuilder(
       listenable: ref.watch(storageServiceProvider).settingsBoxListenable,
-      builder: (context, _) => ComposerPill(
-        icon: useTools ? LucideIcons.hand : LucideIcons.wrench,
-        label: !useTools
-            ? l10n.composerToolsOff
-            : store.skipsSomeApprovals
-                ? l10n.composerCustomApproval
-                : l10n.composerRequestApproval,
-        tooltip: l10n.composerApprovalTooltip,
-        onTap: !enabled
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                if (useTools) {
-                  context.push('/settings/tool-permissions');
-                } else {
-                  ref.read(chatProvider.notifier).toggleTools();
-                }
-              },
-      ),
+      builder: (context, _) {
+        // Without own rules in Settings, "saved" is the same as "ask".
+        final custom = store.skipsSomeApprovals;
+        final current = custom || mode == ToolApprovalMode.never
+            ? mode
+            : ToolApprovalMode.ask;
+        String label(ToolApprovalMode mode) => switch (mode) {
+              ToolApprovalMode.ask => l10n.composerRequestApproval,
+              ToolApprovalMode.saved => l10n.composerCustomApproval,
+              ToolApprovalMode.never => l10n.composerRunWithoutAsking,
+            };
+        return ComposerPill(
+          icon: _icon(current),
+          label: label(current),
+          tooltip: l10n.composerApprovalTooltip,
+          showChevron: true,
+          onTap: !enabled
+              ? null
+              : () async {
+                  final picked = await showGlassMenuFor<ToolApprovalMode>(
+                    context,
+                    items: [
+                      for (final mode in [
+                        ToolApprovalMode.ask,
+                        if (custom) ToolApprovalMode.saved,
+                        ToolApprovalMode.never,
+                      ])
+                        GlassMenuItem(
+                          value: mode,
+                          label: label(mode),
+                          icon: _icon(mode),
+                          selected: mode == current,
+                        ),
+                    ],
+                  );
+                  if (picked == null || picked == current) return;
+                  if (!context.mounted) return;
+                  if (picked == ToolApprovalMode.never &&
+                      !await showGlassConfirmDialog(
+                        context: context,
+                        icon: _icon(picked),
+                        title: l10n.composerRunWithoutAskingTitle,
+                        message: l10n.composerRunWithoutAskingBody,
+                        confirmLabel: l10n.composerRunWithoutAskingAllow,
+                        cancelLabel: l10n.cancel,
+                      )) {
+                    return;
+                  }
+                  if (!context.mounted) return;
+                  ref.read(chatProvider.notifier).setApprovalMode(picked);
+                },
+        );
+      },
     );
+  }
+
+  static IconData _icon(ToolApprovalMode mode) => switch (mode) {
+        ToolApprovalMode.ask => LucideIcons.hand,
+        ToolApprovalMode.saved => LucideIcons.slidersHorizontal,
+        ToolApprovalMode.never => LucideIcons.zap,
+      };
+}
+
+/// The project the open chat works in. Its menu lists the projects.
+class ComposerProjectButton extends ConsumerWidget {
+  const ComposerProjectButton({super.key, this.enabled = true});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final storage = ref.watch(storageServiceProvider);
+    final projectId = ref.watch(chatProvider.select((s) => s.currentProjectId));
+    return ListenableBuilder(
+      listenable: storage.projectsBoxListenable,
+      builder: (context, _) {
+        final project =
+            projectId == null ? null : storage.getProject(projectId);
+        return ComposerTrayButton(
+          leading: project == null
+              ? const ComposerFolderIcon()
+              : _avatar(project, 20),
+          label: project?.name ?? l10n.composerWorkInProject,
+          onTap: enabled ? () => _pick(context, ref, project) : null,
+        );
+      },
+    );
+  }
+
+  static Widget _avatar(Project project, double size) => RepaintBoundary(
+        child: PixelOrbAvatar(
+          seed: project.avatarSeed,
+          fallbackKey: project.id,
+          size: size,
+          motion: PixelOrbMotion.staticFrame,
+          pulseOnTap: false,
+        ),
+      );
+
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    Project? current,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    const create = 'new', leave = 'none';
+    final picked = await showGlassMenuFor<String>(
+      context,
+      items: [
+        for (final project in ref.read(storageServiceProvider).getProjects())
+          GlassMenuItem(
+            value: 'project:${project.id}',
+            label: project.name,
+            leading: _avatar(project, 21),
+            selected: project.id == current?.id,
+          ),
+        GlassMenuItem(
+          value: create,
+          label: l10n.projectNew,
+          icon: LucideIcons.plus,
+        ),
+        if (current != null)
+          GlassMenuItem(
+            value: leave,
+            label: l10n.projectNoneOption,
+            icon: LucideIcons.folderMinus,
+          ),
+      ],
+    );
+    if (picked == null || !context.mounted) return;
+    final String? projectId;
+    if (picked == create) {
+      final created = await showProjectEditorSheet(context, ref);
+      if (created == null || !context.mounted) return;
+      projectId = created.id;
+    } else {
+      projectId = picked == leave ? null : picked.substring('project:'.length);
+    }
+    await ref.read(chatProvider.notifier).workInProject(projectId);
   }
 }
 
-/// The row under the message box: the folder this chat works in, and the
+/// The row under the message box: the project this chat works in, and the
 /// connected apps.
 class ComposerTray extends ConsumerWidget {
   const ComposerTray({
@@ -65,21 +189,15 @@ class ComposerTray extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final useTools = ref.watch(chatProvider.select((s) => s.useTools));
+    final isTemporary = ref.watch(chatProvider.select((s) => s.isTemporary));
     final off = ref.watch(chatProvider.select((s) => s.offConnectors));
-    final folders = ref.watch(connectedFoldersProvider).value ?? const [];
     final registry = ref.watch(mcpToolRegistryProvider);
-    final store = ref.watch(toolPermissionStoreProvider);
 
     final narrow = MediaQuery.sizeOf(context).width < 400;
 
     return ListenableBuilder(
       listenable: ref.watch(storageServiceProvider).settingsBoxListenable,
       builder: (context, _) {
-        final folderOn = folders.isNotEmpty &&
-            useTools &&
-            !off.contains(FolderConnectorService.chatId) &&
-            FolderConnectorService.toolIds.any(store.isToolEnabled);
         final connected = {
           for (final server in registry.listServers())
             if (server.enabled && !off.contains(server.id))
@@ -92,22 +210,8 @@ class ComposerTray extends ConsumerWidget {
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            if (ref.watch(folderConnectorServiceProvider).isSupported)
-              Flexible(
-                child: ComposerTrayButton(
-                  leading: const ComposerFolderIcon(),
-                  label: !folderOn
-                      ? l10n.composerWorkInFolder
-                      : folders.length == 1
-                          ? folders.single.name
-                          : '${l10n.connectorFolders} (${folders.length})',
-                  onTap: !enabled
-                      ? null
-                      : folderOn
-                          ? onConnectApps
-                          : () => _useFolder(context, ref),
-                ),
-              )
+            if (!isTemporary)
+              Flexible(child: ComposerProjectButton(enabled: enabled))
             else
               const Spacer(),
             Flexible(
@@ -128,29 +232,5 @@ class ComposerTray extends ConsumerWidget {
         );
       },
     );
-  }
-
-  /// Picks a folder the first time. Later it switches the picked ones back on
-  /// for this chat.
-  Future<void> _useFolder(BuildContext context, WidgetRef ref) async {
-    HapticFeedback.selectionClick();
-    final messenger = ScaffoldMessenger.of(context);
-    final folders = ref.read(connectedFoldersProvider.notifier);
-    final chat = ref.read(chatProvider.notifier);
-    try {
-      if ((await ref.read(connectedFoldersProvider.future)).isEmpty) {
-        if (!await folders.add()) return;
-      } else {
-        await folders.useTools(true);
-      }
-    } on StateError catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
-      return;
-    }
-    if (!context.mounted) return;
-    await chat.setConnectorOn(FolderConnectorService.chatId, true);
-    if (context.mounted && !ref.read(chatProvider).useTools) {
-      chat.toggleTools();
-    }
   }
 }

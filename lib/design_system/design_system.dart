@@ -37,6 +37,7 @@ export 'components/app_list_tile.dart';
 export 'components/agent_orb.dart';
 export 'components/app_overlays.dart';
 export 'components/composer_shell.dart';
+export 'components/composer_stage.dart';
 export 'components/edge_fade.dart';
 export 'components/glass.dart';
 export 'components/glass_app_bar.dart';

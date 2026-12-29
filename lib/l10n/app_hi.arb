@@ -1384,9 +1384,13 @@
   "phoneControlRemoveConfirm": "दोबारा जोड़ने तक यह आपके मॉडल इस्तेमाल नहीं कर पाएगा।",
   "composerRequestApproval": "मंज़ूरी माँगें",
   "composerCustomApproval": "कस्टम मंज़ूरी",
-  "composerToolsOff": "टूल बंद",
   "composerApprovalTooltip": "टूल की मंज़ूरी",
   "composerWorkInFolder": "फ़ोल्डर में काम करें",
+  "composerWorkInProject": "प्रोजेक्ट में काम करें",
+  "composerRunWithoutAsking": "बिना पूछे चलाएँ",
+  "composerRunWithoutAskingTitle": "टूल को बिना पूछे चलने दें?",
+  "composerRunWithoutAskingBody": "इस चैट में टूल बिना पहले पूछे नोट्स, फ़ाइलें, आपका कैलेंडर और जुड़े ऐप बदल सकते हैं। लिंक खोलने, कॉल करने और मैसेज पढ़ने या भेजने से पहले फिर भी पूछा जाएगा।",
+  "composerRunWithoutAskingAllow": "अनुमति दें",
   "composerConnectApps": "ऐप जोड़ें",
   "composerReasoning": "रीज़निंग"
 }

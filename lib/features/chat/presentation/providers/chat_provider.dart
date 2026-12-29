@@ -23,6 +23,7 @@ import '../../../../services/context_compactor.dart'
 import '../../../../services/device_model_fit_service.dart';
 import '../../../../services/llama_cpp_inference_service.dart';
 import '../../../../services/memory_estimator.dart';
+import '../../../../services/project_chats.dart';
 import '../../../../services/prompt_template_engine.dart';
 import '../../../../services/paired_host.dart';
 import '../../../../services/remote_provider_registry.dart';
@@ -223,6 +224,10 @@ class ChatState {
   /// MCP servers switched off for this chat.
   final Set<String> offConnectors;
 
+  /// How this chat treats tools that normally ask first. Not saved, so a new
+  /// or reopened chat asks again.
+  final ToolApprovalMode approvalMode;
+
   /// A service the last message asked about that is not connected yet.
   final String? connectorHintId;
 
@@ -273,6 +278,7 @@ class ChatState {
     this.lastSelectedToolTokens,
     this.offToolId,
     this.offConnectors = const {},
+    this.approvalMode = ToolApprovalMode.saved,
     this.connectorHintId,
     this.isTemporary = false,
   });
@@ -315,6 +321,7 @@ class ChatState {
     Object? lastSelectedToolTokens = _chatStateUnset,
     Object? offToolId = _chatStateUnset,
     Set<String>? offConnectors,
+    ToolApprovalMode? approvalMode,
     Object? connectorHintId = _chatStateUnset,
     bool? isTemporary,
   }) {
@@ -374,6 +381,7 @@ class ChatState {
           ? this.offToolId
           : offToolId as String?,
       offConnectors: offConnectors ?? this.offConnectors,
+      approvalMode: approvalMode ?? this.approvalMode,
       connectorHintId: identical(connectorHintId, _chatStateUnset)
           ? this.connectorHintId
           : connectorHintId as String?,
@@ -543,6 +551,9 @@ class ChatNotifier extends Notifier<ChatState> {
     state = state.copyWith(useTools: !state.useTools);
     unawaited(_saveSession());
   }
+
+  void setApprovalMode(ToolApprovalMode mode) =>
+      state = state.copyWith(approvalMode: mode);
 
   /// Switches a connector on or off in the open chat only.
   Future<void> setConnectorOn(String serverId, bool on) async {
@@ -785,6 +796,9 @@ class ChatNotifier extends Notifier<ChatState> {
             in (_savedOffConnectors()[session.id] as List?) ?? const [])
           '$id',
       },
+      approvalMode: session.id == state.currentSessionId
+          ? state.approvalMode
+          : ToolApprovalMode.saved,
       offToolId: null,
       connectorHintId: null,
       lastToolTokensSaved: 0,
@@ -1054,6 +1068,18 @@ class ChatNotifier extends Notifier<ChatState> {
     final normalized =
         projectId != null && projectId.trim().isNotEmpty ? projectId : null;
     state = state.copyWith(currentProjectId: normalized);
+  }
+
+  /// Puts the open chat in a project, or takes it out with null.
+  Future<void> workInProject(String? projectId) async {
+    final id = state.currentSessionId;
+    final saved =
+        id == null ? null : ref.read(storageServiceProvider).getChatSession(id);
+    if (saved != null && !state.isTemporary) {
+      await moveSessionToProject(saved, projectId);
+    } else {
+      setCurrentChatProject(projectId);
+    }
   }
 
   void handleProjectDeleted(String projectId, {required bool deletedChats}) {
@@ -1803,6 +1829,7 @@ class ChatNotifier extends Notifier<ChatState> {
       final toolsEnabled = effectiveUseTools || effectiveUseWebSearch;
       final storage = ref.read(storageServiceProvider);
       final permissionStore = ToolPermissionStore(storage);
+      final approvalMode = state.approvalMode;
       final strictOffline = NetworkPolicyService().isStrictOfflineMode;
       final connectors = ref.read(localAppConnectorServiceProvider);
       if (!connectors.isLoaded) {
@@ -1850,6 +1877,32 @@ class ChatNotifier extends Notifier<ChatState> {
         strictOffline: strictOffline,
         dynamicNetworkToolIds: mcpToolIds,
       );
+      // The other chats of this project. A model that can call tools searches
+      // them itself; the others get the excerpts that fit the message.
+      final projectChats = activeProject == null || intent.chitChat
+          ? null
+          : ProjectChats(
+              ref
+                  .read(projectServiceProvider)
+                  .getChatsForProject(activeProject.id),
+              currentChatId: conversationId,
+            );
+      final queriesProjectChats = projectChats != null &&
+          !projectChats.isEmpty &&
+          permittedTools.contains(ProjectChats.searchToolId) &&
+          (!isLocalModel ||
+              ToolSelector.isAskedFor(
+                lastUserText,
+                name: ProjectChats.topicWords,
+              ));
+      final projectChatContext = projectChats == null || projectChats.isEmpty
+          ? null
+          : [
+              projectChats.index(),
+              if (!queriesProjectChats)
+                if (projectChats.excerptsFor(lastUserText) case final excerpts?)
+                  excerpts,
+            ].join('\n\n');
       var folders = const <ConnectedFolder>[];
       if (permittedTools.any(FolderConnectorService.toolIds.contains) &&
           !state.offConnectors.contains(FolderConnectorService.chatId)) {
@@ -1969,6 +2022,7 @@ class ChatNotifier extends Notifier<ChatState> {
               (effectiveUseWebSearch &&
                   intent.wantsWeb &&
                   ToolPermissionStore.webSearchToolIds.contains(id)) ||
+              (queriesProjectChats && ProjectChats.toolIds.contains(id)) ||
               (id == 'load_skill' &&
                   hasEnabledSkills &&
                   !intent.chitChat &&
@@ -2039,6 +2093,7 @@ class ChatNotifier extends Notifier<ChatState> {
               performancePreset: preset,
               conversationId: isTemporary ? null : conversationId,
               projectMemory: !intent.chitChat ? activeProject?.memory : null,
+              projectChats: projectChatContext,
               lorebookContext: lorebookContext,
               documentContext: documentContext,
               runtimeContext: runtimeContext,
@@ -2088,7 +2143,8 @@ class ChatNotifier extends Notifier<ChatState> {
                           : event.notice,
                 ));
               },
-              toolPolicyResolver: permissionStore.policyForTool,
+              toolPolicyResolver: (tool) =>
+                  permissionStore.policyForTool(tool, mode: approvalMode),
               confirmTool: (tool, call) async {
                 if (!live()) return false;
                 activeParsedCalls[call.id] = call;

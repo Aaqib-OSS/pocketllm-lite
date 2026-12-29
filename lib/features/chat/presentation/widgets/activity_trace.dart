@@ -163,6 +163,20 @@ List<ToolActivity> parseToolActivities(Iterable<ChatMessage> messages) {
         detail: pick(['action', 'text']),
         mono: false,
       );
+    case 'project_chat_search':
+      return (
+        label: 'Search project chats',
+        icon: LucideIcons.messagesSquare,
+        detail: pick(['query']),
+        mono: false,
+      );
+    case 'project_chat_read':
+      return (
+        label: 'Read chat',
+        icon: LucideIcons.messagesSquare,
+        detail: pick(['title']),
+        mono: false,
+      );
     case 'folder_search':
       return (
         label: 'Search folders',

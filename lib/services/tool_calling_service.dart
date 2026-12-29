@@ -13,6 +13,7 @@ import 'device_spec_service.dart';
 import 'device_telemetry_service.dart';
 import 'app_secret_service.dart';
 import 'device_tool_action_service.dart';
+import 'project_chats.dart';
 import 'tool_permission_store.dart';
 import 'tool_selector.dart';
 import 'search/search_module.dart';
@@ -142,6 +143,7 @@ class ToolCallingService {
   final Future<String> Function(String skillId)? _skillLoaderHandler;
   final Future<String> Function(Map<String, dynamic> args)? _automationHandler;
   final Future<String> Function(Map<String, dynamic> args)? _projectHandler;
+  final ProjectChats? Function()? _projectChats;
 
   /// Routes `web_search`, `fetch_url`, `wikipedia_search` and
   /// `arxiv_search` across the configured providers with fallback.
@@ -162,6 +164,7 @@ class ToolCallingService {
     Future<String> Function(String skillId)? skillLoaderHandler,
     Future<String> Function(Map<String, dynamic> args)? automationHandler,
     Future<String> Function(Map<String, dynamic> args)? projectHandler,
+    ProjectChats? Function()? projectChats,
     SearchRouter? searchRouter,
   })  : _intents = intents ?? PlatformIntentActionService(),
         _network = network ?? NetworkGateway(),
@@ -176,7 +179,8 @@ class ToolCallingService {
         _handoffHandler = handoffHandler,
         _skillLoaderHandler = skillLoaderHandler,
         _automationHandler = automationHandler,
-        _projectHandler = projectHandler {
+        _projectHandler = projectHandler,
+        _projectChats = projectChats {
     this.searchRouter = searchRouter ??
         buildSearchRouter(
           gateway: _network,
@@ -191,6 +195,50 @@ class ToolCallingService {
     _registerConnectorTools();
     _registerWorkspaceTools();
     _registerFolderTools();
+    _registerProjectChatTools();
+  }
+
+  /// The other chats in the project the open chat belongs to.
+  void _registerProjectChatTools() {
+    ProjectChats chats() =>
+        _projectChats?.call() ??
+        (throw StateError('This chat is not in a project.'));
+    registerTool(
+      ToolDefinition(
+        name: ProjectChats.searchToolId,
+        description:
+            'Search other chats in this project. Input: {"query": "launch date"}',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'query': {'type': 'string', 'maxLength': 200},
+          },
+        },
+        handler: (args) async => jsonEncode({
+          'results': chats().search(args['query'] as String? ?? ''),
+        }),
+      ),
+    );
+    registerTool(
+      ToolDefinition(
+        name: ProjectChats.readToolId,
+        description: 'Read one by title. Input: {"title": "Launch plan"}',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'title': {'type': 'string', 'minLength': 1},
+            'offset': {'type': 'integer', 'minimum': 0},
+          },
+          'required': ['title'],
+        },
+        handler: (args) async => jsonEncode(
+          chats().read(
+            args['title'] as String,
+            offset: (args['offset'] as num?)?.toInt() ?? 0,
+          ),
+        ),
+      ),
+    );
   }
 
   /// Text files in folders the user picked on this phone.
@@ -693,8 +741,7 @@ class ToolCallingService {
     registerTool(
       ToolDefinition(
         name: 'system_info',
-        description:
-            'Get local system details, local time, and platform parameters. Input format: {}',
+        description: 'Local time and platform details. Input format: {}',
         parameters: {'type': 'object', 'properties': {}},
         handler: (args) async {
           final profile = await _deviceSpecs.getHardwareProfile(refresh: true);

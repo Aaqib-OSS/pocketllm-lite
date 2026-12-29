@@ -1384,9 +1384,13 @@
   "phoneControlRemoveConfirm": "No podrá usar tus modelos hasta que lo conectes de nuevo.",
   "composerRequestApproval": "Pedir aprobación",
   "composerCustomApproval": "Aprobación personalizada",
-  "composerToolsOff": "Herramientas desactivadas",
   "composerApprovalTooltip": "Aprobación de herramientas",
   "composerWorkInFolder": "Trabajar en una carpeta",
+  "composerWorkInProject": "Trabajar en un proyecto",
+  "composerRunWithoutAsking": "Ejecutar sin preguntar",
+  "composerRunWithoutAskingTitle": "¿Dejar que las herramientas se ejecuten sin preguntar?",
+  "composerRunWithoutAskingBody": "En este chat, las herramientas pueden cambiar notas, archivos, tu calendario y las apps conectadas sin preguntar antes. Abrir enlaces, llamar y leer o enviar mensajes sigue pidiendo permiso.",
+  "composerRunWithoutAskingAllow": "Permitir",
   "composerConnectApps": "Conectar apps",
   "composerReasoning": "Razonamiento"
 }

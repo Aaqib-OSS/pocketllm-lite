@@ -48,6 +48,7 @@ import '../features/chat/presentation/providers/chat_provider.dart';
 import '../features/code/domain/code_models.dart' show CodeSession;
 import '../features/code/providers/code_providers.dart';
 import '../features/code/services/code_bridge_tools.dart';
+import '../services/project_chats.dart';
 import '../features/rag/domain/rag_models.dart' show activeEmbeddingModelId;
 import 'constants/app_constants.dart';
 import 'presets/performance_preset_provider.dart';
@@ -355,6 +356,18 @@ final Provider<ToolCallingService> toolCallingServiceProvider =
                 memory: (args['notes'] as String? ?? '').trim(),
               );
       return jsonEncode({'created': true, 'id': created.id});
+    },
+    projectChats: () {
+      final chat = ref.container.read(chatProvider);
+      final projectId = chat.currentProjectId;
+      return projectId == null || storage.getProject(projectId) == null
+          ? null
+          : ProjectChats(
+              ref.container
+                  .read(projectServiceProvider)
+                  .getChatsForProject(projectId),
+              currentChatId: chat.currentSessionId,
+            );
     },
     ragSearchHandler: (query) async {
       final preset = ref.read(performancePresetProvider);

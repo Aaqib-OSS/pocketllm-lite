@@ -56,7 +56,8 @@ class PlatformIntentActionService implements IntentActionService {
     required int hour,
     required int minute,
     String label = '',
-  }) => _call('setAlarm', {'hour': hour, 'minute': minute, 'label': label});
+  }) =>
+      _call('setAlarm', {'hour': hour, 'minute': minute, 'label': label});
 
   @override
   Future<bool> openMap(String query) => _call('openMap', {'query': query});
@@ -108,8 +109,7 @@ class IntentToolCatalog {
     setTimer: 'Open the clock app with a timer ready to start.',
     setAlarm: 'Open the clock app with an alarm ready to save.',
     searchMaps: 'Open your maps app searching for a place.',
-    dialNumber:
-        'Open the phone dialer with a number typed in. It never '
+    dialNumber: 'Open the phone dialer with a number typed in. It never '
         'places the call.',
     openApp: 'Open an app and search for something in it.',
   };

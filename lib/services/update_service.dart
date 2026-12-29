@@ -140,8 +140,8 @@ class AppRelease {
       final abi = preferredAbi?.toLowerCase();
       final chosen = (abi != null && abi.isNotEmpty)
           ? apkAssets
-                .where((a) => a.name.toLowerCase().contains(abi))
-                .firstOrNull
+              .where((a) => a.name.toLowerCase().contains(abi))
+              .firstOrNull
           : null;
       final arm64Fallback = apkAssets
           .where((a) => a.name.toLowerCase().contains('arm64-v8a'))
@@ -167,16 +167,16 @@ class AppRelease {
   }
 
   AppRelease withApkSha256(String checksum) => AppRelease(
-    tagName: tagName,
-    version: version,
-    name: name,
-    body: body,
-    apkDownloadUrl: apkDownloadUrl,
-    apkFilename: apkFilename,
-    checksumDownloadUrl: checksumDownloadUrl,
-    apkSha256: checksum,
-    publishedAt: publishedAt,
-  );
+        tagName: tagName,
+        version: version,
+        name: name,
+        body: body,
+        apkDownloadUrl: apkDownloadUrl,
+        apkFilename: apkFilename,
+        checksumDownloadUrl: checksumDownloadUrl,
+        apkSha256: checksum,
+        publishedAt: publishedAt,
+      );
 
   /// Check if this release is newer than the current app version.
   bool isNewerThan(String currentVersion) {
@@ -232,12 +232,12 @@ class UpdateService {
   factory UpdateService() => _instance;
 
   UpdateService._internal()
-    : _network = NetworkGateway(),
-      _supportDirProvider = null,
-      _canInstallCheck = null,
-      _openInstallSettings = null,
-      _invokeInstaller = null,
-      _platformIsAndroidOverride = null;
+      : _network = NetworkGateway(),
+        _supportDirProvider = null,
+        _canInstallCheck = null,
+        _openInstallSettings = null,
+        _invokeInstaller = null,
+        _platformIsAndroidOverride = null;
 
   @visibleForTesting
   UpdateService.forTesting({
@@ -247,12 +247,12 @@ class UpdateService {
     Future<void> Function()? openInstallSettings,
     Future<UpdateInstallResult> Function(String apkPath)? invokeInstaller,
     bool? platformIsAndroidOverride,
-  }) : _network = network ?? NetworkGateway(),
-       _supportDirProvider = supportDirProvider,
-       _canInstallCheck = canInstallCheck,
-       _openInstallSettings = openInstallSettings,
-       _invokeInstaller = invokeInstaller,
-       _platformIsAndroidOverride = platformIsAndroidOverride;
+  })  : _network = network ?? NetworkGateway(),
+        _supportDirProvider = supportDirProvider,
+        _canInstallCheck = canInstallCheck,
+        _openInstallSettings = openInstallSettings,
+        _invokeInstaller = invokeInstaller,
+        _platformIsAndroidOverride = platformIsAndroidOverride;
 
   final NetworkGateway _network;
   final Future<Directory> Function()? _supportDirProvider;
@@ -432,17 +432,15 @@ class UpdateService {
         debugPrint('Current app version: $currentVersion');
       }
 
-      final response = await _network
-          .get(
-            uri,
-            purpose: force
-                ? ConnectionPurpose.manualUpdateCheck
-                : ConnectionPurpose.updateCheck,
-            trigger: force ? 'manual_update_check' : 'auto_update_check',
-            infoSent: 'App version and standard HTTP headers; no user content',
-            headers: {'Accept': 'application/vnd.github.v3+json'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _network.get(
+        uri,
+        purpose: force
+            ? ConnectionPurpose.manualUpdateCheck
+            : ConnectionPurpose.updateCheck,
+        trigger: force ? 'manual_update_check' : 'auto_update_check',
+        infoSent: 'App version and standard HTTP headers; no user content',
+        headers: {'Accept': 'application/vnd.github.v3+json'},
+      ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
         return UpdateCheckResult(
@@ -496,18 +494,16 @@ class UpdateService {
     if (!BuildConfig.updaterAvailable) {
       throw StateError('Not offered in this build.');
     }
-    final response = await _network
-        .get(
-          Uri.https(
-            'api.github.com',
-            '/repos/$_githubRepo/releases/tags/phone-control',
-          ),
-          purpose: ConnectionPurpose.manualUpdateCheck,
-          trigger: 'phone_control_app',
-          infoSent: 'Standard HTTP headers; no user content',
-          headers: {'Accept': 'application/vnd.github.v3+json'},
-        )
-        .timeout(const Duration(seconds: 10));
+    final response = await _network.get(
+      Uri.https(
+        'api.github.com',
+        '/repos/$_githubRepo/releases/tags/phone-control',
+      ),
+      purpose: ConnectionPurpose.manualUpdateCheck,
+      trigger: 'phone_control_app',
+      infoSent: 'Standard HTTP headers; no user content',
+      headers: {'Accept': 'application/vnd.github.v3+json'},
+    ).timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
       throw HttpException('HTTP ${response.statusCode}');
     }
@@ -525,17 +521,15 @@ class UpdateService {
     final checksumUrl = release.checksumDownloadUrl;
     final filename = release.apkFilename;
     if (checksumUrl == null || filename == null) return release;
-    final response = await _network
-        .get(
-          Uri.parse(checksumUrl),
-          purpose: manual
-              ? ConnectionPurpose.manualUpdateCheck
-              : ConnectionPurpose.updateCheck,
-          trigger: 'release_checksum_verification',
-          infoSent: 'Requested checksum asset; no user content',
-          headers: {'Accept': 'text/plain'},
-        )
-        .timeout(const Duration(seconds: 10));
+    final response = await _network.get(
+      Uri.parse(checksumUrl),
+      purpose: manual
+          ? ConnectionPurpose.manualUpdateCheck
+          : ConnectionPurpose.updateCheck,
+      trigger: 'release_checksum_verification',
+      infoSent: 'Requested checksum asset; no user content',
+      headers: {'Accept': 'text/plain'},
+    ).timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) return release;
     final match = RegExp(
       '^([a-fA-F0-9]{64})\\s+\\*?${RegExp.escape(filename)}\\s*\$',
@@ -710,8 +704,7 @@ class UpdateService {
             await partFile!.delete();
           }
 
-          final totalBytes =
-              (streamedResponse.contentLength != null &&
+          final totalBytes = (streamedResponse.contentLength != null &&
                   streamedResponse.contentLength! > 0)
               ? streamedResponse.contentLength
               : null;

@@ -18,11 +18,12 @@ class AppUpdate {
   static AppUpdate? find(Map<String, Object?> release, String current) {
     AppUpdate? newest;
     for (final asset in release['assets'] as List? ?? const []) {
-      if (asset case {
-        'name': final String name,
-        'browser_download_url': final String url,
-        'digest': final String digest,
-      }) {
+      if (asset
+          case {
+            'name': final String name,
+            'browser_download_url': final String url,
+            'digest': final String digest,
+          }) {
         final version = _apk.firstMatch(name)?.group(1);
         final sha256 = _digest.firstMatch(digest)?.group(1);
         final uri = Uri.parse(url);
@@ -41,8 +42,8 @@ class AppUpdate {
 
   static bool isNewer(String version, String than) {
     List<int> parts(String text) => [
-      for (final part in text.split('.')) int.tryParse(part) ?? 0,
-    ];
+          for (final part in text.split('.')) int.tryParse(part) ?? 0,
+        ];
     final a = parts(version);
     final b = parts(than);
     for (var i = 0; i < 3; i++) {

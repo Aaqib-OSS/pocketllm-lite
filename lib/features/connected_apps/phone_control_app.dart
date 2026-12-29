@@ -39,8 +39,8 @@ class PhoneControlPage extends ConsumerStatefulWidget {
   const PhoneControlPage({super.key});
 
   static Future<void> open(BuildContext context) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const PhoneControlPage()));
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const PhoneControlPage()));
 
   @override
   ConsumerState<PhoneControlPage> createState() => _PhoneControlPageState();
@@ -183,8 +183,8 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
             help: !installed
                 ? l10n.phoneControlAbout
                 : app == null
-                ? l10n.phoneControlConnect
-                : l10n.phoneControlSwitchHelp,
+                    ? l10n.phoneControlConnect
+                    : l10n.phoneControlSwitchHelp,
             steps: [
               (title: l10n.phoneControlStepInstall, done: installed),
               (
@@ -200,20 +200,20 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
           height: 56,
           label: !installed
               ? progress == null
-                    ? l10n.phoneControlInstall
-                    : '${l10n.phoneControlInstall} · '
-                          '${(progress * 100).round()}%'
+                  ? l10n.phoneControlInstall
+                  : '${l10n.phoneControlInstall} · '
+                      '${(progress * 100).round()}%'
               : app == null
-              ? l10n.computersConnect
-              : isOn
-              ? l10n.phoneControlOpen
-              : l10n.phoneControlTurnOn,
+                  ? l10n.computersConnect
+                  : isOn
+                      ? l10n.phoneControlOpen
+                      : l10n.phoneControlTurnOn,
           // It asks for the connection itself, and Android says who asks.
           onPressed: installed
               ? () => unawaited(intents.openApp(_package))
               : progress == null
-              ? () => unawaited(_install())
-              : null,
+                  ? () => unawaited(_install())
+                  : null,
         ),
         if (!installed && (_needsAllow || _failed)) ...[
           Padding(

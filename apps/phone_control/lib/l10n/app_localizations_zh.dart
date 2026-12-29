@@ -62,20 +62,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '它工作时，你的触摸不会传到应用。点按暂停可接管，点按叉号可停止。模型可能会出错，请留意它的操作。';
 
   @override
-  String get phoneSwitchTitle => '还差一个开关';
-
-  @override
-  String get phoneSwitchStep1 => '用下面的按钮打开 Android 设置。';
-
-  @override
-  String phoneSwitchStep2(String name) {
-    return '选择“$name”并打开开关。';
-  }
-
-  @override
-  String get phoneSwitchStep3 => '返回这里。';
-
-  @override
   String get phoneGreyedHelp =>
       '对于非商店来源的应用，Android 会锁定此开关。在下一页点按顶部的三个点，然后点按“允许受限制的设置”。';
 
@@ -83,7 +69,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneTurnOffConfirm => '这也会关闭 Android 设置中的开关。要再次使用手机控制，需要在那里重新打开。';
 
   @override
-  String get phoneTurnOn => '开启';
+  String get setupStart => '开始设置';
+
+  @override
+  String get setupTitle => '三步即可就绪';
+
+  @override
+  String get setupBlorple => '安装 Blorple';
+
+  @override
+  String get setupModels => '连接你的模型';
+
+  @override
+  String get setupSwitch => '在 Android 中打开开关';
+
+  @override
+  String setupSwitchHelp(String name) {
+    return '选择“$name”，打开开关并点按“允许”。如果先看到列表，请在“已下载的应用”或“已安装的应用”中查找。此应用会自动重新打开。';
+  }
+
+  @override
+  String get setupAppInfo => '打开应用信息';
 
   @override
   String get phoneTurnOff => '关闭手机控制';
@@ -165,7 +171,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneContinue => '继续';
 
   @override
-  String get phoneOnce => '仅此一次';
+  String get phoneOnce => '允许一次';
 
   @override
   String get phoneAlways => '始终允许';
@@ -218,9 +224,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneModelFailed => '模型没有回答。请在 Blorple 中检查后重试。';
 
   @override
-  String get linkGetTitle => '请先安装 Blorple';
-
-  @override
   String get linkGet => '手机控制使用你在 Blorple 中设置的模型。';
 
   @override
@@ -231,9 +234,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get linkOld => '手机控制需要更新版本的 Blorple。';
-
-  @override
-  String get linkConnectTitle => '连接 Blorple';
 
   @override
   String get linkConnect => 'Blorple 会询问你一次，是否允许此应用使用你的模型。';

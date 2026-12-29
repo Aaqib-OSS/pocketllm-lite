@@ -14,6 +14,10 @@ Videos: [connecting to Blorple](videos/phone-control-1-0-0-connect.mp4), [a task
 
 ## Install it
 
+In Blorple from GitHub, open **Settings > Phone control** and tap **Install**. Blorple downloads the app, checks it against the checksum GitHub publishes and opens Android's installer. The page shows the three steps, ticks what is already done and offers the next one.
+
+The same by hand:
+
 1. Download `blorple-phone-control-<version>.apk` from [the Phone Control release](https://github.com/blorpleapp/blorple/releases/tag/phone-control) and open it.
 2. If Android asks, allow your browser to install apps.
 
@@ -21,11 +25,15 @@ Once a day the app looks for a new version on GitHub and offers it at the top of
 
 ## Turn it on
 
-1. Open Phone Control, read what it does and tap **Turn on**.
-2. Tap **Connect**. Blorple opens and asks once whether this app may use your models. Tap **Allow**.
-3. Tap **Open Android settings**, choose **Phone control** and switch it on. Then come back.
+Open Phone Control, read what it does and tap **Set up**. It ticks each step by itself and goes on where you stopped:
 
-If the switch is grey, Android is holding it back because the app did not come from a store. Go back, tap **Is the switch greyed out?** and follow the steps there: the three dots at the top of the App info page, then **Allow restricted settings**.
+1. **Install Blorple**, if it is missing or too old.
+2. **Connect your models.** Blorple opens and asks once whether this app may use your models. Tap **Allow**.
+3. **Turn on the switch in Android.** Tap **Open Android settings**, choose **Phone control**, switch it on and tap **Allow**. If you see a list first, look under **Downloaded apps** or **Installed apps**. Phone Control opens again by itself.
+
+If the switch is grey, Android is holding it back because the app did not come from a store. Go back, and the page says what to do: **Open App info**, the three dots at the top, then **Allow restricted settings**.
+
+Android 17's **Advanced Protection** does not let apps like this one use the switch. Phone Control cannot work while it is on.
 
 To switch it off, use **Turn off phone control** on the same page. In Blorple, **+ > Phone** or **Settings > Phone control** shows whether it is connected, the models it can use and its history. You can take the models away from it there too. Tasks are given in Phone Control only.
 
@@ -47,7 +55,7 @@ Other ways to open the same row are in Options:
 
 The pointer's face tells you how it is going. It looks up while the model thinks, narrows its eyes before it touches something, squints when a step did not work, sleeps while you have the phone, and does a somersault when the task is done. Touch it and it reacts.
 
-Everything Phone Control says is in that one place at the bottom: your words while you speak, each step, its questions and the result. When it needs a control that lies there, the row moves right above it for a moment.
+Everything Phone Control says is in that one place at the bottom: your words while you speak, each step, its questions and the result. A finished task turns the row green, with the microphone ready for the next one. For a new app, one button allows it once, and the arrow on it opens the other answers. When it needs a control that lies there, the row moves right above it for a moment.
 
 Your touches are held back during that time, so that you do not get in each other's way. The row has three buttons:
 
@@ -120,7 +128,7 @@ It never unlocks the phone and never works behind the lock screen. Turn off **An
 
 - **Read steps aloud** speaks each step, question and result. A task you start with the wake word always speaks its questions and its result.
 - **Slower steps** keeps the outline on a control for longer before it is used.
-- Questions use large text and full-width buttons, follow Android's text size, and are announced by TalkBack. Moving signs stand still when Android's animations are off.
+- Questions use large text and large buttons, follow Android's text size, and are announced by TalkBack. Moving signs stand still when Android's animations are off.
 
 ## Which models work
 
@@ -140,7 +148,7 @@ Neither app keeps screenshots or screen text. The history holds what you said, t
 
 These rules are in the app's code, not in the model's instructions:
 
-- **Each app asks first** unless you chose Auto or Bypass all: only this time, always allow, or don't allow. The model sees nothing of an app before you allow it. An app set to **Never** stays closed in every setting.
+- **Each app asks first** unless you chose Auto or Bypass all: allow once, always allow, or don't allow. The model sees nothing of an app before you allow it. An app set to **Never** stays closed in every setting.
 - **Your turn:** permission questions, saved passwords and Google's sign-in and payment sheets. It waits until you have answered them, then goes on.
 - **Off limits:** Android settings, installer screens, the Play Store, Blorple and Phone Control themselves, and banking, payment, crypto, password and authenticator apps that it recognises. Nothing in the app can allow these.
 - **The phone app** starts as **Never**, because a call costs money and reaches someone at once. You can change that in the list of apps.

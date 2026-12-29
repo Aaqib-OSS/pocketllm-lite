@@ -4604,14 +4604,43 @@ class AppLocalizationsJa extends AppLocalizations {
   String get whatsNewTour => '新機能ツアー';
 
   @override
+  String get phoneControlSetUp => 'スマホ操作の設定';
+
+  @override
+  String get phoneControlStepInstall => 'アプリをインストール';
+
+  @override
+  String get phoneControlStepConnect => 'モデルに接続';
+
+  @override
+  String get phoneControlStepSwitch => 'Android のスイッチをオンにする';
+
+  @override
+  String get phoneControlSwitchHelp => 'スマホ操作が開き、場所を案内します。';
+
+  @override
+  String get phoneControlInstall => 'インストール';
+
+  @override
+  String get phoneControlTurnOn => 'オンにする';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Blorple からのインストールを許可して戻ってください。続きは自動で進みます。';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'うまくいきませんでした。もう一度試すか、GitHub から入手してください。';
+
+  @override
+  String get phoneControlGithub => 'GitHub を開く';
+
+  @override
   String get phoneControlTitle => 'スマホ操作';
 
   @override
   String get phoneControlAbout =>
-      'GitHub で配布している別のアプリです。ここで設定したモデルを使って、ほかのアプリで作業をします。';
-
-  @override
-  String get phoneControlGet => '入手';
+      'GitHub で配布している別のアプリです（Android 11 以降）。ここで設定したモデルを使って、ほかのアプリで作業をします。';
 
   @override
   String get remindersTitle => 'リマインダー';

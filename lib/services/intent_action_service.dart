@@ -25,13 +25,13 @@ abstract class IntentActionService {
   Future<Map<String, String>> apps();
 
   /// Opens the app, on the results for [search] if it takes searches.
-  Future<AppOpened> openApp(
-    String package, {
-    String search = '',
-  });
+  Future<AppOpened> openApp(String package, {String search = ''});
 
   /// Opens the list of past tasks in the Phone Control app.
   Future<bool> openPhoneHistory();
+
+  /// Whether the user turned the Phone Control app on in Android's settings.
+  Future<bool> phoneControlIsOn();
 }
 
 class PlatformIntentActionService implements IntentActionService {
@@ -56,8 +56,7 @@ class PlatformIntentActionService implements IntentActionService {
     required int hour,
     required int minute,
     String label = '',
-  }) =>
-      _call('setAlarm', {'hour': hour, 'minute': minute, 'label': label});
+  }) => _call('setAlarm', {'hour': hour, 'minute': minute, 'label': label});
 
   @override
   Future<bool> openMap(String query) => _call('openMap', {'query': query});
@@ -67,6 +66,9 @@ class PlatformIntentActionService implements IntentActionService {
 
   @override
   Future<bool> openPhoneHistory() => _call('openPhoneHistory', const {});
+
+  @override
+  Future<bool> phoneControlIsOn() => _call('phoneControlIsOn', const {});
 
   @override
   Future<Map<String, String>> apps() async {
@@ -82,10 +84,7 @@ class PlatformIntentActionService implements IntentActionService {
   }
 
   @override
-  Future<AppOpened> openApp(
-    String package, {
-    String search = '',
-  }) async {
+  Future<AppOpened> openApp(String package, {String search = ''}) async {
     final outcome = await _channel.invokeMethod<String>('openApp', {
       'package': package,
       'search': search,
@@ -109,7 +108,8 @@ class IntentToolCatalog {
     setTimer: 'Open the clock app with a timer ready to start.',
     setAlarm: 'Open the clock app with an alarm ready to save.',
     searchMaps: 'Open your maps app searching for a place.',
-    dialNumber: 'Open the phone dialer with a number typed in. It never '
+    dialNumber:
+        'Open the phone dialer with a number typed in. It never '
         'places the call.',
     openApp: 'Open an app and search for something in it.',
   };

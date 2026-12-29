@@ -350,6 +350,14 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     return@setMethodCallHandler
                 }
+                "phoneControlIsOn" -> {
+                    val manager = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+                    result.success(
+                        manager.getEnabledAccessibilityServiceList(-1) // of every kind
+                            .any { it.resolveInfo.serviceInfo.packageName == "app.blorple.control" },
+                    )
+                    return@setMethodCallHandler
+                }
                 "openApp" -> {
                     result.success(
                         AppLauncher.open(

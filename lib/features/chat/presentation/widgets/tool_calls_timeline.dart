@@ -878,6 +878,9 @@ class _ToolStepIconState extends State<_ToolStepIcon> {
       case 'set_alarm':
       case 'set_timer':
         return LucideIcons.alarmClock;
+      case 'project_chat_search':
+      case 'project_chat_read':
+        return LucideIcons.messagesSquare;
       case 'folder_search':
         return LucideIcons.folderSearch;
       case 'folder_read':

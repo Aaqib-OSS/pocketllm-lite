@@ -4773,13 +4773,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get composerCustomApproval => 'Custom approval';
 
   @override
-  String get composerToolsOff => 'Tools off';
-
-  @override
   String get composerApprovalTooltip => 'Tool approval';
 
   @override
   String get composerWorkInFolder => 'Work in a folder';
+
+  @override
+  String get composerWorkInProject => 'Work in a project';
+
+  @override
+  String get composerRunWithoutAsking => 'Run without asking';
+
+  @override
+  String get composerRunWithoutAskingTitle => 'Let tools run without asking?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'In this chat, tools can change notes, files, your calendar and connected apps without asking first. Opening links, calls, and reading or sending messages still ask.';
+
+  @override
+  String get composerRunWithoutAskingAllow => 'Allow';
 
   @override
   String get composerConnectApps => 'Connect apps';

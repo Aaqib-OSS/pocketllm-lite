@@ -4619,13 +4619,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get composerCustomApproval => '自定义批准';
 
   @override
-  String get composerToolsOff => '工具已关闭';
-
-  @override
   String get composerApprovalTooltip => '工具批准';
 
   @override
   String get composerWorkInFolder => '在文件夹中工作';
+
+  @override
+  String get composerWorkInProject => '在项目中工作';
+
+  @override
+  String get composerRunWithoutAsking => '无需询问直接运行';
+
+  @override
+  String get composerRunWithoutAskingTitle => '允许工具无需询问直接运行？';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      '在此聊天中，工具可以不经询问就更改笔记、文件、日历和已连接的应用。打开链接、拨打电话以及读取或发送短信仍会询问。';
+
+  @override
+  String get composerRunWithoutAskingAllow => '允许';
 
   @override
   String get composerConnectApps => '连接应用';

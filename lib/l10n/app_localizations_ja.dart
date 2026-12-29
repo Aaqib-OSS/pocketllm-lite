@@ -4659,13 +4659,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get composerCustomApproval => 'カスタム承認';
 
   @override
-  String get composerToolsOff => 'ツールはオフ';
-
-  @override
   String get composerApprovalTooltip => 'ツールの承認';
 
   @override
   String get composerWorkInFolder => 'フォルダで作業';
+
+  @override
+  String get composerWorkInProject => 'プロジェクトで作業';
+
+  @override
+  String get composerRunWithoutAsking => '確認なしで実行';
+
+  @override
+  String get composerRunWithoutAskingTitle => 'ツールを確認なしで実行しますか？';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'このチャットでは、ツールが確認なしでメモ、ファイル、カレンダー、接続済みアプリを変更できます。リンクを開く、電話をかける、メッセージを読む・送る操作は引き続き確認します。';
+
+  @override
+  String get composerRunWithoutAskingAllow => '許可';
 
   @override
   String get composerConnectApps => 'アプリを接続';

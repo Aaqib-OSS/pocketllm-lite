@@ -1121,475 +1121,460 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
           ),
         ],
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Main chat / empty state area (full-bleed beneath subtle top & bottom blur)
-          if (session.messages.isEmpty && !isGenerating)
-            Padding(
+      body: ComposerStage(
+        // Main chat / empty state area, full-bleed beneath the bars.
+        body: Builder(builder: (stageContext) {
+          if (session.messages.isEmpty && !isGenerating) {
+            return Padding(
               padding: EdgeInsets.only(
                 top: LiquidGlassDetachedAppBar.bodyInset(context),
-                bottom: 170,
               ),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RepaintBoundary(
-                        child: PixelOrbAvatar(
-                          seed: 'av1_c0de42fa',
-                          fallbackKey: 'blorple_code',
-                          size: 68,
-                          motion: PixelOrbMotion.calm,
+              child: ComposerStageIntro(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RepaintBoundary(
+                      child: PixelOrbAvatar(
+                        seed: 'av1_c0de42fa',
+                        fallbackKey: 'blorple_code',
+                        size: 68,
+                        motion: PixelOrbMotion.calm,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'What are we building?',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          return NotificationListener<ScrollNotification>(
+            onNotification: _bottomScroll.handleScrollNotification,
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _bottomScroll.handleScrollMetricsNotification,
+              child: ListenableBuilder(
+                listenable: _bottomScroll,
+                builder: (context, child) => Opacity(
+                  opacity: _bottomScroll.isSettling ? 0.0 : 1.0,
+                  child: child,
+                ),
+                child: EdgeFade(
+                  top: LiquidGlassDetachedAppBar.bodyInset(context) + 10,
+                  bottom: MediaQuery.paddingOf(stageContext).bottom,
+                  child: ListView.builder(
+                    controller: _bottomScroll.scrollController,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(
+                      0,
+                      LiquidGlassDetachedAppBar.bodyInset(context) + 12,
+                      0,
+                      ComposerStage.clearance(stageContext),
+                    ),
+                    itemCount: session.messages.length +
+                        (isGenerating ? 1 : 0) +
+                        (session.artifacts.isNotEmpty ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index < session.messages.length) {
+                        final msg = session.messages[index];
+                        if (isCompactionMarker(msg)) {
+                          return _CompactionLine(
+                            text: msg.decodedToolCalls.first.humanSummary,
+                          );
+                        }
+                        final next = index + 1 < session.messages.length
+                            ? session.messages[index + 1].role
+                            : (isGenerating ? 'assistant' : null);
+                        return ChatBubble(
+                          key: ValueKey(msg),
+                          message: msg,
+                          showAuthor: index == 0 ||
+                              session.messages[index - 1].role != 'assistant',
+                          showActions:
+                              msg.role != 'assistant' || next != 'assistant',
+                          detailedTrace: detailedTrace,
+                          starSessionId: 'code_${session.id}',
+                          reportModelName: selectedModel,
+                          onSaveEdit: (target, newContent) {
+                            ref
+                                .read(codeSessionsProvider.notifier)
+                                .editMessage(session.id, target, newContent);
+                          },
+                          onRequestEdit: (target) {
+                            setState(() {
+                              _editingMessage = target;
+                              _inputCtrl.text = target.content;
+                              _inputCtrl.selection = TextSelection.collapsed(
+                                offset: target.content.length,
+                              );
+                            });
+                            _focusNode.requestFocus();
+                          },
+                        );
+                      }
+                      final streamIdx = session.messages.length;
+                      if (isGenerating && index == streamIdx) {
+                        final liveMessage = ChatMessage(
+                          role: 'assistant',
+                          content: sessionsState.streamingContent,
+                          timestamp: DateTime.now(),
+                          thinkingContent:
+                              sessionsState.streamingThinkingContent.isNotEmpty
+                                  ? sessionsState.streamingThinkingContent
+                                  : null,
+                        );
+                        return ChatBubble(
+                          key: const ValueKey('code_streaming_turn'),
+                          message: liveMessage,
+                          isStreaming: true,
+                          showAuthor: session.messages.isEmpty ||
+                              session.messages.last.role != 'assistant',
+                          isModelLoading: sessionsState.isModelLoading,
+                          detailedTrace: detailedTrace,
+                          streamingToolCalls: sessionsState.activeToolCalls,
+                          starSessionId: 'code_${session.id}',
+                          reportModelName: selectedModel,
+                          onConfirmToolStep: (
+                            callId,
+                            approved, {
+                            editedArgs,
+                          }) {
+                            ref
+                                .read(codeSessionsProvider.notifier)
+                                .resolveToolConfirmation(
+                                  callId,
+                                  approved,
+                                  editedArgs: editedArgs,
+                                );
+                          },
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _ArtifactsStrip(
+                          artifacts: session.artifacts,
+                          onOpen: _previewArtifact,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+        // The composer sits directly on the page.
+        composer: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (sessionsState.activePlanEntries.isNotEmpty)
+                _AgentPlanBanner(entries: sessionsState.activePlanEntries),
+              if (sessionsState.historyGapDetected)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.warning.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: tokens.warning.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.alertTriangle,
+                          size: 14,
+                          color: tokens.warning,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Some streamed output was trimmed while disconnected. New updates are live.',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (sessionsState.error != null &&
+                  sessionsState.error!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: colors.error.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.circleAlert,
+                          size: 14,
+                          color: colors.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            sessionsState.error!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: ComposerShell(
+                  enhanceState: _improve.state,
+                  onAcceptEnhance: _improve.accept,
+                  onRejectEnhance: _improve.reject,
+                  focusNode: _focusNode,
+                  topBanner: (_editingMessage != null ||
+                          _attachedImages.isNotEmpty)
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_editingMessage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.onSurface
+                                        .withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        LucideIcons.pencil,
+                                        size: 14,
+                                        color: colors.onSurface,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Editing message',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colors.onSurface,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(99),
+                                        onTap: () {
+                                          setState(
+                                              () => _editingMessage = null);
+                                          _inputCtrl.clear();
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
+                                          child: Icon(
+                                            Icons.close_rounded,
+                                            size: 16,
+                                            color: colors.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (_attachedImages.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: SizedBox(
+                                  height: 64,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: _attachedImages.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(width: 8),
+                                    itemBuilder: (_, idx) {
+                                      final bytes = _attachedImages[idx];
+                                      return AttachmentImageTile(
+                                        bytes: bytes,
+                                        onTap: () => showAttachmentImageViewer(
+                                          context,
+                                          bytes,
+                                        ),
+                                        onRemove: () => setState(
+                                          () => _attachedImages.removeAt(idx),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
+                        )
+                      : null,
+                  inputChild: ComposerDictationField(
+                    dictation: _dictation,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: TextField(
+                        controller: _inputCtrl,
+                        focusNode: _focusNode,
+                        enabled: !isGenerating,
+                        minLines: 1,
+                        maxLines: 5,
+                        textInputAction: TextInputAction.newline,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 16,
+                          height: 1.45,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Describe a task or ask a question',
+                          hintStyle: TextStyle(
+                            color:
+                                colors.onSurfaceVariant.withValues(alpha: 0.55),
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 6,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      Text(
-                        'What are we building?',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
+                    ),
+                  ),
+                  leading: [
+                    if (!isListening) ...[
+                      AppIconButton(
+                        icon: AppIcons.add,
+                        tooltip: 'More actions',
+                        size: 21,
+                        color: colors.onSurfaceVariant.withValues(
+                          alpha: isGenerating ? 0.38 : 1,
+                        ),
+                        onPressed: isGenerating
+                            ? null
+                            : () => _openPlusSheet(
+                                  session,
+                                  device,
+                                  selectedModel,
+                                ),
+                      ),
+                      Flexible(
+                        child: ComposerPill(
+                          icon: permissionModeIcon(session.permissionMode),
+                          label: session.permissionMode.title,
+                          tooltip: 'Permissions',
+                          color: session.permissionMode.isDangerous
+                              ? colors.error
+                              : null,
+                          onTap: isGenerating
+                              ? null
+                              : () => _pickPermission(session),
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-            )
-          else
-            NotificationListener<ScrollNotification>(
-              onNotification: _bottomScroll.handleScrollNotification,
-              child: NotificationListener<ScrollMetricsNotification>(
-                onNotification: _bottomScroll.handleScrollMetricsNotification,
-                child: ListenableBuilder(
-                  listenable: _bottomScroll,
-                  builder: (context, child) => Opacity(
-                    opacity: _bottomScroll.isSettling ? 0.0 : 1.0,
-                    child: child,
-                  ),
-                  child: EdgeFade(
-                    top: LiquidGlassDetachedAppBar.bodyInset(context) + 10,
-                    bottom: 150 + MediaQuery.paddingOf(context).bottom,
-                    child: ListView.builder(
-                      controller: _bottomScroll.scrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(
-                        0,
-                        LiquidGlassDetachedAppBar.bodyInset(context) + 12,
-                        0,
-                        168 + MediaQuery.paddingOf(context).bottom,
+                  ],
+                  trailing: [
+                    if (!isListening && reasoningLevels.isNotEmpty)
+                      ComposerReasoningPill(
+                        levels: reasoningLevels,
+                        current:
+                            session.reasoningLevel ?? reasoningLevels.first,
+                        enabled: !isGenerating,
+                        onPicked: (level) => ref
+                            .read(codeSessionsProvider.notifier)
+                            .setSessionReasoningLevel(session.id, level),
                       ),
-                      itemCount: session.messages.length +
-                          (isGenerating ? 1 : 0) +
-                          (session.artifacts.isNotEmpty ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index < session.messages.length) {
-                          final msg = session.messages[index];
-                          if (isCompactionMarker(msg)) {
-                            return _CompactionLine(
-                              text: msg.decodedToolCalls.first.humanSummary,
-                            );
-                          }
-                          final next = index + 1 < session.messages.length
-                              ? session.messages[index + 1].role
-                              : (isGenerating ? 'assistant' : null);
-                          return ChatBubble(
-                            key: ValueKey(msg),
-                            message: msg,
-                            showAuthor: index == 0 ||
-                                session.messages[index - 1].role != 'assistant',
-                            showActions:
-                                msg.role != 'assistant' || next != 'assistant',
-                            detailedTrace: detailedTrace,
-                            starSessionId: 'code_${session.id}',
-                            reportModelName: selectedModel,
-                            onSaveEdit: (target, newContent) {
-                              ref
+                    ComposerVoiceButton(
+                      textController: _inputCtrl,
+                      dictation: _dictation,
+                      isDisabled: isGenerating,
+                    ),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _inputCtrl,
+                      builder: (context, value, _) {
+                        final ready = value.text.trim().isNotEmpty;
+                        return ComposerSendButton(
+                          mode: isGenerating
+                              ? ComposerSendMode.stop
+                              : ComposerSendMode.send,
+                          tooltip: isGenerating ? 'Stop generating' : 'Send',
+                          ready: ready,
+                          onTap: isGenerating
+                              ? () => ref
                                   .read(codeSessionsProvider.notifier)
-                                  .editMessage(session.id, target, newContent);
-                            },
-                            onRequestEdit: (target) {
-                              setState(() {
-                                _editingMessage = target;
-                                _inputCtrl.text = target.content;
-                                _inputCtrl.selection = TextSelection.collapsed(
-                                  offset: target.content.length,
-                                );
-                              });
-                              _focusNode.requestFocus();
-                            },
-                          );
-                        }
-                        final streamIdx = session.messages.length;
-                        if (isGenerating && index == streamIdx) {
-                          final liveMessage = ChatMessage(
-                            role: 'assistant',
-                            content: sessionsState.streamingContent,
-                            timestamp: DateTime.now(),
-                            thinkingContent: sessionsState
-                                    .streamingThinkingContent.isNotEmpty
-                                ? sessionsState.streamingThinkingContent
-                                : null,
-                          );
-                          return ChatBubble(
-                            key: const ValueKey('code_streaming_turn'),
-                            message: liveMessage,
-                            isStreaming: true,
-                            showAuthor: session.messages.isEmpty ||
-                                session.messages.last.role != 'assistant',
-                            isModelLoading: sessionsState.isModelLoading,
-                            detailedTrace: detailedTrace,
-                            streamingToolCalls: sessionsState.activeToolCalls,
-                            starSessionId: 'code_${session.id}',
-                            reportModelName: selectedModel,
-                            onConfirmToolStep: (
-                              callId,
-                              approved, {
-                              editedArgs,
-                            }) {
-                              ref
-                                  .read(codeSessionsProvider.notifier)
-                                  .resolveToolConfirmation(
-                                    callId,
-                                    approved,
-                                    editedArgs: editedArgs,
-                                  );
-                            },
-                          );
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _ArtifactsStrip(
-                            artifacts: session.artifacts,
-                            onOpen: _previewArtifact,
-                          ),
+                                  .stopGeneration()
+                              : ready
+                                  ? () => _send(session)
+                                  : null,
                         );
                       },
                     ),
-                  ),
+                  ],
+                  // The folder is fixed once the agent has started work.
+                  tray: session.isCloudAgent &&
+                          session.messages.isEmpty &&
+                          !isGenerating
+                      ? Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: ComposerTrayButton(
+                            leading: const ComposerFolderIcon(),
+                            label: agentFolder.isEmpty
+                                ? AppLocalizations.of(context)
+                                    .composerWorkInFolder
+                                : agentFolder.split(RegExp(r'[/\\]')).lastWhere(
+                                      (part) => part.isNotEmpty,
+                                      orElse: () => agentFolder,
+                                    ),
+                            onTap: () => _pickFolder(session),
+                          ),
+                        )
+                      : null,
                 ),
               ),
-            ),
-
-          // The composer sits directly on the page.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (sessionsState.activePlanEntries.isNotEmpty)
-                    _AgentPlanBanner(entries: sessionsState.activePlanEntries),
-                  if (sessionsState.historyGapDetected)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tokens.warning.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: tokens.warning.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              LucideIcons.alertTriangle,
-                              size: 14,
-                              color: tokens.warning,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Some streamed output was trimmed while disconnected. New updates are live.',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (sessionsState.error != null &&
-                      sessionsState.error!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.errorContainer.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: colors.error.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              LucideIcons.circleAlert,
-                              size: 14,
-                              color: colors.error,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                sessionsState.error!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colors.error,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                    child: ComposerShell(
-                      enhanceState: _improve.state,
-                      onAcceptEnhance: _improve.accept,
-                      onRejectEnhance: _improve.reject,
-                      focusNode: _focusNode,
-                      topBanner: (_editingMessage != null ||
-                              _attachedImages.isNotEmpty)
-                          ? Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_editingMessage != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: colors.onSurface
-                                            .withValues(alpha: 0.08),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            LucideIcons.pencil,
-                                            size: 14,
-                                            color: colors.onSurface,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              'Editing message',
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                color: colors.onSurface,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          InkWell(
-                                            borderRadius:
-                                                BorderRadius.circular(99),
-                                            onTap: () {
-                                              setState(
-                                                  () => _editingMessage = null);
-                                              _inputCtrl.clear();
-                                            },
-                                            child: Padding(
-                                              padding: const EdgeInsets.all(4),
-                                              child: Icon(
-                                                Icons.close_rounded,
-                                                size: 16,
-                                                color: colors.onSurface,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                if (_attachedImages.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: SizedBox(
-                                      height: 64,
-                                      child: ListView.separated(
-                                        scrollDirection: Axis.horizontal,
-                                        itemCount: _attachedImages.length,
-                                        separatorBuilder: (_, __) =>
-                                            const SizedBox(width: 8),
-                                        itemBuilder: (_, idx) {
-                                          final bytes = _attachedImages[idx];
-                                          return AttachmentImageTile(
-                                            bytes: bytes,
-                                            onTap: () =>
-                                                showAttachmentImageViewer(
-                                              context,
-                                              bytes,
-                                            ),
-                                            onRemove: () => setState(
-                                              () =>
-                                                  _attachedImages.removeAt(idx),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            )
-                          : null,
-                      inputChild: ComposerDictationField(
-                        dictation: _dictation,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: TextField(
-                            controller: _inputCtrl,
-                            focusNode: _focusNode,
-                            enabled: !isGenerating,
-                            minLines: 1,
-                            maxLines: 5,
-                            textInputAction: TextInputAction.newline,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 16,
-                              height: 1.45,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Describe a task or ask a question',
-                              hintStyle: TextStyle(
-                                color: colors.onSurfaceVariant
-                                    .withValues(alpha: 0.55),
-                              ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              errorBorder: InputBorder.none,
-                              focusedErrorBorder: InputBorder.none,
-                              filled: false,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                                horizontal: 6,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      leading: [
-                        if (!isListening) ...[
-                          AppIconButton(
-                            icon: AppIcons.add,
-                            tooltip: 'More actions',
-                            size: 21,
-                            color: colors.onSurfaceVariant.withValues(
-                              alpha: isGenerating ? 0.38 : 1,
-                            ),
-                            onPressed: isGenerating
-                                ? null
-                                : () => _openPlusSheet(
-                                      session,
-                                      device,
-                                      selectedModel,
-                                    ),
-                          ),
-                          Flexible(
-                            child: ComposerPill(
-                              icon: permissionModeIcon(session.permissionMode),
-                              label: session.permissionMode.title,
-                              tooltip: 'Permissions',
-                              color: session.permissionMode.isDangerous
-                                  ? colors.error
-                                  : null,
-                              onTap: isGenerating
-                                  ? null
-                                  : () => _pickPermission(session),
-                            ),
-                          ),
-                        ],
-                      ],
-                      trailing: [
-                        if (!isListening && reasoningLevels.isNotEmpty)
-                          ComposerReasoningPill(
-                            levels: reasoningLevels,
-                            current:
-                                session.reasoningLevel ?? reasoningLevels.first,
-                            enabled: !isGenerating,
-                            onPicked: (level) => ref
-                                .read(codeSessionsProvider.notifier)
-                                .setSessionReasoningLevel(session.id, level),
-                          ),
-                        ComposerVoiceButton(
-                          textController: _inputCtrl,
-                          dictation: _dictation,
-                          isDisabled: isGenerating,
-                        ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _inputCtrl,
-                          builder: (context, value, _) {
-                            final ready = value.text.trim().isNotEmpty;
-                            return ComposerSendButton(
-                              mode: isGenerating
-                                  ? ComposerSendMode.stop
-                                  : ComposerSendMode.send,
-                              tooltip:
-                                  isGenerating ? 'Stop generating' : 'Send',
-                              ready: ready,
-                              onTap: isGenerating
-                                  ? () => ref
-                                      .read(codeSessionsProvider.notifier)
-                                      .stopGeneration()
-                                  : ready
-                                      ? () => _send(session)
-                                      : null,
-                            );
-                          },
-                        ),
-                      ],
-                      // The folder is fixed once the agent has started work.
-                      tray: session.isCloudAgent &&
-                              session.messages.isEmpty &&
-                              !isGenerating
-                          ? Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: ComposerTrayButton(
-                                leading: const ComposerFolderIcon(),
-                                label: agentFolder.isEmpty
-                                    ? AppLocalizations.of(context)
-                                        .composerWorkInFolder
-                                    : agentFolder
-                                        .split(RegExp(r'[/\\]'))
-                                        .lastWhere(
-                                          (part) => part.isNotEmpty,
-                                          orElse: () => agentFolder,
-                                        ),
-                                onTap: () => _pickFolder(session),
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

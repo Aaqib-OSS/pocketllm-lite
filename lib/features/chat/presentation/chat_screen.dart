@@ -602,16 +602,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           ),
                         ),
                         Expanded(
-                          child: Stack(
-                            children: [
-                              const Positioned.fill(child: ChatBody()),
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                child: ChatInput(composerKey: _composerKey),
-                              ),
-                            ],
+                          child: ComposerStage(
+                            body: const ChatBody(),
+                            composer: ChatInput(composerKey: _composerKey),
                           ),
                         ),
                       ],

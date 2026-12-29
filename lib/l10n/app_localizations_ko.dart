@@ -4659,13 +4659,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get composerCustomApproval => '맞춤 승인';
 
   @override
-  String get composerToolsOff => '도구 꺼짐';
-
-  @override
   String get composerApprovalTooltip => '도구 승인';
 
   @override
   String get composerWorkInFolder => '폴더에서 작업';
+
+  @override
+  String get composerWorkInProject => '프로젝트에서 작업';
+
+  @override
+  String get composerRunWithoutAsking => '묻지 않고 실행';
+
+  @override
+  String get composerRunWithoutAskingTitle => '도구를 묻지 않고 실행할까요?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      '이 채팅에서는 도구가 먼저 묻지 않고 메모, 파일, 캘린더, 연결된 앱을 변경할 수 있습니다. 링크 열기, 전화 걸기, 메시지 읽기와 보내기는 계속 확인합니다.';
+
+  @override
+  String get composerRunWithoutAskingAllow => '허용';
 
   @override
   String get composerConnectApps => '앱 연결';

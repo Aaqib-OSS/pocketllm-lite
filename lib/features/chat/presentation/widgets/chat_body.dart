@@ -200,7 +200,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
                   ),
                   child: EdgeFade(
                     top: 28,
-                    bottom: 220 + MediaQuery.paddingOf(context).bottom,
+                    bottom: MediaQuery.paddingOf(context).bottom,
                     child: ListView.builder(
                       controller: _bottomScroll.scrollController,
                       keyboardDismissBehavior:
@@ -209,7 +209,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
                       // would look washed out.
                       padding: EdgeInsets.only(
                         top: 28,
-                        bottom: 240 + MediaQuery.paddingOf(context).bottom,
+                        bottom: ComposerStage.clearance(context),
                       ),
                       itemCount: items.length + (isGenerating ? 1 : 0),
                       itemBuilder: (context, index) {
@@ -448,72 +448,68 @@ class _DisconnectedState extends ConsumerWidget {
     final isTemporary = ref.watch(chatProvider.select((s) => s.isTemporary));
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
 
-    final bottomSafe = MediaQuery.paddingOf(context).bottom;
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(26, 16, 26, 186 + bottomSafe),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (isTemporary) ...[
-              _TemporaryEmptyMarker(
-                label: l10n?.temporaryChat ?? 'Temporary chat',
-              ),
-              const SizedBox(height: 10),
-            ],
-            IgnorePointer(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 296),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'No model\nloaded.',
-                        style: TextStyle(
-                          fontSize: 32.5,
-                          fontWeight: FontWeight.w700,
-                          height: 1.06,
-                          letterSpacing: -1.15,
-                          color: tokens.textStrong,
-                          shadows: <Shadow>[
-                            Shadow(
-                              color: tokens.canvasBg.withValues(
-                                alpha: tokens.isDark ? 0.74 : 0.92,
-                              ),
-                              blurRadius: 20,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Tap Set up a model above to load local weights or link a server.',
+    return ComposerStageIntro(
+      padding: const EdgeInsets.fromLTRB(26, 16, 26, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isTemporary) ...[
+            _TemporaryEmptyMarker(
+              label: l10n?.temporaryChat ?? 'Temporary chat',
+            ),
+            const SizedBox(height: 10),
+          ],
+          IgnorePointer(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 296),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'No model\nloaded.',
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                        height: 1.44,
-                        color: tokens.textSecondary,
+                        fontSize: 32.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.06,
+                        letterSpacing: -1.15,
+                        color: tokens.textStrong,
+                        shadows: <Shadow>[
+                          Shadow(
+                            color: tokens.canvasBg.withValues(
+                              alpha: tokens.isDark ? 0.74 : 0.92,
+                            ),
+                            blurRadius: 20,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Tap Set up a model above to load local weights or link a server.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w400,
+                      height: 1.44,
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (dlState.isDownloading) ...[
-              const SizedBox(height: 12),
-              _CanvasDownloadStrip(state: dlState),
-            ] else if (dlState.error != null) ...[
-              const SizedBox(height: 12),
-              _CanvasDownloadErrorStrip(error: dlState.error!),
-            ],
+          ),
+          if (dlState.isDownloading) ...[
+            const SizedBox(height: 12),
+            _CanvasDownloadStrip(state: dlState),
+          ] else if (dlState.error != null) ...[
+            const SizedBox(height: 12),
+            _CanvasDownloadErrorStrip(error: dlState.error!),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -698,117 +694,113 @@ class _EmptyState extends ConsumerWidget {
       'Summarize the Pomodoro technique',
     ];
 
-    final bottomSafe = MediaQuery.paddingOf(context).bottom;
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 16, 20, 182 + bottomSafe),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IgnorePointer(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 304),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (isTemporary) ...[
-                      const LiquidGlassIconBadge(
-                        icon: LucideIcons.eyeOff,
-                        tone: GlassIconTone.neutral,
-                        size: 38,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 32.0,
-                          fontWeight: FontWeight.w700,
-                          height: 1.06,
-                          letterSpacing: -1.1,
-                          color: tokens.textStrong,
-                          shadows: <Shadow>[
-                            Shadow(
-                              color: tokens.canvasBg.withValues(
-                                alpha: tokens.isDark ? 0.74 : 0.92,
-                              ),
-                              blurRadius: 20,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                      ),
+    return ComposerStageIntro(
+      padding: const EdgeInsets.fromLTRB(24, 16, 20, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IgnorePointer(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 304),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isTemporary) ...[
+                    const LiquidGlassIconBadge(
+                      icon: LucideIcons.eyeOff,
+                      tone: GlassIconTone.neutral,
+                      size: 38,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isTemporary
-                          ? l10n.temporaryChatEmptyHint
-                          : '$activeLabel is active. Tap open water to play with the shark.',
-                      style: TextStyle(
-                        fontSize: 13.4,
-                        height: 1.44,
-                        color: tokens.textSecondary,
-                      ),
-                    ),
+                    const SizedBox(height: 10),
                   ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: suggestions.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final prompt = suggestions[i];
-                  return Material(
-                    color: tokens.surface1.withValues(
-                      alpha: tokens.isDark ? 0.68 : 0.84,
-                    ),
-                    shape: StadiumBorder(
-                      side: BorderSide(color: tokens.hairline),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        ref.read(draftMessageProvider.notifier).state = prompt;
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              prompt,
-                              style: TextStyle(
-                                fontSize: 12.2,
-                                fontWeight: FontWeight.w500,
-                                color: tokens.textPrimary,
-                              ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 32.0,
+                        fontWeight: FontWeight.w700,
+                        height: 1.06,
+                        letterSpacing: -1.1,
+                        color: tokens.textStrong,
+                        shadows: <Shadow>[
+                          Shadow(
+                            color: tokens.canvasBg.withValues(
+                              alpha: tokens.isDark ? 0.74 : 0.92,
                             ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              LucideIcons.arrowUpRight,
-                              size: 14,
-                              color: tokens.textSecondary,
-                            ),
-                          ],
-                        ),
+                            blurRadius: 20,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                },
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isTemporary
+                        ? l10n.temporaryChatEmptyHint
+                        : '$activeLabel is active. Tap open water to play with the shark.',
+                    style: TextStyle(
+                      fontSize: 13.4,
+                      height: 1.44,
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 36,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: suggestions.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final prompt = suggestions[i];
+                return Material(
+                  color: tokens.surface1.withValues(
+                    alpha: tokens.isDark ? 0.68 : 0.84,
+                  ),
+                  shape: StadiumBorder(
+                    side: BorderSide(color: tokens.hairline),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      ref.read(draftMessageProvider.notifier).state = prompt;
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            prompt,
+                            style: TextStyle(
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.w500,
+                              color: tokens.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            LucideIcons.arrowUpRight,
+                            size: 14,
+                            color: tokens.textSecondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

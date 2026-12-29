@@ -128,8 +128,16 @@ class ReleaseTourRegistry {
             targetKey: composerKey,
             title: 'A new message box',
             description:
-                'See when Blorple asks before it uses a tool. Below the box, pick a folder to work in or connect your apps.',
+                'Tap Request approval to choose when tools ask first. Below the box, connect your apps.',
             tip: 'With models that think, set how hard next to the microphone.',
+            spotlightRadius: 28,
+          ),
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'Work in a project',
+            description:
+                'Tap Work in a project below the box and pick one. This chat then knows the other chats in it and can look things up there.',
+            tip: 'Try "What did we decide about the budget?"',
             spotlightRadius: 28,
           ),
           ReleaseTourStep(

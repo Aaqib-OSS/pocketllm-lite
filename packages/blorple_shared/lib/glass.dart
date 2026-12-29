@@ -331,6 +331,7 @@ class GlassMenuItem<T> {
     this.leading,
     this.destructive = false,
     this.enabled = true,
+    this.selected = false,
   }) : divider = false;
 
   /// A thin separator between groups of rows.
@@ -341,6 +342,7 @@ class GlassMenuItem<T> {
         leading = null,
         destructive = false,
         enabled = false,
+        selected = false,
         divider = true;
 
   final T? value;
@@ -351,6 +353,9 @@ class GlassMenuItem<T> {
   final Widget? leading;
   final bool destructive;
   final bool enabled;
+
+  /// Marks the current choice with a check.
+  final bool selected;
   final bool divider;
 }
 
@@ -374,6 +379,22 @@ Future<T?> showGlassMenu<T>({
         to: Navigator.of(context).context,
       ),
     ),
+  );
+}
+
+/// Opens [showGlassMenu] next to the widget that [context] belongs to.
+Future<T?> showGlassMenuFor<T>(
+  BuildContext context, {
+  required List<GlassMenuItem<T>> items,
+  double width = 248,
+}) async {
+  final box = context.findRenderObject() as RenderBox?;
+  if (box == null || !box.hasSize) return null;
+  return showGlassMenu<T>(
+    context: context,
+    anchor: box.localToGlobal(Offset.zero) & box.size,
+    items: items,
+    width: width,
   );
 }
 
@@ -402,12 +423,8 @@ class GlassMenuButton<T> extends StatelessWidget {
   final double width;
 
   Future<void> _open(BuildContext context) async {
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final value = await showGlassMenu<T>(
-      context: context,
-      anchor: anchor,
+    final value = await showGlassMenuFor<T>(
+      context,
       items: itemBuilder(context),
       width: width,
     );
@@ -610,6 +627,16 @@ class _GlassMenuLayout<T> extends StatelessWidget {
                   ),
                 ),
               ),
+              if (item.selected) ...[
+                const SizedBox(width: 10),
+                Icon(
+                  LucideIcons.check,
+                  size: 18,
+                  color: color,
+                  semanticLabel:
+                      MaterialLocalizations.of(context).selectedDateLabel,
+                ),
+              ],
             ],
           ),
         ),

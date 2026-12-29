@@ -1384,9 +1384,13 @@
   "phoneControlRemoveConfirm": "在你重新连接之前，它无法再使用你的模型。",
   "composerRequestApproval": "请求批准",
   "composerCustomApproval": "自定义批准",
-  "composerToolsOff": "工具已关闭",
   "composerApprovalTooltip": "工具批准",
   "composerWorkInFolder": "在文件夹中工作",
+  "composerWorkInProject": "在项目中工作",
+  "composerRunWithoutAsking": "无需询问直接运行",
+  "composerRunWithoutAskingTitle": "允许工具无需询问直接运行？",
+  "composerRunWithoutAskingBody": "在此聊天中，工具可以不经询问就更改笔记、文件、日历和已连接的应用。打开链接、拨打电话以及读取或发送短信仍会询问。",
+  "composerRunWithoutAskingAllow": "允许",
   "composerConnectApps": "连接应用",
   "composerReasoning": "推理"
 }

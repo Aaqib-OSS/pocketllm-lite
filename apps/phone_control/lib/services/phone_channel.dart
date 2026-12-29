@@ -105,6 +105,16 @@ class PhoneChannel implements Phone {
   /// Whether another app asked for the list of past tasks, once.
   Future<bool> takeHistory() async => await _call<bool>('takeHistory') ?? false;
 
+  /// Whether it listens now, with the light and the words over this app. What
+  /// the user says arrives through [calls].
+  Future<bool> listen() async {
+    try {
+      return await _channel.invokeMethod<bool>('listen') ?? false;
+    } on MissingPluginException {
+      return false; // not Android
+    }
+  }
+
   /// Whether the button at the edge of the screen shows, after setting it to
   /// [on] if that is given.
   Future<bool> sideButton([bool? on]) async {

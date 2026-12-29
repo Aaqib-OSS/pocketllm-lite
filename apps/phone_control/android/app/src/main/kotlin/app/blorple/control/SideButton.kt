@@ -93,6 +93,9 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
     ).apply {
         gravity = Gravity.TOP or Gravity.LEFT
         fitInsetsTypes = 0
+        // Its place is counted from the edge of the screen, also beside a cutout.
+        layoutInDisplayCutoutMode =
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         title = "Blorple"
     }
 

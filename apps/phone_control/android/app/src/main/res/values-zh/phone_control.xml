@@ -3,6 +3,8 @@
     <string name="phone_control_label">手机控制</string>
     <string name="phone_control_description">仅在你启动的任务运行期间，让 Blorple 替你使用应用。它会读取屏幕上的控件、点按和输入。哪些操作无需询问由你决定。它绝不会输入密码或付款。</string>
     <string name="voice_listening">我在听</string>
+    <string name="voice_muted">已静音</string>
+    <string name="voice_moment">请稍等</string>
     <string name="voice_unlock">解锁手机后我会继续。</string>
     <string name="voice_done">完成</string>
     <string name="voice_none">语音识别失败，请重试。</string>
@@ -25,7 +27,8 @@
     <string name="bar_move_down">移到底部</string>
     <string name="bar_talk">说话</string>
     <string name="bar_type">输入</string>
-    <string name="bar_said">说完了</string>
+    <string name="bar_mute">静音</string>
+    <string name="bar_unmute">取消静音</string>
     <string name="aside_title">手机控制已关闭</string>
     <string name="aside_text">你打开了%1$s。想重新开启时点按这里。</string>
 </resources>

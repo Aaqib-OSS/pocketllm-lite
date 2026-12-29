@@ -36,9 +36,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import kotlin.math.PI
 import kotlin.math.hypot
-import kotlin.math.sin
 
 /**
  * What the user sees over other apps while a task runs: the glow around the
@@ -106,6 +104,29 @@ class PhoneControlOverlay(
 
         val scrolls get() = canScrollVertically(1) || canScrollVertically(-1)
     }
+
+    /**
+     * One line while the user speaks: a button to mute, their words, and one to
+     * take it back. Each stands alone, over the light at the bottom.
+     */
+    private val talk = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        visibility = View.GONE
+    }
+    private val mute = SignButton(Glyph.MUTE, alone = true) { onMute() }
+    private val said = SpokenText(context)
+    private val saidScroller = object : ScrollView(context) {
+        override fun onMeasure(width: Int, height: Int) =
+            super.onMeasure(width, MeasureSpec.makeMeasureSpec(dp(112), MeasureSpec.AT_MOST))
+
+        /** Keeps the newest words in sight. */
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            scrollTo(0, said.height)
+        }
+    }
+    private val send = SignButton(Glyph.SEND, alone = true) { onMic() }
+    private val cancel = SignButton(Glyph.STOP, alone = true) { stopNow() }
     private val bar = Bar(context)
     private val outline = outlineView()
     private val hideOutline = Runnable { outline.visibility = View.GONE }
@@ -131,6 +152,7 @@ class PhoneControlOverlay(
 
     /** Starts to listen, or ends listening when the user has said it all. */
     private var onMic: () -> Unit = {}
+    private var onMute: () -> Unit = {}
     private var shown = false
 
     private val settings = context.getSharedPreferences("bar", Context.MODE_PRIVATE)
@@ -175,6 +197,7 @@ class PhoneControlOverlay(
         }
 
         override fun onDraw(canvas: Canvas) {
+            if (talking) return
             val half = dp(12).toFloat()
             canvas.drawLine(width / 2f - half, dp(6).toFloat(), width / 2f + half, dp(6).toFloat(), grip)
         }
@@ -205,7 +228,7 @@ class PhoneControlOverlay(
                     getLocationOnScreen(at)
                     startX = at[0]
                     startY = at[1]
-                    kept = on(input, event) || scroller.scrolls && on(scroller, event)
+                    kept = talking || on(input, event) || scroller.scrolls && on(scroller, event)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val x = event.rawX - fingerX
@@ -237,7 +260,7 @@ class PhoneControlOverlay(
         }
     }
 
-    private enum class State { READY, WORKING, LISTENING, PAUSED, ASKING, DONE, FAILED }
+    private enum class State { READY, WORKING, LISTENING, THINKING, PAUSED, ASKING, DONE, FAILED }
 
     /** A small sign for what is going on. It moves only while Blorple works. */
     private class StateSign(context: Context) : View(context) {
@@ -278,8 +301,7 @@ class PhoneControlOverlay(
         var state = State.WORKING
             set(value) {
                 field = value
-                val moves = 
-                    (value == State.WORKING || value == State.LISTENING || value == State.READY) &&
+                val moves = (value == State.WORKING || value == State.READY) &&
                     ValueAnimator.areAnimatorsEnabled()
                 if (moves && !turn.isStarted) turn.start()
                 if (!moves) turn.cancel()
@@ -328,17 +350,6 @@ class PhoneControlOverlay(
                 return
             }
             canvas.drawCircle(c, c, r, fill)
-            if (state == State.LISTENING) {
-                // A voice: bars that rise and fall.
-                line.color = letter.color
-                line.strokeWidth = c * .16f
-                for (i in -1..1) {
-                    val wave = sin((phase + i * .3f) * 2 * PI).toFloat()
-                    val half = r * (.3f + .16f * wave + if (i == 0) .1f else 0f)
-                    canvas.drawLine(c + i * r * .4f, c - half, c + i * r * .4f, c + half, line)
-                }
-                return
-            }
             if (state == State.PAUSED) {
                 line.color = letter.color
                 line.strokeWidth = c * .22f
@@ -391,11 +402,25 @@ class PhoneControlOverlay(
         }
     }
 
-    private enum class Glyph { KEYBOARD, MIC, SAID, PAUSE, PLAY, STOP }
+    private enum class Glyph { KEYBOARD, MIC, MUTE, MUTED, SEND, PAUSE, PLAY, STOP }
 
-    /** A round button with a sign. Its words are for screen readers. */
-    private inner class SignButton(sign: Glyph, onTap: () -> Unit) : View(context) {
-        private val back = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(63, 63, 70) }
+    /**
+     * A round button with a sign. Its words are for screen readers. One that
+     * stands [alone] is larger and looks like a small bar.
+     */
+    private inner class SignButton(
+        sign: Glyph,
+        private val alone: Boolean = false,
+        onTap: () -> Unit,
+    ) : View(context) {
+        private val back = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (alone) Color.rgb(24, 24, 27) else Color.rgb(63, 63, 70)
+        }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(113, 113, 122)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat()
+        }
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
@@ -425,7 +450,9 @@ class PhoneControlOverlay(
         private fun name(glyph: Glyph) = when (glyph) {
             Glyph.KEYBOARD -> context.getString(R.string.bar_tell)
             Glyph.MIC -> context.getString(R.string.bar_talk)
-            Glyph.SAID -> context.getString(R.string.bar_said)
+            Glyph.MUTE -> context.getString(R.string.bar_mute)
+            Glyph.MUTED -> context.getString(R.string.bar_unmute)
+            Glyph.SEND -> context.getString(R.string.bar_send)
             Glyph.PAUSE -> context.getString(R.string.bar_pause)
             Glyph.PLAY -> context.getString(R.string.bar_resume)
             Glyph.STOP -> context.getString(R.string.bar_stop)
@@ -446,17 +473,38 @@ class PhoneControlOverlay(
             val x = width / 2f
             val y = height / 2f
             if (glyph != Glyph.KEYBOARD) {
-                canvas.drawCircle(x, y, dp(18).toFloat(), back)
+                // White where the user has to see it: muted, or ready to send.
+                val stands = glyph == Glyph.MUTED || glyph == Glyph.SEND
+                back.color = when {
+                    stands -> Color.WHITE
+                    alone -> Color.rgb(24, 24, 27)
+                    else -> Color.rgb(63, 63, 70)
+                }
+                line.color = if (stands) Color.rgb(24, 24, 27) else Color.WHITE
+                canvas.drawCircle(x, y, if (alone) x - dp(1) else dp(18).toFloat(), back)
+                if (alone && !stands) canvas.drawCircle(x, y, x - dp(1), rim)
                 line.strokeWidth = dp(5) / 2f
-                val s = dp(5).toFloat()
+                val s = (if (alone) 6 else 5) * density
                 when (glyph) {
-                    Glyph.MIC -> {
+                    Glyph.MIC, Glyph.MUTE, Glyph.MUTED -> {
                         canvas.drawRoundRect(x - s * .6f, y - s * 1.5f, x + s * .6f, y + s * .4f, s, s, line)
                         canvas.drawArc(x - s * 1.2f, y - s * 1.1f, x + s * 1.2f, y + s * 1.1f, 15f, 150f, false, line)
                         canvas.drawLine(x, y + s * 1.1f, x, y + s * 1.7f, line)
+                        if (glyph == Glyph.MUTED) {
+                            // The line stands free of the microphone it crosses.
+                            line.color = back.color
+                            line.strokeWidth = dp(7).toFloat()
+                            canvas.drawLine(x - s * 1.4f, y - s * 1.5f, x + s * 1.4f, y + s * 1.5f, line)
+                            line.color = Color.rgb(24, 24, 27)
+                            line.strokeWidth = dp(5) / 2f
+                            canvas.drawLine(x - s * 1.4f, y - s * 1.5f, x + s * 1.4f, y + s * 1.5f, line)
+                        }
                     }
-                    Glyph.SAID ->
-                        canvas.drawRoundRect(x - s, y - s, x + s, y + s, s * .3f, s * .3f, line)
+                    Glyph.SEND -> {
+                        canvas.drawLine(x, y + s * 1.2f, x, y - s * 1.2f, line)
+                        canvas.drawLine(x, y - s * 1.2f, x - s, y - s * .2f, line)
+                        canvas.drawLine(x, y - s * 1.2f, x + s, y - s * .2f, line)
+                    }
                     Glyph.STOP -> {
                         canvas.drawLine(x - s, y - s, x + s, y + s, line)
                         canvas.drawLine(x + s, y - s, x - s, y + s, line)
@@ -494,6 +542,9 @@ class PhoneControlOverlay(
         gravity = Gravity.TOP or Gravity.LEFT
         // It keeps clear of the system bars itself, wherever it is put.
         fitInsetsTypes = 0
+        // Its place is counted from the edge of the screen, also beside a cutout.
+        layoutInDisplayCutoutMode =
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         title = "Blorple"
     }
 
@@ -515,12 +566,7 @@ class PhoneControlOverlay(
     init {
         bar.orientation = LinearLayout.VERTICAL
         bar.setPadding(dp(8), dp(12), dp(10), dp(8))
-        bar.background = GradientDrawable().apply {
-            setColor(Color.rgb(24, 24, 27))
-            // Keeps the edge visible over a black app.
-            setStroke(dp(1), Color.rgb(113, 113, 122))
-            cornerRadius = dp(28).toFloat()
-        }
+        bar.background = plate()
         // One stop for a screen reader, which reads new steps and questions.
         val words = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -575,6 +621,24 @@ class PhoneControlOverlay(
             buttons.addView(one, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
         if (bigText) bar.addView(buttons, LinearLayout.LayoutParams(-1, -2))
+        said.apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(56)
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        saidScroller.apply {
+            background = plate()
+            isVerticalScrollBarEnabled = false
+            addView(said)
+        }
+        val gap = dp(8)
+        talk.addView(mute, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = gap })
+        talk.addView(saidScroller, LinearLayout.LayoutParams(0, -2, 1f))
+        for (one in listOf(send, cancel)) {
+            talk.addView(one, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginStart = gap })
+        }
+        bar.addView(talk, LinearLayout.LayoutParams(-1, -2))
         bar.addView(input, LinearLayout.LayoutParams(-1, -2))
         bar.addView(answers, LinearLayout.LayoutParams(-1, -2))
         // A bar that grew must not reach off the screen or behind the keyboard.
@@ -606,8 +670,34 @@ class PhoneControlOverlay(
         }
     }
 
+    /** Dark, with an edge that is visible over a black app. */
+    private fun plate() = GradientDrawable().apply {
+        setColor(Color.rgb(24, 24, 27))
+        setStroke(dp(1), Color.rgb(113, 113, 122))
+        cornerRadius = dp(28).toFloat()
+    }
+
+    private val talking get() = talk.visibility == View.VISIBLE
+
+    /** Changes between the bar and the line for the user's voice. */
+    private fun talking(on: Boolean) {
+        if (on == talking) return
+        talk.visibility = if (on) View.VISIBLE else View.GONE
+        for (row in setOf(top, buttons, answers)) row.visibility = if (on) View.GONE else View.VISIBLE
+        bar.background = if (on) null else plate()
+        bar.setPadding(if (on) 0 else dp(8), if (on) 0 else dp(12), if (on) 0 else dp(10), if (on) 0 else dp(8))
+        said.clear()
+        if (on && ValueAnimator.areAnimatorsEnabled()) {
+            talk.alpha = 0f
+            talk.translationY = dp(12).toFloat()
+            talk.animate().alpha(1f).translationY(0f).setInterpolator(SpokenText.EASE).setDuration(350)
+        }
+        bar.invalidate()
+    }
+
     /** Makes the bar a pill or whole again. Only then [open] answers a tap. */
     private fun shape(small: Boolean, open: Boolean) {
+        talking(false)
         pill = small
         val rest = if (small) View.GONE else View.VISIBLE
         scroller.visibility = rest
@@ -714,12 +804,18 @@ class PhoneControlOverlay(
         sign.state = now
         mascot.mood = when (now) {
             State.LISTENING -> Mood.LISTENING
+            State.THINKING -> Mood.THINKING
             State.PAUSED -> Mood.ASLEEP
             State.ASKING -> Mood.CURIOUS
             else -> Mood.CALM
         }
         mascot.visibility = if (now == State.READY) View.INVISIBLE else View.VISIBLE
-        glow.active = now == State.WORKING || now == State.LISTENING
+        glow.glow = when (now) {
+            State.LISTENING -> Glow.LISTENING
+            State.THINKING -> Glow.THINKING
+            else -> Glow.WORKING
+        }
+        glow.active = now == State.WORKING || now == State.LISTENING || now == State.THINKING
         glow.blocksTouches = now == State.WORKING
         // A screen that goes off ends the task, and a model can take a while.
         bar.keepScreenOn = glow.active || now == State.ASKING
@@ -786,38 +882,69 @@ class PhoneControlOverlay(
      * Waits for the user's words. The cross takes it back, and [onSaid] is for
      * who does not want to wait until the silence is noticed.
      */
-    fun listen(prompt: String, onSaid: () -> Unit) {
+    fun listen(onSaid: () -> Unit, onMute: () -> Unit) {
         mascot.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-        heard(prompt)
-        mic.glyph = Glyph.SAID
-        mic.visibility = View.VISIBLE
         onMic = onSaid
-        message.textSize = 19f
+        this.onMute = onMute
+        speak()
+        mute.visibility = View.VISIBLE
+        send.visibility = View.GONE
+        muted(false)
     }
 
-    /** Shows what was understood so far, or [all] of it. */
-    fun heard(words: String, all: Boolean = true) {
-        val more = mic.visibility
-        answers.removeAllViews()
-        detail.visibility = View.GONE
-        message.text = words
-        shape(small = false, open = false)
-        buttons(View.GONE)
-        stop.visibility = View.VISIBLE
-        if (!all) mic.visibility = more
-        state(State.LISTENING)
+    /** Shows whether the microphone is off, and what was said before that. */
+    fun muted(off: Boolean) {
+        mute.glyph = if (off) Glyph.MUTED else Glyph.MUTE
+        level(0f)
+        if (said.hasWords) return
+        said.caption(context.getString(if (off) R.string.voice_muted else R.string.voice_listening))
+    }
+
+    /** Shows what was understood so far. */
+    fun hears(words: String) {
+        said.words(words)
+        // The last words can still change after the user has finished.
+        if (sign.state == State.LISTENING) send.visibility = View.VISIBLE
+    }
+
+    /** The user has finished, and the last words are worked out. */
+    fun thinks(words: String? = null) {
+        level(0f)
+        speak(State.THINKING)
+        if (words != null) hears(words)
+        if (!said.hasWords) said.caption(context.getString(R.string.voice_moment))
+        mute.visibility = View.GONE
+        send.visibility = View.GONE
+    }
+
+    /** Shows an answer to a spoken command. */
+    fun answers(text: String) {
+        speak()
+        hears(text)
+        mute.visibility = View.GONE
+        send.visibility = View.GONE
+    }
+
+    private fun speak(now: State = State.LISTENING) {
+        closeInput()
+        talking(true)
+        pill = false
+        place()
+        state(now)
     }
 
     /** The user's words are a task now, which begins in a moment. */
     fun begin(task: String) {
-        heard(task)
+        thinks(task)
         state(State.WORKING)
+        glow.glow = Glow.THINKING
         mascot.hop(Mood.HAPPY)
     }
 
-    /** How loud the user speaks, from 0 to 1. The pointer grows with it. */
+    /** How loud the user speaks, from 0 to 1. The pointer and the light grow with it. */
     fun level(loud: Float) {
         mascot.loud = loud
+        glow.loud = loud
     }
 
     /** Says what the user has to do first, and leaves the screen to them. */
@@ -874,7 +1001,7 @@ class PhoneControlOverlay(
         if (answer != null) return
         // An instruction being typed keeps its buttons.
         if (paused) return
-        if (sign.state != State.WORKING) return idle()
+        if (sign.state != State.WORKING || talking) return idle()
         message.text = text
         if (pill) face.contentDescription = text
     }
@@ -984,7 +1111,7 @@ class PhoneControlOverlay(
         return Rect.intersects(area, Rect(at[0], at[1], at[0] + bar.width, at[1] + bar.height))
     }
 
-    private val atTop get() = home.atTop == atHome
+    private val atTop get() = !talking && home.atTop == atHome
 
     /** The part of the screen without system bars and cutouts. */
     private fun room(): Rect {
@@ -998,6 +1125,13 @@ class PhoneControlOverlay(
     /** Where the bar goes: the user's place, or the other end of the screen. */
     private fun spot(atHome: Boolean): Rect {
         val room = room()
+        if (talking) {
+            // Over the light, whatever place the bar has.
+            val wide = (room.width() - dp(16) * 2).coerceAtMost(dp(560))
+            val left = room.centerX() - wide / 2
+            val low = room.bottom - dp(20)
+            return Rect(left, low - bar.height, left + wide, low)
+        }
         val width = if (pill) bar.width else room.width() - dp(10) * 2
         val left = if (pill) room.left + pillX else room.left + dp(10)
         val place = if (atHome) home else BarPlace(!home.atTop, dp(40))
@@ -1012,7 +1146,7 @@ class PhoneControlOverlay(
      * the other end of the screen.
      */
     fun makeRoomFor(area: Rect) {
-        if (!shown || bar.dragged) return
+        if (!shown || bar.dragged || talking) return
         val free = listOf(true, false).firstOrNull { !Rect.intersects(area, spot(it)) } ?: return
         if (free == atHome) return
         atHome = free

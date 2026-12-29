@@ -48,15 +48,28 @@ class VoiceCommand(
     private val main = Handler(Looper.getMainLooper())
     private val keyguard = service.getSystemService(KeyguardManager::class.java)
     private var speech: SpeechRecognizer? = null
+    private var ears: Ears? = null
     private var voice: TextToSpeech? = null
     private var unlock: BroadcastReceiver? = null
     private var ended = false
+
+    /** What was said before the user muted the microphone. */
+    private var kept = ""
+    private var words = ""
+    private var muted = false
 
     private val isLocked get() = keyguard.isKeyguardLocked
 
     fun start() {
         wakeScreen()
-        bar.listen(service.getString(R.string.voice_listening)) { speech?.stopListening() }
+        if (!SpeechRecognizer.isRecognitionAvailable(service)) {
+            return end(service.getString(R.string.voice_none), false)
+        }
+        bar.listen(onSaid = ::said, onMute = ::mute)
+        hear()
+    }
+
+    private fun hear() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -64,15 +77,52 @@ class VoiceCommand(
             )
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        if (!SpeechRecognizer.isRecognitionAvailable(service)) {
-            return end(service.getString(R.string.voice_none), false)
-        }
+        val now = Ears()
+        ears = now
         speech = SpeechRecognizer.createSpeechRecognizer(service).apply {
-            setRecognitionListener(Ears())
+            setRecognitionListener(now)
             startListening(intent)
         }
         // Some speech services never answer.
-        main.postDelayed({ end(null, false) }, 15_000)
+        endIn(15_000)
+    }
+
+    private fun endIn(millis: Long) {
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ end(null, false) }, millis)
+    }
+
+    /** Turns the microphone off, or on again to go on with the sentence. */
+    private fun mute() {
+        muted = !muted
+        bar.muted(muted)
+        if (!muted) return hear()
+        kept = words
+        // A new one is made to go on: some services stay busy after this.
+        deafen()
+        endIn(60_000)
+    }
+
+    /** Stops hearing. What is still on its way from the speech service no longer counts. */
+    private fun deafen() {
+        ears = null
+        speech?.destroy()
+        speech = null
+    }
+
+    /** The user does not want to wait until the silence is noticed. */
+    private fun said() {
+        if (muted) return finish(kept)
+        bar.thinks()
+        speech?.stopListening()
+    }
+
+    /** Shows [said] long enough to read it and take it back, and does it. */
+    private fun finish(said: String) {
+        main.removeCallbacksAndMessages(null)
+        deafen()
+        bar.thinks(said)
+        main.postDelayed({ run(said) }, 1100)
     }
 
     /** Ends without a word, whatever is going on. */
@@ -87,8 +137,7 @@ class VoiceCommand(
 
     private fun close() {
         main.removeCallbacksAndMessages(null)
-        speech?.destroy()
-        speech = null
+        deafen()
         voice?.shutdown()
         voice = null
         unlock?.let(service::unregisterReceiver)
@@ -96,34 +145,48 @@ class VoiceCommand(
     }
 
     private inner class Ears : RecognitionListener {
-        override fun onRmsChanged(rmsdB: Float) = bar.level((rmsdB / 10f).coerceIn(0f, 1f))
+        private val gone get() = ears !== this
+
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!gone) bar.level((rmsdB / 10f).coerceIn(0f, 1f))
+        }
 
         override fun onPartialResults(partial: Bundle?) {
-            words(partial)?.let { bar.heard(it, all = false) }
+            if (gone) return
+            all(partial)?.let {
+                words = it
+                bar.hears(it)
+            }
+        }
+
+        override fun onEndOfSpeech() {
+            if (!gone) bar.thinks()
         }
 
         override fun onResults(results: Bundle?) {
-            val said = words(results) ?: return end(null, false)
-            main.removeCallbacksAndMessages(null)
-            bar.level(0f)
-            bar.heard(said)
-            // Long enough to read it and take it back.
-            main.postDelayed({ run(said) }, 1100)
+            if (!gone) all(results)?.let(::finish) ?: end(null, false)
         }
 
-        override fun onError(error: Int) = when (error) {
-            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> end(null, false)
-            else -> end(service.getString(R.string.voice_none), false)
+        override fun onError(error: Int) {
+            if (gone) return
+            when (error) {
+                // Silence after the microphone was on again ends the sentence.
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                    if (kept.isEmpty()) end(null, false) else finish(kept)
+                else -> end(service.getString(R.string.voice_none), false)
+            }
         }
 
-        private fun words(from: Bundle?) =
-            from?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                ?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+        /** The words before the pause and those in [from]. */
+        private fun all(from: Bundle?): String? {
+            val new = from?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                ?.firstOrNull()?.trim().orEmpty()
+            return listOf(kept, new).filter { it.isNotEmpty() }.joinToString(" ").takeIf { it.isNotEmpty() }
+        }
 
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
-        override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }
 
@@ -156,7 +219,7 @@ class VoiceCommand(
 
     /** Shows [text] and says it, since the user may be across the room. */
     private fun answer(text: String) {
-        bar.heard(text)
+        bar.answers(text)
         voice = TextToSpeech(service) { status ->
             val speaker = voice
             if (status != TextToSpeech.SUCCESS || speaker == null) return@TextToSpeech

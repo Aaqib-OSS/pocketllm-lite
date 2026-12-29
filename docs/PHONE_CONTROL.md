@@ -33,7 +33,9 @@ To switch it off, use **Turn off phone control** on the same page. In Blorple, *
 
 Tap **Tap to talk** and say what you want, and it starts when you finish speaking. Or type it and tap **Start**, or tap one of the examples. While it works, a glow moves around the edges of the screen. A bar shows the app it is in and each step, and the control it is about to use gets an outline. A small pointer with eyes glides to it and taps, so you always see where it is working.
 
-You do not have to open the app first. A round button with the app's face waits at the side of the screen. Tap it in any app and a bar opens with **Talk** and **Type**. It listens only after you tap **Talk**, and **Stop talking** ends your sentence early. Drag the button to where it is not in the way. **Side button** in Options turns it off. It hides while a task runs, on the lock screen and in Phone Control itself.
+While you speak, a light rises from the bottom of the screen with your voice, and your words appear one by one above it. The microphone button mutes it, so you can pause in the middle of a sentence and go on. The arrow sends what you said without waiting, and the cross takes it back. When you have finished, the light sweeps from side to side until the task begins.
+
+You do not have to open the app first. A round button with the app's face waits at the side of the screen. Tap it in any app and a bar opens with **Talk** and **Type**. It listens only after you tap **Talk**. Drag the button to where it is not in the way. **Side button** in Options turns it off. It hides while a task runs, on the lock screen and in Phone Control itself.
 
 Two more ways open the same bar. Both are under **Start from anywhere** in Options:
 

@@ -17,6 +17,9 @@ We use a specific versioning pattern:
 
 ## [Unreleased]
 
+### Security
+- **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
+
 ## [1.0.70]
 
 ### Added

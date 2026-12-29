@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'glass.dart';
+
 /// Lifecycle states for the on-device Prompt Enhancer.
 enum PromptEnhanceState {
   /// Completely idle — prismatic glow & review bar are strictly hidden (0% CPU).
@@ -17,8 +19,8 @@ enum PromptEnhanceState {
   reviewing,
 }
 
-/// The message box of Chat and Code: a flat card with the text on top and one
-/// row of controls below it, resting on a [tray] for the things around the
+/// The message box of Chat and Code, in the app's liquid glass ([GlassPanel]):
+/// a card with the text on top and one row of controls below it, resting on a [tray] for the things around the
 /// conversation, such as the folder and the connected apps.
 class ComposerShell extends StatefulWidget {
   const ComposerShell({
@@ -211,21 +213,9 @@ class _ComposerShellState extends State<ComposerShell>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(ComposerShell.radius);
     final showReview = widget.enhanceState == PromptEnhanceState.reviewing;
-
-    // Solid, so the card and the tray can share one line where they meet.
-    final card = isDark ? colors.surfaceContainer : colors.surfaceBright;
-    final tray =
-        isDark ? colors.surfaceContainerLowest : colors.surfaceContainer;
-    final line = Color.alphaBlend(
-      colors.onSurface.withValues(
-        alpha: _isFocused ? (isDark ? 0.22 : 0.20) : (isDark ? 0.10 : 0.11),
-      ),
-      card,
-    );
 
     final content = Padding(
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 3),
@@ -343,16 +333,20 @@ class _ComposerShellState extends State<ComposerShell>
                 ),
               );
             },
-            child: _ComposerSurface(
-              color: tray,
-              line: line,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ComposerSurface(color: card, line: line, child: content),
-                  if (widget.tray != null) widget.tray!,
-                ],
+            child: GlassPanel(
+              radius: ComposerShell.radius,
+              child: Material(
+                type: MaterialType.transparency,
+                child: widget.tray == null
+                    ? content
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _ComposerCard(child: content),
+                          widget.tray!,
+                        ],
+                      ),
               ),
             ),
           ),
@@ -363,30 +357,59 @@ class _ComposerShellState extends State<ComposerShell>
   }
 }
 
-class _ComposerSurface extends StatelessWidget {
-  const _ComposerSurface({
-    required this.color,
-    required this.line,
-    required this.child,
-  });
+/// The raised part of the glass, above the tray. A lighter layer of the same
+/// panel, not a second blur.
+class _ComposerCard extends StatelessWidget {
+  const _ComposerCard({required this.child});
 
-  final Color color;
-  final Color line;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(ComposerShell.radius),
-      side: BorderSide(color: line),
-    );
-    return Material(
-      color: color,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return CustomPaint(
+      painter: _ComposerCardPainter(
+        fill: isDark
+            ? colors.onSurface.withValues(alpha: 0.07)
+            : colors.surfaceBright.withValues(alpha: 0.80),
+        edge: isDark
+            ? colors.onSurface.withValues(alpha: 0.12)
+            : colors.onSurface.withValues(alpha: 0.09),
+      ),
       child: child,
     );
   }
+}
+
+class _ComposerCardPainter extends CustomPainter {
+  const _ComposerCardPainter({required this.fill, required this.edge});
+
+  final Color fill;
+  final Color edge;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radius = Radius.circular(ComposerShell.radius);
+    final rrect = RRect.fromRectAndRadius(Offset.zero & size, radius);
+    canvas.drawRRect(rrect, Paint()..color = fill);
+    // The panel's own rim runs along the top and sides, so only the lower
+    // edge needs a line.
+    canvas.clipRect(
+      Rect.fromLTRB(0, size.height - radius.y, size.width, size.height),
+    );
+    canvas.drawRRect(
+      rrect.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = edge,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ComposerCardPainter oldDelegate) =>
+      oldDelegate.fill != fill || oldDelegate.edge != edge;
 }
 
 /// A quiet text control in the composer's row, such as the approval mode or

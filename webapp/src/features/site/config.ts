@@ -20,8 +20,8 @@ export const RELEASES_URL = `${GITHUB_REPO}/releases`;
 export const SUPPORT_EMAIL = 'hello@blorple.app';
 
 /** Facts about the shipped Android app. Keep these in sync with pubspec.yaml. */
-export const APP_VERSION = '1.0.69';
-export const APP_RELEASED_AT = '2026-12-10';
+export const APP_VERSION = '1.0.70';
+export const APP_RELEASED_AT = '2026-12-29';
 export const CONTENT_UPDATED = '2026-12-10';
 /** The bridge that setup.sh installs. config.test.ts keeps the two the same. */
 export const BRIDGE_VERSION = '1.5.0';

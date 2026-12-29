@@ -169,7 +169,7 @@ class ReleaseTourRegistry {
               targetKey: composerKey,
               title: 'Let your models use your apps',
               description:
-                  'Tap +, then Phone, to get the Phone Control app and connect it. Then give it tasks from the button at the side of any screen.',
+                  'Tap +, then Phone, and three steps set up the Phone Control app. Then give it a task from any screen.',
               tip: 'Its page here shows the models it can use and its history.',
               spotlightRadius: 28,
             ),

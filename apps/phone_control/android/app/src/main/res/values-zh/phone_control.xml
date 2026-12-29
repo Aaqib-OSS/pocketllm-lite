@@ -19,6 +19,7 @@
     <string name="bar_tell">新的指示</string>
     <string name="bar_answer">回答</string>
     <string name="bar_send">发送</string>
+    <string name="bar_more">更多选项</string>
     <string name="bar_cancel">取消</string>
     <string name="bar_close">关闭</string>
     <string name="bar_minimize">最小化</string>

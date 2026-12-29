@@ -19,6 +19,7 @@
     <string name="bar_tell">Nueva instrucción</string>
     <string name="bar_answer">Responder</string>
     <string name="bar_send">Enviar</string>
+    <string name="bar_more">Más respuestas</string>
     <string name="bar_cancel">Cancelar</string>
     <string name="bar_close">Cerrar</string>
     <string name="bar_minimize">Minimizar</string>

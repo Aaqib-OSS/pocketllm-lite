@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -358,5 +359,33 @@ void main() {
       ),
       throwsA(isA<NetworkPolicyError>()),
     );
+  });
+
+  test('the newest Phone Control app is picked, with its checksum', () async {
+    Map<String, Object> asset(String version, String digit) => {
+          'name': 'blorple-phone-control-$version.apk',
+          'browser_download_url':
+              'https://github.com/x/blorple-phone-control-$version.apk',
+          'digest': 'sha256:${digit * 64}',
+        };
+    final client = _FakeHttpClient((request) async {
+      expect(request.url.path, endsWith('/releases/tags/phone-control'));
+      return http.StreamedResponse(
+        Stream.value(
+          utf8.encode(
+            jsonEncode({
+              'assets': [asset('1.0.1', 'b'), asset('1.0.0', 'a')],
+            }),
+          ),
+        ),
+        200,
+      );
+    });
+    final service = UpdateService.forTesting(
+      network: NetworkGateway(client: client),
+    );
+    final app = await service.phoneControlApp();
+    expect(app.version, '1.0.1');
+    expect(app.sha256, 'b' * 64);
   });
 }

@@ -19,6 +19,7 @@
     <string name="bar_tell">New instruction</string>
     <string name="bar_answer">Answer</string>
     <string name="bar_send">Send</string>
+    <string name="bar_more">More answers</string>
     <string name="bar_cancel">Cancel</string>
     <string name="bar_close">Close</string>
     <string name="bar_minimize">Minimize</string>

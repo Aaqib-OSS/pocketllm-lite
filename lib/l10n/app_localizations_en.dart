@@ -4715,14 +4715,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTour => 'What\'s New Tour';
 
   @override
+  String get phoneControlSetUp => 'Set up Phone control';
+
+  @override
+  String get phoneControlStepInstall => 'Install the app';
+
+  @override
+  String get phoneControlStepConnect => 'Connect it to your models';
+
+  @override
+  String get phoneControlStepSwitch => 'Turn on the switch in Android';
+
+  @override
+  String get phoneControlSwitchHelp =>
+      'Phone control opens and shows you where it is.';
+
+  @override
+  String get phoneControlInstall => 'Install';
+
+  @override
+  String get phoneControlTurnOn => 'Turn on';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Allow installs from Blorple, then come back. It goes on by itself.';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'That did not work. Try again, or get it from GitHub.';
+
+  @override
+  String get phoneControlGithub => 'Open GitHub';
+
+  @override
   String get phoneControlTitle => 'Phone control';
 
   @override
   String get phoneControlAbout =>
-      'This is a separate app from GitHub. It uses your models from here to do tasks in your other apps.';
-
-  @override
-  String get phoneControlGet => 'Get it';
+      'This is a separate app from GitHub for Android 11 or newer. It uses your models from here to do tasks in your other apps.';
 
   @override
   String get remindersTitle => 'Reminders';

@@ -4565,13 +4565,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whatsNewTour => '新功能导览';
 
   @override
+  String get phoneControlSetUp => '设置手机控制';
+
+  @override
+  String get phoneControlStepInstall => '安装应用';
+
+  @override
+  String get phoneControlStepConnect => '连接到你的模型';
+
+  @override
+  String get phoneControlStepSwitch => '在 Android 中打开开关';
+
+  @override
+  String get phoneControlSwitchHelp => '手机控制会打开并告诉你开关在哪里。';
+
+  @override
+  String get phoneControlInstall => '安装';
+
+  @override
+  String get phoneControlTurnOn => '开启';
+
+  @override
+  String get phoneControlInstallAllow => '请允许 Blorple 安装应用，然后返回。之后会自动继续。';
+
+  @override
+  String get phoneControlInstallFailed => '没有成功。请重试，或从 GitHub 获取。';
+
+  @override
+  String get phoneControlGithub => '打开 GitHub';
+
+  @override
   String get phoneControlTitle => '手机控制';
 
   @override
-  String get phoneControlAbout => '这是 GitHub 上的一个独立应用。它使用你在这里设置的模型，在其他应用中完成任务。';
-
-  @override
-  String get phoneControlGet => '获取';
+  String get phoneControlAbout =>
+      '这是 GitHub 上的一个独立应用，需要 Android 11 或更高版本。它使用你在这里设置的模型，在其他应用中完成任务。';
 
   @override
   String get remindersTitle => '提醒';

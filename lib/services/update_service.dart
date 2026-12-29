@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:blorple_shared/app_update.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -56,10 +57,7 @@ class UpdateInstallEvent {
 
 /// Result returned when handing an APK off to Android's package installer.
 class UpdateInstallResult {
-  const UpdateInstallResult({
-    required this.status,
-    this.message,
-  });
+  const UpdateInstallResult({required this.status, this.message});
 
   final UpdateInstallStatus status;
   final String? message;
@@ -226,8 +224,9 @@ class UpdateService {
       'https://api.github.com/repos/$_githubRepo/releases/latest';
   static const String _lastUpdateCheckKey = 'last_update_check';
   static const String _dismissedVersionKey = 'dismissed_update_version';
-  static const MethodChannel _updaterChannel =
-      MethodChannel('pocketllm_lite/updater');
+  static const MethodChannel _updaterChannel = MethodChannel(
+    'pocketllm_lite/updater',
+  );
 
   static final UpdateService _instance = UpdateService._internal();
   factory UpdateService() => _instance;
@@ -306,8 +305,9 @@ class UpdateService {
     }
     if (!Platform.isAndroid) return true;
     try {
-      final allowed =
-          await _updaterChannel.invokeMethod<bool>('canRequestPackageInstalls');
+      final allowed = await _updaterChannel.invokeMethod<bool>(
+        'canRequestPackageInstalls',
+      );
       return allowed ?? false;
     } catch (_) {
       return false;
@@ -489,6 +489,31 @@ class UpdateService {
     }
   }
 
+  /// The newest Phone Control app on GitHub, for a user who asked for it.
+  Future<AppUpdate> phoneControlApp() async {
+    if (!BuildConfig.updaterAvailable) {
+      throw StateError('Not offered in this build.');
+    }
+    final response = await _network.get(
+      Uri.https(
+        'api.github.com',
+        '/repos/$_githubRepo/releases/tags/phone-control',
+      ),
+      purpose: ConnectionPurpose.manualUpdateCheck,
+      trigger: 'phone_control_app',
+      infoSent: 'Standard HTTP headers; no user content',
+      headers: {'Accept': 'application/vnd.github.v3+json'},
+    ).timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw HttpException('HTTP ${response.statusCode}');
+    }
+    final app = AppUpdate.find(
+      jsonDecode(response.body) as Map<String, Object?>,
+      '0.0.0',
+    );
+    return app ?? (throw const FormatException('No app in this release.'));
+  }
+
   Future<AppRelease> _resolveChecksum(
     AppRelease release, {
     required bool manual,
@@ -594,13 +619,15 @@ class UpdateService {
         final supportDir = _supportDirProvider != null
             ? await _supportDirProvider()
             : await getApplicationSupportDirectory();
-        final updateDir =
-            Directory('${supportDir.path}${Platform.pathSeparator}ota_update');
+        final updateDir = Directory(
+          '${supportDir.path}${Platform.pathSeparator}ota_update',
+        );
         await updateDir.create(recursive: true);
 
         final safeName = _sanitizeApkFilename(filename);
-        final finalFile =
-            File('${updateDir.path}${Platform.pathSeparator}$safeName');
+        final finalFile = File(
+          '${updateDir.path}${Platform.pathSeparator}$safeName',
+        );
         partFile = File('${finalFile.path}.part');
 
         await _purgeStaleUpdateFiles(updateDir, keepPath: finalFile.path);
@@ -653,7 +680,7 @@ class UpdateService {
             trigger: 'user_confirmed_ota_download',
             infoSent: 'Requested APK asset; no user content',
             headers: const {
-              'Accept': 'application/vnd.android.package-archive'
+              'Accept': 'application/vnd.android.package-archive',
             },
           );
 

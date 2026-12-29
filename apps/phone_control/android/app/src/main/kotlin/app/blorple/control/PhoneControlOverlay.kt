@@ -68,6 +68,9 @@ class PhoneControlOverlay(
     private val sign = StateSign(context)
     private val message = SpokenText(context)
     private val detail = text(15f)
+
+    /** Says above the result that the task is done. */
+    private val heading = text(13f)
     private val tell = SignButton(Glyph.KEYBOARD) { openInput() }
     private val mute = SignButton(Glyph.MUTE) { onMute() }
     private val mic = SignButton(Glyph.MIC) { onMic() }
@@ -303,6 +306,15 @@ class PhoneControlOverlay(
             super.onDetachedFromWindow()
         }
 
+        /** Comes in with a little jump. */
+        fun pop() {
+            if (!ValueAnimator.areAnimatorsEnabled()) return
+            scaleX = .4f
+            scaleY = .4f
+            animate().scaleX(1f).scaleY(1f)
+                .setInterpolator(OvershootInterpolator(3f)).setDuration(420)
+        }
+
         override fun onDraw(canvas: Canvas) {
             val c = width / 2f
             val r = c * .8f
@@ -319,7 +331,7 @@ class PhoneControlOverlay(
                 face.draw(canvas, big = 1.3f)
                 return
             }
-            line.color = if (state == State.DONE) letter.color else Color.WHITE
+            line.color = if (state == State.DONE) Color.rgb(0, 92, 62) else Color.WHITE
             if (state == State.WORKING) {
                 val icon = app
                 val ring = if (icon == null) r else c * .93f
@@ -510,6 +522,7 @@ class PhoneControlOverlay(
         val words = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            addView(heading)
             addView(message)
             addView(detail, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
@@ -519,6 +532,12 @@ class PhoneControlOverlay(
                 setColor(Color.argb(34, 255, 255, 255))
                 cornerRadius = dp(14).toFloat()
             }
+            visibility = View.GONE
+        }
+        heading.apply {
+            text = context.getString(R.string.voice_done)
+            typeface = Typeface.create(Typeface.DEFAULT, 600, false)
+            setTextColor(Color.rgb(187, 247, 208))
             visibility = View.GONE
         }
         input.apply {
@@ -800,7 +819,7 @@ class PhoneControlOverlay(
     }
 
     private fun idle() {
-        answers.removeAllViews()
+        clearAnswers()
         detail.visibility = View.GONE
         talking(false)
         message.textSize = 16f
@@ -860,7 +879,7 @@ class PhoneControlOverlay(
         message.textSize = 17f
         message.maxLines = Int.MAX_VALUE
         detail.visibility = View.GONE
-        answers.removeAllViews()
+        clearAnswers()
         buttons(View.GONE)
         stop.visibility = View.VISIBLE
         away = null
@@ -896,11 +915,23 @@ class PhoneControlOverlay(
         stop.visibility = visibility
     }
 
+    private fun clearAnswers() {
+        answers.removeAllViews()
+        answers.orientation = LinearLayout.VERTICAL
+    }
+
+    /** Turns the glass of the words green for a task that is done. */
+    private fun green(on: Boolean) {
+        (face.background as Glass).done = on
+        heading.visibility = if (on) View.VISIBLE else View.GONE
+    }
+
     /** Large words, and only the cross beside them. */
     private fun question(text: String) {
         closeInput()
         val parts = text.split("\n\n", limit = 2)
         talking(false)
+        green(false)
         message.words(parts[0])
         message.textSize = 18f
         message.maxLines = Int.MAX_VALUE
@@ -910,7 +941,7 @@ class PhoneControlOverlay(
         stop.visibility = View.VISIBLE
         shape(small = false, open = false)
         state(State.ASKING)
-        answers.removeAllViews()
+        clearAnswers()
         // A question is for the user, so the screen reader goes to it.
         message.post {
             message.performAccessibilityAction(
@@ -920,11 +951,103 @@ class PhoneControlOverlay(
         }
     }
 
+    private fun answerParams() = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+
     private fun addAnswer(title: String, filled: Boolean, onTap: () -> Unit) {
-        answers.addView(
-            button(title, filled, onTap).apply { minHeight = dp(52) },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) },
-        )
+        answers.addView(button(title, filled, onTap).apply { minHeight = dp(52) }, answerParams())
+    }
+
+    private fun sideBySide() {
+        val (yes, no) = List(2, answers::getChildAt)
+        answers.removeAllViews()
+        answers.orientation = LinearLayout.HORIZONTAL
+        for (one in listOf(no, yes)) {
+            answers.addView(
+                one,
+                LinearLayout.LayoutParams(0, -1, 1f).apply {
+                    topMargin = dp(8)
+                    if (one === yes) marginStart = dp(8)
+                },
+            )
+        }
+    }
+
+    /**
+     * Several answers in one button. A tap gives the first, and the arrow opens
+     * the others on the side away from the edge, so that nothing moves under
+     * the finger.
+     */
+    private inner class Choices(titles: List<String>) : LinearLayout(context) {
+        private val others = titles.drop(1).mapIndexed { index, title -> item(title) { reply(index + 1) } }
+        private val arrow = Arrow { open(!opened) }
+        private var opened = false
+
+        init {
+            orientation = VERTICAL
+            background = glass()
+            val first = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                // As wide as the arrow, so that the words stay in the middle.
+                addView(item(titles[0]) { reply(0) }.apply { setPadding(dp(56), 0, 0, 0) }, LayoutParams(0, -1, 1f))
+                addView(arrow, LayoutParams(dp(56), dp(52)))
+            }
+            others.forEach { addView(it.apply { visibility = View.GONE }, LayoutParams(-1, -2)) }
+            addView(first, if (atTop) 0 else childCount, LayoutParams(-1, -2))
+        }
+
+        private fun item(title: String, onTap: () -> Unit) =
+            button(title, filled = false, onTap).apply {
+                background = null
+                minHeight = dp(52)
+            }
+
+        private fun open(on: Boolean) {
+            opened = on
+            others.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
+            arrow.up = on == atTop
+            arrow.contentDescription =
+                context.getString(if (on) R.string.bar_close else R.string.bar_more)
+        }
+
+        private inner class Arrow(onTap: () -> Unit) : View(context) {
+            private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.STROKE
+                strokeWidth = dp(5) / 2f
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            private val shape = Path()
+
+            /** It points to where the others are, or will be. */
+            var up = !atTop
+                set(value) {
+                    field = value
+                    invalidate()
+                }
+
+            init {
+                contentDescription = context.getString(R.string.bar_more)
+                foreground = ripple()
+                role(this)
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onTap()
+                }
+            }
+
+            override fun onDraw(canvas: Canvas) {
+                val x = width / 2f
+                val y = height / 2f
+                val s = 6 * density
+                val tip = if (up) -s / 2 else s / 2
+                shape.rewind()
+                shape.moveTo(x - s, y - tip)
+                shape.lineTo(x, y + tip)
+                shape.lineTo(x + s, y - tip)
+                canvas.drawPath(shape, line)
+            }
+        }
     }
 
     /** Shows the icon of the app the task is in, or none. */
@@ -949,8 +1072,11 @@ class PhoneControlOverlay(
         question(text)
         choices.forEachIndexed { index, title ->
             // No choice stands out, unless there is only one.
-            addAnswer(title, filled = choices.size == 1) { reply(index) }
+            if (choices.size < 3) addAnswer(title, filled = choices.size == 1) { reply(index) }
         }
+        if (choices.size > 2) answers.addView(Choices(choices), answerParams())
+        // Yes and no share a row, no first, when their words have the room.
+        if (choices.size == 2 && !bigText) sideBySide()
         // With one answer the user does the step, and it would be in the way.
         if (choices.size == 1) mascot.visibility = View.INVISIBLE
         if (about == null) return
@@ -988,7 +1114,7 @@ class PhoneControlOverlay(
             typing = true
             setPaused(true)
         }
-        answers.removeAllViews()
+        clearAnswers()
         buttons(View.GONE)
         shape(small = false, open = false)
         // A question stays in sight above its answer.
@@ -1012,7 +1138,7 @@ class PhoneControlOverlay(
         inputRow.visibility = View.GONE
         row.visibility = View.VISIBLE
         focusable(false)
-        answers.removeAllViews()
+        clearAnswers()
         if (sign.state == State.READY) {
             ready(onMic)
         } else if (sign.state == State.ASKING) {
@@ -1185,15 +1311,27 @@ class PhoneControlOverlay(
 
     /**
      * Leaves the result on screen until the user closes it, or only for a
-     * moment when it is a [brief] answer or the user stopped the task.
+     * moment when it is a [brief] answer or the user stopped the task. The
+     * microphone beside it is for [onNext], another task.
      */
-    fun finish(text: String, ok: Boolean, brief: Boolean = false) {
+    fun finish(text: String, ok: Boolean, brief: Boolean = false, onNext: () -> Unit = {}) {
         val leaves = brief || !stop.isEnabled
         stop.isEnabled = true
         answer?.invoke(-1)
         answer = null
         question(text)
         state(if (ok) State.DONE else State.FAILED)
+        if (ok) {
+            green(true)
+            // One word is enough.
+            if (text == heading.text) heading.visibility = View.GONE
+            sign.pop()
+        }
+        if (!leaves) {
+            onMic = onNext
+            mic.glyph = Glyph.MIC
+            mic.visibility = View.VISIBLE
+        }
         glow.remove()
         mascot.leave(ok)
         // One row, so that it covers little of what was done.

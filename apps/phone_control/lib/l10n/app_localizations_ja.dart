@@ -63,20 +63,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '動作中は、画面に触れてもアプリには届きません。一時停止で操作を代わり、×で停止します。モデルは間違えることがあるため、動作を見守ってください。';
 
   @override
-  String get phoneSwitchTitle => 'あと1つのスイッチです';
-
-  @override
-  String get phoneSwitchStep1 => '下のボタンで Android の設定を開きます。';
-
-  @override
-  String phoneSwitchStep2(String name) {
-    return '「$name」を選んでオンにします。';
-  }
-
-  @override
-  String get phoneSwitchStep3 => 'この画面に戻ります。';
-
-  @override
   String get phoneGreyedHelp =>
       'ストア以外から入れたアプリでは、Android がこのスイッチを止めています。次のページで上部の3つの点をタップし、「制限付き設定を許可」を選んでください。';
 
@@ -85,7 +71,27 @@ class AppLocalizationsJa extends AppLocalizations {
       'Android の設定のスイッチもオフになります。もう一度使うには、そこでオンにします。';
 
   @override
-  String get phoneTurnOn => 'オンにする';
+  String get setupStart => '設定を始める';
+
+  @override
+  String get setupTitle => '3つの手順で準備完了';
+
+  @override
+  String get setupBlorple => 'Blorple をインストール';
+
+  @override
+  String get setupModels => 'モデルを接続';
+
+  @override
+  String get setupSwitch => 'Android のスイッチをオンにする';
+
+  @override
+  String setupSwitchHelp(String name) {
+    return '「$name」を選んでオンにし、「許可」をタップします。先に一覧が出たら、「ダウンロードしたアプリ」か「インストール済みアプリ」の中にあります。このアプリは自動でまた開きます。';
+  }
+
+  @override
+  String get setupAppInfo => 'アプリ情報を開く';
 
   @override
   String get phoneTurnOff => 'スマホ操作をオフにする';
@@ -167,7 +173,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get phoneContinue => '続ける';
 
   @override
-  String get phoneOnce => '今回だけ';
+  String get phoneOnce => '今回だけ許可';
 
   @override
   String get phoneAlways => '常に許可';
@@ -220,9 +226,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get phoneModelFailed => 'モデルが応答しませんでした。Blorple で確認してからもう一度お試しください。';
 
   @override
-  String get linkGetTitle => 'まず Blorple を入れてください';
-
-  @override
   String get linkGet => 'スマホ操作は、Blorple で設定したモデルを使います。';
 
   @override
@@ -233,9 +236,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get linkOld => 'スマホ操作には、より新しい Blorple が必要です。';
-
-  @override
-  String get linkConnectTitle => 'Blorple に接続';
 
   @override
   String get linkConnect => 'このアプリがモデルを使ってよいか、Blorple が一度だけ確認します。';

@@ -66,6 +66,10 @@ class _MemoryStorage extends StorageService {
   List<ChatSession> getChatSessions() => savedSessions;
 
   @override
+  ChatSession? getChatSession(String id) =>
+      savedSessions.where((s) => s.id == id).firstOrNull;
+
+  @override
   Future<void> saveChatSession(ChatSession session, {bool log = true}) async {
     savedSessions.removeWhere((s) => s.id == session.id);
     savedSessions.add(session);

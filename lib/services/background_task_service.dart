@@ -21,8 +21,11 @@ class BackgroundTaskService {
   StreamSubscription<BoxEvent>? _subscription;
   final ValueNotifier<List<BackgroundTask>> tasks = ValueNotifier(const []);
 
-  Future<void> init() async {
-    if (_box != null) return;
+  Future<void>? _opening;
+
+  Future<void> init() => _opening ??= _open();
+
+  Future<void> _open() async {
     _box = await Hive.openBox<Map>(AppConstants.backgroundTasksBoxName);
     for (final MapEntry(:key, value: raw) in _box!.toMap().entries) {
       _known['$key'] = BackgroundTask.fromJson(Map<String, dynamic>.from(raw));

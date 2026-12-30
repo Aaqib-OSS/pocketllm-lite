@@ -48,7 +48,7 @@ void main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   // PulsoIcon's licence asks to be shipped with the app. Registering it here
@@ -73,13 +73,16 @@ void main() async {
   await AutomationIsolateBridge.claimForApp();
   final storageService = StorageService();
   await storageService.init();
-  // A reply that was being written when the app last stopped is saved to its
-  // chat, so it is not lost.
-  await InterruptedReplyStore(storageService).recover();
   final backgroundTaskService = BackgroundTaskService();
-  await backgroundTaskService.init();
-  await const AppSecretService().migrateLegacySecrets(storageService);
-  await LocalMemoryService().init(storageService);
+  final errorLogService = ErrorLogService();
+  await (
+    LocalMemoryService().init(storageService),
+    errorLogService.init(),
+    // A reply that was being written when the app last stopped is saved to its
+    // chat, before that chat can be opened.
+    InterruptedReplyStore(storageService).recover(),
+  ).wait;
+  _installErrorLogging(errorLogService);
 
   AppIconStyleSetting.value = storageService.getSetting(
             AppConstants.animatedIconsKey,
@@ -92,17 +95,6 @@ void main() async {
   NetworkPolicyService().init(storageService);
 
   final automationScheduler = AutomationScheduler();
-  unawaited(
-    automationScheduler
-        .syncAll(storageService.getAutomations())
-        .catchError((Object e) {
-      debugPrint('Automation scheduler init skipped: $e');
-    }),
-  );
-
-  final errorLogService = ErrorLogService();
-  await errorLogService.init();
-  _installErrorLogging(errorLogService);
 
   runApp(
     ProviderScope(
@@ -121,6 +113,11 @@ void main() async {
   // theme are built.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     FlutterNativeSplash.remove();
+    unawaited(_afterFirstFrame(
+      storageService,
+      backgroundTaskService,
+      automationScheduler,
+    ));
   });
 
   // Check for updates only if explicitly allowed and not in Strict Offline Mode.
@@ -131,6 +128,32 @@ void main() async {
       _checkForUpdates();
     });
   }
+}
+
+/// What the first screen does not need.
+Future<void> _afterFirstFrame(
+  StorageService storage,
+  BackgroundTaskService tasks,
+  AutomationScheduler automations,
+) async {
+  Future<void> step(String name, Future<void> Function() run) async {
+    try {
+      await run();
+    } catch (e) {
+      debugPrint('$name skipped: $e');
+    }
+  }
+
+  await Future.wait([
+    step('Background tasks', tasks.init),
+    step('Key move',
+        () => const AppSecretService().migrateLegacySecrets(storage)),
+    step('Automation scheduler',
+        () => automations.syncAll(storage.getAutomations())),
+  ]);
+  // Later still, so it does not compete with the first taps.
+  await Future<void>.delayed(const Duration(seconds: 2));
+  await step('Chat tidy-up', storage.tidyUp);
 }
 
 // Check for updates from GitHub releases

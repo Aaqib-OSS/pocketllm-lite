@@ -1,4 +1,5 @@
 import '../features/chat/domain/models/chat_message.dart';
+import '../core/constants/app_constants.dart';
 import 'storage_service.dart';
 
 /// Keeps what an on-device model has written so far, so a crash, an
@@ -13,7 +14,7 @@ class InterruptedReplyStore {
   InterruptedReplyStore(this._storage, {DateTime Function()? clock})
       : _clock = clock ?? DateTime.now;
 
-  static const settingKey = 'pending_generation';
+  static const settingKey = AppConstants.pendingReplyKey;
 
   /// The note added below a recovered reply.
   static const interruptedNote =

@@ -25,6 +25,11 @@ We use a specific versioning pattern:
 ### Changed
 - **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.
 - **Documents no longer freeze the screen.** Reading a PDF and cutting it into passages happens in the background. Scanned PDFs are read faster, because the next page is prepared while the current one is read.
+- **Smoother replies.** While a model writes, the app looks at the growing text about 15 times a second instead of at every token, in Chat and in Code, so more of the processor is left for the model.
+- **The number of processor threads is tuned per model.** Your ordinary replies show which setting is fastest on your phone, and the app keeps it. When you compare processors in Settings, Automatic uses the faster one from then on.
+- **Faster start.** Stored data opens side by side, and housekeeping waits until the first screen is up.
+- **Lighter chats.** Pictures are saved as files next to the chats, not inside them, so saving and opening a chat with pictures takes much less work. Existing chats are converted once. Backups still contain the pictures.
+- **Smaller saves.** Memories, Code sessions, drafts and the reply being written are saved one by one, not as one large block with all settings.
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Security

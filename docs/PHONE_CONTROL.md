@@ -43,7 +43,7 @@ Tap **Tap to talk** and say what you want, and it starts when you finish speakin
 
 While you speak, a soft blue and violet light rises from the bottom of the screen with your voice, and your words appear one by one above it. The microphone button mutes it, so you can pause in the middle of a sentence and go on. The arrow sends what you said without waiting, and the cross takes it back. When you have finished, the light sweeps from side to side until the task begins.
 
-You do not have to open the app first. Tap **Open with both volume buttons** in Phone Control once. From then on, press volume up and down together in any app and the row opens at the bottom with a microphone and a keyboard. It listens only after you tap the microphone. The volume stays as it was, and each button still works on its own. Your phone's assistant does not change. Turn the shortcut off in Options.
+You do not have to open the app first. Tap **Open with both volume buttons** in Phone Control once. From then on, press volume up and down together in any app and the row opens at the bottom with a microphone and a keyboard. It listens only after you tap the microphone. The pointer leaps in and turns into the light around the screen; on Android 12 and older, with TalkBack, or with Android's animations off, the row just appears. The volume stays as it was, and each button still works on its own. Your phone's assistant does not change. Turn the shortcut off in Options.
 
 While the shortcut is on, Android shows Phone Control the presses of the phone's buttons and of a connected keyboard. It looks only at the two volume buttons and keeps nothing.
 

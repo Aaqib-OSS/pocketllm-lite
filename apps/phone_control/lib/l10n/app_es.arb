@@ -118,5 +118,10 @@
   "quickStart": "Empezar desde cualquier sitio",
   "quickTile": "Añadir a Ajustes rápidos",
   "quickAssistant": "Usar como asistente",
-  "volumeKeys": "Abrir con los dos botones de volumen"
+  "volumeKeys": "Abrir con los dos botones de volumen",
+  "sendTo": "¿Enviar \"{text}\" a {name}?",
+  "sendNow": "Enviar",
+  "sendCancel": "Cancelar",
+  "alreadyOn": "Ya está activado: {name}",
+  "alreadyOff": "Ya está desactivado: {name}"
 }

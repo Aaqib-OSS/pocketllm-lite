@@ -408,4 +408,25 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get volumeKeys => 'दोनों वॉल्यूम बटन से खोलें';
+
+  @override
+  String sendTo(String text, String name) {
+    return '$name को \"$text\" भेजें?';
+  }
+
+  @override
+  String get sendNow => 'भेजें';
+
+  @override
+  String get sendCancel => 'रद्द करें';
+
+  @override
+  String alreadyOn(String name) {
+    return '$name पहले से चालू है';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '$name पहले से बंद है';
+  }
 }

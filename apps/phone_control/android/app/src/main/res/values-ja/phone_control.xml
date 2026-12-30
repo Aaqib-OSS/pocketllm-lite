@@ -8,6 +8,14 @@
     <string name="voice_unlock">ロックを解除すると続けます。</string>
     <string name="voice_done">完了</string>
     <string name="voice_none">音声認識できませんでした。もう一度お試しください。</string>
+    <string name="voice_already_on">%1$s はすでにオンです</string>
+    <string name="voice_already_off">%1$s はすでにオフです</string>
+    <string name="setting_bluetooth">Bluetooth</string>
+    <string name="setting_wifi">Wi-Fi</string>
+    <string name="setting_airplane">機内モード</string>
+    <string name="setting_dark">ダークモード</string>
+    <string name="setting_saver">バッテリー セーバー</string>
+    <string name="setting_location">位置情報</string>
     <string name="voice_say">「%1$s」と話しかけてください</string>
     <string name="voice_off">オフにする</string>
     <string name="bar_ready">何をしましょうか？</string>

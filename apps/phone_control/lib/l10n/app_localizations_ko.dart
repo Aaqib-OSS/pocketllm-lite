@@ -397,4 +397,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get volumeKeys => '볼륨 버튼 두 개를 함께 눌러 열기';
+
+  @override
+  String sendTo(String text, String name) {
+    return '$name 님에게 \"$text\" 메시지를 보낼까요?';
+  }
+
+  @override
+  String get sendNow => '보내기';
+
+  @override
+  String get sendCancel => '취소';
+
+  @override
+  String alreadyOn(String name) {
+    return '이미 켜져 있어요: $name';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '이미 꺼져 있어요: $name';
+  }
 }

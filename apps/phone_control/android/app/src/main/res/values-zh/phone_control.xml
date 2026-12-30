@@ -8,6 +8,14 @@
     <string name="voice_unlock">解锁手机后我会继续。</string>
     <string name="voice_done">完成</string>
     <string name="voice_none">语音识别失败，请重试。</string>
+    <string name="voice_already_on">%1$s 已经开启</string>
+    <string name="voice_already_off">%1$s 已经关闭</string>
+    <string name="setting_bluetooth">蓝牙</string>
+    <string name="setting_wifi">Wi-Fi</string>
+    <string name="setting_airplane">飞行模式</string>
+    <string name="setting_dark">深色模式</string>
+    <string name="setting_saver">省电模式</string>
+    <string name="setting_location">位置信息</string>
     <string name="voice_say">请说“%1$s”</string>
     <string name="voice_off">关闭</string>
     <string name="bar_ready">要我做什么？</string>

@@ -8,6 +8,14 @@
     <string name="voice_unlock">Desbloquea el teléfono y sigo.</string>
     <string name="voice_done">Listo</string>
     <string name="voice_none">El reconocimiento de voz no funcionó. Inténtalo de nuevo.</string>
+    <string name="voice_already_on">Ya está activado: %1$s</string>
+    <string name="voice_already_off">Ya está desactivado: %1$s</string>
+    <string name="setting_bluetooth">Bluetooth</string>
+    <string name="setting_wifi">Wi-Fi</string>
+    <string name="setting_airplane">Modo avión</string>
+    <string name="setting_dark">Modo oscuro</string>
+    <string name="setting_saver">Ahorro de batería</string>
+    <string name="setting_location">Ubicación</string>
     <string name="voice_say">Di «%1$s»</string>
     <string name="voice_off">Desactivar</string>
     <string name="bar_ready">¿Qué hago?</string>

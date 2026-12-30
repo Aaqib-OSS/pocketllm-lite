@@ -118,5 +118,10 @@
   "quickStart": "随处开始",
   "quickTile": "添加到快捷设置",
   "quickAssistant": "设为助理",
-  "volumeKeys": "同时按两个音量键打开"
+  "volumeKeys": "同时按两个音量键打开",
+  "sendTo": "要把“{text}”发送给 {name} 吗？",
+  "sendNow": "发送",
+  "sendCancel": "取消",
+  "alreadyOn": "{name} 已经开启",
+  "alreadyOff": "{name} 已经关闭"
 }

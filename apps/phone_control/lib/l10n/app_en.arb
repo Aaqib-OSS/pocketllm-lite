@@ -199,5 +199,13 @@
   "quickStart": "Start from anywhere",
   "quickTile": "Add to Quick Settings",
   "quickAssistant": "Set as assistant",
-  "volumeKeys": "Open with both volume buttons"
+  "volumeKeys": "Open with both volume buttons",
+  "sendTo": "Send \"{text}\" to {name}?",
+  "@sendTo": {"placeholders": {"text": {"type": "String"}, "name": {"type": "String"}}},
+  "sendNow": "Send",
+  "sendCancel": "Cancel",
+  "alreadyOn": "{name} is already on",
+  "@alreadyOn": {"placeholders": {"name": {"type": "String"}}},
+  "alreadyOff": "{name} is already off",
+  "@alreadyOff": {"placeholders": {"name": {"type": "String"}}}
 }

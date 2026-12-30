@@ -177,7 +177,7 @@ class ChunkIndex {
     final texts = [for (final entry in missing) _searchText(entry.chunk)];
     final counted = missing.length < _isolateThreshold
         ? _countWords(texts)
-        : await Isolate.run(() => _countWords(texts));
+        : await _countWordsInBackground(texts);
     for (var i = 0; i < missing.length; i++) {
       final (words, counts, total) = counted[i];
       final ids = [
@@ -198,6 +198,13 @@ class ChunkIndex {
     if (headingPath == null || headingPath.isEmpty) return chunk.content;
     return '$headingPath\n${chunk.content}';
   }
+
+  /// Static, so that only the text travels: a closure made in a method takes
+  /// the index and its open box along, which cannot be sent.
+  static Future<List<(List<String>, List<int>, int)>> _countWordsInBackground(
+    List<String> texts,
+  ) =>
+      Isolate.run(() => _countWords(texts));
 
   static List<(List<String>, List<int>, int)> _countWords(List<String> texts) =>
       [

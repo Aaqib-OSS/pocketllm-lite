@@ -31,6 +31,7 @@ case "${RAW_ARCH}" in
   *) echo "Unsupported test host arch: ${RAW_ARCH}" >&2; exit 1 ;;
 esac
 BIN_NAME="blorple-bridge-linux-${ARCH}"
+TERMUX_BIN_NAME="blorple-bridge-android-${ARCH}"
 
 IS_WINDOWS=0
 case "$(uname -s)" in
@@ -80,7 +81,7 @@ case "${1:-}" in
     ;;
   help)
     cat << 'HELP'
-Blorple bridge 1.5.1: connects the Blorple app to Termux.
+Blorple bridge 1.5.2: connects the Blorple app to Termux.
 
 Usage: blorple <command> [options]
 
@@ -115,6 +116,13 @@ EOF
 chmod 755 "${MOCK_SRV_DIR}/${BIN_NAME}"
 MOCK_SHA="$(sha256_of "${MOCK_SRV_DIR}/${BIN_NAME}")"
 printf '%s  %s\n' "${MOCK_SHA}" "${BIN_NAME}" > "${MOCK_SRV_DIR}/SHA256SUMS.bridge"
+
+# Termux gets its own build (#551). The two differ here, so the tests can tell
+# which one was installed.
+cp "${MOCK_SRV_DIR}/${BIN_NAME}" "${MOCK_SRV_DIR}/${TERMUX_BIN_NAME}"
+printf '# android build\n' >> "${MOCK_SRV_DIR}/${TERMUX_BIN_NAME}"
+printf '%s  %s\n' "$(sha256_of "${MOCK_SRV_DIR}/${TERMUX_BIN_NAME}")" "${TERMUX_BIN_NAME}" \
+  >> "${MOCK_SRV_DIR}/SHA256SUMS.bridge"
 
 # Serve via local HTTP if python3/python is available (works on both Linux and
 # Git Bash on Windows, and sends real Content-Length headers for progress bar).
@@ -205,7 +213,13 @@ fi
 CFG1="$(cat "${H1}/.config/blorple-bridge/config.json")"
 assert_contains "${CFG1}" '"port": 8765' "Test 1 config port"
 assert_contains "${CFG1}" '"backend": "termux"' "Test 1 config backend"
-assert_contains "${CFG1}" '"version": "1.5.1"' "Test 1 config version"
+assert_contains "${CFG1}" '"version": "1.5.2"' "Test 1 config version"
+
+# Termux gets the Android build
+if ! grep -q '^# android build$' "${H1}/.local/bin/blorple-bridge"; then
+  echo "FAIL [Test 1]: Termux must install ${TERMUX_BIN_NAME}" >&2
+  exit 1
+fi
 
 # Check blorple symlink / binary
 if [ ! -x "${H1}/.local/bin/blorple" ]; then
@@ -239,7 +253,7 @@ assert_not_contains "${OUT1}" "Activity not started" "Test 1 termux-open-url std
 assert_not_contains "${OUT1}" "Manual pairing" "Test 1 no manual fallback when open succeeded"
 
 # Check ending runs `blorple help` and PATH added once
-assert_contains "${OUT1}" "Blorple bridge 1.5.1: connects the Blorple app to Termux." "Test 1 ends with blorple help"
+assert_contains "${OUT1}" "Blorple bridge 1.5.2: connects the Blorple app to Termux." "Test 1 ends with blorple help"
 assert_contains "${OUT1}" "blorple start" "Test 1 next-time hint"
 assert_contains "$(cat "${H1}/.bashrc")" "# Added by Blorple setup" "Test 1 PATH in bashrc"
 assert_not_contains "${OUT1}" $'\033[' "Test 1 plain mode has zero ANSI codes"
@@ -257,6 +271,12 @@ TOK1B="$(tr -d '[:space:]' < "${H1B}/.config/blorple-bridge/token")"
 assert_contains "${OUT1B}" "Manual pairing" "Test 1b manual pairing shown when auto-open unavailable"
 assert_contains "${OUT1B}" "blorple pair --show-key" "Test 1b points to pair --show-key"
 assert_not_contains "${OUT1B}" "${TOK1B}" "Test 1b no raw token in manual fallback"
+
+# Everything that is not Termux gets the Linux build
+if grep -q '^# android build$' "${H1B}/.local/bin/blorple-bridge"; then
+  echo "FAIL [Test 1b]: Linux must install ${BIN_NAME}" >&2
+  exit 1
+fi
 
 # --help prints usage and exits 0
 HELP_OUT="$(bash "${SETUP_SH}" --help 2>&1)"
@@ -301,14 +321,14 @@ if [ "${IS_WINDOWS}" -eq 0 ]; then
 fi
 
 # Wrote config.json, created blorple symlink, skipped re-pairing in --update, ran blorple help
-assert_contains "$(cat "${H2}/.config/blorple-bridge/config.json")" '"version": "1.5.1"' "Test 2 config.json created"
+assert_contains "$(cat "${H2}/.config/blorple-bridge/config.json")" '"version": "1.5.2"' "Test 2 config.json created"
 if [ -f "${H2}/.mock-open-url.log" ]; then
   echo "FAIL [Test 2]: --update must not re-open Blorple pairing link" >&2
   exit 1
 fi
 assert_not_contains "${OUT2}" "${OLD_TOK}" "Test 2 no raw token in output"
 assert_contains "${OUT2}" "Bridge updated" "Test 2 updated card"
-assert_contains "${OUT2}" "Blorple bridge 1.5.1: connects the Blorple app to Termux." "Test 2 ends with blorple help"
+assert_contains "${OUT2}" "Blorple bridge 1.5.2: connects the Blorple app to Termux." "Test 2 ends with blorple help"
 
 # Run a second time to verify ~/.bashrc PATH marker is never duplicated
 HOME="${H2}" \
@@ -384,7 +404,7 @@ if command -v script >/dev/null 2>&1 && [ "${IS_WINDOWS}" -eq 0 ]; then
   assert_contains "${PTY_RAW}" $'\033[?25h' "Test 4 cursor restored"
   PTY_CLEAN="$(printf '%s' "${PTY_RAW}" | strip_ansi)"
   assert_contains "${PTY_CLEAN}" "Blorple bridge" "Test 4 header"
-  assert_contains "${PTY_CLEAN}" "v1.5.1" "Test 4 version"
+  assert_contains "${PTY_CLEAN}" "v1.5.2" "Test 4 version"
   assert_contains "${PTY_CLEAN}" "Checked your phone" "Test 4 step 1"
   assert_contains "${PTY_CLEAN}" "Downloaded bridge" "Test 4 step 2"
   assert_contains "${PTY_CLEAN}" "SHA-256 ok" "Test 4 sha256"
@@ -392,7 +412,7 @@ if command -v script >/dev/null 2>&1 && [ "${IS_WINDOWS}" -eq 0 ]; then
   assert_contains "${PTY_CLEAN}" "Bridge running" "Test 4 bridge running"
   assert_contains "${PTY_CLEAN}" "Opened Blorple" "Test 4 opened app"
   assert_contains "${PTY_CLEAN}" "You're all set" "Test 4 success card"
-  assert_contains "${PTY_CLEAN}" "Blorple bridge 1.5.1: connects the Blorple app to Termux." "Test 4 ends with blorple help"
+  assert_contains "${PTY_CLEAN}" "Blorple bridge 1.5.2: connects the Blorple app to Termux." "Test 4 ends with blorple help"
   assert_not_contains "${PTY_CLEAN}" "${TOK4}" "Test 4 no raw token in PTY transcript"
   echo "    PASS"
 else

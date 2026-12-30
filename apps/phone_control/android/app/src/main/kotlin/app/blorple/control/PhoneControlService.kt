@@ -123,6 +123,7 @@ class PhoneControlService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         EdgeGlow.warmUp()
+        Launch.warmUp()
         StepAside(this).clear()
         listenAgain()
         registerReceiver(
@@ -251,7 +252,7 @@ class PhoneControlService : AccessibilityService() {
         // While it works, the words are an instruction for the task.
         val task = overlay?.takeIf { working }
         task?.pauseForVoice()
-        listenTo(task ?: panel().also { it.show() }, afar = true)
+        listenTo(task ?: panel().also { it.show(leaps = true) }, afar = true)
         return true
     }
 
@@ -291,7 +292,7 @@ class PhoneControlService : AccessibilityService() {
     fun listenHere(): Boolean {
         if (command != null) return true
         if (working || !mayRecord(this)) return false
-        listenTo(panel().also { it.show() }, afar = false, again = false)
+        listenTo(panel().also { it.show(leaps = true) }, afar = false, again = false)
         return true
     }
 
@@ -340,7 +341,9 @@ class PhoneControlService : AccessibilityService() {
 
     /** Opens the bar for a new task, unless there is one or the app itself is open. */
     fun askForTask() {
-        if (overlay == null && !MainActivity.isInFront) ask(panel().also { it.show(asks = true) })
+        if (overlay != null || MainActivity.isInFront) return
+        val from = side.middle
+        ask(panel().also { it.show(asks = true, leaps = true, from = from) })
     }
 
     /** Shows the side button whenever there is no bar and the phone is in use. */

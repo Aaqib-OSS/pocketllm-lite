@@ -69,8 +69,15 @@ class EdgeGlow(
     var active = false
         set(value) {
             field = value
-            animate().alpha(if (value) 1f else .35f).setDuration(260)
+            fade()
             wake()
+        }
+
+    /** Stays dark while [Launch] brings the light. */
+    var held = false
+        set(value) {
+            field = value
+            fade()
         }
 
     var glow = Glow.WORKING
@@ -85,6 +92,10 @@ class EdgeGlow(
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         alpha = 0f
+    }
+
+    private fun fade() {
+        animate().alpha(if (held) 0f else if (active) 1f else .35f).setDuration(260)
     }
 
     private fun wake() {

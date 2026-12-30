@@ -17,6 +17,9 @@ We use a specific versioning pattern:
 
 ## [Unreleased]
 
+### Added
+- **Phone Control: a new opening.** The pointer leaps out from where you opened it, bursts into blue and violet light that fills the screen, and the light runs out to the edges as the row comes in. It takes two seconds and never makes you wait: speak and the row is there at once. It needs Android 13, and stays off with TalkBack or when Android's animations are off.
+
 ### Security
 - **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
 

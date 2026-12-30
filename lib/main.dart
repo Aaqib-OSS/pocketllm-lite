@@ -30,6 +30,7 @@ import 'services/error_log_service.dart';
 import 'services/update_service.dart';
 
 import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'services/network_policy_service.dart';
 import 'services/local_memory_service.dart';
@@ -41,6 +42,8 @@ import 'services/background_task_service.dart';
 bool _isUpdateDialogOpen = false;
 
 void main() async {
+  // Keeps the unused weights of the icon font out of the app.
+  LucideIcons.forceCompileTimeTreeShaking();
   // Release builds write nothing to logcat: prompts, file paths and model
   // output must not leak through `adb logcat`. Errors still reach the local
   // error log.

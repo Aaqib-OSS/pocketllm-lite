@@ -149,6 +149,7 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     final tokens = PocketDesignTokens.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    ref.watch(codeDevicesLiveProvider);
     ref.watch(
       codeDevicesProvider.select((s) => (s.devices, s.activeDeviceId)),
     );

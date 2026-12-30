@@ -35,6 +35,11 @@ We use a specific versioning pattern:
 - **Faster start.** Stored data opens side by side, and housekeeping waits until the first screen is up.
 - **Lighter chats.** Pictures are saved as files next to the chats, not inside them, so saving and opening a chat with pictures takes much less work. Existing chats are converted once. Backups still contain the pictures.
 - **Smaller saves.** Memories, Code sessions, drafts and the reply being written are saved one by one, not as one large block with all settings.
+- **Quieter device checks.** Paired devices are checked at the same time, once a minute while Code is closed, and not at all in the background unless a job is running.
+- **Faster connectors.** The connection to a tool server is kept between calls, so a tool answers without greeting the server again.
+- **Smaller app.** Unused icon fonts and four unused packages are gone.
+- **Faster first start after an update.** Android prepares the app's start-up code while installing.
+- **Lighter website.** The download and changelog pages are about a third of their old size. Older releases load when you ask for them, pictures stay in the browser's cache, and fewer fonts load up front.
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Security

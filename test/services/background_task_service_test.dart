@@ -60,4 +60,38 @@ void main() {
     expect(recovered.state, BackgroundTaskState.interrupted);
     expect(recovered.failure?.action, contains('Retry'));
   });
+
+  test('shows progress at once and writes it only now and then', () async {
+    final service = BackgroundTaskService();
+    final task = await service.create(
+      type: BackgroundTaskType.modelDownload,
+      title: 'Download fixture',
+    );
+    await service.start(task.id, phase: 'Downloading');
+    for (var i = 1; i <= 20; i++) {
+      await service.report(task.id, phase: 'Downloading', progress: i / 100);
+    }
+    expect(service.tasks.value.single.progress, 0.2);
+    final box = Hive.box<Map>(AppConstants.backgroundTasksBoxName);
+    expect(box.get(task.id)!['progress'], isNot(0.2));
+
+    await service.fail(task.id, message: 'Stopped', action: 'Retry');
+    expect(box.get(task.id)!['progress'], 0.2);
+    expect(box.get(task.id)!['state'], 'failed');
+  });
+
+  test('shows a task that something else wrote', () async {
+    final service = BackgroundTaskService();
+    final task = await service.create(
+      type: BackgroundTaskType.modelDownload,
+      title: 'Here',
+    );
+    final box = Hive.box<Map>(AppConstants.backgroundTasksBoxName);
+    await box.put('other', {...task.toJson(), 'id': 'other', 'title': 'There'});
+    await pumpEventQueue();
+    expect(service.tasks.value.map((t) => t.title), contains('There'));
+    await box.delete('other');
+    await pumpEventQueue();
+    expect(service.find('other'), isNull);
+  });
 }

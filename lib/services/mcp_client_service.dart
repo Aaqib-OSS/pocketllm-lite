@@ -301,6 +301,11 @@ class McpClientException implements Exception {
   String toString() => message;
 }
 
+/// The server no longer knows the session, so it did not run the request.
+class _McpSessionLost extends McpClientException {
+  const _McpSessionLost(super.message);
+}
+
 /// General-purpose MCP client supporting both Streamable HTTP (2025-06-18) and
 /// legacy HTTP+SSE endpoints, routed through [NetworkGateway] so Strict
 /// Offline Mode and the network audit log apply automatically.
@@ -315,8 +320,14 @@ class McpToolClient {
 
   String? _sessionId;
   String? _negotiatedVersion;
-  bool _initialized = false;
+  Future<void>? _handshake;
+  bool _legacyOnly = false;
+  Future<_SseSession>? _sse;
+  Timer? _sseIdle;
   int _nextId = 1;
+
+  /// How long an unused stream of the older transport stays open.
+  static const _sseKeep = Duration(minutes: 1);
 
   McpToolClient({
     required this.config,
@@ -384,12 +395,16 @@ class McpToolClient {
     }
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
-    if (config.transport == McpTransportMode.sse) {
-      _initialized = true;
-      return;
-    }
+  /// Greets the server once. A failed greeting can be tried again.
+  Future<void> initialize() {
+    if (config.transport == McpTransportMode.sse) return Future.value();
+    return _handshake ??= _greet().onError<Object>((error, stack) {
+      _handshake = null;
+      Error.throwWithStackTrace(error, stack);
+    });
+  }
+
+  Future<void> _greet() async {
     final result = await _rpcStreamable(
       'initialize',
       {
@@ -411,14 +426,50 @@ class McpToolClient {
     } catch (_) {
       // Some servers ignore notifications/initialized; handshake succeeded.
     }
-    _initialized = true;
+  }
+
+  /// Whether [other] talks to the same server in the same way.
+  bool sameTarget(McpToolClient other) =>
+      config.url == other.config.url &&
+      config.transport == other.config.transport &&
+      config.authHeader == other.config.authHeader &&
+      authToken == other.authToken;
+
+  /// Forgets the session and closes the stream, if there is one.
+  void close() {
+    _sessionId = null;
+    _negotiatedVersion = null;
+    _handshake = null;
+    _closeSse();
+  }
+
+  void _closeSse() {
+    _sseIdle?.cancel();
+    final open = _sse;
+    _sse = null;
+    open?.then((session) => session.close(), onError: (_) {});
+  }
+
+  /// Runs [action], and once more on a new session when the server forgot one
+  /// that was kept from an earlier call.
+  Future<T> _onSession<T>(Future<T> Function() action) async {
+    final handshake = _handshake;
+    final sse = _sse;
+    try {
+      return await action();
+    } on _McpSessionLost {
+      if (handshake == null && sse == null) rethrow;
+      // Another call may have started a new session already.
+      if (identical(handshake, _handshake) && identical(sse, _sse)) close();
+      return action();
+    }
   }
 
   /// Connects, and says whether the server only speaks the legacy transport.
   /// Falling back is decided here, before any tool runs: repeating a failed
   /// call over the other transport could do the same thing twice.
   Future<bool> _useSse(Future<void> Function() probeSse) async {
-    if (config.transport == McpTransportMode.sse) return true;
+    if (_legacyOnly || config.transport == McpTransportMode.sse) return true;
     try {
       await initialize();
       return false;
@@ -429,7 +480,7 @@ class McpToolClient {
       }
       try {
         await probeSse();
-        return true;
+        return _legacyOnly = true;
       } on McpClientException catch (sseError) {
         if (sseError.needsSignIn) rethrow;
         throw error;
@@ -439,7 +490,9 @@ class McpToolClient {
     }
   }
 
-  Future<List<McpToolDescriptor>> listTools() async {
+  Future<List<McpToolDescriptor>> listTools() => _onSession(_listTools);
+
+  Future<List<McpToolDescriptor>> _listTools() async {
     List<McpToolDescriptor>? legacy;
     if (await _useSse(() async => legacy = await _listToolsViaSse())) {
       return legacy ?? await _listToolsViaSse();
@@ -465,16 +518,16 @@ class McpToolClient {
     String toolName,
     Map<String, dynamic> arguments,
   ) async {
-    Map<String, dynamic> result;
-    if (await _useSse(_listToolsViaSse)) {
-      result = await _callToolViaSse(toolName, arguments);
-    } else {
-      result = await _rpcStreamable(
-        'tools/call',
-        {'name': toolName, 'arguments': arguments},
-        infoSent: 'MCP tool call "$toolName"',
-      );
-    }
+    final params = {'name': toolName, 'arguments': arguments};
+    final result = await _onSession(
+      () async => await _useSse(_listToolsViaSse)
+          ? await _rpcSse('tools/call', params)
+          : await _rpcStreamable(
+              'tools/call',
+              params,
+              infoSent: 'MCP tool call "$toolName"',
+            ),
+    );
 
     if (result['isError'] == true) {
       final errText = formatToolResult(result);
@@ -492,6 +545,7 @@ class McpToolClient {
     required String infoSent,
   }) async {
     final id = notification ? null : _nextId++;
+    final hadSession = _sessionId != null;
     final response = await _post(
       Uri.parse(config.url),
       {
@@ -511,10 +565,11 @@ class McpToolClient {
     }
     if (response.statusCode == 401) throw _signInNeeded();
     if (response.statusCode >= 400) {
-      throw McpClientException(
-        'MCP server returned HTTP ${response.statusCode}: '
-        '${response.body.length > 180 ? response.body.substring(0, 180) : response.body}',
-      );
+      final message = 'MCP server returned HTTP ${response.statusCode}: '
+          '${response.body.length > 180 ? response.body.substring(0, 180) : response.body}';
+      throw hadSession && _unknownSession(response.statusCode)
+          ? _McpSessionLost(message)
+          : McpClientException(message);
     }
     if (notification) return const {};
 
@@ -531,181 +586,121 @@ class McpToolClient {
     return res is Map ? Map<String, dynamic>.from(res) : const {};
   }
 
-  /// Legacy MCP SSE transport: opens `GET` SSE stream, captures the `endpoint`
-  /// event URL, runs `initialize` + the target RPC over `POST`, and resolves
-  /// the matching response from the SSE event stream (or direct HTTP reply).
-  Future<List<McpToolDescriptor>> _listToolsViaSse() async {
-    final res = await _runSseSession((postEndpoint, sendRpc) async {
-      await sendRpc('initialize', {
-        'protocolVersion': protocolVersion,
-        'capabilities': <String, dynamic>{},
-        'clientInfo': {'name': 'blorple', 'version': '1.0'},
-      });
-      return sendRpc('tools/list', const {});
-    });
-    return _parseToolsList(res);
-  }
+  static bool _unknownSession(int status) => status == 404 || status == 400;
 
-  Future<Map<String, dynamic>> _callToolViaSse(
-    String toolName,
-    Map<String, dynamic> arguments,
-  ) {
-    return _runSseSession((postEndpoint, sendRpc) async {
-      await sendRpc('initialize', {
-        'protocolVersion': protocolVersion,
-        'capabilities': <String, dynamic>{},
-        'clientInfo': {'name': 'blorple', 'version': '1.0'},
-      });
-      return sendRpc('tools/call', {'name': toolName, 'arguments': arguments});
-    });
-  }
+  Future<List<McpToolDescriptor>> _listToolsViaSse() async =>
+      _parseToolsList(await _rpcSse('tools/list', const {}));
 
-  Future<Map<String, dynamic>> _runSseSession(
-    Future<Map<String, dynamic>> Function(
-      Uri postEndpoint,
-      Future<Map<String, dynamic>> Function(
-        String method,
-        Map<String, dynamic> params,
-      ) sendRpc,
-    ) action,
+  /// Legacy MCP SSE transport: a `GET` stream names the address to `POST` to
+  /// and carries the replies. The stream is kept for the next call.
+  Future<Map<String, dynamic>> _rpcSse(
+    String method,
+    Map<String, dynamic> params,
   ) async {
     final baseUri = Uri.parse(config.url);
     final policy = NetworkPolicyService();
     if (policy.isStrictOfflineMode && !policy.isLoopback(baseUri)) {
+      _closeSse();
       throw McpClientException(
         'Blocked by Strict Offline Mode: ${baseUri.host}',
       );
     }
-
-    final client = _httpClient ?? http.Client();
-    final ownsClient = _httpClient == null;
-    final endpointReady = Completer<Uri>();
-    final pending = <int, Completer<Map<String, dynamic>>>{};
-    StreamSubscription<String>? sub;
-
+    _sseIdle?.cancel();
+    final last = _sse;
+    final kept = await last?.then<_SseSession?>((s) => s, onError: (_) => null);
+    if (kept != null && kept.closed && identical(_sse, last)) _sse = null;
+    final opening = _sse ??= _openSse(baseUri);
+    final _SseSession session;
     try {
-      final sseReq = http.Request('GET', baseUri)
+      session = await opening;
+    } catch (_) {
+      if (identical(_sse, opening)) _sse = null;
+      rethrow;
+    }
+    session.waiting++;
+    try {
+      return await _sendSse(session, method, params);
+    } finally {
+      session.waiting--;
+      if (session.waiting == 0 && identical(_sse, opening)) {
+        _sseIdle?.cancel();
+        _sseIdle = Timer(_sseKeep, _closeSse);
+      }
+    }
+  }
+
+  Future<_SseSession> _openSse(Uri baseUri) async {
+    final session = _SseSession(
+      _httpClient ?? http.Client(),
+      ownsClient: _httpClient == null,
+    );
+    try {
+      final request = http.Request('GET', baseUri)
         ..headers.addAll(_headers(acceptSseOnly: true));
-      final streamed = await client.send(sseReq).timeout(timeout);
+      final streamed = await session.client.send(request).timeout(timeout);
       if (streamed.statusCode == 401) throw _signInNeeded();
       if (streamed.statusCode >= 400) {
         throw McpClientException(
           'SSE endpoint returned HTTP ${streamed.statusCode}.',
         );
       }
+      session.listen(streamed.stream, baseUri);
+      await session.endpoint.future.timeout(timeout);
+      await _sendSse(session, 'initialize', {
+        'protocolVersion': protocolVersion,
+        'capabilities': <String, dynamic>{},
+        'clientInfo': {'name': 'blorple', 'version': '1.0'},
+      });
+      return session;
+    } catch (_) {
+      session.close();
+      rethrow;
+    }
+  }
 
-      String? currentEvent;
-      final dataLines = <String>[];
+  Future<Map<String, dynamic>> _sendSse(
+    _SseSession session,
+    String method,
+    Map<String, dynamic> params,
+  ) async {
+    final postUri = await session.endpoint.future;
+    final id = _nextId++;
+    final waiter = Completer<Map<String, dynamic>>();
+    // The stream may fail while the request is still being sent.
+    waiter.future.ignore();
+    session.pending[id] = waiter;
+    try {
+      final resp = await session.client
+          .post(
+            postUri,
+            headers: _headers(),
+            body: jsonEncode({
+              'jsonrpc': '2.0',
+              'id': id,
+              'method': method,
+              'params': params,
+            }),
+          )
+          .timeout(timeout);
 
-      void dispatchEvent() {
-        if (dataLines.isEmpty) {
-          currentEvent = null;
-          return;
-        }
-        final data = dataLines.join('\n').trim();
-        dataLines.clear();
-        final eventName = currentEvent ?? 'message';
-        currentEvent = null;
-
-        if (eventName == 'endpoint' && !endpointReady.isCompleted) {
-          endpointReady.complete(baseUri.resolve(data));
-          return;
-        }
-        final parsed = _tryJson(data);
-        if (parsed is Map && parsed['id'] is int) {
-          final id = parsed['id'] as int;
-          final waiter = pending.remove(id);
-          if (waiter != null && !waiter.isCompleted) {
-            waiter.complete(Map<String, dynamic>.from(parsed));
-          }
-        }
+      if (resp.statusCode >= 400) {
+        final message = 'MCP SSE POST failed with HTTP ${resp.statusCode}.';
+        throw _unknownSession(resp.statusCode)
+            ? _McpSessionLost(message)
+            : McpClientException(message);
       }
 
-      sub = streamed.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(
-        (line) {
-          if (line.startsWith('event:')) {
-            currentEvent = line.substring(6).trim();
-          } else if (line.startsWith('data:')) {
-            dataLines.add(line.substring(5).trimLeft());
-          } else if (line.trim().isEmpty) {
-            dispatchEvent();
-          }
-        },
-        onError: (Object err) {
-          if (!endpointReady.isCompleted) endpointReady.completeError(err);
-          for (final w in pending.values) {
-            if (!w.isCompleted) w.completeError(err);
-          }
-        },
-        onDone: () {
-          dispatchEvent();
-          if (!endpointReady.isCompleted) {
-            endpointReady.completeError(
-              const McpClientException(
-                  'SSE stream closed before sending endpoint.'),
-            );
-          }
-        },
-      );
-
-      final postUri = await endpointReady.future.timeout(timeout);
-
-      Future<Map<String, dynamic>> sendRpc(
-        String method,
-        Map<String, dynamic> params,
-      ) async {
-        final id = _nextId++;
-        final waiter = Completer<Map<String, dynamic>>();
-        pending[id] = waiter;
-
-        final resp = await client
-            .post(
-              postUri,
-              headers: _headers(),
-              body: jsonEncode({
-                'jsonrpc': '2.0',
-                'id': id,
-                'method': method,
-                'params': params,
-              }),
-            )
-            .timeout(timeout);
-
-        if (resp.statusCode >= 400) {
-          pending.remove(id);
-          throw McpClientException(
-            'MCP SSE POST failed with HTTP ${resp.statusCode}.',
-          );
-        }
-
-        // Some servers return the JSON-RPC reply synchronously in the POST body.
-        final immediate = decodeRpcResponse(resp, id);
-        if (immediate != null) {
-          pending.remove(id);
-          final err = immediate['error'];
-          if (err is Map) {
-            throw McpClientException('${err['message'] ?? 'MCP error'}');
-          }
-          final result = immediate['result'];
-          return result is Map ? Map<String, dynamic>.from(result) : const {};
-        }
-
-        final message = await waiter.future.timeout(timeout);
-        final err = message['error'];
-        if (err is Map) {
-          throw McpClientException('${err['message'] ?? 'MCP error'}');
-        }
-        final result = message['result'];
-        return result is Map ? Map<String, dynamic>.from(result) : const {};
+      // Some servers return the JSON-RPC reply synchronously in the POST body.
+      final message =
+          decodeRpcResponse(resp, id) ?? await waiter.future.timeout(timeout);
+      final err = message['error'];
+      if (err is Map) {
+        throw McpClientException('${err['message'] ?? 'MCP error'}');
       }
-
-      return await action(postUri, sendRpc);
+      final result = message['result'];
+      return result is Map ? Map<String, dynamic>.from(result) : const {};
     } finally {
-      await sub?.cancel();
-      if (ownsClient) client.close();
+      session.pending.remove(id);
     }
   }
 
@@ -831,6 +826,84 @@ McpClientException _bridgeError(http.Response response) {
 
 /// Manages saved general-purpose MCP tool servers and dynamically registers
 /// their discovered tools into [ToolCallingService].
+/// One open stream of the legacy transport.
+class _SseSession {
+  _SseSession(this.client, {required this.ownsClient}) {
+    endpoint.future.ignore();
+  }
+
+  final http.Client client;
+  final bool ownsClient;
+  final endpoint = Completer<Uri>();
+  final pending = <int, Completer<Map<String, dynamic>>>{};
+  StreamSubscription<String>? _lines;
+  int waiting = 0;
+  bool closed = false;
+
+  void listen(Stream<List<int>> stream, Uri baseUri) {
+    String? event;
+    final data = <String>[];
+
+    void dispatch() {
+      final text = data.join('\n').trim();
+      final name = event ?? 'message';
+      event = null;
+      if (data.isEmpty) return;
+      data.clear();
+      if (name == 'endpoint') {
+        if (!endpoint.isCompleted) endpoint.complete(baseUri.resolve(text));
+        return;
+      }
+      final parsed = McpToolClient._tryJson(text);
+      if (parsed is Map && parsed['id'] is int) {
+        pending
+            .remove(parsed['id'])
+            ?.complete(Map<String, dynamic>.from(parsed));
+      }
+    }
+
+    _lines =
+        stream.transform(utf8.decoder).transform(const LineSplitter()).listen(
+              (line) {
+                if (line.startsWith('event:')) {
+                  event = line.substring(6).trim();
+                } else if (line.startsWith('data:')) {
+                  data.add(line.substring(5).trimLeft());
+                } else if (line.trim().isEmpty) {
+                  dispatch();
+                }
+              },
+              onError: _end,
+              onDone: () {
+                dispatch();
+                _end(
+                  McpClientException(
+                    endpoint.isCompleted
+                        ? 'The MCP server closed the connection.'
+                        : 'SSE stream closed before sending endpoint.',
+                  ),
+                );
+              },
+            );
+  }
+
+  void _end(Object error) {
+    closed = true;
+    if (!endpoint.isCompleted) endpoint.completeError(error);
+    for (final waiter in pending.values) {
+      waiter.completeError(error);
+    }
+    pending.clear();
+  }
+
+  void close() {
+    closed = true;
+    unawaited(_lines?.cancel());
+    _end(const McpClientException('The connection was closed.'));
+    if (ownsClient) client.close();
+  }
+}
+
 class McpToolRegistry {
   static const String _tokenSecretPrefix = 'MCP_TOOL_TOKEN_';
 
@@ -928,6 +1001,18 @@ class McpToolRegistry {
   static const _bridgeStopped = McpClientException(
     'The bridge on this device is not running.',
   );
+
+  /// Clients kept between tool calls, so a call does not greet the server
+  /// again each time.
+  final Map<String, McpToolClient> _kept = {};
+
+  Future<McpToolClient> _keptClient(McpToolServerConfig server) async {
+    final fresh = await _open(server);
+    final known = _kept[server.id];
+    if (known != null && known.sameTarget(fresh)) return known;
+    known?.close();
+    return _kept[server.id] = fresh;
+  }
 
   /// A client for [server]. A program is reached through its device's bridge,
   /// and never while Strict Offline is on: the program itself can go online.
@@ -1045,6 +1130,7 @@ class McpToolRegistry {
     if (server != null && server.isLocalProgram && _device(server) != null) {
       await _callBridge(server, 'DELETE');
     }
+    _kept.remove(serverId)?.close();
     await saveServers(servers.where((s) => s.id != serverId).toList());
     await saveAuthToken(serverId, '');
     markSignIn(serverId, needed: false);
@@ -1088,7 +1174,12 @@ class McpToolRegistry {
       // The first start may have to fetch the program's own packages.
       programTimeout: const Duration(minutes: 3),
     );
-    final tools = await client.listTools();
+    final List<McpToolDescriptor> tools;
+    try {
+      tools = await client.listTools();
+    } finally {
+      client.close();
+    }
     markSignIn(config.id, needed: false);
     final updated = config.copyWith(cachedTools: tools);
     await upsertServer(
@@ -1162,7 +1253,7 @@ class McpToolRegistry {
                 : 'Calls "${descriptor.toolName}" on MCP server ${server.name} ($host).',
             timeout: Duration(seconds: server.isLocalProgram ? 60 : 30),
             handler: (args) async {
-              final client = await _open(server);
+              final client = await _keptClient(server);
               try {
                 if (server.isLocalProgram) {
                   await _requireUnchanged(client, descriptor);

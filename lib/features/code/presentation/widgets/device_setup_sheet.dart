@@ -115,6 +115,7 @@ class DevicePickerSheetContent extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tokens = PocketDesignTokens.of(context);
+    ref.watch(codeDevicesLiveProvider);
     final devicesState = ref.watch(codeDevicesProvider);
     final devices = devicesState.devices;
     final currentId = selectedDeviceId ?? devicesState.activeDevice?.id;

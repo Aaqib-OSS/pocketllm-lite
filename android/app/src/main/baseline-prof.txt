@@ -1,0 +1,11 @@
+# Compiled ahead of time when the app is installed, so its first start does not
+# interpret this code. The AndroidX libraries bring their own profiles.
+HSPLcom/pocketllm/pocketllm_lite/MainActivity;->**(**)**
+HSPLio/flutter/embedding/**->**(**)**
+HSPLio/flutter/plugin/common/**->**(**)**
+HSPLio/flutter/plugins/GeneratedPluginRegistrant;->**(**)**
+HSPLio/flutter/view/AccessibilityBridge;->**(**)**
+HSPLio/flutter/util/**->**(**)**
+Lcom/pocketllm/pocketllm_lite/MainActivity;
+Lio/flutter/embedding/**;
+Lio/flutter/plugin/common/**;

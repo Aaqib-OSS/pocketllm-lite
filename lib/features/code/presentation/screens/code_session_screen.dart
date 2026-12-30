@@ -619,6 +619,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       );
     }
 
+    ref.watch(codeDevicesLiveProvider);
     final devicesState = ref.watch(codeDevicesProvider);
     final device = (session.deviceId != null
             ? devicesState.devices

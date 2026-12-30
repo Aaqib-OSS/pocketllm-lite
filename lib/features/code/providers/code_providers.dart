@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -503,8 +504,24 @@ class CodeDevicesState {
   }
 }
 
+/// Watched by the screens that show whether a device is reachable. While none
+/// of them is on screen the devices are checked less often.
+final codeDevicesLiveProvider = Provider.autoDispose<void>((ref) {
+  final devices = ref.read(codeDevicesProvider.notifier);
+  devices.setLive(true);
+  ref.onCancel(() => devices.setLive(false));
+  ref.onResume(() => devices.setLive(true));
+});
+
 class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
+  static const _checkEvery = Duration(seconds: 12);
+
+  /// Checks between two looks at the devices while nobody watches them.
+  static const _quietChecks = 5;
+
   Timer? _pollTimer;
+  bool _live = false;
+  int _skipped = 0;
   static const _uuid = Uuid();
 
   @override
@@ -545,11 +562,32 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
     _pollTimer?.cancel();
     // Initial async probe once provider initializes.
     Future.microtask(refreshAll);
-    _pollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (state.devices.isNotEmpty) {
-        unawaited(refreshAll());
+    _pollTimer = Timer.periodic(_checkEvery, (_) {
+      if (state.devices.isEmpty || state.isPolling) return;
+      final phase = SchedulerBinding.instance.lifecycleState;
+      final inFront = phase == null || phase == AppLifecycleState.resumed;
+      final working = state.runningJobsCount > 0 ||
+          ref.read(agentCommandTasksProvider).any((task) => task.isRunning);
+      if (!working) {
+        if (!inFront) return;
+        if (!_live && ++_skipped < _quietChecks) return;
       }
+      _skipped = 0;
+      unawaited(refreshAll());
     });
+  }
+
+  /// Whether a screen that shows the devices is open.
+  void setLive(bool live) {
+    if (_live == live) return;
+    _live = live;
+    // The last look may be a minute old.
+    if (live && _skipped > 0) {
+      _skipped = 0;
+      Future.microtask(() {
+        if (ref.mounted) unawaited(refreshAll());
+      });
+    }
   }
 
   Future<void> _persistDevices(
@@ -698,9 +736,9 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
     if (state.devices.isEmpty) return;
     state = state.copyWith(isPolling: true);
     try {
-      for (final device in List<BridgeDevice>.from(state.devices)) {
-        await refreshDevice(device.id);
-      }
+      await Future.wait([
+        for (final device in state.devices) refreshDevice(device.id),
+      ]);
     } finally {
       state = state.copyWith(isPolling: false);
     }
@@ -753,16 +791,22 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
       );
       _replaceDevice(updated);
 
-      final sessions = await client.listSessions(device: updated, token: token);
-      final jobs = await client.listJobs(device: updated, token: token);
-      List<BridgeAgentDescriptor> agents = const [];
-      if (health.agentRelay) {
+      Future<List<BridgeAgentDescriptor>> readAgents() async {
+        if (!health.agentRelay) return const [];
         try {
-          agents = await client.listAgents(device: updated, token: token);
+          return await client.listAgents(device: updated, token: token);
         } catch (_) {
-          agents = state.agentsFor(deviceId);
+          return state.agentsFor(deviceId);
         }
       }
+
+      final sessionsRead = client.listSessions(device: updated, token: token);
+      final jobsRead = client.listJobs(device: updated, token: token);
+      final agentsRead = readAgents();
+      await Future.wait([sessionsRead, jobsRead, agentsRead]);
+      final sessions = await sessionsRead;
+      final jobs = await jobsRead;
+      final agents = await agentsRead;
 
       final nextSessionsMap = Map<String, List<TerminalSessionInfo>>.from(
         state.sessionsByDevice,

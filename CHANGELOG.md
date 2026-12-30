@@ -20,6 +20,11 @@ We use a specific versioning pattern:
 ### Added
 - **Phone Control: a new opening.** The pointer leaps out from where you opened it, bursts into blue and violet light that fills the screen, and the light runs out to the edges as the row comes in. It takes two seconds and never makes you wait: speak and the row is there at once. It needs Android 13, and stays off with TalkBack or when Android's animations are off.
 
+### Changed
+- **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.
+- **Documents no longer freeze the screen.** Reading a PDF and cutting it into passages happens in the background. Scanned PDFs are read faster, because the next page is prepared while the current one is read.
+- **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
+
 ### Security
 - **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
 

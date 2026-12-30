@@ -13,35 +13,46 @@ class Bm25Scorer {
       .map((match) => match.group(0)!)
       .toList(growable: false);
 
-  /// Computes normalized BM25+ relevance in `[0, 1)` for [documentTerms]
-  /// against [corpus].
-  static double normalizedScore({
-    required List<String> queryTerms,
-    required List<String> documentTerms,
-    required List<List<String>> corpus,
-    required double averageDocumentLength,
+  /// Normalized BM25+ relevance in `[0, 1)` of every document, in one pass.
+  ///
+  /// [frequency] is how often a query term (by position) occurs in a document.
+  /// How rare a term is gets counted once for all documents, so the work grows
+  /// with the number of documents and not with its square.
+  static List<double> scoreAll({
+    required int termCount,
+    required List<int> documentLengths,
+    required int Function(int term, int document) frequency,
   }) {
-    if (queryTerms.isEmpty || documentTerms.isEmpty || corpus.isEmpty) {
-      return 0;
-    }
+    final count = documentLengths.length;
+    final scores = List<double>.filled(count, 0);
+    if (termCount == 0 || count == 0) return scores;
     const k1 = 1.2;
     const b = 0.75;
-    var score = 0.0;
-    for (final term in queryTerms.toSet()) {
-      final frequency = documentTerms.where((token) => token == term).length;
-      if (frequency == 0) continue;
-      final containing =
-          corpus.where((document) => document.contains(term)).length;
-      final idf = log(
-        1 + ((corpus.length - containing + 0.5) / (containing + 0.5)),
-      );
-      final denominator = frequency +
-          k1 *
-              (1 -
-                  b +
-                  b * documentTerms.length / max(1, averageDocumentLength));
-      score += idf * (frequency * (k1 + 1)) / denominator;
+    final averageLength =
+        max(1, documentLengths.fold<int>(0, (sum, n) => sum + n) / count);
+    final frequencies = List<int>.filled(count, 0);
+    for (var term = 0; term < termCount; term++) {
+      var containing = 0;
+      for (var document = 0; document < count; document++) {
+        final occurrences = frequency(term, document);
+        frequencies[document] = occurrences;
+        if (occurrences > 0) containing++;
+      }
+      if (containing == 0) continue;
+      final idf = log(1 + ((count - containing + 0.5) / (containing + 0.5)));
+      for (var document = 0; document < count; document++) {
+        final occurrences = frequencies[document];
+        if (occurrences == 0) continue;
+        final denominator = occurrences +
+            k1 * (1 - b + b * documentLengths[document] / averageLength);
+        scores[document] += idf * (occurrences * (k1 + 1)) / denominator;
+      }
     }
-    return 1 - exp(-score);
+    for (var document = 0; document < count; document++) {
+      if (scores[document] > 0) {
+        scores[document] = 1 - exp(-scores[document]);
+      }
+    }
+    return scores;
   }
 }

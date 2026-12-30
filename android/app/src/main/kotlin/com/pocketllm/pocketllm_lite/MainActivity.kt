@@ -24,6 +24,7 @@ import app.blorple.shared.ApkInstallerHandler
 import app.blorple.shared.AppLauncher
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -79,6 +80,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingDeepLinkUri: String? = null
     private var shareMethodChannel: MethodChannel? = null
     private var pendingShare: Map<String, Any?>? = null
+    private val pdfRenderer by lazy { PdfPageRenderer(cacheDir) }
+    private var textRecognizer: TextRecognizer? = null
     private val shareHandler by lazy { ShareIntentHandler(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -470,6 +473,12 @@ class MainActivity : FlutterFragmentActivity() {
             }.start()
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannel).setMethodCallHandler { call, result ->
+            if (call.method == "close") {
+                // Waits for a page that is still being rendered, so not here.
+                Thread { pdfRenderer.close() }.start()
+                result.success(null)
+                return@setMethodCallHandler
+            }
             val path = call.argument<String>("path")
             if (path.isNullOrBlank()) {
                 result.error("PDF_INPUT_ERROR", "A PDF path is required", null)
@@ -478,10 +487,9 @@ class MainActivity : FlutterFragmentActivity() {
             // Rendering a page is slow, so it runs off the main thread.
             Thread {
                 try {
-                    val renderer = PdfPageRenderer(cacheDir)
                     val value: Any = when (call.method) {
-                        "pageCount" -> renderer.pageCount(path)
-                        "renderPage" -> renderer.renderPage(
+                        "pageCount" -> pdfRenderer.pageCount(path)
+                        "renderPage" -> pdfRenderer.renderPage(
                             path,
                             call.argument<Int>("page") ?: 0,
                             call.argument<Int>("width") ?: 1600,
@@ -507,35 +515,15 @@ class MainActivity : FlutterFragmentActivity() {
                 result.error("OCR_INPUT_ERROR", "An image path is required", null)
                 return@setMethodCallHandler
             }
-            try {
-                val image = InputImage.fromFilePath(this, android.net.Uri.fromFile(java.io.File(imagePath)))
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                recognizer.process(image)
-                    .addOnSuccessListener { recognized ->
-                        val confidences = recognized.textBlocks
-                            .flatMap { it.lines }
-                            .map { it.confidence }
-                            .filter { it.isFinite() && it in 0.0f..1.0f }
-                        val avgConfidence: Double? = if (confidences.isEmpty()) {
-                            null
-                        } else {
-                            confidences.map { it.toDouble() }.average()
-                        }
-                        result.success(
-                            mapOf(
-                                "text" to recognized.text,
-                                "confidence" to avgConfidence,
-                            ),
-                        )
-                        recognizer.close()
-                    }
-                    .addOnFailureListener { error ->
-                        result.error("OCR_PROCESSING_ERROR", error.localizedMessage, null)
-                        recognizer.close()
-                    }
-            } catch (error: Exception) {
-                result.error("OCR_INPUT_ERROR", error.localizedMessage, null)
-            }
+            // Decoding the image is slow, so it runs off the main thread.
+            Thread {
+                try {
+                    val image = InputImage.fromFilePath(this, android.net.Uri.fromFile(java.io.File(imagePath)))
+                    runOnUiThread { recognizeText(image, result) }
+                } catch (error: Exception) {
+                    runOnUiThread { result.error("OCR_INPUT_ERROR", error.localizedMessage, null) }
+                }
+            }.start()
         }
         ConnectedApps.attach(this, flutterEngine.dartExecutor.binaryMessenger)
 
@@ -622,7 +610,37 @@ class MainActivity : FlutterFragmentActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    /** One recognizer for all images: starting it costs more than reading a page. */
+    private fun recognizeText(image: InputImage, result: MethodChannel.Result) {
+        val recognizer = textRecognizer
+            ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { textRecognizer = it }
+        recognizer.process(image)
+            .addOnSuccessListener { recognized ->
+                val confidences = recognized.textBlocks
+                    .flatMap { it.lines }
+                    .map { it.confidence }
+                    .filter { it.isFinite() && it in 0.0f..1.0f }
+                val avgConfidence: Double? = if (confidences.isEmpty()) {
+                    null
+                } else {
+                    confidences.map { it.toDouble() }.average()
+                }
+                result.success(
+                    mapOf(
+                        "text" to recognized.text,
+                        "confidence" to avgConfidence,
+                    ),
+                )
+            }
+            .addOnFailureListener { error ->
+                result.error("OCR_PROCESSING_ERROR", error.localizedMessage, null)
+            }
+    }
+
     override fun onDestroy() {
+        textRecognizer?.close()
+        textRecognizer = null
+        Thread { pdfRenderer.close() }.start()
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (audioManager != null) {
             abandonTtsAudioFocus(audioManager)

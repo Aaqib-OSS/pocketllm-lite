@@ -38,6 +38,15 @@ class PhoneException implements Exception {
   String toString() => message;
 }
 
+/// When a reading comes with a picture of the screen.
+enum PhoneImage {
+  never,
+
+  /// When the list of controls says too little about the screen.
+  whenNeeded,
+  always,
+}
+
 /// Reads and controls the phone. The real one is [PhoneChannel].
 abstract interface class Phone {
   Stream<PhoneEvent> get events;
@@ -52,11 +61,32 @@ abstract interface class Phone {
 
   /// Ends the task and leaves [text] on the bar, marked as done or failed.
   Future<void> end(String text, {required bool ok});
-  Future<PhoneScreen> read({required bool image});
-  Future<void> act(PhoneAction action, PhoneScreen screen);
-  Future<AppOpened> open(
+  Future<PhoneScreen> read({PhoneImage image = PhoneImage.never});
+
+  /// Does something small that needs no model, such as a timer or the light,
+  /// and says how it went. Null when [task] is something else.
+  Future<String?> quick(String task);
+
+  /// Waits until something happens on the screen that was read last, for
+  /// [most] at the longest. False when nothing did.
+  Future<bool> changed(Duration most);
+
+  /// Sends the pointer ahead to a control on [screen] that will be used next.
+  void aim(PhoneScreen screen, int element);
+
+  /// Does [action] on [screen]. With [next] it answers with the screen after
+  /// it, unless that cannot be read.
+  Future<PhoneScreen?> act(
+    PhoneAction action,
+    PhoneScreen screen, {
+    PhoneImage? next,
+  });
+
+  /// Opens an app and answers with its screen, unless that cannot be read.
+  Future<(AppOpened, PhoneScreen?)> open(
     String package, {
     String search = '',
+    PhoneImage next = PhoneImage.never,
   });
   Future<void> say(String text);
 
@@ -82,6 +112,8 @@ class PhoneChannel implements Phone {
           _events.add(PhoneSaid(call.arguments as String));
         case 'task' || 'history':
           _calls.add(null);
+        case 'bar':
+          _bars.add(null);
       }
     });
   }
@@ -89,6 +121,11 @@ class PhoneChannel implements Phone {
   static const _channel = MethodChannel('blorple_control/phone');
   final _events = StreamController<PhoneEvent>.broadcast();
   final _calls = StreamController<void>.broadcast();
+
+  final _bars = StreamController<void>.broadcast();
+
+  /// The bar opened, so a task can come at any moment.
+  Stream<void> get bars => _bars.stream;
 
   /// Speaks up when [takeTask] or [takeHistory] has something.
   Stream<void> get calls => _calls.stream;
@@ -200,30 +237,63 @@ class PhoneChannel implements Phone {
       _call('end', {'text': text, 'ok': ok});
 
   @override
-  Future<PhoneScreen> read({required bool image}) async =>
-      PhoneScreen.fromMap((await _call('read', {'image': image}))!);
+  Future<PhoneScreen> read({PhoneImage image = PhoneImage.never}) async =>
+      PhoneScreen.fromMap((await _call('read', {'image': image.name}))!);
 
   @override
-  Future<void> act(PhoneAction action, PhoneScreen screen) => _call('act', {
-        'type': action.type.name,
-        'screen': screen.id,
-        'element': action.element,
-        'text': action.text,
-        'submit': action.enter,
-        'direction': action.direction,
-      });
+  Future<String?> quick(String task) => _call('quick', {'text': task});
 
   @override
-  Future<AppOpened> open(
+  Future<bool> changed(Duration most) async =>
+      await _call<bool>('changed', {'most': most.inMilliseconds}) ?? false;
+
+  @override
+  void aim(PhoneScreen screen, int element) => unawaited(
+        _call<void>('aim', {'screen': screen.id, 'element': element})
+            // Only for the eye: the step itself says when something is wrong.
+            .catchError((Object _) {}, test: (e) => e is PhoneException),
+      );
+
+  static PhoneScreen? _screenIn(Map<Object?, Object?>? answer) =>
+      answer?['screen'] is Map
+          ? PhoneScreen.fromMap(answer!['screen']! as Map<Object?, Object?>)
+          : null;
+
+  @override
+  Future<PhoneScreen?> act(
+    PhoneAction action,
+    PhoneScreen screen, {
+    PhoneImage? next,
+  }) async =>
+      _screenIn(
+        await _call('act', {
+          'type': action.type.name,
+          'screen': screen.id,
+          'element': action.element,
+          'text': action.text,
+          'submit': action.enter,
+          'direction': action.direction,
+          'next': next?.name,
+        }),
+      );
+
+  @override
+  Future<(AppOpened, PhoneScreen?)> open(
     String package, {
     String search = '',
-  }) async =>
-      AppOpened.values.asNameMap()[await _call<String>('act', {
-        'type': 'open',
-        'package': package,
-        'search': search,
-      })] ??
-      AppOpened.opened;
+    PhoneImage next = PhoneImage.never,
+  }) async {
+    final answer = await _call<Map<Object?, Object?>>('act', {
+      'type': 'open',
+      'package': package,
+      'search': search,
+      'next': next.name,
+    });
+    return (
+      AppOpened.values.asNameMap()[answer?['opened']] ?? AppOpened.opened,
+      _screenIn(answer),
+    );
+  }
 
   @override
   Future<void> say(String text) => _call('say', {'text': text});

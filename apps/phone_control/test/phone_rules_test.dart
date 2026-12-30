@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:blorple_phone_control/domain/phone_action.dart';
 import 'package:blorple_phone_control/domain/phone_guard.dart';
 import 'package:blorple_phone_control/domain/phone_screen.dart';
+import 'package:blorple_phone_control/domain/task_words.dart';
 import 'package:blorple_phone_control/phone_control_provider.dart';
 
 PhoneScreen screenWith(PhoneElement element) => PhoneScreen(
@@ -63,6 +64,92 @@ void main() {
         expect(() => PhonePlan.parse(bad), throwsFormatException, reason: bad);
       }
     });
+  });
+
+  group('a reply that is still arriving', () {
+    test('gives each action as soon as it is complete', () {
+      const reply = '<think>{"actions":[{"do":"home"}]}</think>```json\n'
+          '{"say":"To \\"Rome\\"","actions":[{"do":"open","text":"a}b"},'
+          '{"do":"tap","on":3}]} {"actions":[{"do":"back"}]}';
+      final reader = PlanReader();
+      final seen = <int>[];
+      for (final letter in reply.split('')) {
+        if (!reader.isClosed) reader.add(letter);
+        if (seen.lastOrNull != reader.actions.length) {
+          seen.add(reader.actions.length);
+        }
+      }
+      expect(seen, [0, 1, 2]);
+      expect(reader.say, 'To "Rome"');
+      expect(reader.actions.first.text, 'a}b');
+      expect(reader.isClosed, isTrue);
+    });
+  });
+
+  test('a plan names its control before the action is complete', () {
+    final reader = PlanReader()
+      ..add('{"say":"Hi","actions":[{"do":"type","on":1');
+    expect(reader.aim, isNull); // It could still become 12.
+    reader.add('2,"text":"on:');
+    expect(reader.aim, 12);
+    expect(reader.actions, isEmpty);
+    reader.add(' 3"},{"do":"tap","on":4,');
+    expect(reader.aim, 12);
+  });
+
+  group('words of a task', () {
+    test('small words change nothing', () {
+      for (final (one, other) in [
+        ('Please set my alarm!', 'set the alarm'),
+        ('Could you turn on the light', 'turn on light'),
+        ('请打开手电筒', '打开手电筒。'),
+        ('ライトをつけてください', 'ライトをつけて'),
+      ]) {
+        expect(isSameTask(one, other), isTrue, reason: one);
+      }
+      expect(isSameTask('call Mia', 'call Mio'), isFalse);
+      expect(isSameTask('timer 5 minutes', 'timer 15 minutes'), isFalse);
+      expect(isSameTask('turn it on', 'turn it off'), isFalse);
+    });
+
+    test('finds the app to open in every language', () {
+      for (final (task, app) in [
+        ('Open Spotify', 'spotify'),
+        ('abre Spotify por favor', 'spotify'),
+        ('打开微信', '微信'),
+        ('カメラを開いて', 'カメラ'),
+        ('카메라를 열어줘', '카메라'),
+        ('कैमरा खोलो', 'कैमरा'),
+      ]) {
+        expect(appToOpen(task), app, reason: task);
+      }
+      expect(appToOpen('set a timer'), isNull);
+    });
+
+    test('knows whether a task names something', () {
+      expect(taskNames('write to Mia Berg', 'Mia'), isTrue);
+      expect(taskNames('write to Miami', 'Mia'), isFalse);
+      expect(taskNames('write to Mia', ''), isFalse);
+    });
+  });
+
+  test('a small model sees the controls first and long texts cut', () {
+    final screen = PhoneScreen(
+      id: 1,
+      package: 'a',
+      app: 'A',
+      elements: [
+        PhoneElement(index: 0, role: 'text', label: 'word ' * 40),
+        for (var i = 1; i < 70; i++)
+          PhoneElement(index: i, role: 'text', label: 'Line $i'),
+        const PhoneElement(index: 70, role: 'button', label: 'Go'),
+      ],
+    );
+    final brief = screen.describe(brief: true);
+    expect(brief, contains('[70] button "Go"'));
+    expect(brief, contains('scroll to see them'));
+    expect(brief.split('\n').length, lessThan(63));
+    expect(brief.length, lessThan(screen.describe().length));
   });
 
   group('rules', () {

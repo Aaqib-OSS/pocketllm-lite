@@ -2,6 +2,7 @@ package app.blorple.control
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -73,7 +75,8 @@ fun openMicrophone(): AudioRecord {
         SAMPLE_RATE,
         AudioFormat.CHANNEL_IN_MONO,
         AudioFormat.ENCODING_PCM_16BIT,
-        maxOf(least, SAMPLE_RATE),
+        // A second of it, so that nothing is lost while the phone dozes.
+        maxOf(least, SAMPLE_RATE * 2),
     )
 }
 
@@ -95,17 +98,45 @@ class WakeService : Service() {
         private const val STUCK = SAMPLE_RATE * 60
         private const val ZERO: Short = 0
 
+        /** How much sound is taken at once, while someone speaks and in a quiet room. */
+        private const val ALERT = SAMPLE_RATE / 100 * 8
+        private const val CALM = SAMPLE_RATE / 4
+
         @Volatile
         private var instance: WakeService? = null
         val isListening get() = instance != null
 
+        private val bell = Object()
+
         /** The microphone is needed elsewhere for a moment. */
         @Volatile
         var resting = false
+            set(value) {
+                field = value
+                ring()
+            }
+
+        /** The phone is locked, and the user wants no wake word then. */
+        @Volatile
+        private var locked = false
+
+        /** Looks again whether to listen, after the screen went off or on. */
+        fun look(context: Context) {
+            locked = !WakeStore(context).whenLocked && !isInUse(context)
+            ring()
+        }
+
+        private fun isInUse(context: Context) =
+            context.getSystemService(PowerManager::class.java).isInteractive &&
+                !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+        /** Wakes a thread that waits for the microphone. */
+        private fun ring() = synchronized(bell) { bell.notifyAll() }
 
         /** Starts or stops listening, to match what the user chose. */
         fun sync(context: Context) {
             val store = WakeStore(context)
+            look(context)
             val intent = Intent(context, WakeService::class.java)
             val wanted = store.on && store.isTrained && mayRecord(context) &&
                 PhoneControlService.instance != null
@@ -159,18 +190,19 @@ class WakeService : Service() {
 
     override fun onDestroy() {
         turn++
+        ring()
         if (instance === this) instance = null
         super.onDestroy()
     }
 
     private fun listen(mine: Int, word: WakeWord) {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-        val sound = ShortArray(SAMPLE_RATE / 100 * 8)
+        val sound = ShortArray(CALM)
         while (mine == turn) {
-            if (resting) {
-                Thread.sleep(100)
-                continue
+            synchronized(bell) {
+                while (mine == turn && (resting || locked)) bell.wait()
             }
+            if (mine != turn) break
             val microphone = try {
                 openMicrophone()
             } catch (_: IllegalArgumentException) {
@@ -179,8 +211,9 @@ class WakeService : Service() {
             try {
                 microphone.startRecording()
                 var empty = 0
-                while (mine == turn && !resting && empty < STUCK) {
-                    val size = microphone.read(sound, 0, sound.size)
+                while (mine == turn && !resting && !locked && empty < STUCK) {
+                    // In a quiet room the phone wakes up four times a second for this.
+                    val size = microphone.read(sound, 0, if (word.dozes) CALM else ALERT)
                     if (size <= 0) break
                     empty = if ((0 until size).all { sound[it] == ZERO }) empty + size else 0
                     if (!word.hear(sound, size)) continue
@@ -194,7 +227,7 @@ class WakeService : Service() {
             } finally {
                 microphone.release()
             }
-            if (!resting) Thread.sleep(500)
+            if (!resting && !locked) Thread.sleep(500)
         }
     }
 

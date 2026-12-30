@@ -1,22 +1,28 @@
 package app.blorple.control
 
 import android.Manifest
-import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 /** Sets the wake word up: permission, a few recordings, and the choices. */
-class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHandler {
-    private val store = WakeStore(activity)
+class WakeHandler(private val app: Context) : MethodChannel.MethodCallHandler {
+    private val store = WakeStore(app)
+    private val main = Handler(Looper.getMainLooper())
     private val work = Executors.newSingleThreadExecutor()
-    private val recordings = mutableListOf<ShortArray>()
+    private val recordings = mutableListOf<Recording>()
 
     /** The last one that sounded different from [recordings]. */
-    private var different: ShortArray? = null
+    private var different: Recording? = null
     private var asking: MethodChannel.Result? = null
+
+    /** The user is saying the words for it, so the microphone is taken. */
+    private var open = false
 
     @Volatile
     private var recording = false
@@ -26,6 +32,7 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
             "state" -> result.success(state())
             "allow" -> allow(result)
             "begin" -> {
+                open = true
                 work.execute { startOver() }
                 WakeService.resting = true
                 result.success(null)
@@ -36,16 +43,16 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
                 } catch (_: Exception) {
                     "busy"
                 }
-                activity.runOnUiThread {
+                main.post {
                     result.success(mapOf("outcome" to outcome, "count" to recordings.size))
                 }
             }
             "learn" -> work.execute {
-                store.voice = WakeVoice.learn(recordings)
+                store.voice = WakeVoice(recordings.flatMap { it.patterns })
                 startOver()
                 store.words = call.argument<String>("words").orEmpty()
                 store.on = true
-                activity.runOnUiThread {
+                main.post {
                     done()
                     result.success(state())
                 }
@@ -61,13 +68,13 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
                 call.argument<Boolean>("on")?.let { store.on = it }
                 call.argument<Int>("ease")?.let { store.ease = it }
                 call.argument<Boolean>("whenLocked")?.let { store.whenLocked = it }
-                WakeService.sync(activity)
+                WakeService.sync(app)
                 result.success(state())
             }
             "forget" -> {
                 store.on = false
                 store.voice = null
-                WakeService.sync(activity)
+                WakeService.sync(app)
                 result.success(state())
             }
             else -> result.notImplemented()
@@ -80,13 +87,21 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
     }
 
     private fun done() {
+        open = false
         WakeService.resting = false
-        WakeService.sync(activity)
+        WakeService.sync(app)
+    }
+
+    /** The screen is gone, also in the middle of the setup. */
+    fun leave() {
+        if (!open) return
+        recording = false
+        work.execute { startOver() }
+        done()
     }
 
     fun close() {
-        recording = false
-        WakeService.resting = false
+        leave()
         work.shutdown()
     }
 
@@ -99,21 +114,22 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
     )
 
     private fun allow(result: MethodChannel.Result) {
-        if (mayRecord(activity)) return result.success(true)
-        if (asking != null) return result.success(false)
+        if (mayRecord(app)) return result.success(true)
+        val screen = PhoneControlHandler.screen
+        if (asking != null || screen == null) return result.success(false)
         asking = result
         val wanted = mutableListOf(Manifest.permission.RECORD_AUDIO)
         // For the note that says it listens, with its button to turn that off.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             wanted += Manifest.permission.POST_NOTIFICATIONS
         }
-        activity.requestPermissions(wanted.toTypedArray(), REQUEST)
+        screen.requestPermissions(wanted.toTypedArray(), REQUEST)
     }
 
     fun onPermissions(requestCode: Int): Boolean {
         if (requestCode != REQUEST) return false
         asking?.success(
-            activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED,
         )
         asking = null
@@ -141,9 +157,10 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
         if (!recording) return "busy"
         recording = false
         if (!utterance.heard) return "quiet"
-        val spoken = WakeVoice.spoken(sound.copyOf(size)) ?: return "short"
+        val part = WakeVoice.spoken(sound.copyOf(size)) ?: return "short"
         // Nobody says it that slowly: this was noise.
-        if (spoken.size > SAMPLE_RATE * 3) return "quiet"
+        if (part.size > SAMPLE_RATE * 3) return "quiet"
+        val spoken = Recording(part)
         if (recordings.isNotEmpty() && !same(spoken, recordings)) {
             val before = different
             different = spoken
@@ -158,10 +175,15 @@ class WakeHandler(private val activity: Activity) : MethodChannel.MethodCallHand
         return "ok"
     }
 
-    private fun same(sound: ShortArray, others: List<ShortArray>): Boolean {
+    private fun same(one: Recording, others: List<Recording>): Boolean {
         val heard = ArrayList<SoundFrame>()
-        SoundFrames().add(sound) { heard += it }
-        return WakeVoice.learn(others).distance(heard) <= SAME
+        SoundFrames().add(one.sound) { heard += it }
+        return WakeVoice(others.flatMap { it.patterns }).distance(heard) <= SAME
+    }
+
+    /** What was said, and what is learned from it, once. */
+    private class Recording(val sound: ShortArray) {
+        val patterns by lazy { WakeVoice.patternsOf(sound) }
     }
 
     private companion object {

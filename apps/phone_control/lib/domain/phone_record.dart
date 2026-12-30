@@ -39,6 +39,7 @@ class PhoneRecord {
     required String task,
     this.entries = const [],
     this.steps = const [],
+    this.ending,
     this.result,
   }) : task = hideCardNumbers(task);
 
@@ -49,12 +50,16 @@ class PhoneRecord {
   /// How the task begins every time, to do it again without a model.
   final List<PhoneStep> steps;
 
+  /// Names the screen it ended on, when [steps] are all it took to get there.
+  final String? ending;
+
   /// Null while it runs, or when the app was closed in the middle of it.
   final PhoneTaskResult? result;
 
   PhoneRecord copyWith({
     List<PhoneEntry>? entries,
     List<PhoneStep>? steps,
+    String? ending,
     PhoneTaskResult? result,
   }) =>
       PhoneRecord(
@@ -62,6 +67,7 @@ class PhoneRecord {
         task: task,
         entries: entries ?? this.entries,
         steps: steps ?? this.steps,
+        ending: ending ?? this.ending,
         result: result ?? this.result,
       );
 
@@ -72,6 +78,7 @@ class PhoneRecord {
           for (final entry in entries) [entry.kind.name, entry.text],
         ],
         if (steps.isNotEmpty) 'steps': steps,
+        if (ending != null) 'ending': ending,
         if (result case final result?)
           'result': [result.end.name, hideCardNumbers(result.text)],
       };
@@ -90,6 +97,7 @@ class PhoneRecord {
           for (final step in json['steps'] as List? ?? const [])
             PhoneStep.fromJson(step as Map<String, Object?>),
         ],
+        ending: json['ending'] as String?,
         result: switch (json['result']) {
           [final String end, final String text] =>
             PhoneTaskResult(PhoneTaskEnd.values.byName(end), text),

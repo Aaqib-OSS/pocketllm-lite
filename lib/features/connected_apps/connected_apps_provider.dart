@@ -20,13 +20,14 @@ typedef ConnectedApp = ({String package, String label});
 /// Settings, so neither one changes who can reach the other.
 final connectedAppsServerProvider = Provider<OpenAiServerService>((ref) {
   Timer? idle;
+  final models = ServedModels(ref);
   final service = OpenAiServerService(
     pipeline: ref.watch(generationPipelineProvider),
     listModels: () async {
-      final models = await readModelsAfresh(ref);
+      final list = await models.read();
       final selected = ref.read(chatProvider).selectedModel;
       return [
-        for (final model in models)
+        for (final model in list)
           if (model.availabilityState == 'ready')
             ServedModel(
               id: model.id,
@@ -78,6 +79,47 @@ final connectedAppsServerProvider = Provider<OpenAiServerService>((ref) {
   });
   return service;
 });
+
+/// The models for connected apps. Finding them asks every provider, which can
+/// take seconds, so an app gets the last list and the next one is found behind
+/// it.
+class ServedModels {
+  ServedModels(this._ref);
+
+  final Ref _ref;
+  Future<List<UnifiedModel>>? _finding;
+  final _found = Stopwatch();
+
+  /// How old a list may get before a request has it found again.
+  static const _fresh = Duration(seconds: 30);
+
+  /// How long an app waits when something changed since the last list.
+  static const _patience = Duration(seconds: 1);
+
+  Future<List<UnifiedModel>> read() async {
+    if (!_ref.exists(unifiedModelsProvider)) return _find();
+    final now = _ref.read(unifiedModelsProvider);
+    final last = now.value ?? const [];
+    final offline = NetworkPolicyService().isStrictOfflineMode;
+    final wasOffline =
+        last.any((model) => model.availabilityState == 'strict_offline');
+    if (last.isEmpty || wasOffline && !offline) return _find();
+    final list = applyStrictOfflineAvailability(last, strictOffline: offline);
+    if (now.isLoading) return _find().timeout(_patience, onTimeout: () => list);
+    if (!_found.isRunning || _found.elapsed > _fresh) {
+      _find().ignore();
+    }
+    return list;
+  }
+
+  Future<List<UnifiedModel>> _find() =>
+      _finding ??= readModelsAfresh(_ref).whenComplete(() {
+        _finding = null;
+        _found
+          ..reset()
+          ..start();
+      });
+}
 
 /// [request] with its system messages as the system prompt, which is where
 /// every backend expects them.

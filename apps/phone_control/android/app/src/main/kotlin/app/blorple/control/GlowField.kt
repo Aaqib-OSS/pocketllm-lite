@@ -25,6 +25,9 @@ enum class Glow {
     THINKING,
 }
 
+/** How far the light along the edge reaches into the screen, in dp. */
+internal const val GLOW_DEPTH = 72f
+
 /**
  * Works out the light, as a small picture that is stretched over the screen.
  * Everything in it is soft, so few pixels are enough.
@@ -37,7 +40,7 @@ enum class Glow {
  * (MIT, third_party/voice-glow/LICENSE), in its `mobile` size. Sizes are in dp.
  */
 class GlowField(private val width: Float, private val height: Float, corner: Float) {
-    val cell = max(4f, max(width, height) / 240f)
+    val cell = max(6f, max(width, height) / 160f)
     val columns = (width / cell).toInt() + 1
     val rows = (height / cell).toInt() + 1
 
@@ -66,6 +69,9 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
     private var gather = 0f
     private var sweep = 0f
     private var calm = 1f
+
+    /** Nothing of the user's voice is left, so the light is only along the edge. */
+    val isRing get() = voice <= .004f
 
     private val palette = FloatArray(SHADES * 3)
     private val lobes = Array(7) { FloatArray(3) }
@@ -104,7 +110,7 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         lead = 2 * PI.toFloat() / around
         // The light reaches further in than the corners are round. Bending it over its whole depth
         // keeps a crease out of the corners, and the power makes its outer line meet the real one.
-        val bend = max(r, min(DEEPEST, min(width, height) / 2f))
+        val bend = max(r, min(GLOW_DEPTH, min(width, height) / 2f))
         val square = min(16f, ln(2f) / ln(bend / (bend - .293f * r)))
         val before = width / 2f - bend
         val turn = arc + 2 * (bend - r)
@@ -208,21 +214,27 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
         val laps = max(1, (around / ring / 1.6f).roundToInt()) * ring / 2f
         stretch = (laps - half) / max(1f, (around - width) / 2f)
 
+        for (i in 0 until SWELLS) {
+            val at = ((i + .5f) / SWELLS - .5f) * around
+            swells[i] = .5f + .3f * sin(at * lead * 9 - clock * 2.1f) + .2f * sin(at * lead * 14 - clock * 3.3f)
+        }
         for (row in 0 until rows) paint(row)
     }
 
+    private val swells = FloatArray(SWELLS)
+    private val bell = FloatArray(BELL) { val q = (it + .5f) / 64f; exp(-.5f * q * q) }
     private fun paint(row: Int) {
         val up = height - row * cell
         val first = row * columns
-        val inBeam = voice > .004f && up < maskHigh
-        if (inBeam || up < DEEPEST || height - up < DEEPEST) {
+        val inBeam = !isRing && up < maskHigh
+        if (inBeam || up < GLOW_DEPTH || height - up < GLOW_DEPTH) {
             val waveSin = sin(up * .031f + clock * .9f)
             val waveCos = cos(up * .031f + clock * .9f)
             for (column in 0 until columns) paint(first + column, column, up, inBeam, waveSin, waveCos)
             return
         }
         // Only the sides have light here.
-        val side = min(columns / 2, (DEEPEST / cell).toInt() + 1)
+        val side = min(columns / 2, (GLOW_DEPTH / cell).toInt() + 1)
         pixels.fill(0, first + side, first + columns - side)
         for (column in 0 until side) {
             paint(first + column, column, up, false, 0f, 0f)
@@ -245,22 +257,30 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
             beam(x, up)
         }
         val deep = depth[i]
-        if (deep < DEEPEST) edge(along[i], deep, up / height)
+        if (deep < GLOW_DEPTH) edge(along[i], deep, up / height)
         pixels[i] = (byte(alpha) shl 24) or (byte(blue) shl 16) or (byte(green) shl 8) or byte(red)
     }
 
     /** The light along the edge, [deep] into the screen: led by the bottom, or even while it works. */
     private fun edge(at: Float, deep: Float, climb: Float) {
         // Waves that go around with the colours.
-        val swell = .5f + .3f * sin(at * lead * 9 - clock * 2.1f) + .2f * sin(at * lead * 14 - clock * 3.3f)
-        val near = (at - beamAt) / 190f
-        val beamed = .32f + .85f / (1 + near * near * near * near)
-        val talks = (.62f + .55f * power) * (1 - .4f * climb)
-        val strength = (talks + (beamed - talks) * h) * voice + (1 - voice)
-        val size = (18f + 40f * power * swell + 10f * swell) * voice +
-            (20f + 14f * swell) * beat * (1 - voice)
-        val fade = 1 - deep / DEEPEST
-        val soft = exp(-.5f * (deep / size) * (deep / size))
+        val swell = swells[((at / around + .5f) * SWELLS).toInt().coerceIn(0, SWELLS - 1)]
+        val strength: Float
+        val size: Float
+        if (isRing) {
+            strength = 1f
+            size = (20f + 14f * swell) * beat
+        } else {
+            val near = (at - beamAt) / 190f
+            val beamed = .32f + .85f / (1 + near * near * near * near)
+            val talks = (.62f + .55f * power) * (1 - .4f * climb)
+            strength = (talks + (beamed - talks) * h) * voice + (1 - voice)
+            size = (18f + 40f * power * swell + 10f * swell) * voice +
+                (20f + 14f * swell) * beat * (1 - voice)
+        }
+        val fade = 1 - deep / GLOW_DEPTH
+        val q = deep / size
+        val soft = bell[min(BELL - 1, (q * 64f).toInt())]
         val away = abs(at)
         val place = if (away < width / 2f) away / spread else half + (away - width / 2f) * stretch
         shade((if (at < 0) -place else place) - flow, min(1f, .8f * strength * soft * fade))
@@ -342,7 +362,8 @@ class GlowField(private val width: Float, private val height: Float, corner: Flo
 
     private companion object {
         const val SHADES = 112
-        const val DEEPEST = 72f
+        const val SWELLS = 512
+        const val BELL = 320
         const val QUARTER = PI.toFloat() / 2f
 
         const val ATTACK = .325f

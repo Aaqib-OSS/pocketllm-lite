@@ -1,0 +1,47 @@
+# Compiled when the app is installed, so that the first task does not stutter.
+# Everything here runs in the first seconds of a task or many times a second.
+
+# The bar, the light, the pointer and the glass
+HSPLapp/blorple/control/PhoneControlOverlay;->**(**)**
+HSPLapp/blorple/control/PhoneControlOverlay$*;->**(**)**
+HSPLapp/blorple/control/Stage;->**(**)**
+HSPLapp/blorple/control/Stage$*;->**(**)**
+HSPLapp/blorple/control/EdgeGlow;->**(**)**
+HSPLapp/blorple/control/EdgeGlow$*;->**(**)**
+HSPLapp/blorple/control/GlowField;->**(**)**
+HSPLapp/blorple/control/GlowField$*;->**(**)**
+HSPLapp/blorple/control/Mascot;->**(**)**
+HSPLapp/blorple/control/Mascot$*;->**(**)**
+HSPLapp/blorple/control/Face;->**(**)**
+HSPLapp/blorple/control/Face$*;->**(**)**
+HSPLapp/blorple/control/Glass;->**(**)**
+HSPLapp/blorple/control/Glass$*;->**(**)**
+HSPLapp/blorple/control/GlassBlur;->**(**)**
+HSPLapp/blorple/control/GlassBlur$*;->**(**)**
+HSPLapp/blorple/control/SpokenText;->**(**)**
+HSPLapp/blorple/control/SpokenText$*;->**(**)**
+HSPLapp/blorple/control/Launch;->**(**)**
+HSPLapp/blorple/control/Launch$*;->**(**)**
+HSPLapp/blorple/control/LaunchMotion;->**(**)**
+HSPLapp/blorple/control/LaunchPaint;->**(**)**
+
+# Reading and touching the screen
+HSPLapp/blorple/control/PhoneControlService;->**(**)**
+HSPLapp/blorple/control/PhoneControlService$*;->**(**)**
+HSPLapp/blorple/control/PhoneControlHandler;->**(**)**
+HSPLapp/blorple/control/PhoneControlHandler$*;->**(**)**
+HSPLapp/blorple/control/ScreenList;->**(**)**
+HSPLapp/blorple/control/ScreenList$*;->**(**)**
+HSPLapp/blorple/control/ScreenItem;->**(**)**
+HSPLapp/blorple/control/ScreenWatch;->**(**)**
+HSPLapp/blorple/control/ScreenWatch$*;->**(**)**
+HSPLapp/blorple/control/ScreenPicture;->**(**)**
+HSPLapp/blorple/control/ScreenPicture$*;->**(**)**
+
+# The wake word
+HSPLapp/blorple/control/WakeWord;->**(**)**
+HSPLapp/blorple/control/WakeVoice;->**(**)**
+HSPLapp/blorple/control/Hush;->**(**)**
+HSPLapp/blorple/control/Spectrum;->**(**)**
+HSPLapp/blorple/control/SoundFrames;->**(**)**
+HSPLapp/blorple/control/SoundPattern;->**(**)**

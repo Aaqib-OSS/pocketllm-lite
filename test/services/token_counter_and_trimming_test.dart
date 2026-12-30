@@ -127,6 +127,15 @@ class _InMemorySummaryRepo extends RollingSummaryRepository {
 }
 
 void main() {
+  test('only text that is far from filling the window surely fits', () {
+    final text = 'x' * 3000;
+    expect(TokenCounter.surelyFit([text], room: 2000), isTrue);
+    expect(TokenCounter.surelyFit([text], room: 1200), isFalse);
+    expect(TokenCounter.surelyFit([text, text], room: 2000), isFalse);
+    expect(TokenCounter.surelyFit(['語' * 1000], room: 800), isFalse);
+    expect(TokenCounter.surelyFit(const [], room: -1), isTrue);
+  });
+
   group('TokenCounter', () {
     test('uses exact counts, caches them, and invalidates on scope change',
         () async {

@@ -6,6 +6,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.Random
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,6 +84,40 @@ class WakeWordTest {
         voice().write(DataOutputStream(saved))
         val again = WakeVoice.read(DataInputStream(ByteArrayInputStream(saved.toByteArray())))!!
         assertTrue(WakeWord(again).hear(inQuiet(word(*wake))))
+    }
+
+    /** A long quiet room, in which it dozes, before the word and between two. */
+    @Test
+    fun wakesUpForItsWordAndDozesAgain() {
+        val voice = voice()
+        val listener = WakeWord(voice)
+        val random = Random(5)
+        fun room(seconds: Int) = ShortArray(SAMPLE_RATE * seconds) { (random.nextGaussian() * 25).toInt().toShort() }
+        fun heard(sound: ShortArray) = sound.toList().chunked(1280).count { listener.hear(it.toShortArray()) }
+        fun inRoom(word: ShortArray) = room(1).let { noise ->
+            ShortArray(word.size) { (word[it] + noise[it % noise.size]).coerceIn(-32768, 32767).toShort() }
+        }
+        assertEquals(0, heard(room(6)))
+        assertTrue(listener.dozes)
+        assertEquals(1, heard(inRoom(word(*wake, pitch = 121.0)) + room(1)))
+        assertEquals(0, heard(room(5)))
+        assertTrue(listener.dozes)
+        assertEquals(0, heard(inRoom(word(*other)) + room(4)))
+        assertTrue(listener.dozes)
+        assertEquals(1, heard(inRoom(word(*wake, pitch = 116.0)) + room(1)))
+    }
+
+    @Test
+    fun findsTheSameFrequenciesAsTheSlowWay() {
+        val random = Random(9)
+        val sound = FloatArray(512) { (random.nextGaussian() + sin(it * .3)).toFloat() }
+        val power = Spectrum().of(sound)
+        assertEquals(257, power.size)
+        for (k in power.indices) {
+            val re = sound.indices.sumOf { sound[it] * cos(2 * PI * k * it / 512) }
+            val im = sound.indices.sumOf { sound[it] * sin(2 * PI * k * it / 512) }
+            assertEquals(re * re + im * im, power[k].toDouble(), .05)
+        }
     }
 
     @Test

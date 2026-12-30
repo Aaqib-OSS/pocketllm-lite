@@ -229,6 +229,18 @@ class TokenCounter {
     ]);
   }
 
+  /// Whether [texts] take less than [room] tokens for sure, without asking the
+  /// tokenizer. Even text full of symbols stays below this rough count.
+  static bool surelyFit(Iterable<String> texts, {required int room}) {
+    var most = 0;
+    for (final text in texts) {
+      most +=
+          (estimateConservative(text) * 1.5).ceil() + exactPerMessageOverhead;
+      if (most >= room) return false;
+    }
+    return true;
+  }
+
   int? _getCached(String key) {
     final value = _cache.remove(key);
     if (value == null) return null;

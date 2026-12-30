@@ -15,8 +15,6 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.SystemClock
@@ -58,9 +56,9 @@ import kotlin.math.hypot
 @SuppressLint("ViewConstructor")
 class PhoneControlOverlay(
     private val context: Context,
-    private val onStop: () -> Unit,
-    private val onSaid: (String) -> Unit,
-    private val onPaused: (Boolean) -> Unit,
+    private var onStop: () -> Unit,
+    private var onSaid: (String) -> Unit,
+    private var onPaused: (Boolean) -> Unit,
 ) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
@@ -130,14 +128,18 @@ class PhoneControlOverlay(
         listOf(face, mute, mic, pause, stop, input, leaveInput) +
             List(answers.childCount, answers::getChildAt).filter { it.background is Glass }
     }
-    private val outline = outlineView()
-    private val hideOutline = Runnable { outline.visibility = View.GONE }
 
-    private val glow = EdgeGlow(context, windows) { x, y ->
+    /** Below the bar: the light, the outline of a control, and the pointer. */
+    private val stage: Stage = Stage(context, windows) { x, y ->
         mascot.touched(x, y)
         // The screen is taken. Show where to get it back.
         pause.nudge()
     }
+
+    private val glow = stage.glow
+
+    /** Shows where the task is on the screen. */
+    val mascot: Mascot = stage.mascot
 
     /** Set by Pause and Stop. Nothing may be touched from that moment on. */
     @Volatile
@@ -148,14 +150,16 @@ class PhoneControlOverlay(
     /** Paused only while an instruction is typed. */
     private var typing = false
 
-    /** Shows where the task is on the screen. */
-    val mascot = Mascot(context, windows)
+    /** The user has said a task, which has not begun yet. */
+    var hasTask = false
+        private set
     private var answer: ((Int) -> Unit)? = null
 
     /** Starts to listen, or ends listening when the user has said it all. */
     private var onMic: () -> Unit = {}
     private var onMute: () -> Unit = {}
     private var shown = false
+    private var barAdded = false
 
     /** Opens it, and the bar stays out of sight until there is room. */
     private var launch: Launch? = null
@@ -273,7 +277,6 @@ class PhoneControlOverlay(
             typeface = Typeface.DEFAULT_BOLD
         }
         private val tick = Path()
-        private var phase = 0f
 
         /** The app Blorple works in, inside the ring. */
         var app: Drawable? = null
@@ -282,32 +285,42 @@ class PhoneControlOverlay(
                 invalidate()
             }
 
-        // Follows Android's "Remove animations": it then stands still.
-        private val turn = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1600
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener {
-                phase = it.animatedValue as Float
+        /** 30 frames a second look the same as more, and leave the phone to the model. */
+        private val turn = object : Runnable {
+            override fun run() {
+                if (!moves) return
                 invalidate()
+                postOnAnimationDelayed(this, 30)
             }
         }
+
+        // Follows Android's "Remove animations": it then stands still.
+        private val moves get() = isAttachedToWindow && ValueAnimator.areAnimatorsEnabled() &&
+            (state == State.WORKING || state == State.READY)
 
         var state = State.WORKING
             set(value) {
                 field = value
-                val moves = (value == State.WORKING || value == State.READY) &&
-                    ValueAnimator.areAnimatorsEnabled()
-                if (moves && !turn.isStarted) turn.start()
-                if (!moves) turn.cancel()
-                invalidate()
+                start()
             }
+
+        private fun start() {
+            removeCallbacks(turn)
+            invalidate()
+            turn.run()
+        }
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            start()
+        }
+
         override fun onDetachedFromWindow() {
-            turn.cancel()
+            removeCallbacks(turn)
             super.onDetachedFromWindow()
         }
 
@@ -344,7 +357,8 @@ class PhoneControlOverlay(
                 line.alpha = 90
                 canvas.drawCircle(c, c, ring, line)
                 line.alpha = 255
-                canvas.drawArc(c - ring, c - ring, c + ring, c + ring, phase * 360f - 90f, 100f, false, line)
+                val turned = if (moves) SystemClock.uptimeMillis() % 1600 / 1600f else 0f
+                canvas.drawArc(c - ring, c - ring, c + ring, c + ring, turned * 360f - 90f, 100f, false, line)
                 if (icon != null) {
                     val half = (c * .68f).toInt()
                     icon.setBounds(c.toInt() - half, c.toInt() - half, c.toInt() + half, c.toInt() + half)
@@ -504,21 +518,6 @@ class PhoneControlOverlay(
         layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         title = "Blorple"
-    }
-
-    private val outlineParams = WindowManager.LayoutParams(
-        1,
-        1,
-        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.LEFT
-        layoutInDisplayCutoutMode =
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
 
     init {
@@ -729,15 +728,28 @@ class PhoneControlOverlay(
         waits = opening != null
         glow.held = waits
         bar.alpha = if (waits) 0f else 1f
+        EdgeGlow.warmUp()
         // In this order: the bar and its questions stay above everything else.
-        glow.show()
+        stage.show()
         opening?.show()
-        windows.addView(outline, outlineParams)
         mascot.show(if (waits) LaunchMotion.SETTLED.toLong() else 0)
-        blur.show(bar)
-        windows.addView(bar, params)
+        if (waits) addNext() else addBar()
         if (!asks) idle()
         launch = opening
+    }
+
+    /** While the opening plays, one piece of the glass a frame keeps it smooth. */
+    private fun addNext() {
+        if (!shown || barAdded) return
+        if (blur.grow()) stage.postOnAnimation(::addNext) else addBar()
+    }
+
+    private fun addBar() {
+        if (!shown || barAdded) return
+        while (blur.grow()) Unit
+        barAdded = true
+        windows.addView(bar, params)
+        blur.show(bar)
     }
 
     @SuppressLint("NewApi") // Launch.canShow knows.
@@ -759,6 +771,7 @@ class PhoneControlOverlay(
     private fun comeIn() {
         if (!waits) return
         waits = false
+        addBar()
         bar.animate().alpha(1f).setDuration(220)
         blur.follow()
         sign.pop()
@@ -789,14 +802,14 @@ class PhoneControlOverlay(
     val isReady get() = sign.state == State.READY && inputRow.visibility == View.GONE
 
     /** Lets one touch of Blorple's own through to the app below. */
-    fun letThrough(open: Boolean) {
-        glow.blocksTouches = !open && sign.state == State.WORKING
-    }
+    fun letThrough(open: Boolean) = stage.letThrough(open, blocks = sign.state == State.WORKING)
+
+    /** Whether that touch did not get through after all. */
+    fun caughtAt(x: Int, y: Int) = stage.caughtAt(x, y)
 
     /** Takes everything that moves out of the way of a picture of the app. */
     fun hideForPicture(hide: Boolean) {
-        glow.visibility = if (hide) View.INVISIBLE else View.VISIBLE
-        mascot.visibility = glow.visibility
+        stage.isEmpty = hide
     }
 
     private fun state(now: State) {
@@ -816,7 +829,7 @@ class PhoneControlOverlay(
             else -> Glow.WORKING
         }
         glow.active = now == State.WORKING || now == State.LISTENING || now == State.THINKING
-        glow.blocksTouches = now == State.WORKING
+        stage.blocksTouches = now == State.WORKING
         // A screen that goes off ends the task, and a model can take a while.
         bar.keepScreenOn = glow.active || now == State.ASKING
     }
@@ -827,7 +840,7 @@ class PhoneControlOverlay(
         halted = on
         if (!on) typing = false
         pause.glyph = if (on) Glyph.PLAY else Glyph.PAUSE
-        hideOutline.run()
+        stage.unmark()
         idle()
         onPaused(on)
     }
@@ -857,9 +870,9 @@ class PhoneControlOverlay(
         if (sign.state == State.READY) return onStop()
         halted = true
         stop.isEnabled = false
-        hideOutline.run()
+        stage.unmark()
         glow.active = false
-        glow.blocksTouches = false
+        stage.blocksTouches = false
         onStop()
         // The task answers with a last word. If it cannot, nothing stays here.
         bar.postDelayed({
@@ -939,10 +952,22 @@ class PhoneControlOverlay(
 
     /** The user's words are a task now, which begins in a moment. */
     fun begin(task: String) {
+        hasTask = true
         thinks(task)
         state(State.WORKING)
         glow.glow = Glow.THINKING
         mascot.hop(Mood.HAPPY)
+    }
+
+    /** The task the user asked for here goes on in the same bar. */
+    fun work(onStop: () -> Unit, onSaid: (String) -> Unit, onPaused: (Boolean) -> Unit) {
+        this.onStop = onStop
+        this.onSaid = onSaid
+        this.onPaused = onPaused
+        onMic = {}
+        onMute = {}
+        hasTask = false
+        idle()
     }
 
     /** How loud the user speaks, from 0 to 1. The pointer and the light grow with it. */
@@ -979,7 +1004,7 @@ class PhoneControlOverlay(
     /** Large words, and only the cross beside them. */
     private fun question(text: String) {
         closeInput()
-        hideOutline.run()
+        stage.unmark()
         val parts = text.split("\n\n", limit = 2)
         talking(false)
         green(false)
@@ -1157,7 +1182,7 @@ class PhoneControlOverlay(
         val waiting = answer ?: return
         answer = null
         idle()
-        hideOutline.run()
+        stage.unmark()
         waiting(index)
     }
 
@@ -1206,7 +1231,7 @@ class PhoneControlOverlay(
     private fun focusable(on: Boolean) {
         val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         params.flags = if (on) params.flags and flag.inv() else params.flags or flag
-        if (shown) windows.updateViewLayout(bar, params)
+        if (barAdded) windows.updateViewLayout(bar, params)
     }
 
     fun covers(area: Rect): Boolean {
@@ -1287,8 +1312,11 @@ class PhoneControlOverlay(
 
     private fun place() {
         if (!shown || !bar.isAttachedToWindow || bar.dragged) return
+        val before = listOf(params.width, params.x, params.gravity, params.y)
         position()
-        windows.updateViewLayout(bar, params)
+        if (before != listOf(params.width, params.x, params.gravity, params.y)) {
+            windows.updateViewLayout(bar, params)
+        }
         blur.follow()
     }
 
@@ -1329,36 +1357,10 @@ class PhoneControlOverlay(
         place()
     }
 
-    private fun outlineView(): View {
-        // White inside black shows on a light, a dark and a busy screen.
-        val black = GradientDrawable().apply {
-            setStroke(dp(7), Color.BLACK)
-            cornerRadius = dp(16).toFloat()
-        }
-        val white = GradientDrawable().apply {
-            setStroke(dp(3), Color.WHITE)
-            cornerRadius = dp(14).toFloat()
-        }
-        return View(context).apply {
-            background = LayerDrawable(
-                arrayOf(black, InsetDrawable(white, dp(2))),
-            )
-            visibility = View.GONE
-        }
-    }
-
     /** Outlines the control that is used next for [millis] and points at it. */
     fun mark(control: Rect, millis: Long) {
         if (!shown) return
-        val pad = dp(6)
-        outlineParams.width = control.width() + pad * 2
-        outlineParams.height = control.height() + pad * 2
-        outlineParams.x = control.left - pad
-        outlineParams.y = control.top - pad
-        outline.visibility = View.VISIBLE
-        windows.updateViewLayout(outline, outlineParams)
-        outline.removeCallbacks(hideOutline)
-        outline.postDelayed(hideOutline, millis)
+        stage.mark(control, millis)
         mascot.moveTo(control.exactCenterX(), control.exactCenterY())
     }
 
@@ -1385,8 +1387,8 @@ class PhoneControlOverlay(
             mic.glyph = Glyph.MIC
             mic.visibility = View.VISIBLE
         }
-        glow.remove()
-        mascot.leave(ok)
+        glow.stop()
+        mascot.leave(ok, then = stage::remove)
         // One row, so that it covers little of what was done.
         stop.contentDescription = context.getString(R.string.bar_close)
         // Android's "Time to take action" setting can make this longer.
@@ -1403,13 +1405,10 @@ class PhoneControlOverlay(
         answer = null
         launch?.remove()
         launch = null
-        mascot.remove()
-        glow.remove()
+        stage.remove()
         if (!shown) return
         shown = false
-        outline.removeCallbacks(hideOutline)
-        windows.removeView(outline)
         blur.remove()
-        windows.removeView(bar)
+        if (barAdded) windows.removeView(bar)
     }
 }

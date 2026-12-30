@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:llamadart/llamadart.dart';
@@ -1417,15 +1418,26 @@ class LlamaCppInferenceService
       if (request.isBackground && isBackgroundPreempted) {
         throw const InferenceCancelledError();
       }
-      await counter.warmUp(
-        [
-          if (request.systemPrompt != null && request.systemPrompt!.isNotEmpty)
-            request.systemPrompt!,
-          if (encodedTools != null) encodedTools,
-          for (final m in request.messages) m.content,
-        ],
-        modelId: request.modelId,
+      final texts = [
+        if (request.systemPrompt != null && request.systemPrompt!.isNotEmpty)
+          request.systemPrompt!,
+        if (encodedTools != null) encodedTools,
+        for (final m in request.messages) m.content,
+      ];
+      final images = request.messages
+          .fold<int>(0, (sum, m) => sum + (m.images?.length ?? 0));
+      // The engine reads the same text right after this. An exact count only
+      // changes something when the window gets tight.
+      final roomy = TokenCounter.surelyFit(
+        texts,
+        room: contextSize -
+            max<int>(request.maxTokens, request.sampler?.maxTokens ?? 0) -
+            images * TokenCounter.tokensPerImage -
+            TokenCounter.baseTemplateOverhead -
+            TokenCounter.toolSchemaOverhead -
+            256,
       );
+      if (!roomy) await counter.warmUp(texts, modelId: request.modelId);
       if (request.isBackground && isBackgroundPreempted) {
         throw const InferenceCancelledError();
       }

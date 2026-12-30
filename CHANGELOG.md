@@ -23,6 +23,10 @@ We use a specific versioning pattern:
 - **Phone Control: "Go home" and "already off".** Saying "go home" shows the home screen at once, without a model. If Bluetooth, Wi-Fi, airplane mode, dark mode, battery saver or location is already the way you ask, it says so and stops. The same goes for a switch on the page of an app you allowed.
 
 ### Changed
+- **Phone Control: faster tasks.** It goes on as soon as the screen has settled instead of waiting a fixed time after every step, sends the model a shorter list of what is on the screen, and keeps the parts that stay the same so the model does not read them again. The pointer sets off while the answer is still arriving.
+- **Phone Control: lighter while it works.** The light, the pointer and the outline share one window and take much less work to draw. They look the same.
+- **Phone Control: the wake word uses less battery.** It listens with a small part of the work while the room is quiet, and wakes up when someone speaks.
+- **Phone Control: a smaller download.** The next release has a file for each type of processor, less than half the size. The app picks the right one when it updates itself.
 - **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.
 - **Documents no longer freeze the screen.** Reading a PDF and cutting it into passages happens in the background. Scanned PDFs are read faster, because the next page is prepared while the current one is read.
 - **Smoother replies.** While a model writes, the app looks at the growing text about 15 times a second instead of at every token, in Chat and in Code, so more of the processor is left for the model.

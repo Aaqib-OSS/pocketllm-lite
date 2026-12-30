@@ -10,8 +10,11 @@ abstract class PdfPageRenderPlatform {
   Future<int> pageCount(String pdfPath);
 
   /// Renders [page] (0-based) about [width] pixels wide and returns the path of
-  /// a PNG file. The caller deletes the file.
+  /// an image file. The caller deletes the file.
   Future<String> renderPage(String pdfPath, int page, int width);
+
+  /// Lets go of the document that was read last.
+  Future<void> close();
 }
 
 class MethodChannelPdfPageRenderPlatform implements PdfPageRenderPlatform {
@@ -33,6 +36,9 @@ class MethodChannelPdfPageRenderPlatform implements PdfPageRenderPlatform {
     }
     return path;
   }
+
+  @override
+  Future<void> close() => _channel.invokeMethod<void>('close');
 }
 
 /// OCR output for a single scanned PDF page.
@@ -54,8 +60,8 @@ class ScannedPdfPage {
 /// Reads the text of a scanned PDF by rendering each page and running the
 /// on-device OCR on it. Used for the pages of a PDF with no selectable text.
 ///
-/// Everything stays on the phone. Pages are rendered one at a time and each
-/// temporary image is deleted right after it is read.
+/// Everything stays on the phone. While one page is read, the next is rendered.
+/// Each temporary image is deleted right after it is read.
 class ScannedPdfReader {
   ScannedPdfReader({
     PdfPageRenderPlatform? renderer,
@@ -104,37 +110,55 @@ class ScannedPdfReader {
           if (page < total) page,
       ].take(maxPages).toList();
       final results = <ScannedPdfPage>[];
-      for (final page in pages) {
-        if (isCancelled?.call() == true) {
-          throw const IndexingCancelledError();
-        }
-        final imagePath =
-            await _renderer.renderPage(pdfPath, page, renderWidth);
-        try {
+      Future<String>? next;
+      try {
+        for (var index = 0; index < pages.length; index++) {
           if (isCancelled?.call() == true) {
             throw const IndexingCancelledError();
           }
-          final result = await _ocr.recognize(imagePath);
-          final text = (result['text'] as String? ?? '').trim();
-          final rawConfidence = result['confidence'];
-          final double? confidence = rawConfidence is num &&
-                  rawConfidence.isFinite &&
-                  rawConfidence >= 0 &&
-                  rawConfidence <= 1
-              ? rawConfidence.toDouble()
-              : null;
-          results.add(
-            ScannedPdfPage(
-              pageNumber: page + 1,
-              text: text,
-              confidence: confidence,
-            ),
-          );
-        } finally {
-          final file = File(imagePath);
-          if (await file.exists()) await file.delete();
+          final page = pages[index];
+          final imagePath =
+              await (next ?? _renderer.renderPage(pdfPath, page, renderWidth));
+          next = null;
+          if (index + 1 < pages.length) {
+            next = _renderer.renderPage(pdfPath, pages[index + 1], renderWidth)
+              ..ignore();
+          }
+          try {
+            if (isCancelled?.call() == true) {
+              throw const IndexingCancelledError();
+            }
+            final result = await _ocr.recognize(imagePath);
+            final text = (result['text'] as String? ?? '').trim();
+            final rawConfidence = result['confidence'];
+            final double? confidence = rawConfidence is num &&
+                    rawConfidence.isFinite &&
+                    rawConfidence >= 0 &&
+                    rawConfidence <= 1
+                ? rawConfidence.toDouble()
+                : null;
+            results.add(
+              ScannedPdfPage(
+                pageNumber: page + 1,
+                text: text,
+                confidence: confidence,
+              ),
+            );
+          } finally {
+            await _deleteImage(imagePath);
+          }
+          onProgress?.call(results.length, pages.length);
         }
-        onProgress?.call(results.length, pages.length);
+      } finally {
+        // Stopped or failed: the page rendered ahead is not needed any more.
+        if (next != null) {
+          try {
+            await _deleteImage(await next);
+          } catch (_) {
+            // It was never written.
+          }
+        }
+        await _renderer.close();
       }
       return results;
     } on IndexingCancelledError {
@@ -142,6 +166,11 @@ class ScannedPdfReader {
     } on PlatformException catch (error) {
       throw OcrError(error.message ?? 'Reading the scanned PDF failed.');
     }
+  }
+
+  static Future<void> _deleteImage(String path) async {
+    final file = File(path);
+    if (await file.exists()) await file.delete();
   }
 
   /// Returns the text of each page in order. A page with no recognizable text

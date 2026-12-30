@@ -31,6 +31,9 @@ class _FakePdfPageRenderPlatform implements PdfPageRenderPlatform {
     await file.writeAsBytes(const [1, 2, 3, 4]);
     return file.path;
   }
+
+  @override
+  Future<void> close() async {}
 }
 
 class _RefusedOcrPlatform implements OcrPlatform {

@@ -126,6 +126,7 @@ class PhoneControlOverlay(
 
     private val bar = Bar(context)
     private val blur = GlassBlur(context, windows, ::corner) {
+        if (waits) return@GlassBlur emptyList()
         listOf(face, mute, mic, pause, stop, input, leaveInput) +
             List(answers.childCount, answers::getChildAt).filter { it.background is Glass }
     }
@@ -155,6 +156,10 @@ class PhoneControlOverlay(
     private var onMic: () -> Unit = {}
     private var onMute: () -> Unit = {}
     private var shown = false
+
+    /** Opens it, and the bar stays out of sight until there is room. */
+    private var launch: Launch? = null
+    private var waits = false
 
     private val settings = context.getSharedPreferences("bar", Context.MODE_PRIVATE)
 
@@ -711,18 +716,61 @@ class PhoneControlOverlay(
         setOnClickListener { onTap() }
     }
 
-    /** The first thing it shows is a running task, unless it [asks] for one. */
-    fun show(asks: Boolean = false) {
+    /**
+     * The first thing it shows is a running task, unless it [asks] for one. When
+     * the user opens it, the pointer [leaps] in, out of the button at [from] or
+     * else from where the bar will be.
+     */
+    fun show(asks: Boolean = false, leaps: Boolean = false, from: Point? = null) {
         shown = true
         position()
         bar.accessibilityPaneTitle = "Blorple"
+        val opening = if (leaps && Launch.canShow(context)) launch(from ?: barMiddle()) else null
+        waits = opening != null
+        glow.held = waits
+        bar.alpha = if (waits) 0f else 1f
         // In this order: the bar and its questions stay above everything else.
         glow.show()
+        opening?.show()
         windows.addView(outline, outlineParams)
-        mascot.show()
+        mascot.show(if (waits) LaunchMotion.SETTLED.toLong() else 0)
         blur.show(bar)
         windows.addView(bar, params)
         if (!asks) idle()
+        launch = opening
+    }
+
+    @SuppressLint("NewApi") // Launch.canShow knows.
+    private fun launch(from: Point) = Launch(
+        context,
+        windows,
+        from,
+        onBar = ::comeIn,
+        onEdges = { glow.held = false },
+        onEnd = { launch = null },
+    )
+
+    private fun barMiddle(): Point {
+        val room = room()
+        val half = round / 2
+        return Point(room.centerX(), if (atTop) room.top + home.gap + half else room.bottom - home.gap - half)
+    }
+
+    private fun comeIn() {
+        if (!waits) return
+        waits = false
+        bar.animate().alpha(1f).setDuration(220)
+        blur.follow()
+        sign.pop()
+    }
+
+    /** What the user said or has to answer does not wait for the opening. */
+    private fun cutLaunch() {
+        val opening = launch ?: return
+        launch = null
+        opening.leave()
+        glow.held = false
+        comeIn()
     }
 
     /** Asks for a task. [onTalk] listens to a spoken one. */
@@ -752,6 +800,7 @@ class PhoneControlOverlay(
     }
 
     private fun state(now: State) {
+        if (now != State.READY && now != State.LISTENING) cutLaunch()
         sign.state = now
         mascot.mood = when (now) {
             State.LISTENING -> Mood.LISTENING
@@ -853,6 +902,7 @@ class PhoneControlOverlay(
 
     /** Shows what was understood so far. */
     fun hears(words: String) {
+        comeIn()
         message.words(words)
         // The last words can still change after the user has finished.
         if (sign.state == State.LISTENING) send.visibility = View.VISIBLE
@@ -1348,6 +1398,8 @@ class PhoneControlOverlay(
     fun remove() {
         answer?.invoke(-1)
         answer = null
+        launch?.remove()
+        launch = null
         mascot.remove()
         glow.remove()
         if (!shown) return

@@ -162,7 +162,8 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
         }
     }
 
-    fun show() {
+    /** Comes in after [wait] milliseconds. */
+    fun show(wait: Long = 0) {
         val screen = resources.displayMetrics
         tipX = screen.widthPixels * .5f
         tipY = screen.heightPixels * .45f
@@ -172,8 +173,9 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
         if (!ValueAnimator.areAnimatorsEnabled()) return
         idle.start()
         // Grows, and waves by wagging twice.
-        feel(Mood.HAPPY, 1000)
-        run(900) {
+        feel(Mood.HAPPY, wait + 1000)
+        if (wait > 0) scale = 0f
+        run(900, wait) {
             val grown = (it / .45f).coerceAtMost(1f)
             scale = grown + sin(grown * PI.toFloat()) * .25f
             if (it > .45f) tilt = 13f * sin((it - .45f) / .55f * 4f * PI.toFloat())
@@ -268,6 +270,7 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
 
     private fun run(
         millis: Long,
+        wait: Long = 0,
         then: () -> Unit = {},
         frame: (Float) -> Unit,
     ) {
@@ -276,6 +279,7 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
         if (!ValueAnimator.areAnimatorsEnabled()) return
         play = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = millis
+            startDelay = wait
             interpolator = LinearInterpolator()
             addUpdateListener {
                 frame(it.animatedValue as Float)

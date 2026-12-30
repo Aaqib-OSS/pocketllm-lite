@@ -202,6 +202,19 @@ class _ToolLoopInference extends _FakeInference {
   }
 }
 
+class _FixedReplyInference extends _FakeInference {
+  _FixedReplyInference(this.reply);
+
+  final String reply;
+  int calls = 0;
+
+  @override
+  Stream<ChatToken> chatStream(ChatRequest request) async* {
+    calls++;
+    yield ChatToken(text: reply);
+  }
+}
+
 class _XmlToolInference extends _FakeInference {
   int round = 0;
 
@@ -458,6 +471,54 @@ void main() {
       GenerationToolEventType.result,
     ]);
     expect(backend.calls, 2);
+  });
+
+  group('coding agent models', () {
+    const request = ChatRequest(
+      modelId: 'agent:opencode:opencode/big-pickle',
+      messages: [ChatRequestMessage(role: 'user', content: 'Calculate')],
+    );
+    const options = GenerationOptions(
+      enableTools: true,
+      allowedTools: {'calculator'},
+    );
+    GenerationPipeline pipelineFor(InferenceService backend) =>
+        GenerationPipeline(
+          resolveInference: (_) async => backend,
+          toolService: ToolCallingService(),
+        );
+
+    // What an agent writes about code: an unknown tool name, then an open
+    // brace, which used to fail as "The step was cut off".
+    const answers = {
+      'an open brace': 'Your config sets "tool" here: `{ "tool": "bash",`',
+      'a tool of its own':
+          '{"tool":"bash","arguments":{"command":"ls"}} is what I ran.',
+    };
+    answers.forEach((what, answer) {
+      test('keep a reply with $what', () async {
+        final backend = _FixedReplyInference(answer);
+        final result =
+            await pipelineFor(backend).complete(request, options: options);
+        expect(result.text, answer);
+        expect(result.toolResults, isEmpty);
+
+        final streamed = await pipelineFor(backend)
+            .stream(request, options: options)
+            .toList();
+        expect(streamed.map((token) => token.text).join(), answer);
+        expect(backend.calls, 2);
+      });
+    });
+
+    test('can still use the tools of the app', () async {
+      final backend = _ToolLoopInference();
+      final result =
+          await pipelineFor(backend).complete(request, options: options);
+      expect(result.text, 'The calculated answer is 42.');
+      expect(result.toolResults.single.success, isTrue);
+      expect(backend.calls, 2);
+    });
   });
 
   test('a bare XML tool call runs and is never shown in the reply', () async {

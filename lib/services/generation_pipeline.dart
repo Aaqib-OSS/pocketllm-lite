@@ -1983,11 +1983,12 @@ class GenerationPipeline {
         onRoundUsage((await service.getMetrics()).remoteUsage);
       }
       final calls = _withoutInventedSearch(
-        toolService.parseToolCalls(response),
+        _callsIn(response, toolService, initialRequest.modelId),
         question,
       );
       if (calls.isEmpty) {
-        if (_looksLikeTruncatedToolCall(response)) {
+        if (!_isCodingAgentModel(initialRequest.modelId) &&
+            _looksLikeTruncatedToolCall(response)) {
           final partialProse = _proseBeforeTruncatedToolCall(response);
           throw ContextExhaustedError(
             'The step was cut off before it finished: the reply or context '
@@ -2218,11 +2219,12 @@ class GenerationPipeline {
         options,
       );
       final calls = _withoutInventedSearch(
-        toolService.parseToolCalls(response),
+        _callsIn(response, toolService, initialRequest.modelId),
         question,
       );
       if (calls.isEmpty) {
-        if (_looksLikeTruncatedToolCall(response)) {
+        if (!_isCodingAgentModel(initialRequest.modelId) &&
+            _looksLikeTruncatedToolCall(response)) {
           throw ContextExhaustedError(
             'The step was cut off before it finished: the reply or context '
             'limit was reached. Ask for a smaller step, or pick a larger '
@@ -2289,6 +2291,29 @@ class GenerationPipeline {
     'wikipedia_search',
     'arxiv_search',
   };
+
+  /// Coding agents (OpenCode, Claude Agent, Codex) run their own tools and end
+  /// their own turn.
+  static bool _isCodingAgentModel(String modelId) =>
+      modelId.startsWith('agent:');
+
+  /// The Blorple tools [response] asks for. A coding agent also writes about
+  /// tools and shows JSON in its answers, so only names Blorple has count.
+  static List<ParsedToolCall> _callsIn(
+    String response,
+    ToolCallingService toolService,
+    String modelId,
+  ) {
+    final calls = toolService.parseToolCalls(response);
+    if (!_isCodingAgentModel(modelId)) return calls;
+    return calls
+        .where(
+          (call) =>
+              call.name == ToolSelector.findToolsName ||
+              toolService.getTool(call.name) != null,
+        )
+        .toList();
+  }
 
   static bool _isSearchBudgetTool(String name) =>
       _searchBudgetToolNames.contains(name);

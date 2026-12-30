@@ -48,6 +48,9 @@ We use a specific versioning pattern:
 - **Lighter website.** The download and changelog pages are about a third of their old size. Older releases load when you ask for them, pictures stay in the browser's cache, and fewer fonts load up front.
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
+### Fixed
+- **Coding agents in chat.** A reply with an unfinished piece of JSON or code no longer fails with "The step was cut off before it finished", and an agent's own tools are no longer mistaken for Blorple's. Thanks to @tale12.
+
 ### Security
 - **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
 

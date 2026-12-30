@@ -42,7 +42,9 @@ String agentEnvironmentBrief({
     if (fromChat)
       'The user is talking to you from Blorple\'s chat screen, not a code '
           'editor: answer conversationally and use tools when the request '
-          'needs them.',
+          'needs them. A TOOLS list below holds extra tools of the app, such as '
+          'reminders and connectors: use its JSON format only for those, and '
+          'your own tools as usual for everything else.',
     approvals,
     'Reply in the user\'s language.',
   ].join('\n');

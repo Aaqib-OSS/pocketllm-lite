@@ -2141,6 +2141,8 @@ class GenerationPipeline {
       '<thinking>',
       '<tool_call>',
       '<tool_call ',
+      '<function=',
+      '<function name=',
     ];
     for (final p in prefixes) {
       if (lower.startsWith(p) || p.startsWith(lower)) {

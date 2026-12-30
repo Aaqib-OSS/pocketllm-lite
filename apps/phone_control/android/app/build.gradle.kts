@@ -63,7 +63,7 @@ android {
         }
     }
 
-    // One APK for every phone: compressed libraries keep the download small.
+    // Compressed libraries keep the download small.
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -85,7 +85,14 @@ flutter {
     source = "../.."
 }
 
+// The icon font comes in six more weights that this app never uses, 1.5 MB.
+tasks.withType<Copy>().matching { it.name.startsWith("copyFlutterAssets") }.configureEach {
+    exclude("**/LucideVariable-w*.ttf")
+}
+
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    // Has Android compile src/main/baseline-prof.txt when the app is installed.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     testImplementation("junit:junit:4.13.2")
 }

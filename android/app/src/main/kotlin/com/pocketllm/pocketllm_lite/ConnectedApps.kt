@@ -5,11 +5,13 @@ import android.app.AlertDialog
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -89,7 +91,7 @@ object ConnectedApps {
 
     /** Asks Dart for the port and a new key for [pkg]. */
     fun connect(pkg: String, done: (Map<*, *>?) -> Unit) {
-        val dart = channel ?: return done(null)
+        val dart = channel?.takeIf { ready } ?: return done(null)
         dart.invokeMethod(
             "connect",
             pkg,
@@ -169,7 +171,45 @@ class ConnectActivity : Activity() {
     }
 }
 
-/** A connected app binds to this while it works, so Android keeps Blorple running. */
+/**
+ * A connected app binds to this while it works, so Android keeps Blorple running.
+ *
+ * An app the user allowed before also gets its access here, without a screen.
+ * Any message is that question. Android says who sent it; everyone else, and
+ * everyone while Dart is not up, gets an empty answer and has to use
+ * [ConnectActivity].
+ */
 class ConnectionService : Service() {
-    override fun onBind(intent: Intent?): IBinder = Binder()
+    private val door by lazy {
+        Messenger(
+            Handler(Looper.getMainLooper()) {
+                answer(it.sendingUid, it.replyTo)
+                true
+            },
+        )
+    }
+
+    override fun onBind(intent: Intent?): IBinder = door.binder
+
+    private fun answer(uid: Int, to: Messenger?) {
+        // Apps that share an identity cannot be told apart.
+        val pkg = packageManager.getPackagesForUid(uid)?.singleOrNull()
+        if (pkg == null || !ConnectedApps.isAllowed(this, pkg)) return send(to, null)
+        ConnectedApps.connect(pkg) { send(to, it) }
+    }
+
+    private fun send(to: Messenger?, connection: Map<*, *>?) {
+        val answer = Message.obtain()
+        if (connection != null) {
+            answer.data = Bundle().apply {
+                putInt("port", connection["port"] as Int)
+                putString("key", connection["key"] as String)
+            }
+        }
+        try {
+            to?.send(answer)
+        } catch (_: RemoteException) {
+            // The app is gone.
+        }
+    }
 }

@@ -1487,6 +1487,47 @@ class ToolCallingService {
   bool _isKnownToolName(String name) =>
       _tools.containsKey(name) || name == ToolSelector.findToolsName;
 
+  static final _xmlFunctionOpen =
+      RegExp(r'<function(?:\s*=|\s+name\s*=)', caseSensitive: false);
+  static final _xmlFunction = _xmlElement('function');
+  static final _xmlParameter = _xmlElement('parameter');
+
+  /// `<tag=name>…</tag>`, `<tag name="name">…</tag>` or `<tag name=name>…</tag>`.
+  static RegExp _xmlElement(String tag) => RegExp(
+        '<$tag'
+        r'(?:\s*=\s*([A-Za-z0-9_.-]+)'
+        r'|\s+name\s*=\s*"([^"]+)"'
+        r'|\s+name\s*=\s*([A-Za-z0-9_.-]+))\s*>'
+        '([\\s\\S]*?)</$tag\\s*>',
+        caseSensitive: false,
+      );
+
+  /// Qwen-style runtimes sometimes put their native function template in the
+  /// visible content instead of returning structured tool_calls:
+  /// `<tool_call><function=web_search><parameter=query>...`
+  List<ParsedToolCall> _parseXmlToolCalls(String text) {
+    String? nameOf(RegExpMatch match) =>
+        match.group(1) ?? match.group(2) ?? match.group(3);
+    final calls = <ParsedToolCall>[];
+    for (final function in _xmlFunction.allMatches(text)) {
+      final name = nameOf(function);
+      if (name == null || !_isKnownToolName(name)) continue;
+      calls.add(
+        ParsedToolCall(
+          id: 'xml_${DateTime.now().microsecondsSinceEpoch}_${calls.length}',
+          name: name,
+          arguments: {
+            for (final parameter
+                in _xmlParameter.allMatches(function.group(4) ?? ''))
+              if (nameOf(parameter) case final key?)
+                key: _decodeHtmlEntities((parameter.group(4) ?? '').trim()),
+          },
+        ),
+      );
+    }
+    return calls;
+  }
+
   List<ParsedToolCall> parseToolCalls(String text) {
     final ending = _objectEndingThought(text);
     if (ending != null) {
@@ -1497,6 +1538,12 @@ class ToolCallingService {
     final cleaned = _stripThinkingBlocks(text);
     final calls = <ParsedToolCall>[];
     var start = cleaned.indexOf('{');
+    // A value inside an XML call can hold JSON of its own, which is not a call.
+    final xmlStart = cleaned.indexOf(_xmlFunctionOpen);
+    if (xmlStart >= 0 && xmlStart < start) {
+      calls.addAll(_parseXmlToolCalls(cleaned));
+      if (calls.isNotEmpty) return calls;
+    }
     while (start >= 0) {
       final end = _findJsonObjectEnd(cleaned, start);
       if (end < 0) break;
@@ -1562,6 +1609,9 @@ class ToolCallingService {
     }
     if (calls.isNotEmpty) return calls;
 
+    calls.addAll(_parseXmlToolCalls(cleaned));
+    if (calls.isNotEmpty) return calls;
+
     // JSON arguments always contain double quotes, so the attribute is either
     // single-quoted or double-quoted with HTML entities.
     final legacy = RegExp(
@@ -1620,6 +1670,18 @@ class ToolCallingService {
       }
     }
 
+    if (tool.name == 'web_search' && normalized['search_depth'] is String) {
+      const depthAliases = {
+        'normal': 'basic',
+        'standard': 'basic',
+        'default': 'basic',
+        'auto': 'basic',
+        'advanced': 'deep',
+      };
+      final depth = normalized['search_depth']!.toString().trim().toLowerCase();
+      normalized['search_depth'] = depthAliases[depth] ?? depth;
+    }
+
     final props = tool.parameters['properties'];
     if (props is! Map) return normalized;
 
@@ -1658,6 +1720,17 @@ class ToolCallingService {
           normalized[key] = true;
         } else if (lower == 'false') {
           normalized[key] = false;
+        }
+      } else if ((expectedType == 'array' || expectedType == 'object') &&
+          val is String) {
+        // XML calls carry every value as text.
+        try {
+          final decoded = jsonDecode(val);
+          if (expectedType == 'array' ? decoded is List : decoded is Map) {
+            normalized[key] = decoded;
+          }
+        } on FormatException {
+          // Left as it is, so validation reports it.
         }
       }
     }

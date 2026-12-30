@@ -10,13 +10,22 @@ class AppUpdate {
   final Uri url;
   final String sha256;
 
-  static final _apk = RegExp(r'^blorple-phone-control-(\d+\.\d+\.\d+)\.apk$');
+  /// One for every phone, and smaller ones for one kind of processor.
+  static final _apk = RegExp(
+    r'^blorple-phone-control-(\d+\.\d+\.\d+)(?:-([a-z][a-z0-9_-]+))?\.apk$',
+  );
   static final _digest = RegExp(r'^sha256:([0-9a-f]{64})$');
 
   /// The newest version in [release] (GitHub's JSON) that is above [current]
-  /// and can be checked after the download.
-  static AppUpdate? find(Map<String, Object?> release, String current) {
+  /// and can be checked after the download, for the processor [abi] if there
+  /// is one.
+  static AppUpdate? find(
+    Map<String, Object?> release,
+    String current, {
+    String? abi,
+  }) {
     AppUpdate? newest;
+    var fits = false;
     for (final asset in release['assets'] as List? ?? const []) {
       if (asset
           case {
@@ -24,16 +33,21 @@ class AppUpdate {
             'browser_download_url': final String url,
             'digest': final String digest,
           }) {
-        final version = _apk.firstMatch(name)?.group(1);
+        final apk = _apk.firstMatch(name);
+        final version = apk?.group(1);
+        final only = apk?.group(2);
         final sha256 = _digest.firstMatch(digest)?.group(1);
         final uri = Uri.parse(url);
         if (version == null ||
             sha256 == null ||
             uri.scheme != 'https' ||
             uri.host != 'github.com' ||
-            !isNewer(version, newest?.version ?? current)) {
+            only != null && only != abi) {
           continue;
         }
+        final better = version == newest?.version && only != null && !fits;
+        if (!better && !isNewer(version, newest?.version ?? current)) continue;
+        fits = only != null;
         newest = AppUpdate(version: version, url: uri, sha256: sha256);
       }
     }

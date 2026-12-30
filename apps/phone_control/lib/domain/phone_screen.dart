@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// One control or piece of text on the screen another app shows.
 class PhoneElement {
   const PhoneElement({
@@ -54,6 +56,9 @@ class PhoneElement {
   /// What a field is for, whatever is in it now.
   String get field => hint.isNotEmpty ? hint : name;
 
+  /// What it is called on another reading, whatever is typed in it now.
+  String get key => isField ? field : title;
+
   /// What to call this control when talking to the user.
   String get title => [label, hint, name.replaceAll('_', ' ')]
       .firstWhere((text) => text.isNotEmpty, orElse: () => '');
@@ -79,7 +84,7 @@ class PhoneScreen {
       app: map['app'] as String? ?? '',
       blocked: map['blocked'] == true,
       home: map['home'] == true,
-      image: map['image'] as String?,
+      image: map['image'] as Uint8List?,
       elements: [
         for (final (index, item) in raw.indexed)
           PhoneElement.fromMap(index, item! as Map<Object?, Object?>),
@@ -102,13 +107,36 @@ class PhoneScreen {
   final bool home;
   final List<PhoneElement> elements;
 
-  /// A JPEG in base64, when the model asked for pictures.
-  final String? image;
+  /// A JPEG, when the model may have pictures.
+  final Uint8List? image;
 
   PhoneElement? element(int? index) =>
       index == null || index < 0 || index >= elements.length
           ? null
           : elements[index];
+
+  /// The one control here that is what [other] was on an earlier reading, or
+  /// null when there is none or more than one.
+  PhoneElement? like(PhoneElement other) => other.key.isEmpty
+      ? null
+      : _only((e) => e.role == other.role && e.key == other.key);
+
+  /// The one button, field or list called [name]. A switch is left out: what a
+  /// tap does there depends on whether it is on.
+  PhoneElement? named(String name) {
+    final wanted = name.toLowerCase();
+    return _only(
+      (e) =>
+          e.role != 'text' &&
+          e.checked == null &&
+          e.key.toLowerCase() == wanted,
+    );
+  }
+
+  PhoneElement? _only(bool Function(PhoneElement e) fits) {
+    final found = elements.where((e) => e.enabled && fits(e)).take(2).toList();
+    return found.length == 1 ? found.single : null;
+  }
 
   /// The same for two readings that show the same thing.
   String get signature => [
@@ -117,13 +145,24 @@ class PhoneScreen {
           '${e.role}:${e.label}:${e.checked}:${e.selected}',
       ].join('|');
 
-  /// The screen as text for the model.
-  String describe() {
+  static const _briefMost = 60;
+  static const _briefText = 80;
+
+  /// The screen as text for the model. A small model gets a [brief] one: every
+  /// line costs it time to read, so of a full screen it sees what it can use
+  /// first, and long text only in part.
+  String describe({bool brief = false}) {
     final out = StringBuffer();
-    for (final e in elements) {
+    final short = brief && elements.length > _briefMost ~/ 2;
+    final shown = short ? _useful() : elements;
+    for (final e in shown) {
+      var label = hideCardNumbers(e.label);
+      if (short && e.role == 'text' && label.length > _briefText) {
+        label = '${label.substring(0, _briefText)}…';
+      }
       final parts = [
         '[${e.index}] ${e.role}',
-        if (e.label.isNotEmpty) '"${hideCardNumbers(e.label)}"',
+        if (label.isNotEmpty) '"$label"',
         if (e.label.isEmpty && e.hint.isEmpty && e.name.isNotEmpty)
           '(${e.name})',
         if (e.hint.isNotEmpty && e.hint != e.label)
@@ -136,7 +175,19 @@ class PhoneScreen {
       ];
       out.writeln(parts.join(' ').replaceAll('\n', ' '));
     }
+    final left = elements.length - shown.length;
+    if (left > 0) out.writeln('($left more; scroll to see them)');
     return out.toString().trimRight();
+  }
+
+  /// At most [_briefMost], controls before plain text, in their own order.
+  List<PhoneElement> _useful() {
+    if (elements.length <= _briefMost) return elements;
+    final picked = [
+      ...elements.where((e) => e.role != 'text'),
+      ...elements.where((e) => e.role == 'text'),
+    ].take(_briefMost).toList();
+    return picked..sort((a, b) => a.index.compareTo(b.index));
   }
 }
 

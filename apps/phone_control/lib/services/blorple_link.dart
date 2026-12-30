@@ -6,8 +6,11 @@ import 'package:flutter/services.dart';
 
 /// Blorple refused, failed or did not answer.
 class BlorpleException implements Exception {
-  const BlorpleException(this.message);
+  const BlorpleException(this.message, {this.dropped = false});
   final String message;
+
+  /// Only the connection broke, so asking again at once can work.
+  final bool dropped;
 
   @override
   String toString() => message;
@@ -53,8 +56,8 @@ class PhoneMessage {
   final String role;
   final String text;
 
-  /// A JPEG in base64.
-  final String? image;
+  /// A JPEG.
+  final Uint8List? image;
 }
 
 /// What came of asking Blorple for access: it is not installed, too old, the
@@ -100,9 +103,14 @@ class BlorpleLink {
     }
   }
 
-  Future<LinkResult> connect() async {
-    final answer =
-        await channel.invokeMapMethod<String, Object?>('connect') ?? const {};
+  /// Asks Blorple for a key. [quietly] never opens anything on the screen, so
+  /// it only works when the user allowed it before.
+  Future<LinkResult> connect({bool quietly = false}) async {
+    final answer = await channel.invokeMapMethod<String, Object?>(
+          'connect',
+          {'quietly': quietly},
+        ) ??
+        const {};
     if (answer case {'port': final int port, 'key': final String key}) {
       _access = (port: port, key: key);
     }
@@ -137,7 +145,7 @@ class BlorpleLink {
       response = await request.close().timeout(patience);
     } on IOException {
       disconnect();
-      throw const BlorpleException('Blorple is closed.');
+      throw const BlorpleException('Blorple is closed.', dropped: true);
     } on TimeoutException {
       throw const BlorpleException('Blorple did not answer.');
     }
@@ -171,83 +179,158 @@ class BlorpleLink {
     ];
   }
 
-  /// The model's whole reply. Ends early when [cancelled] completes, which
-  /// also stops the model.
-  Future<String> ask(
+  /// Models that have answered since this app started, so they are loaded.
+  final _loaded = <String>{};
+
+  /// How long the first word may take. Only a model on this phone has to load
+  /// first, and an agent has to start.
+  Duration _firstWord(BlorpleModel model, {required bool think}) => Duration(
+        seconds: switch (model) {
+          BlorpleModel(isAgent: true) => 150,
+          BlorpleModel(leavesDevice: true) => think ? 150 : 90,
+          _ => _loaded.contains(model.id) ? 120 : 240,
+        },
+      );
+
+  /// The longest silence between two words.
+  static const _pause = Duration(seconds: 90);
+
+  /// The reply as the model writes it. Not listening any more stops the model.
+  Stream<String> ask(
     BlorpleModel model, {
     required String system,
     required List<PhoneMessage> messages,
     required Map<String, Object?> format,
-    required Future<void> cancelled,
     bool think = false,
-  }) async {
-    final response = await _send('POST', 'chat/completions', body: {
-      'model': model.id,
-      'stream': true,
-      'temperature': 0.1,
-      // Some models online think anyway, and that counts.
-      'max_tokens': model.leavesDevice ? 4000 : 700,
-      'response_format': format,
-      // Small models on the phone think for minutes about one tap.
-      if (!think || !model.leavesDevice) 'reasoning_effort': 'none',
-      'messages': [
-        {'role': 'system', 'content': system},
-        for (final message in messages)
-          {
-            'role': message.role,
-            'content': message.image == null
-                ? message.text
-                : [
-                    {'type': 'text', 'text': message.text},
-                    {
-                      'type': 'image_url',
-                      'image_url': {
-                        'url': 'data:image/jpeg;base64,${message.image}',
-                      },
-                    },
-                  ],
-          },
-      ],
-    });
+  }) =>
+      _stream(
+        model,
+        patience: _firstWord(model, think: think),
+        body: {
+          'temperature': 0.1,
+          // Some models online think anyway, and that counts. On the phone it
+          // ends a model that goes on and on.
+          'max_tokens': model.leavesDevice ? 4000 : 400,
+          'response_format': format,
+          // Small models on the phone think for minutes about one tap.
+          if (!think || !model.leavesDevice) 'reasoning_effort': 'none',
+          'messages': [
+            {'role': 'system', 'content': system},
+            for (final message in messages)
+              {
+                'role': message.role,
+                'content': message.image == null
+                    ? message.text
+                    : [
+                        {'type': 'text', 'text': message.text},
+                        {
+                          'type': 'image_url',
+                          'image_url': {
+                            'url': 'data:image/jpeg;base64,'
+                                '${base64Encode(message.image!)}',
+                          },
+                        },
+                      ],
+              },
+          ],
+        },
+      );
 
-    final done = Completer<String>();
-    final reply = StringBuffer();
-    void fail(Object error) {
-      if (!done.isCompleted) done.completeError(error);
-    }
-
-    final lines = response
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .timeout(_patience)
-        .listen(
-          (line) {
-            if (!line.startsWith('data: ') || line == 'data: [DONE]') return;
-            final data = line.substring(6);
-            final error = _errorIn(data);
-            if (error != null) return fail(BlorpleException(error));
-            if (jsonDecode(data)
-                case {
-                  'choices': [{'delta': {'content': final String text}}, ...]
-                }) {
-              reply.write(text);
-            }
-          },
-          onError: fail,
-          onDone: () {
-            if (!done.isCompleted) done.complete(reply.toString());
-          },
-          cancelOnError: true,
-        );
-    unawaited(
-      cancelled.then((_) {
-        if (!done.isCompleted) done.complete(reply.toString());
-      }),
-    );
+  /// Loads a model on this phone and lets it read [system], so that the first
+  /// step of a task does not wait for that. Quiet when it fails.
+  Future<void> warmUp(BlorpleModel model, {required String system}) async {
+    if (model.leavesDevice || model.isAgent) return;
     try {
-      return await done.future;
-    } finally {
-      await lines.cancel();
+      await _stream(
+        model,
+        patience: _firstWord(model, think: false),
+        body: {
+          'max_tokens': 1,
+          'reasoning_effort': 'none',
+          'messages': [
+            {'role': 'system', 'content': system},
+            {'role': 'user', 'content': '.'},
+          ],
+        },
+      ).drain<void>();
+    } on Exception {
+      return; // The task itself says what is wrong.
     }
+  }
+
+  Stream<String> _stream(
+    BlorpleModel model, {
+    required Duration patience,
+    required Map<String, Object?> body,
+  }) {
+    late final StreamController<String> out;
+    StreamSubscription<String>? lines;
+    Timer? silence;
+    var left = false;
+
+    void end([Object? error]) {
+      if (left) return;
+      left = true;
+      silence?.cancel();
+      unawaited(lines?.cancel());
+      if (error != null) out.addError(error);
+      unawaited(out.close());
+    }
+
+    void wait(Duration most) {
+      silence?.cancel();
+      silence = Timer(
+        most,
+        () => end(const BlorpleException('Blorple did not answer.')),
+      );
+    }
+
+    void read(String line) {
+      if (!line.startsWith('data: ') || line == 'data: [DONE]') return;
+      final Object? json;
+      try {
+        json = jsonDecode(line.substring(6));
+      } on FormatException {
+        return; // Not from Blorple's API.
+      }
+      switch (json) {
+        case {'error': {'message': final String message}}:
+          end(BlorpleException(message));
+        case {'choices': [{'delta': {'content': final String text}}, ...]}:
+          _loaded.add(model.id);
+          wait(_pause);
+          out.add(text);
+      }
+    }
+
+    Future<void> start() async {
+      wait(patience);
+      try {
+        // Blorple closed meanwhile. It may let this app in again unseen.
+        if (!isConnected) await connect(quietly: true);
+        final response = await _send(
+          'POST',
+          'chat/completions',
+          body: {'model': model.id, 'stream': true, ...body},
+        );
+        lines = response
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .listen(read, onError: end, onDone: end, cancelOnError: true);
+        if (left) await lines?.cancel();
+      } on Exception catch (e) {
+        end(e);
+      }
+    }
+
+    out = StreamController<String>(
+      onListen: start,
+      onCancel: () {
+        left = true;
+        silence?.cancel();
+        return lines?.cancel();
+      },
+    );
+    return out.stream;
   }
 }

@@ -106,7 +106,7 @@ internal class GlassBlur(
     private val windows: WindowManager,
     private val corner: () -> Point,
     private val pieces: () -> List<View>,
-) : ViewTreeObserver.OnPreDrawListener {
+) : ViewTreeObserver.OnGlobalLayoutListener {
     private val dp = context.resources.displayMetrics.density
     private var panes = emptyList<Pane>()
     private var watched: View? = null
@@ -119,29 +119,37 @@ internal class GlassBlur(
     var clear = false
         private set
 
-    /** To be called before [bar], which has the pieces, is added above it. */
+    /**
+     * Makes one more window, which takes a few milliseconds. True until all are
+     * there; only then may the bar, which has the pieces, be added above them.
+     */
+    fun grow(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || panes.size == MOST) return false
+        panes = panes + Pane()
+        return panes.size < MOST
+    }
+
+    /** Follows the pieces in [bar], which has just been added. */
     fun show(bar: View) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        panes = List(MOST) { Pane() }
         watched = bar
-        bar.viewTreeObserver.addOnPreDrawListener(this)
+        bar.viewTreeObserver.addOnGlobalLayoutListener(this)
         clear = windows.isCrossWindowBlurEnabled
         windows.addCrossWindowBlurEnabledListener(changed)
     }
 
     fun remove() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || watched == null) return
-        windows.removeCrossWindowBlurEnabledListener(changed)
-        watched?.viewTreeObserver?.removeOnPreDrawListener(this)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        watched?.let {
+            windows.removeCrossWindowBlurEnabledListener(changed)
+            it.viewTreeObserver.removeOnGlobalLayoutListener(this)
+        }
         watched = null
         panes.forEach { it.dialog.dismiss() }
         panes = emptyList()
     }
 
-    override fun onPreDraw(): Boolean {
-        follow()
-        return true
-    }
+    override fun onGlobalLayout() = follow()
 
     /** Puts the blur where the pieces are. */
     fun follow() {

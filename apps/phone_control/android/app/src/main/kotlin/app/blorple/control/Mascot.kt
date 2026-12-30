@@ -9,11 +9,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.View
-import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import kotlin.math.PI
@@ -28,11 +25,10 @@ import kotlin.math.sin
  * to the control that is used next, and pops when it taps. Its face shows how
  * things are going, and it reacts when the user touches the screen or pokes it.
  *
- * It only shows what happens: touches pass through it, screen readers skip it,
- * and it moves without animation when Android's animations are off.
+ * It only shows what happens: screen readers skip it, and it moves without animation when Android's animations are off.
  */
 @SuppressLint("ViewConstructor")
-class Mascot(context: Context, private val windows: WindowManager) : View(context) {
+class Mascot(context: Context) : View(context) {
     /** Pixels for one unit of the drawing below, which is larger than the pointer. */
     private val dp = resources.displayMetrics.density * SMALL
     private val face = Face(context)
@@ -73,35 +69,25 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
     var loud = 0f
     private var ear = 0f
     private var shown = false
-    private var drawnAt = 0L
-    private var glide: Animator? = null
+    private var glide: ValueAnimator? = null
+
+    /** Where it is, or is on the way to. */
+    private var goalX = 0f
+    private var goalY = 0f
+    private var drag: Runnable? = null
     private var play: Animator? = null
 
-    private val idle = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 2600
-        repeatCount = ValueAnimator.INFINITE
-        interpolator = LinearInterpolator()
-        addUpdateListener {
-            loop = it.animatedValue as Float
-            // 30 frames a second are enough here and leave the phone to the model.
-            if (SystemClock.uptimeMillis() - drawnAt >= 30) invalidate()
+    /** 30 frames a second are enough while it waits, and leave the phone to the model. */
+    private val idle = object : Runnable {
+        override fun run() {
+            if (!shown) return
+            invalidate()
+            postOnAnimationDelayed(this, 30)
         }
     }
 
-    private val params = WindowManager.LayoutParams(
-        (SIZE * dp).toInt(),
-        (SIZE * dp).toInt(),
-        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.LEFT
-        layoutInDisplayCutoutMode =
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-    }
+    /** How wide and high it needs to be, with room for what flies around it. */
+    val size = (SIZE * dp).toInt()
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -167,11 +153,12 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
         val screen = resources.displayMetrics
         tipX = screen.widthPixels * .5f
         tipY = screen.heightPixels * .45f
+        goalX = tipX
+        goalY = tipY
         place()
-        windows.addView(this, params)
         shown = true
         if (!ValueAnimator.areAnimatorsEnabled()) return
-        idle.start()
+        idle.run()
         // Grows, and waves by wagging twice.
         feel(Mood.HAPPY, wait + 1000)
         if (wait > 0) scale = 0f
@@ -182,18 +169,42 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
         }
     }
 
-    fun remove() {
+    fun stop() {
         if (!shown) return
         shown = false
-        idle.cancel()
+        removeCallbacks(idle)
+        drag?.let(::removeCallbacks)
         glide?.cancel()
         play?.cancel()
-        windows.removeViewImmediate(this)
+        visibility = GONE
     }
 
-    /** Glides to a point, leaning into the turn like something with weight. */
-    fun moveTo(x: Float, y: Float, millis: Long = GLIDE_MILLIS) {
+    /**
+     * Glides to a point, the longer the farther it is, and tells how many
+     * milliseconds are left until it is there.
+     */
+    fun glideTo(x: Float, y: Float): Long {
+        if (!shown) return 0
+        val moves = x != goalX || y != goalY
+        moveTo(x, y)
+        // Without animations it jumps, and the user still needs a moment to see it.
+        if (!ValueAnimator.areAnimatorsEnabled()) return if (moves) SHORTEST else 0
+        return glide?.takeIf { it.isRunning }?.let { it.duration - it.currentPlayTime }?.coerceAtLeast(0) ?: 0
+    }
+
+    fun moveTo(x: Float, y: Float) {
         if (!shown) return
+        drag?.let(::removeCallbacks)
+        // It is there, or on the way already.
+        if (x == goalX && y == goalY) return
+        val far = hypot(x - tipX, y - tipY) / (FAR * dp / SMALL)
+        glide(x, y, (SHORTEST + (LONGEST - SHORTEST) * far.coerceAtMost(1f)).toLong())
+    }
+
+    /** Leans into the turn like something with weight. */
+    private fun glide(x: Float, y: Float, millis: Long) {
+        goalX = x
+        goalY = y
         glide?.cancel()
         val fromX = tipX
         val fromY = tipY
@@ -243,16 +254,18 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
 
     /** Drags its finger over the screen when a list is scrolled. */
     fun swipe(fromX: Float, fromY: Float, toX: Float, toY: Float) {
-        moveTo(fromX, fromY, 180)
-        postDelayed({ moveTo(toX, toY, 320) }, 190)
+        if (!shown) return
+        drag?.let(::removeCallbacks)
+        glide(fromX, fromY, 180)
+        drag = Runnable { glide(toX, toY, 320) }.also { postDelayed(it, 190) }
     }
 
-    /** Hops among stars when the task worked, or hangs its head, then leaves. */
-    fun leave(ok: Boolean) {
-        if (!shown || !ValueAnimator.areAnimatorsEnabled()) return remove()
+    /** Hops among stars when the task worked, or hangs its head, then leaves. [then] it is gone. */
+    fun leave(ok: Boolean, then: () -> Unit) {
+        if (!shown || !ValueAnimator.areAnimatorsEnabled()) return then()
         mood = if (ok) Mood.HAPPY else Mood.SAD
         val stay = if (ok) .75f else .8f
-        run(if (ok) 1500 else 1300, then = ::remove) {
+        run(if (ok) 1500 else 1300, then = then) {
             if (it < stay) {
                 if (!ok) return@run
                 val t = it / stay
@@ -308,9 +321,8 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
     }
 
     private fun place() {
-        params.x = (tipX - TIP * dp).toInt()
-        params.y = (tipY - TIP * dp).toInt()
-        if (shown) windows.updateViewLayout(this, params)
+        translationX = tipX - TIP * dp
+        translationY = tipY - TIP * dp
     }
 
     /** Blinks, and what it does while it waits. */
@@ -340,8 +352,10 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
 
     override fun onDraw(canvas: Canvas) {
         val time = SystemClock.uptimeMillis()
-        drawnAt = time
-        if (ValueAnimator.areAnimatorsEnabled()) live(time)
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            loop = time % LOOP_MILLIS / LOOP_MILLIS.toFloat()
+            live(time)
+        }
         face.step(time)
         canvas.scale(dp, dp)
         canvas.translate(TIP, TIP)
@@ -474,15 +488,20 @@ class Mascot(context: Context, private val windows: WindowManager) : View(contex
         }
     }
 
-    companion object {
-        const val GLIDE_MILLIS = 260L
+    private companion object {
+        const val LOOP_MILLIS = 2600L
+
+        /** A glide takes this long to a button nearby, and to one [FAR] away, in dp. */
+        const val SHORTEST = 120L
+        const val LONGEST = 260L
+        const val FAR = 300f
 
         /** The pointer is this much of the size it is drawn in. */
-        private const val SMALL = .58f
+        const val SMALL = .58f
 
         /** In units of the drawing: the window, and the tip in it. */
-        private const val SIZE = 168f
-        private const val TIP = 66f
-        private val VIOLET = Color.rgb(106, 59, 255)
+        const val SIZE = 168f
+        const val TIP = 66f
+        val VIOLET = Color.rgb(106, 59, 255)
     }
 }

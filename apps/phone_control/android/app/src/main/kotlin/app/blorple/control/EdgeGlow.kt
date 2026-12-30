@@ -1,69 +1,34 @@
 package app.blorple.control
 
 import android.animation.ValueAnimator
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Build
 import android.os.SystemClock
-import android.view.Gravity
-import android.view.MotionEvent
 import android.view.RoundedCorner
 import android.view.View
 import android.view.WindowInsets
-import android.view.WindowManager
 import java.nio.IntBuffer
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 /**
  * The light around the screen. It rises from the bottom with the user's voice,
  * sweeps while the words are worked out, and runs around while Blorple uses the
- * phone. It then also keeps the user's touches from the app below, so the two do
- * not get in each other's way; [onBlocked] hears where each one was.
- *
- * Paused, it stands still and dim, and touches go through.
+ * phone. Paused, it stands still and dim.
  */
-@SuppressLint("ViewConstructor")
-class EdgeGlow(
-    context: Context,
-    private val windows: WindowManager,
-    private val onBlocked: (Float, Float) -> Unit,
-) : View(context) {
+class EdgeGlow(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var corner = 28f * dp
     private var light: Light? = null
     private var settledAt = 0L
-    private var shown = false
-
-    private val params = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.LEFT
-        layoutInDisplayCutoutMode =
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-    }
-
-    /** Whether touches of the user stop here. */
-    var blocksTouches = false
-        set(value) {
-            if (field == value) return
-            field = value
-            val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            params.flags = if (value) params.flags and flag.inv() else params.flags or flag
-            if (shown) windows.updateViewLayout(this, params)
-        }
+    private var stopped = false
+    private val next = Runnable { paintNext() }
 
     /** Whether Blorple is at work, or waits for the user. */
     var active = false
@@ -78,6 +43,7 @@ class EdgeGlow(
         set(value) {
             field = value
             fade()
+            wake()
         }
 
     var glow = Glow.WORKING
@@ -101,31 +67,20 @@ class EdgeGlow(
     private fun wake() {
         // Long enough for one look to turn into the next without animations.
         settledAt = SystemClock.uptimeMillis() + 1500
-        invalidate()
+        paintNext()
     }
 
-    fun show() {
-        windows.addView(this, params)
-        shown = true
-        active = true
-    }
-
-    fun remove() {
-        if (!shown) return
-        shown = false
-        active = false
+    /** Goes out for good. */
+    fun stop() {
+        stopped = true
+        removeCallbacks(next)
         animate().cancel()
-        windows.removeViewImmediate(this)
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) onBlocked(event.rawX, event.rawY)
-        return true
+        visibility = GONE
     }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         light = null
+        paintNext()
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -134,7 +89,7 @@ class EdgeGlow(
             if (radius != null && radius != corner) {
                 corner = radius
                 light = null
-                invalidate()
+                paintNext()
             }
         }
         return super.onApplyWindowInsets(insets)
@@ -152,47 +107,80 @@ class EdgeGlow(
         val area by lazy {
             RectF(-step / 2, -step / 2, (field.columns - .5f) * step, (field.rows - .5f) * step)
         }
+
+        /** How far from the edge there can be light while the middle is dark, in pixels. */
+        val depth by lazy { GLOW_DEPTH * dp + step * 2 }
         private var turn = 0
 
-        /** The one to show, once there is one. */
+        /** The one to show, once there is one, and whether its middle is dark. */
         var picture: Bitmap? = null
+        var isRing = false
         var paintedAt = 0L
         var busy = false
 
-        fun paint(glow: Glow, loud: Float, moves: Boolean, seconds: Float): Bitmap {
+        fun paint(glow: Glow, loud: Float, moves: Boolean, seconds: Float): Pair<Bitmap, Boolean> {
             field.glow = glow
             field.loud = loud
             field.moves = moves
             field.step(seconds)
             turn = (turn + 1) % pictures.size
             area
-            return pictures[turn].also { it.copyPixelsFromBuffer(IntBuffer.wrap(field.pixels)) }
+            depth
+            return pictures[turn].also { it.copyPixelsFromBuffer(IntBuffer.wrap(field.pixels)) } to field.isRing
         }
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (width == 0 || height == 0) return
+        val light = light ?: return
+        val picture = light.picture ?: return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val deep = light.depth
+        if (!light.isRing || deep * 2 >= minOf(w, h)) {
+            return canvas.drawBitmap(picture, null, light.area, paint)
+        }
+        // The middle is most of the screen, and nothing is there.
+        fun strip(left: Float, top: Float, right: Float, bottom: Float) {
+            canvas.save()
+            canvas.clipRect(left, top, right, bottom)
+            canvas.drawBitmap(picture, null, light.area, paint)
+            canvas.restore()
+        }
+        // Whole pixels, so that no line shows where two of them meet.
+        val near = deep.toInt().toFloat()
+        strip(0f, 0f, w, near)
+        strip(0f, h - near, w, h)
+        strip(0f, near, near, h - near)
+        strip(w - near, near, w, h - near)
+    }
+
+    /** Has the next picture painted when it is time, as long as there is something to see. */
+    private fun paintNext() {
+        removeCallbacks(next)
+        if (stopped || held || width == 0 || height == 0) return
         val light = light ?: Light(width / dp, height / dp, corner / dp, dp).also { light = it }
-        light.picture?.let { canvas.drawBitmap(it, null, light.area, paint) }
         if (light.busy || light.picture != null && !active) return
         val moves = ValueAnimator.areAnimatorsEnabled()
         val time = SystemClock.uptimeMillis()
         if (glow == Glow.WORKING && !moves && light.picture != null && time > settledAt) return
         val since = time - light.paintedAt
-        // 30 pictures a second are enough while it works and leave the phone to the model.
-        val pause = if (glow == Glow.WORKING) 30 else 14
-        if (since < pause) return postInvalidateDelayed(pause - since)
+        // 30 to 40 pictures a second are enough and leave the phone to the model.
+        val pause = if (glow == Glow.WORKING) 30 else 22
+        if (since < pause) return postOnAnimationDelayed(next, pause - since)
         val seconds = if (light.paintedAt == 0L) 0f else (since / 1000f).coerceAtMost(.05f)
         val now = glow
         val voice = loud
         light.paintedAt = time
         light.busy = true
         PAINTER.execute {
-            val picture = light.paint(now, voice, moves, seconds)
+            val (picture, isRing) = light.paint(now, voice, moves, seconds)
             post {
                 light.busy = false
                 light.picture = picture
+                light.isRing = isRing
+                if (light !== this.light) return@post
                 invalidate()
+                paintNext()
             }
         }
     }
@@ -202,19 +190,24 @@ class EdgeGlow(
         private val PAINTER = Executors.newSingleThreadExecutor {
             Thread(it, "glow").apply { isDaemon = true }
         }
+        private val warm = AtomicBoolean()
 
         /**
          * Android compiles code only once it has run for a while. This does it
-         * before the user speaks, so that the light does not start with a stutter.
+         * once, when the first bar opens and before the user speaks, so that the
+         * light does not start with a stutter.
          */
-        fun warmUp() = PAINTER.execute {
-            val field = GlowField(412f, 915f, 40f)
-            field.loud = .5f
-            val end = SystemClock.uptimeMillis() + 1500
-            for (i in 0 until 90) {
-                if (SystemClock.uptimeMillis() > end) break
-                field.glow = if (i % 3 == 0) Glow.WORKING else Glow.LISTENING
-                field.step(1 / 60f)
+        fun warmUp() {
+            if (warm.getAndSet(true)) return
+            thread(name = "glow warm-up", isDaemon = true, priority = Thread.MIN_PRIORITY) {
+                val field = GlowField(412f, 915f, 40f)
+                field.loud = .5f
+                val end = SystemClock.uptimeMillis() + 500
+                for (i in 0 until 60) {
+                    if (SystemClock.uptimeMillis() > end) break
+                    field.glow = if (i % 3 == 0) Glow.WORKING else Glow.LISTENING
+                    field.step(1 / 60f)
+                }
             }
         }
     }

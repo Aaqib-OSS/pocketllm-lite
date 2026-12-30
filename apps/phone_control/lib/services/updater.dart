@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:blorple_shared/app_update.dart';
@@ -29,6 +30,14 @@ class Updater extends Notifier<UpdateState> {
   @override
   UpdateState build() => (update: null, step: UpdateStep.idle, progress: 0);
 
+  /// Android's name for this phone's processor.
+  static final _abi = switch (Abi.current()) {
+    Abi.androidArm64 => 'arm64-v8a',
+    Abi.androidArm => 'armeabi-v7a',
+    Abi.androidX64 => 'x86_64',
+    _ => null,
+  };
+
   Future<HttpClientResponse> _get(HttpClient client, Uri url) async {
     final request = await client.getUrl(url);
     request.headers.set('User-Agent', 'blorple-phone-control');
@@ -52,7 +61,11 @@ class Updater extends Notifier<UpdateState> {
       final info = await PackageInfo.fromPlatform();
       final response = await _get(client, _release);
       final json = jsonDecode(await response.transform(utf8.decoder).join());
-      final update = AppUpdate.find(json as Map<String, Object?>, info.version);
+      final update = AppUpdate.find(
+        json as Map<String, Object?>,
+        info.version,
+        abi: _abi,
+      );
       // While there is one, look again at the next start so it stays offered.
       if (update == null) await settings.setInt(_checkedKey, now);
       if (ref.mounted) {

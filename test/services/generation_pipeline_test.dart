@@ -215,6 +215,21 @@ class _FixedReplyInference extends _FakeInference {
   }
 }
 
+class _XmlToolInference extends _FakeInference {
+  int round = 0;
+
+  @override
+  Stream<ChatToken> chatStream(ChatRequest request) async* {
+    if (round++ > 0) {
+      yield const ChatToken(text: 'The calculated answer is 42.');
+      return;
+    }
+    yield const ChatToken(text: '<func');
+    yield const ChatToken(text: 'tion=calculator><parameter=expression>6 * 7');
+    yield const ChatToken(text: '</parameter></function>');
+  }
+}
+
 class _ChunkedToolAndProseInference extends _FakeInference {
   int round = 0;
 
@@ -504,6 +519,30 @@ void main() {
       expect(result.toolResults.single.success, isTrue);
       expect(backend.calls, 2);
     });
+  });
+
+  test('a bare XML tool call runs and is never shown in the reply', () async {
+    final backend = _XmlToolInference();
+    final pipeline = GenerationPipeline(
+      resolveInference: (_) async => backend,
+      toolService: ToolCallingService(),
+    );
+    final chunks = await pipeline
+        .stream(
+          const ChatRequest(
+            modelId: 'qwen',
+            messages: [ChatRequestMessage(role: 'user', content: 'Calculate')],
+          ),
+          options: const GenerationOptions(
+            enableTools: true,
+            allowedTools: {'calculator'},
+          ),
+        )
+        .toList();
+    expect(
+      chunks.map((token) => token.text).join(),
+      'The calculated answer is 42.',
+    );
   });
 
   test('malformed tool arguments are rejected without executing the handler',

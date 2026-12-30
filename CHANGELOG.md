@@ -23,6 +23,10 @@ We use a specific versioning pattern:
 - **Phone Control: "Go home" and "already off".** Saying "go home" shows the home screen at once, without a model. If Bluetooth, Wi-Fi, airplane mode, dark mode, battery saver or location is already the way you ask, it says so and stops. The same goes for a switch on the page of an app you allowed.
 
 ### Changed
+- **Phone Control: faster tasks.** It goes on as soon as the screen has settled instead of waiting a fixed time after every step, sends the model a shorter list of what is on the screen, and keeps the parts that stay the same so the model does not read them again. The pointer sets off while the answer is still arriving.
+- **Phone Control: lighter while it works.** The light, the pointer and the outline share one window and take much less work to draw. They look the same.
+- **Phone Control: the wake word uses less battery.** It listens with a small part of the work while the room is quiet, and wakes up when someone speaks.
+- **Phone Control: a smaller download.** The next release has a file for each type of processor, less than half the size. The app picks the right one when it updates itself.
 - **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.
 - **Documents no longer freeze the screen.** Reading a PDF and cutting it into passages happens in the background. Scanned PDFs are read faster, because the next page is prepared while the current one is read.
 - **Smoother replies.** While a model writes, the app looks at the growing text about 15 times a second instead of at every token, in Chat and in Code, so more of the processor is left for the model.
@@ -37,6 +41,7 @@ We use a specific versioning pattern:
 - **Smaller saves.** Memories, Code sessions, drafts and the reply being written are saved one by one, not as one large block with all settings.
 - **Quieter device checks.** Paired devices are checked at the same time, once a minute while Code is closed, and not at all in the background unless a job is running.
 - **Faster connectors.** The connection to a tool server is kept between calls, so a tool answers without greeting the server again.
+- **Tools work with more Qwen models.** Some runtimes hand over Qwen's tool calls as text (`<function=web_search>`). Blorple now runs them instead of showing them in the chat. Thanks to @tale12.
 - **Smaller app.** Unused icon fonts and four unused packages are gone.
 - **Faster first start after an update.** Android prepares the app's start-up code while installing.
 - **Lighter website.** The download and changelog pages are about a third of their old size. Older releases load when you ask for them, pictures stay in the browser's cache, and fewer fonts load up front.

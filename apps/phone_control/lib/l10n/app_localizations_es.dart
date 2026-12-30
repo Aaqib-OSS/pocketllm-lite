@@ -413,6 +413,38 @@ class AppLocalizationsEs extends AppLocalizations {
   String get volumeKeys => 'Abrir con los dos botones de volumen';
 
   @override
+  String nowOpen(String what) {
+    return 'Abriendo $what';
+  }
+
+  @override
+  String nowTap(String what) {
+    return 'Tocando $what';
+  }
+
+  @override
+  String nowHold(String what) {
+    return 'Manteniendo pulsado $what';
+  }
+
+  @override
+  String nowType(String what) {
+    return 'Escribiendo «$what»';
+  }
+
+  @override
+  String get nowScroll => 'Desplazando';
+
+  @override
+  String get nowBack => 'Volviendo atrás';
+
+  @override
+  String get nowHome => 'Yendo a la pantalla de inicio';
+
+  @override
+  String get nowWait => 'Esperando a la pantalla';
+
+  @override
   String sendTo(String text, String name) {
     return '¿Enviar \"$text\" a $name?';
   }

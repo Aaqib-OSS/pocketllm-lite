@@ -81,8 +81,10 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
   /// How often the user said no to Bypass.
   var _declined = 0;
 
-  /// The globe stays until it has opened, a moment longer than connecting.
+  /// The globe comes when connecting takes a while, and stays until it has
+  /// opened.
   var _globe = false;
+  Timer? _globeDue;
   late final StreamSubscription<void> _calls;
 
   /// Android holds the switch back for an app from outside a store. The help
@@ -108,6 +110,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_calls.cancel());
+    _globeDue?.cancel();
     _task.dispose();
     super.dispose();
   }
@@ -123,7 +126,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     if (_sentToSettings) setState(() => _greyed = true);
     if (ref.read(blorpleLinkProvider).isConnected &&
         !ref.read(phoneControlProvider).running) {
-      unawaited(ref.read(blorpleProvider.notifier).connect());
+      unawaited(ref.read(blorpleProvider.notifier).refresh());
     }
   }
 
@@ -177,11 +180,10 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     });
   }
 
-  /// A spoken task starts by itself, so it needs one tap and no typing. The
-  /// last words can arrive just after listening ended.
+  /// A spoken task starts by itself, so it needs one tap and no typing.
   Future<void> _afterSpeech() async {
     if (!_spoken) return;
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await ref.read(listeningProvider.notifier).finished;
     if (!mounted || !_spoken) return;
     _spoken = false;
     _start(_task.text);
@@ -246,12 +248,15 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
       if (was == true && !listening) unawaited(_afterSpeech());
     });
 
-    final connecting = link.status == BlorpleStatus.connecting &&
-        !ref.watch(phoneControlProvider.select((s) => s.running));
+    final connecting = _globe && link.status == BlorpleStatus.connecting;
     ref.listen(blorpleProvider.select((s) => s.status), (_, status) {
-      final running = ref.read(phoneControlProvider).running;
-      if (status == BlorpleStatus.connecting && !running) {
-        setState(() => _globe = true);
+      _globeDue?.cancel();
+      if (status == BlorpleStatus.connecting) {
+        if (ref.read(phoneControlProvider).running) return;
+        _globeDue = Timer(
+          const Duration(milliseconds: 300),
+          () => setState(() => _globe = true),
+        );
       } else if (status != BlorpleStatus.ready) {
         setState(() => _globe = false);
       }

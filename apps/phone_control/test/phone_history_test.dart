@@ -101,6 +101,37 @@ void main() {
     expect(await open().read(phoneHistoryProvider.future), isEmpty);
   });
 
+  test('writes only the running task for every line of it', () async {
+    final history = open().read(phoneHistoryProvider.notifier);
+    await history.put(
+      record(1).copyWith(
+        result: const PhoneTaskResult(PhoneTaskEnd.done, 'It runs'),
+      ),
+    );
+    final running = record(2);
+    await history.put(running);
+    final all = await file.readAsString();
+    await history.put(
+      running.copyWith(entries: [PhoneEntry(PhoneEntryKind.opened, 'Clock')]),
+    );
+    expect(await file.readAsString(), all);
+
+    // The app was closed in the middle of it.
+    var kept = await open().read(phoneHistoryProvider.future);
+    expect(kept.map((r) => r.entries.length), [1, 0]);
+
+    // The next task leaves it as it was.
+    final next = open().read(phoneHistoryProvider.notifier);
+    await next.put(record(3));
+    await next.put(record(3).copyWith(entries: running.entries));
+    kept = await open().read(phoneHistoryProvider.future);
+    expect(kept.map((r) => r.entries.length), [0, 1, 0]);
+
+    await next.remove(kept.first);
+    kept = await open().read(phoneHistoryProvider.future);
+    expect(kept, hasLength(2));
+  });
+
   test('starts again when the file is broken', () async {
     file.writeAsStringSync('[{"at":');
     final container = open();

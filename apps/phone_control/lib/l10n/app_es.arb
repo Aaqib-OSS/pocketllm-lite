@@ -126,5 +126,10 @@
   "nowScroll": "Desplazando",
   "nowBack": "Volviendo atrás",
   "nowHome": "Yendo a la pantalla de inicio",
-  "nowWait": "Esperando a la pantalla"
+  "nowWait": "Esperando a la pantalla",
+  "sendTo": "¿Enviar \"{text}\" a {name}?",
+  "sendNow": "Enviar",
+  "sendCancel": "Cancelar",
+  "alreadyOn": "Ya está activado: {name}",
+  "alreadyOff": "Ya está desactivado: {name}"
 }

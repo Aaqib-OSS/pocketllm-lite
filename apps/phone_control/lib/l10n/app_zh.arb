@@ -126,5 +126,10 @@
   "nowScroll": "正在滚动",
   "nowBack": "正在返回",
   "nowHome": "正在回到主屏幕",
-  "nowWait": "正在等待屏幕"
+  "nowWait": "正在等待屏幕",
+  "sendTo": "要把“{text}”发送给 {name} 吗？",
+  "sendNow": "发送",
+  "sendCancel": "取消",
+  "alreadyOn": "{name} 已经开启",
+  "alreadyOff": "{name} 已经关闭"
 }

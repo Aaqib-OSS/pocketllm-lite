@@ -427,4 +427,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nowWait => '画面を待っています';
+
+  @override
+  String sendTo(String text, String name) {
+    return '$name に「$text」を送信しますか？';
+  }
+
+  @override
+  String get sendNow => '送信';
+
+  @override
+  String get sendCancel => 'キャンセル';
+
+  @override
+  String alreadyOn(String name) {
+    return '$name はすでにオンです';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '$name はすでにオフです';
+  }
 }

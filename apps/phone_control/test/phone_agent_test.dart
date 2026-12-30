@@ -44,6 +44,7 @@ class FakePhone implements Phone {
   final images = <PhoneImage>[];
   final questions = <String>[];
   final asked = <int?>[];
+  final choices = <List<String>>[];
   Set<String> blocked = {};
   String? ended;
 
@@ -131,6 +132,7 @@ class FakePhone implements Phone {
   @override
   Future<int> ask(String text, List<String> choices, {int? about}) async {
     questions.add(text);
+    this.choices.add(choices);
     asked.add(about);
     onAsk?.call();
     return answers.isEmpty ? choices.length - 1 : answers.removeAt(0);
@@ -375,6 +377,85 @@ void main() {
     phone.answers.add(0);
     await agentWith([act('{"do":"tap","on":1}'), act(finish)]).run('x');
     expect(phone.done, ['tap [1]']);
+  });
+
+  group('in a chat', () {
+    const chat = PhoneScreen(
+      id: 1,
+      package: 'com.clock',
+      app: 'Messages',
+      elements: [
+        PhoneElement(index: 0, role: 'text', label: 'Anna'),
+        PhoneElement(index: 1, role: 'field', label: 'Hello', hint: 'Message'),
+        PhoneElement(index: 2, role: 'button', label: 'Send'),
+      ],
+    );
+    final tapSend = act('{"do":"tap","on":2}');
+
+    test('the question says what goes to whom', () async {
+      phone
+        ..screen = chat
+        ..answers.add(0);
+      await agentWith([tapSend, act(finish)]).run('Say hello to Anna');
+      expect(phone.questions.single, 'Send "Hello" to Anna?');
+      expect(phone.choices.single, ['Send', 'Cancel']);
+      expect(phone.asked.single, 2);
+      expect(phone.done, ['tap [2]']);
+    });
+
+    test('Cancel sends nothing', () async {
+      phone
+        ..screen = chat
+        ..answers.add(1);
+      await agentWith([tapSend, act(finish)]).run('Say hello to Anna');
+      expect(phone.done, isEmpty);
+      expect(prompts.last, contains('the owner said no'));
+    });
+
+    test('without a name it asks as before', () async {
+      phone.screen = chat;
+      await agentWith([tapSend, act(finish)]).run('Say hello to my sister');
+      expect(phone.questions.single, 'Tap "Send" in Messages?');
+      expect(phone.choices.single, ['Allow', "Don't allow"]);
+    });
+  });
+
+  group('a switch', () {
+    PhoneScreen page({required bool on}) => PhoneScreen(
+          id: 1,
+          package: 'com.clock',
+          app: 'Clock',
+          elements: [
+            PhoneElement(
+                index: 0, role: 'switch', label: 'Sounds', checked: on),
+          ],
+        );
+
+    test('that is already as asked ends the task without the model', () async {
+      phone.screen = page(on: false);
+      final result = await agentWith([act(finish)]).run('Turn off sounds');
+      expect(result.end, PhoneTaskEnd.done);
+      expect(result.text, 'Sounds is already off');
+      expect(prompts, isEmpty);
+      expect(phone.done, isEmpty);
+    });
+
+    test('that this task has just set is not called "already" set', () async {
+      phone = FakePhone(page(on: true))..after.add(page(on: false));
+      final result = await agentWith([
+        act('{"do":"tap","on":0}'),
+        act(finish),
+      ]).run('Turn off sounds');
+      expect(phone.done, ['tap [0]']);
+      expect(result.text, 'All set');
+    });
+
+    test('in an app the user did not allow stays unread', () async {
+      access.clear();
+      phone.screen = page(on: false);
+      final result = await agentWith([act(finish)]).run('Turn off sounds');
+      expect(result.text, isNot(contains('already')));
+    });
   });
 
   test('a password is never typed, even after Continue', () async {

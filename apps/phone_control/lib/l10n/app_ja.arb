@@ -126,5 +126,10 @@
   "nowScroll": "スクロールしています",
   "nowBack": "前の画面に戻っています",
   "nowHome": "ホーム画面に戻っています",
-  "nowWait": "画面を待っています"
+  "nowWait": "画面を待っています",
+  "sendTo": "{name} に「{text}」を送信しますか？",
+  "sendNow": "送信",
+  "sendCancel": "キャンセル",
+  "alreadyOn": "{name} はすでにオンです",
+  "alreadyOff": "{name} はすでにオフです"
 }

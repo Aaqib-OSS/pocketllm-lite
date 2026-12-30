@@ -126,5 +126,10 @@
   "nowScroll": "스크롤하는 중",
   "nowBack": "뒤로 가는 중",
   "nowHome": "홈 화면으로 가는 중",
-  "nowWait": "화면을 기다리는 중"
+  "nowWait": "화면을 기다리는 중",
+  "sendTo": "{name} 님에게 \"{text}\" 메시지를 보낼까요?",
+  "sendNow": "보내기",
+  "sendCancel": "취소",
+  "alreadyOn": "이미 켜져 있어요: {name}",
+  "alreadyOff": "이미 꺼져 있어요: {name}"
 }

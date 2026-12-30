@@ -1,6 +1,6 @@
 package app.blorple.control
 
-/** Something small and harmless that needs no model and no unlocked phone. */
+/** Something small and harmless that needs no model and, but for [Home], no unlocked phone. */
 sealed interface QuickAction {
     data object Time : QuickAction
     data object Battery : QuickAction
@@ -13,6 +13,40 @@ sealed interface QuickAction {
     data object Previous : QuickAction
     data class Timer(val seconds: Int) : QuickAction
     data class Alarm(val hour: Int, val minute: Int) : QuickAction
+    data object Home : QuickAction
+
+    /** Only says so when [setting] is [on], or off, already. Changing it is a task. */
+    data class Check(val setting: Setting, val on: Boolean) : QuickAction
+
+    /** What the user can switch in Android and any app can look up. */
+    enum class Setting(internal val words: List<String>) {
+        BLUETOOTH(listOf("bluetooth", "ब्लूटूथ", "ブルートゥース", "블루투스", "蓝牙")),
+        WIFI(
+            listOf(
+                "wi-fi", "wifi", "wi fi", "wlan", "वाई-फ़ाई", "वाई-फाई", "वाईफ़ाई", "वाईफाई", "वाई फाई",
+                "ワイファイ", "와이파이", "无线网络", "无线网",
+            ),
+        ),
+        AIRPLANE(
+            listOf(
+                "airplane mode", "aeroplane mode", "flight mode", "modo avión", "हवाई जहाज़ मोड", "हवाई जहाज मोड",
+                "एयरप्लेन मोड", "फ़्लाइट मोड", "फ्लाइट मोड", "機内モード", "비행기 모드", "비행기모드", "飞行模式",
+            ),
+        ),
+        DARK(
+            listOf(
+                "dark mode", "dark theme", "modo oscuro", "tema oscuro", "डार्क मोड", "डार्क थीम",
+                "ダークモード", "ダークテーマ", "다크 모드", "다크모드", "어두운 테마", "深色模式", "深色主题", "暗黑模式",
+            ),
+        ),
+        SAVER(
+            listOf(
+                "battery saver", "power saving mode", "power saver", "ahorro de batería", "बैटरी सेवर",
+                "バッテリーセーバー", "バッテリー セーバー", "省電力モード", "절전 모드", "절전모드", "省电模式",
+            ),
+        ),
+        LOCATION(listOf("location", "gps", "ubicación", "लोकेशन", "位置情報", "위치", "位置信息", "定位")),
+    }
 
     companion object {
         /**
@@ -33,6 +67,8 @@ sealed interface QuickAction {
                 ?: said.only(MUSIC, PREVIOUS) { Previous }
                 ?: said.only(MUSIC, PAUSE) { Pause }
                 ?: said.only(MUSIC, PLAY) { Play }
+                ?: said.only(HOME) { Home }
+                ?: said.check()
                 ?: said.timer()
                 ?: said.alarm()
         }
@@ -52,10 +88,18 @@ sealed interface QuickAction {
             "懐中電灯", "ライト", "손전등", "플래시", "手电筒", "手电",
         )
         private val ON = listOf(
-            "on", "enciende", "prende", "चालू", "ऑन", "जलाओ", "つけて", "オン", "켜", "打开", "开",
+            "on", "enable", "activa", "enciende", "prende", "चालू", "ऑन", "जलाओ", "つけて", "オン", "켜", "开启", "打开", "开",
         )
         private val OFF = listOf(
-            "off", "apaga", "बंद", "ऑफ", "消して", "オフ", "꺼", "关闭", "关掉", "关",
+            "off", "disable", "desactiva", "apaga", "बंद", "ऑफ", "消して", "オフ", "꺼", "关闭", "关掉", "关",
+        )
+        private val HOME = listOf(
+            "go to the home screen", "go to home screen", "go to home", "go home", "home screen",
+            "ve a la pantalla de inicio", "ir a la pantalla de inicio", "pantalla de inicio", "ve al inicio", "ir al inicio",
+            "होम स्क्रीन पर जाओ", "होम स्क्रीन पर जाएं", "होम पर जाओ", "होम पर जाएं", "होम स्क्रीन",
+            "ホーム画面に戻って", "ホーム画面に戻る", "ホームに戻って", "ホームに戻る", "ホーム画面",
+            "홈 화면으로 이동", "홈 화면으로 가", "홈으로 이동", "홈으로 가", "홈 화면",
+            "回到主屏幕", "返回主屏幕", "回到桌面", "返回桌面", "回主屏幕", "回桌面", "主屏幕",
         )
         private val VOLUME = listOf(
             "volume", "volumen", "वॉल्यूम", "आवाज़", "आवाज", "音量", "볼륨", "소리",
@@ -137,6 +181,8 @@ sealed interface QuickAction {
                 .replace(Regex("""\b([ap])\.\s?m\.?""")) { it.groupValues[1] + "m" }
                 .replace(Regex("""(\d)([ap]m)\b"""), "$1 $2")
                 .replace('’', '\'')
+                // "Wi-Fiをオフに": a Latin word right next to another script.
+                .replace(Regex("(?<=[a-z])(?=[\\u2E80-\\uD7FF])|(?<=[\\u2E80-\\uD7FF])(?=[a-z])"), " ")
                 .replace(Regex("""[?!,;。？！、，¿¡]|\.(?!\d)"""), " ")
                 .split(Regex("""\s+""")).filter { it.isNotEmpty() }
                 .joinToString(" ") { NUMBERS[it]?.toString() ?: it } + " "
@@ -161,6 +207,11 @@ sealed interface QuickAction {
                 var rest = text
                 for (words in known) rest = rest.without(words) ?: return null
                 return if (rest.saysNothingMore()) action() else null
+            }
+
+            fun check(): QuickAction? = Setting.entries.firstNotNullOfOrNull { setting ->
+                only(setting.words, OFF) { Check(setting, false) }
+                    ?: only(setting.words, ON) { Check(setting, true) }
             }
 
             fun timer(): QuickAction? {

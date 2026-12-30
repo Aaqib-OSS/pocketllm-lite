@@ -425,4 +425,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nowWait => '正在等待屏幕';
+
+  @override
+  String sendTo(String text, String name) {
+    return '要把“$text”发送给 $name 吗？';
+  }
+
+  @override
+  String get sendNow => '发送';
+
+  @override
+  String get sendCancel => '取消';
+
+  @override
+  String alreadyOn(String name) {
+    return '$name 已经开启';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '$name 已经关闭';
+  }
 }

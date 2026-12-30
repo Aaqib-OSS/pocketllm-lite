@@ -77,6 +77,8 @@ A task ends by itself after 30 rounds or 10 minutes of work.
 | **Auto** | Goes ahead | Asks | Never |
 | **Bypass all** | Goes ahead | Goes ahead | Never |
 
+Before it sends a message, it shows the text and who gets it: *Send "I'm bringing chocolate cake" to Anna?* The send button in the app is outlined meanwhile. If it cannot tell the name from the screen for certain, it asks whether it may tap the button.
+
 The phone app is asked about in every setting, unless you allowed it for good. **Bypass all** needs a second yes, because a model can make mistakes and text in an app or on a web page can trick it. Use it for tasks you are watching.
 
 ## Banking apps that refuse to open
@@ -103,7 +105,7 @@ You can wake it with your voice from across the room, without touching the phone
 
 The pointer appears and grows with your voice, and the bar shows what it understood. You have a moment to tap the cross before it begins. If you say the wake word during a task, it pauses, takes your next words as an instruction and goes on.
 
-A few things are done at once, without a model: the time, the battery level, the flashlight, the volume, music (play, pause, next, previous), a timer such as "set a timer for 5 minutes", and an alarm such as "set an alarm for 7 am". It shows and says the answer.
+A few things are done at once, without a model: the time, the battery level, the flashlight, the volume, music (play, pause, next, previous), a timer such as "set a timer for 5 minutes", an alarm such as "set an alarm for 7 am", and "go home". It shows and says the answer. Ask it to turn off Bluetooth when it is off already, and it only tells you so. The same goes for Wi-Fi, airplane mode, dark mode, battery saver and location.
 
 **Reacts** sets how easily it wakes. Choose **Rarely** if the television wakes it, or **Easily** if you have to repeat yourself. **Teach it again** starts over with new recordings.
 
@@ -111,7 +113,7 @@ A few things are done at once, without a model: the time, the battery level, the
 
 | You say | Phone unlocked | Phone locked |
 | --- | --- | --- |
-| One of the quick things above | Done | Done |
+| One of the quick things above | Done | Done, but "go home" waits until you unlock |
 | Anything else | It starts | It asks you to unlock the phone, then starts by itself |
 
 It never unlocks the phone and never works behind the lock screen. Turn off **Answer when locked** and it stays silent until you have unlocked the phone.

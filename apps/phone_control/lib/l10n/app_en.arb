@@ -211,5 +211,13 @@
   "nowScroll": "Scrolling",
   "nowBack": "Going back",
   "nowHome": "Going to the home screen",
-  "nowWait": "Waiting for the screen"
+  "nowWait": "Waiting for the screen",
+  "sendTo": "Send \"{text}\" to {name}?",
+  "@sendTo": {"placeholders": {"text": {"type": "String"}, "name": {"type": "String"}}},
+  "sendNow": "Send",
+  "sendCancel": "Cancel",
+  "alreadyOn": "{name} is already on",
+  "@alreadyOn": {"placeholders": {"name": {"type": "String"}}},
+  "alreadyOff": "{name} is already off",
+  "@alreadyOff": {"placeholders": {"name": {"type": "String"}}}
 }

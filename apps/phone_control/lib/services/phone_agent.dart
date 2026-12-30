@@ -12,6 +12,8 @@ import '../domain/phone_guard.dart';
 import '../domain/phone_record.dart';
 import '../domain/phone_screen.dart';
 import '../domain/phone_step.dart';
+import '../domain/send_question.dart';
+import '../domain/switch_task.dart';
 import '../domain/task_words.dart';
 import 'blorple_link.dart';
 import 'phone_channel.dart';
@@ -138,6 +140,9 @@ class PhoneAgent {
   /// What a model that [remembers] was last shown.
   ({String package, List<String> lines, int log})? _shown;
   final _learned = <PhoneStep>[];
+
+  /// This task has touched a switch, so one that is set is no news.
+  var _switched = false;
 
   /// Ends with the first step that depends on what the screen or the user says.
   var _learning = true;
@@ -417,7 +422,13 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
       if (_line(action, screen) case final line?) await _tell(line);
     }
     _fault = true;
-    final outcome = await _perform(action, screen, usable, last: last);
+    final outcome = await _perform(
+      action,
+      screen,
+      usable,
+      task,
+      last: last,
+    );
     // By name too: the numbers mean something else on the next screen.
     final element = usable ? screen.element(action.element) : null;
     final control = _short(hideCardNumbers(element?.title ?? ''), 40);
@@ -476,6 +487,13 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
       }
       handedOver = ownersStep;
       final usable = await _mayUse(screen);
+      // The model would only find out the same, or switch it by mistake.
+      if (usable && !_switched && _said.isEmpty) {
+        if (alreadySet(task, screen) case final done?) {
+          final name = switchName(done);
+          return done.checked! ? l10n.alreadyOn(name) : l10n.alreadyOff(name);
+        }
+      }
       final (prompt, shown) = _prompt(task, screen, usable, note);
       final message = PhoneMessage(
         'user',
@@ -702,7 +720,8 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
   Future<String?> _perform(
     PhoneAction action,
     PhoneScreen screen,
-    bool usable, {
+    bool usable,
+    String task, {
     bool last = false,
     bool again = false,
   }) async {
@@ -717,7 +736,7 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
       case PhoneActionType.open:
         return _open(action);
       case PhoneActionType.back || PhoneActionType.home:
-        return _act(action, screen, last: true);
+        return _act(action, screen, task, last: true);
       default:
         break;
     }
@@ -756,9 +775,18 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
         final question = action.type == PhoneActionType.type
             ? l10n.phoneAskEnter(screen.app)
             : l10n.phoneAskTap(_short(title, 60), screen.app);
+        final out = action.type == PhoneActionType.tap
+            ? messageOut(screen, element, task: task, typed: text)
+            : null;
         final answer = await _ask(
-          text == null ? question : '$question\n\n${_short(text, 300)}',
-          [l10n.phoneAllow, l10n.phoneNo],
+          out != null
+              ? l10n.sendTo(_short(hideCardNumbers(out.text), 300), out.to)
+              : text == null
+                  ? question
+                  : '$question\n\n${_short(text, 300)}',
+          out != null
+              ? [l10n.sendNow, l10n.sendCancel]
+              : [l10n.phoneAllow, l10n.phoneNo],
           about: action.element,
         );
         if (answer != 0) {
@@ -766,7 +794,14 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
           return 'the owner said no';
         }
     }
-    final outcome = await _act(action, screen, last: last, again: again);
+    if (element?.checked != null) _switched = true;
+    final outcome = await _act(
+      action,
+      screen,
+      task,
+      last: last,
+      again: again,
+    );
     if (outcome == null && action.type == PhoneActionType.type) {
       _typed[screen.package] = action.text;
     }
@@ -778,7 +813,8 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
 
   Future<String?> _act(
     PhoneAction action,
-    PhoneScreen screen, {
+    PhoneScreen screen,
+    String task, {
     required bool last,
     bool again = false,
   }) async {
@@ -811,6 +847,7 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
         action.at(same.index),
         now,
         true,
+        task,
         last: last,
         again: true,
       );

@@ -182,7 +182,8 @@ Rules:
 - Never type passwords, PINs, codes or card numbers, and never pay. The owner does that.
 ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or delete. Do it only when the task itself says so, and only once.' : '- The owner is asked before anything is sent, posted, called or deleted. If they say no, do not try another way.'}
 - If the last actions changed nothing, try something different.
-- Say "done" only when the screen shows the result. Use no other tools.''';
+- Say "done" only when the screen shows the result. Use no other tools.
+- You may also be told that a plan mode or read-only mode is on. That is about the computer you run on, not this phone. Answer with the JSON as usual: the app checks every action and asks the owner itself. Never ask to leave that mode.''';
 
   Future<PhoneTaskResult> run(String task) async {
     final events = phone.events.listen((event) {

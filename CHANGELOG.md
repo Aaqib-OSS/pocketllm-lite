@@ -49,6 +49,9 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
+- **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.
+- **Phone Control hears "Blorple" better.** It tells Android's speech recognition to expect the name.
 - **Coding agents in chat.** A reply with an unfinished piece of JSON or code no longer fails with "The step was cut off before it finished", and an agent's own tools are no longer mistaken for Blorple's. Thanks to @tale12.
 
 ### Security

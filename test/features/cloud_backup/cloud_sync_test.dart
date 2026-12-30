@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:pocketllm_lite/core/constants/app_constants.dart';
+import 'package:pocketllm_lite/core/utils/chat_images.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_message.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_session.dart';
 import 'package:pocketllm_lite/features/cloud_backup/data/cloud_account_store.dart';
@@ -242,7 +243,7 @@ void main() {
     final chat = two.storage.getChatSession('chat-1')!;
     expect(chat.title, 'Trip 🏔️ "plan"');
     expect(chat.messages.first.content, 'Look\uFFFD at this \uFFFD');
-    expect(chat.messages.first.images, [picture]);
+    expect(ChatImages.embed(chat.messages.first.images!), [picture]);
     expect(chat.messages.last.thinkingContent, 'hmm');
     expect(chat.messages.last.tokensPerSecond, 12.5);
     expect(chat.messages.last.isEdited, isTrue);

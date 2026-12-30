@@ -397,28 +397,31 @@ class LocalMemoryService {
     }
   }
 
-  Future<void> markUsed(String id) async {
-    final index = _memories.indexWhere((memory) => memory.id == id);
-    if (index < 0) return;
-    _memories[index] = _memories[index].copyWith(lastUsedAt: DateTime.now());
+  Future<void> markUsed(Set<String> ids) async {
+    final now = DateTime.now();
+    for (final (index, memory) in _memories.indexed) {
+      if (ids.contains(memory.id)) {
+        _memories[index] = memory.copyWith(lastUsedAt: now);
+      }
+    }
     await _persist();
   }
 
-  bool isSensitive(String text) {
-    final patterns = <RegExp>[
-      RegExp(
-        r'\b(password|passphrase|api[_ -]?key|access[_ -]?token|private[_ -]?key|secret)\b',
-        caseSensitive: false,
-      ),
-      RegExp(r'\b(?:\d[ -]*?){13,19}\b'),
-      RegExp(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),
-      RegExp(
-        r'\b(bank account|routing number|social security|ssn)\b',
-        caseSensitive: false,
-      ),
-    ];
-    return patterns.any((pattern) => pattern.hasMatch(text));
-  }
+  static final _sensitive = <RegExp>[
+    RegExp(
+      r'\b(password|passphrase|api[_ -]?key|access[_ -]?token|private[_ -]?key|secret)\b',
+      caseSensitive: false,
+    ),
+    RegExp(r'\b(?:\d[ -]*?){13,19}\b'),
+    RegExp(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),
+    RegExp(
+      r'\b(bank account|routing number|social security|ssn)\b',
+      caseSensitive: false,
+    ),
+  ];
+
+  bool isSensitive(String text) =>
+      _sensitive.any((pattern) => pattern.hasMatch(text));
 
   Future<List<UserMemoryEntry>> extractMemoriesFromConversation(
     List<ChatMessage> messages, {
@@ -451,17 +454,22 @@ class LocalMemoryService {
     return extracted;
   }
 
+  /// The stored form of each memory, so only a changed one is written again.
+  static final _saved = Expando<Map<String, dynamic>>();
+
   Future<void> _persist() async {
     final storage = _storage;
     if (storage == null) return;
     await storage.saveSetting(
       AppConstants.localMemoryRecordsKey,
-      _memories.map((memory) => memory.toJson()).toList(growable: false),
+      [for (final memory in _memories) _saved[memory] ??= memory.toJson()],
     );
   }
 
+  static final _spaces = RegExp(r'\s+');
+
   String _normalize(String value) =>
-      value.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+      value.toLowerCase().replaceAll(_spaces, ' ').trim();
 
   double _cosineSimilarity(List<double> left, List<double> right) {
     if (left.isEmpty || left.length != right.length) return -1;
@@ -470,8 +478,8 @@ class LocalMemoryService {
     var rightNorm = 0.0;
     for (var index = 0; index < left.length; index++) {
       dot += left[index] * right[index];
-      leftNorm += pow(left[index], 2);
-      rightNorm += pow(right[index], 2);
+      leftNorm += left[index] * left[index];
+      rightNorm += right[index] * right[index];
     }
     if (leftNorm == 0 || rightNorm == 0) return -1;
     return dot / (sqrt(leftNorm) * sqrt(rightNorm));

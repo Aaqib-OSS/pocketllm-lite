@@ -12,6 +12,7 @@ import 'package:blorple_shared/glass_app_bar.dart';
 import 'package:blorple_shared/liquid_glass_toggle.dart';
 import 'package:blorple_shared/pocket_controls.dart';
 import 'package:blorple_shared/pocket_modals_and_sheets.dart';
+import 'package:blorple_shared/setup_steps.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,7 @@ import 'history_page.dart';
 import 'l10n/app_localizations.dart';
 import 'phone_control_provider.dart';
 import 'services/blorple_link.dart';
+import 'services/phone_channel.dart';
 import 'services/updater.dart';
 import 'services/voice.dart';
 import 'services/wake_word.dart';
@@ -37,6 +39,30 @@ final _appNamesProvider = FutureProvider.autoDispose<Map<String, String>>(
 
 final _sideButtonProvider = FutureProvider.autoDispose<bool>(
   (ref) => ref.watch(phoneChannelProvider).sideButton(),
+);
+
+final _volumeKeysProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(phoneChannelProvider).volumeKeys(),
+);
+
+final _blorpleInstalledProvider = FutureProvider.autoDispose<LinkResult>(
+  (ref) => ref.watch(blorpleLinkProvider).installed(),
+);
+
+final _stepAsideProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final phone = ref.watch(phoneChannelProvider);
+  if (!await phone.stepAside()) return false;
+  // A banking app installed since then counts too.
+  return phone.stepAside(on: true, apps: await _moneyApps(phone));
+});
+
+Future<List<String>> _moneyApps(PhoneChannel phone) async => [
+      for (final app in (await phone.apps()).entries)
+        if (PhoneGuard.isMoneyApp(app.key, app.value)) app.key,
+    ];
+
+final _canOfferTileProvider = FutureProvider<bool>(
+  (ref) => ref.watch(phoneChannelProvider).canOfferTile(),
 );
 
 /// The app's one page: set it up, then give it a task.
@@ -58,6 +84,11 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
   /// The globe stays until it has opened, a moment longer than connecting.
   var _globe = false;
   late final StreamSubscription<void> _calls;
+
+  /// Android holds the switch back for an app from outside a store. The help
+  /// for it opens by itself for someone who comes back with the switch off.
+  var _sentToSettings = false;
+  var _greyed = false;
 
   @override
   void initState() {
@@ -87,6 +118,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     // The switch is in Android settings and the models are in Blorple, so
     // look again on return.
     ref.invalidate(phoneIsOnProvider);
+    ref.invalidate(_blorpleInstalledProvider);
+    ref.invalidate(_stepAsideProvider);
+    if (_sentToSettings) setState(() => _greyed = true);
     if (ref.read(blorpleLinkProvider).isConnected &&
         !ref.read(phoneControlProvider).running) {
       unawaited(ref.read(blorpleProvider.notifier).connect());
@@ -131,6 +165,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     if (ref.read(listeningProvider)) return speech.stop();
     HapticFeedback.selectionClick();
     _task.clear();
+    // The usual way asks for the microphone first, which only an app can.
+    if (await ref.read(phoneChannelProvider).listen()) return;
     _spoken = true;
     await speech.start((words) {
       if (!mounted || !_spoken) return;
@@ -282,11 +318,10 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
                 ..._introduction(l10n)
               else if (ref.watch(phoneControlProvider.select((s) => s.running)))
                 ..._working(l10n)
-              else if (link.status != BlorpleStatus.ready ||
+              else if (!isOn ||
+                  link.status != BlorpleStatus.ready ||
                   link.models.isEmpty)
-                ..._connect(l10n, link)
-              else if (!isOn)
-                ..._switchHelp(l10n)
+                ..._setup(l10n, link, isOn)
               else ...[
                 ..._ask(l10n),
                 ..._options(l10n),
@@ -329,59 +364,84 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     ];
   }
 
-  /// Everything that can be missing before there is a model to use.
-  List<Widget> _connect(AppLocalizations l10n, BlorpleState link) {
-    final (title, text, label, action) = switch (link.status) {
-      BlorpleStatus.missing => (
-          l10n.linkGetTitle,
-          l10n.linkGet,
-          l10n.linkGetButton,
-          _getBlorple,
+  /// What is still missing before the first task, one step at a time. Each step
+  /// is ticked by looking at the phone, so it goes on wherever it stopped.
+  List<Widget> _setup(AppLocalizations l10n, BlorpleState link, bool isOn) {
+    final blorple = ref.watch(_blorpleInstalledProvider).asData?.value;
+    // The globe has the page to itself.
+    if (blorple == null || link.status == BlorpleStatus.connecting) {
+      return const [];
+    }
+    final phone = ref.read(phoneChannelProvider);
+    final installed = blorple == LinkResult.ok;
+    final connected = link.status == BlorpleStatus.ready;
+    final hasModels = connected && link.models.isNotEmpty;
+    final (help, label, action) = switch (blorple) {
+      LinkResult.old => (l10n.linkOld, l10n.linkOldTitle, _getBlorple),
+      LinkResult.missing => (l10n.linkGet, l10n.linkGetButton, _getBlorple),
+      _ when hasModels => (
+          l10n.setupSwitchHelp(l10n.phoneTitle),
+          l10n.phoneOpenSettings,
+          _openSettings,
         ),
-      BlorpleStatus.old => (
-          l10n.linkOldTitle,
-          l10n.linkOld,
-          l10n.linkOldTitle,
-          _getBlorple,
-        ),
-      BlorpleStatus.ready => (
+      _ when connected => (
           l10n.phoneNoModel,
-          l10n.linkGet,
           l10n.linkOpen,
           ref.read(blorpleLinkProvider).openBlorple,
         ),
-      BlorpleStatus.off || BlorpleStatus.connecting => (
-          l10n.linkConnectTitle,
+      _ => (
           l10n.linkConnect,
           l10n.linkConnectButton,
           ref.read(blorpleProvider.notifier).connect,
         ),
     };
-    // The globe has the page to itself.
-    if (link.status == BlorpleStatus.connecting) return const [];
     return [
-      const SizedBox(height: 28),
+      const SizedBox(height: 12),
       _orb(AgentOrbState.base),
-      _bigWords(title),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 22),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
+      _bigWords(l10n.setupTitle),
+      SetupSteps(
+        help: help,
+        steps: [
+          (
+            title: blorple == LinkResult.old
+                ? l10n.linkOldTitle
+                : l10n.setupBlorple,
+            done: installed,
+          ),
+          (title: l10n.setupModels, done: installed && hasModels),
+          (title: l10n.setupSwitch, done: isOn),
+        ],
       ),
+      const SizedBox(height: 18),
       LiquidGlassPrimaryButton(height: 64, label: label, onPressed: action),
-      if (link.status case BlorpleStatus.missing || BlorpleStatus.old) ...[
+      if (installed && hasModels) ...[
+        if (_greyed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 18, 4, 4),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '${l10n.phoneGreyedOut} ${l10n.phoneGreyedHelp}',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ),
+          ),
         const SizedBox(height: 10),
         LiquidGlassPrimaryButton(
           height: 56,
           secondary: true,
-          label: l10n.phoneContinue,
-          onPressed: ref.read(blorpleProvider.notifier).connect,
+          label: _greyed ? l10n.setupAppInfo : l10n.phoneGreyedOut,
+          onPressed: _greyed
+              ? phone.openAppInfo
+              : () => setState(() => _greyed = true),
         ),
       ],
     ];
+  }
+
+  Future<void> _openSettings() {
+    _sentToSettings = true;
+    return ref.read(phoneChannelProvider).openSettings();
   }
 
   Future<void> _getBlorple() => launchUrl(
@@ -439,7 +499,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
       const SizedBox(height: 8),
       LiquidGlassPrimaryButton(
         height: 56,
-        label: l10n.phoneTurnOn,
+        label: l10n.setupStart,
         onPressed: () =>
             ref.read(phoneControlProvider.notifier).setAgreed(true),
       ),
@@ -449,58 +509,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
         secondary: true,
         label: l10n.phoneNotNow,
         onPressed: SystemNavigator.pop,
-      ),
-    ];
-  }
-
-  /// The switch is in Android's settings, where only the user can turn it on.
-  List<Widget> _switchHelp(AppLocalizations l10n) {
-    final colors = Theme.of(context).colorScheme;
-    final phone = ref.read(phoneChannelProvider);
-    Widget number(int value) => Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.onSurface.withValues(alpha: 0.07),
-          ),
-          child: Text(
-            '$value',
-            textScaler: TextScaler.noScaling,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        );
-    return [
-      _heading(l10n.phoneSwitchTitle),
-      _point(number(1), l10n.phoneSwitchStep1),
-      _point(number(2), l10n.phoneSwitchStep2(l10n.phoneTitle)),
-      _point(number(3), l10n.phoneSwitchStep3),
-      const SizedBox(height: 8),
-      LiquidGlassPrimaryButton(
-        height: 56,
-        label: l10n.phoneOpenSettings,
-        onPressed: phone.openSettings,
-      ),
-      const SizedBox(height: 10),
-      LiquidGlassPrimaryButton(
-        height: 56,
-        secondary: true,
-        label: l10n.phoneGreyedOut,
-        onPressed: () async {
-          if (await showAppConfirm(
-            context: context,
-            title: l10n.phoneGreyedOut,
-            message: l10n.phoneGreyedHelp,
-            confirmLabel: l10n.phoneContinue,
-            cancelLabel: l10n.cancel,
-          )) {
-            await phone.openAppInfo();
-          }
-        },
       ),
     ];
   }
@@ -601,6 +609,16 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
         label: listening ? l10n.phoneStop : l10n.phoneTapToTalk,
         onPressed: _speak,
       ),
+      if (ref.watch(_volumeKeysProvider).asData?.value == false) ...[
+        const SizedBox(height: 14),
+        LiquidGlassPrimaryButton(
+          height: 56,
+          secondary: true,
+          icon: LucideIcons.volume2,
+          label: l10n.volumeKeys,
+          onPressed: () => unawaited(_setVolumeKeys(true)),
+        ),
+      ],
       const SizedBox(height: 14),
       GlassPanel(
         radius: 22,
@@ -649,6 +667,11 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
         ],
       ),
     ];
+  }
+
+  Future<void> _setVolumeKeys(bool on) async {
+    await ref.read(phoneChannelProvider).volumeKeys(on);
+    ref.invalidate(_volumeKeysProvider);
   }
 
   Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) {
@@ -738,6 +761,38 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     ];
   }
 
+  List<Widget> _quickStart(AppLocalizations l10n) {
+    final phone = ref.read(phoneChannelProvider);
+    return [
+      const SizedBox(height: 8),
+      AppSectionLabel(l10n.quickStart),
+      AppGroup(
+        margin: EdgeInsets.zero,
+        children: [
+          if (ref.watch(_canOfferTileProvider).asData?.value ?? false)
+            AppListTile(
+              icon: AppIcons.tuneRounded,
+              title: l10n.quickTile,
+              onTap: () => unawaited(phone.offerTile()),
+            ),
+          AppListTile(
+            icon: AppIcons.smartToyOutlined,
+            title: l10n.quickAssistant,
+            onTap: () => unawaited(phone.chooseAssistant()),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Future<void> _setStepAside(bool on) async {
+    final phone = ref.read(phoneChannelProvider);
+    await phone.stepAside(
+        on: on, apps: on ? await _moneyApps(phone) : const []);
+    if (on) await phone.allowNotes();
+    ref.invalidate(_stepAsideProvider);
+  }
+
   /// Only Bypass needs a second yes: nothing asks after it.
   Future<void> _setMode(PhoneMode mode, AppLocalizations l10n) async {
     if (mode == PhoneMode.bypass &&
@@ -815,7 +870,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
     final notifier = ref.read(phoneControlProvider.notifier);
     final all = ref.watch(blorpleProvider.select((s) => s.models));
     final picked = ref.watch(phoneModelProvider);
-    final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? true;
+    final sideButton = ref.watch(_sideButtonProvider).asData?.value ?? false;
+    final volumeKeys = ref.watch(_volumeKeysProvider).asData?.value ?? false;
+    final stepAside = ref.watch(_stepAsideProvider).asData?.value ?? false;
     final names = ref.watch(_appNamesProvider).asData?.value ?? const {};
     final apps = {
       ...names.keys.where(PhoneGuard.isBlockedByDefault),
@@ -844,10 +901,14 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
                       all.isEmpty ? null : () => _pickModel(all, picked, l10n),
                 ),
                 const SizedBox(height: 8),
+                _toggle(l10n.volumeKeys, volumeKeys,
+                    (on) => unawaited(_setVolumeKeys(on))),
                 _toggle(l10n.sideButton, sideButton, (on) async {
                   await ref.read(phoneChannelProvider).sideButton(on);
                   ref.invalidate(_sideButtonProvider);
                 }),
+                _toggle(l10n.stepAside, stepAside,
+                    (on) => unawaited(_setStepAside(on))),
                 _toggle(l10n.phoneAloud, state.readAloud,
                     (on) => unawaited(notifier.setReadAloud(on))),
                 _toggle(l10n.phoneSlow, state.slow,
@@ -862,6 +923,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen>
           ),
         ),
       ),
+      ..._quickStart(l10n),
       ..._wakeWord(l10n),
       if (apps.isNotEmpty) ...[
         const SizedBox(height: 8),

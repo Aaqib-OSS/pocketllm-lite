@@ -5,6 +5,7 @@ import 'package:llamadart/llamadart.dart';
 import 'package:path/path.dart' as p;
 import 'package:pocketllm_lite/services/compatibility_report.dart';
 import 'package:pocketllm_lite/services/device_spec_service.dart';
+import 'package:pocketllm_lite/services/engine_tuner.dart';
 import 'package:pocketllm_lite/services/inference_service.dart';
 import 'package:pocketllm_lite/services/llama_cpp_inference_service.dart';
 import 'package:pocketllm_lite/services/processor_comparison.dart';
@@ -24,6 +25,13 @@ class _Phone extends Fake implements LlamaCppInferenceService {
 
   @override
   final Future<bool> gpuFreezes;
+
+  @override
+  late final Future<EngineTuner> tuner = Future.value(
+    EngineTuner(
+      stateFile: File('${Directory.systemTemp.path}/no/such/folder/speed'),
+    ),
+  );
 
   final String gpuAnswer;
   final ComputeDevice gpuRunsOn;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -26,8 +27,24 @@ class PdfiumTextBackend implements PdfTextBackend {
     return _instance = pdfium;
   }
 
+  /// PDFium handles one call at a time, so documents wait for each other.
+  static Future<void> _previous = Future.value();
+
+  /// Runs in the background: a long PDF takes seconds.
   @override
-  List<String> extractPages(List<int> bytes) {
+  Future<List<String>> extractPages(List<int> bytes) {
+    final path = modulePath;
+    final pages = _previous.then(
+      (_) => Isolate.run(() {
+        modulePath = path;
+        return _readPages(bytes);
+      }),
+    );
+    _previous = pages.then<void>((_) {}, onError: (_) {});
+    return pages;
+  }
+
+  static List<String> _readPages(List<int> bytes) {
     final pdfium = _pdfium;
     // PDFium reads from this buffer until the document is closed.
     final data = malloc<Uint8>(bytes.length);
@@ -93,10 +110,12 @@ class PdfiumTextBackend implements PdfTextBackend {
   }
 }
 
+final RegExp _brokenWord = RegExp('[\u0002\uFFFE]\r?\n?');
+
 /// PDFium marks a word that was hyphenated at a line end with U+0002 or
 /// U+FFFE. Joins such words again and uses plain line breaks.
 String cleanPdfText(String raw) => raw
-    .replaceAll(RegExp('[\u0002\uFFFE]\r?\n?'), '')
+    .replaceAll(_brokenWord, '')
     .replaceAll('\r\n', '\n')
     .replaceAll('\r', '\n')
     .replaceAll('\u0000', '');

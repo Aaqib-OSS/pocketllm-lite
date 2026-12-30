@@ -6,10 +6,12 @@ import 'package:blorple_phone_control/services/phone_history.dart';
 import 'package:blorple_phone_control/services/updater.dart';
 import 'package:blorple_phone_control/settings.dart';
 import 'package:blorple_phone_control/blorple_provider.dart';
+import 'package:blorple_shared/app_update.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Link extends BlorpleLink {
@@ -23,6 +25,12 @@ class _Link extends BlorpleLink {
 
   @override
   bool get isConnected => _open;
+
+  @override
+  Future<LinkResult> installed() async => switch (result) {
+        LinkResult.missing || LinkResult.old => result,
+        _ => LinkResult.ok,
+      };
 
   @override
   Future<LinkResult> connect() async {
@@ -76,14 +84,18 @@ void main() {
   late _Link link;
   var isOn = false;
   var showHistory = false;
+  var volumeKeys = false;
   var records = <PhoneRecord>[];
+  var aside = <Object?, Object?>{};
 
   setUp(() {
     calls = [];
     link = _Link();
     isOn = false;
     showHistory = false;
+    volumeKeys = false;
     records = [];
+    aside = {'on': false};
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('blorple_control/phone'),
       (call) async {
@@ -91,7 +103,17 @@ void main() {
         return switch (call.method) {
           'isOn' => isOn,
           'takeHistory' => showHistory,
-          'apps' => const <Object?>[],
+          'apps' => const [
+              {'package': 'com.paypal.android.p2pmobile', 'label': 'PayPal'},
+              {'package': 'com.google.android.deskclock', 'label': 'Clock'},
+            ],
+          'stepAside' => () {
+              final change = call.arguments as Map<Object?, Object?>;
+              if (change['on'] != null) aside = change;
+              return aside['on'];
+            }(),
+          'canOfferTile' => true,
+          'volumeKeys' => volumeKeys = call.arguments as bool? ?? volumeKeys,
           _ => null,
         };
       },
@@ -129,14 +151,65 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text(text));
+    // In the middle, so that the app bar does not cover it.
+    await Scrollable.ensureVisible(tester.element(find.text(text)),
+        alignment: .5);
     await tester.pump();
     await tester.tap(find.text(text));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
 
+  /// From another app.
+  Future<void> comeBack(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   const ready = {'agreed': true, 'blorple_connected': true};
+
+  testWidgets('switches off for the banking apps on this phone',
+      (tester) async {
+    isOn = true;
+    await open(tester, saved: ready);
+    await tapText(tester, l10n.stepAside);
+    expect(aside, {
+      'on': true,
+      'apps': ['com.paypal.android.p2pmobile'],
+    });
+    expect(calls, contains('allowNotes'));
+    await tapText(tester, l10n.stepAside);
+    expect(aside, {'on': false, 'apps': <String>[]});
+  });
+
+  testWidgets('offers the tile and the assistant', (tester) async {
+    isOn = true;
+    await open(tester, saved: ready);
+    await tapText(tester, l10n.quickTile);
+    await tapText(tester, l10n.quickAssistant);
+    expect(calls, containsAll(['offerTile', 'chooseAssistant']));
+  });
+
+  testWidgets('one tap lets both volume buttons open it', (tester) async {
+    isOn = true;
+    await open(tester, saved: ready);
+    await tapText(tester, l10n.volumeKeys);
+    expect(volumeKeys, isTrue);
+    expect(find.byIcon(LucideIcons.volume2), findsNothing);
+    // The switch in the options turns it off again.
+    await tapText(tester, l10n.volumeKeys);
+    expect(volumeKeys, isFalse);
+  });
 
   testWidgets('explains itself, connects, then helps with the switch',
       (tester) async {
@@ -145,15 +218,27 @@ void main() {
     expect(find.text(l10n.phoneIntroModel), findsOneWidget);
     expect(link.asked, 0);
 
-    await tapText(tester, l10n.phoneTurnOn);
-    expect(find.text(l10n.linkConnectTitle), findsOneWidget);
+    await tapText(tester, l10n.setupStart);
+    expect(find.text(l10n.setupTitle), findsOneWidget);
+    expect(find.text(l10n.linkConnect), findsOneWidget);
     await tapText(tester, l10n.linkConnectButton);
     expect(link.asked, 1);
 
-    expect(find.text(l10n.phoneSwitchTitle), findsOneWidget);
+    expect(find.text(l10n.setupSwitchHelp(l10n.phoneTitle)), findsOneWidget);
     expect(calls, isNot(contains('openSettings')));
     await tapText(tester, l10n.phoneOpenSettings);
     expect(calls, contains('openSettings'));
+
+    // Back with the switch still off: say why Android may hold it back.
+    expect(find.text(l10n.setupAppInfo), findsNothing);
+    await comeBack(tester);
+    await tapText(tester, l10n.setupAppInfo);
+    expect(calls, contains('openAppInfo'));
+
+    // Back with it on: ready for a task.
+    isOn = true;
+    await comeBack(tester);
+    expect(find.text(l10n.phoneHero), findsOneWidget);
   });
 
   testWidgets('connects by itself once Blorple allowed it', (tester) async {
@@ -168,20 +253,21 @@ void main() {
     );
   });
 
-  testWidgets('says what is missing in Blorple', (tester) async {
+  testWidgets('sees by itself what is missing in Blorple', (tester) async {
     isOn = true;
     link.result = LinkResult.missing;
     await open(tester, saved: ready);
-    expect(find.text(l10n.linkGetTitle), findsOneWidget);
+    expect(find.text(l10n.linkGetButton), findsOneWidget);
 
     link.result = LinkResult.old;
-    await tapText(tester, l10n.phoneContinue);
+    await comeBack(tester);
     expect(find.text(l10n.linkOld), findsOneWidget);
 
     link
       ..result = LinkResult.ok
       ..list = const [];
-    await tapText(tester, l10n.phoneContinue);
+    await comeBack(tester);
+    await tapText(tester, l10n.linkConnectButton);
     expect(find.text(l10n.phoneNoModel), findsOneWidget);
     expect(find.text(l10n.linkOpen), findsOneWidget);
   });

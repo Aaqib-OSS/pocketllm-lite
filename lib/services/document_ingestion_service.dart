@@ -2,8 +2,10 @@ import 'embedding_service.dart';
 import 'local_ocr_service.dart';
 import 'pdfium_text_backend.dart';
 import 'scanned_pdf_reader.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path/path.dart' as p;
@@ -28,7 +30,7 @@ class DocumentParseError implements Exception {
 /// chunking, citations or retrieval. Implementations must return one string per page, in
 /// page order, and throw on malformed or encrypted input.
 abstract class PdfTextBackend {
-  List<String> extractPages(List<int> bytes);
+  FutureOr<List<String>> extractPages(List<int> bytes);
 }
 
 class _ExtractedPage {
@@ -55,71 +57,28 @@ class _MarkdownSection {
   });
 }
 
-class DocumentIngestionService {
-  /// OCR pages with native confidence strictly below this threshold are flagged
-  /// as needing user review. Pages with `null` confidence are never silently
-  /// flagged or assigned a fabricated score.
-  static const double lowOcrConfidenceThreshold = 0.70;
-  static const int currentChunkMetadataVersion = 2;
+/// Cuts the text of a document into passages. Holds nothing but plain data, so
+/// it can run in the background.
+class _DocumentChunker {
+  const _DocumentChunker(this._uuid, this._tokenizer);
+
+  static final RegExp _paragraphBreak =
+      RegExp(r'\n\s*\n|(?<=[.!?])\s+(?=[A-Z0-9])');
+  static final RegExp _spaces = RegExp(r'\s+');
 
   final Uuid _uuid;
   final ContextBudgetManager _tokenizer;
-  final PdfTextBackend _pdf;
-  final ScannedPdfReader? _scannedReader;
 
-  DocumentIngestionService({
-    Uuid uuid = const Uuid(),
-    ContextBudgetManager? tokenizer,
-    PdfTextBackend pdfBackend = const PdfiumTextBackend(),
-    ScannedPdfReader? scannedPdfReader,
-  })  : _uuid = uuid,
-        _tokenizer = tokenizer ?? ContextBudgetManager(),
-        _pdf = pdfBackend,
-        _scannedReader = scannedPdfReader ?? ScannedPdfReader();
-
-  Future<List<_ExtractedPage>> _extractPages(
-    File file,
+  List<DocumentChunk> chunk(
+    String documentId,
     String extension,
-  ) async {
-    try {
+    List<_ExtractedPage> pages,
+  ) =>
       switch (extension) {
-        case '.txt':
-        case '.md':
-        case '.csv':
-          return [_ExtractedPage(1, _decodeText(await file.readAsBytes()))];
-        case '.pdf':
-          final pages = _pdf.extractPages(await file.readAsBytes());
-          return [
-            for (var index = 0; index < pages.length; index++)
-              _ExtractedPage(index + 1, pages[index]),
-          ];
-        default:
-          throw DocumentParseError('Unsupported file type: $extension');
-      }
-    } on DocumentParseError {
-      rethrow;
-    } catch (error) {
-      throw DocumentParseError('Could not extract document text.', error);
-    }
-  }
-
-  /// Decodes UTF-8 (with or without a BOM) and falls back to Latin-1 so legacy
-  /// Windows exports do not fail with an opaque extraction error.
-  String _decodeText(List<int> bytes) {
-    var start = 0;
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xEF &&
-        bytes[1] == 0xBB &&
-        bytes[2] == 0xBF) {
-      start = 3;
-    }
-    final body = start == 0 ? bytes : bytes.sublist(start);
-    try {
-      return utf8.decode(body);
-    } on FormatException {
-      return latin1.decode(body);
-    }
-  }
+        '.md' => _chunkMarkdown(documentId, pages.single.text),
+        '.csv' => _chunkCsv(documentId, pages.single.text),
+        _ => _chunkPages(documentId, pages, paged: extension == '.pdf'),
+      };
 
   /// Joins [paragraphs] into passages of about [targetTokens]. Neighbouring
   /// passages share about [overlapTokens], so a fact on the border is found
@@ -169,8 +128,8 @@ class DocumentIngestionService {
     for (final section in sections) {
       final paragraphs = section.text
           .replaceAll('\r\n', '\n')
-          .split(RegExp(r'\n\s*\n|(?<=[.!?])\s+(?=[A-Z0-9])'))
-          .map((part) => part.replaceAll(RegExp(r'\s+'), ' ').trim())
+          .split(_paragraphBreak)
+          .map((part) => part.replaceAll(_spaces, ' ').trim())
           .where((part) => part.isNotEmpty)
           .toList(growable: false);
       final passages = _passages(paragraphs, targetTokens, overlapTokens);
@@ -349,30 +308,22 @@ class DocumentIngestionService {
   /// double-quoted fields attached to their owning row.
   List<String> _parseCsvRows(String input) {
     final normalized = input.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    const quote = 0x22;
+    const lineEnd = 0x0A;
     final rows = <String>[];
-    final current = StringBuffer();
+    var start = 0;
+    // An escaped quote ("") switches twice, so it changes nothing.
     var inQuotes = false;
-
     for (var i = 0; i < normalized.length; i++) {
-      final ch = normalized[i];
-      if (ch == '"') {
-        current.write(ch);
-        if (inQuotes && i + 1 < normalized.length && normalized[i + 1] == '"') {
-          current.write('"');
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch == '\n' && !inQuotes) {
-        rows.add(current.toString());
-        current.clear();
-      } else {
-        current.write(ch);
+      final unit = normalized.codeUnitAt(i);
+      if (unit == quote) {
+        inQuotes = !inQuotes;
+      } else if (unit == lineEnd && !inQuotes) {
+        rows.add(normalized.substring(start, i));
+        start = i + 1;
       }
     }
-    if (current.isNotEmpty) {
-      rows.add(current.toString());
-    }
+    if (start < normalized.length) rows.add(normalized.substring(start));
     return rows;
   }
 
@@ -392,13 +343,14 @@ class DocumentIngestionService {
     for (final page in pages) {
       final paragraphs = page.text
           .replaceAll('\r\n', '\n')
-          .split(RegExp(r'\n\s*\n|(?<=[.!?])\s+(?=[A-Z0-9])'))
-          .map((part) => part.replaceAll(RegExp(r'\s+'), ' ').trim())
+          .split(_paragraphBreak)
+          .map((part) => part.replaceAll(_spaces, ' ').trim())
           .where((part) => part.isNotEmpty)
           .toList(growable: false);
       final needsReview = page.usedOcr &&
           page.ocrConfidence != null &&
-          page.ocrConfidence! < lowOcrConfidenceThreshold;
+          page.ocrConfidence! <
+              DocumentIngestionService.lowOcrConfidenceThreshold;
       final passages = _passages(paragraphs, targetTokens, overlapTokens);
       for (final (:content, :tokens) in passages) {
         chunks.add(
@@ -426,6 +378,88 @@ class DocumentIngestionService {
       }
     }
     return chunks;
+  }
+}
+
+class DocumentIngestionService {
+  /// OCR pages with native confidence strictly below this threshold are flagged
+  /// as needing user review. Pages with `null` confidence are never silently
+  /// flagged or assigned a fabricated score.
+  static const double lowOcrConfidenceThreshold = 0.70;
+  static const int currentChunkMetadataVersion = 2;
+
+  final Uuid _uuid;
+  final ContextBudgetManager _tokenizer;
+  final PdfTextBackend _pdf;
+  final ScannedPdfReader? _scannedReader;
+
+  DocumentIngestionService({
+    Uuid uuid = const Uuid(),
+    ContextBudgetManager? tokenizer,
+    PdfTextBackend pdfBackend = const PdfiumTextBackend(),
+    ScannedPdfReader? scannedPdfReader,
+  })  : _uuid = uuid,
+        _tokenizer = tokenizer ?? ContextBudgetManager(),
+        _pdf = pdfBackend,
+        _scannedReader = scannedPdfReader ?? ScannedPdfReader();
+
+  Future<List<_ExtractedPage>> _extractPages(
+    File file,
+    String extension,
+  ) async {
+    try {
+      switch (extension) {
+        case '.txt':
+        case '.md':
+        case '.csv':
+          return [_ExtractedPage(1, _decodeText(await file.readAsBytes()))];
+        case '.pdf':
+          final pages = await _pdf.extractPages(await file.readAsBytes());
+          return [
+            for (var index = 0; index < pages.length; index++)
+              _ExtractedPage(index + 1, pages[index]),
+          ];
+        default:
+          throw DocumentParseError('Unsupported file type: $extension');
+      }
+    } on DocumentParseError {
+      rethrow;
+    } catch (error) {
+      throw DocumentParseError('Could not extract document text.', error);
+    }
+  }
+
+  /// Decodes UTF-8 (with or without a BOM) and falls back to Latin-1 so legacy
+  /// Windows exports do not fail with an opaque extraction error.
+  String _decodeText(List<int> bytes) {
+    var start = 0;
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xEF &&
+        bytes[1] == 0xBB &&
+        bytes[2] == 0xBF) {
+      start = 3;
+    }
+    final body = start == 0 ? bytes : bytes.sublist(start);
+    try {
+      return utf8.decode(body);
+    } on FormatException {
+      return latin1.decode(body);
+    }
+  }
+
+  /// Below this many characters, cutting the text takes no noticeable time.
+  static const int _backgroundLength = 40000;
+
+  Future<List<DocumentChunk>> _chunk(
+    String documentId,
+    String extension,
+    List<_ExtractedPage> pages,
+  ) async {
+    final chunker = _DocumentChunker(_uuid, _tokenizer);
+    final length = pages.fold<int>(0, (sum, page) => sum + page.text.length);
+    return length < _backgroundLength
+        ? chunker.chunk(documentId, extension, pages)
+        : await Isolate.run(() => chunker.chunk(documentId, extension, pages));
   }
 
   /// [onOcrProgress] reports (pagesDone, pagesTotal) when a scanned PDF has to
@@ -528,14 +562,7 @@ class DocumentIngestionService {
     }
 
     final documentId = documentIdOverride ?? _uuid.v4();
-    final List<DocumentChunk> chunks;
-    if (extension == '.md') {
-      chunks = _chunkMarkdown(documentId, pages.single.text);
-    } else if (extension == '.csv') {
-      chunks = _chunkCsv(documentId, pages.single.text);
-    } else {
-      chunks = _chunkPages(documentId, pages, paged: extension == '.pdf');
-    }
+    final chunks = await _chunk(documentId, extension, pages);
 
     final ocrPageConfidences = <String, double>{
       for (final page in pages)

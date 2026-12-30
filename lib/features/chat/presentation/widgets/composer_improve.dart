@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
+import '../../../../design_system/components/composer_shell.dart';
 import '../providers/prompt_enhancer_provider.dart';
 
 /// The **Improve** action of a composer's + menu, shared by Chat and Code:

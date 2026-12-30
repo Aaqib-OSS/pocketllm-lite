@@ -404,6 +404,9 @@ class GenerationOptions {
   final Iterable<String> skillIndexEntries;
   final Iterable<String> skillInstructions;
   final String? projectMemory;
+
+  /// Titles or excerpts of the other chats in the project.
+  final String? projectChats;
   final String? lorebookContext;
   final String? documentContext;
 
@@ -483,6 +486,7 @@ class GenerationOptions {
     this.skillIndexEntries = const [],
     this.skillInstructions = const [],
     this.projectMemory,
+    this.projectChats,
     this.lorebookContext,
     this.documentContext,
     this.runtimeContext,
@@ -615,6 +619,8 @@ class _AgentOutput {
 }
 
 class GenerationPipeline {
+  static final _compactSchemas = Expando<ToolSchema>();
+
   final Future<InferenceService> Function(String modelId) _resolveInference;
   final LocalMemoryService _memoryService;
   final HybridRetrievalService _retrievalService;
@@ -909,10 +915,10 @@ class GenerationPipeline {
       );
       memories =
           selected.map((result) => result.memory).toList(growable: false);
-      if (!options.isTemporary) {
-        for (final memory in memories) {
-          await _memoryService.markUsed(memory.id);
-        }
+      if (!options.isTemporary && memories.isNotEmpty) {
+        unawaited(
+          _memoryService.markUsed({for (final memory in memories) memory.id}),
+        );
       }
     }
 
@@ -926,6 +932,7 @@ class GenerationPipeline {
             : (rawProjectMemory.length > 1600
                 ? '${rawProjectMemory.substring(0, 1600)}…'
                 : rawProjectMemory);
+    String? currentProjectChats = options.projectChats;
     String? currentLorebookContext = options.lorebookContext;
     String? currentDocumentContext = options.documentContext;
 
@@ -965,7 +972,7 @@ class GenerationPipeline {
         for (final tool
             in toolService.toolSchemas(allowedTools: effectiveAllowedTools))
           options.onDevice && ToolSelector.isMcpTool(tool.name)
-              ? ToolSchema(
+              ? _compactSchemas[tool] ??= ToolSchema(
                   name: tool.name,
                   description: tool.description,
                   parameters: ToolSelector.compactParameters(tool.parameters),
@@ -1025,6 +1032,7 @@ class GenerationPipeline {
           lorebookContext: currentLorebookContext,
           memoryContext: currentMemoryContext,
           projectMemory: currentProjectMemory,
+          projectChats: currentProjectChats,
           documentContext: currentDocumentContext,
         );
 
@@ -1183,9 +1191,12 @@ class GenerationPipeline {
     }
     if (estimateStaticTokens(composed) + newestTokens + minReplyHeadroom >=
             availableWithoutTools &&
-        (currentMemoryContext != null || currentProjectMemory != null)) {
+        (currentMemoryContext != null ||
+            currentProjectMemory != null ||
+            currentProjectChats != null)) {
       currentMemoryContext = null;
       currentProjectMemory = null;
+      currentProjectChats = null;
       memories = const [];
       composed = composePrompt();
       await warmComposed(composed);

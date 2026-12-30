@@ -31,17 +31,13 @@ import {
 import {
   getLatestApkRelease,
   getLatestVersion,
-  getReleases,
 } from '../releases-server';
 import {
   formatBytes,
-  renderMarkdown,
   universalAPK,
 } from '../../marketing/releases-data';
-import {
-  ReleaseBrowser,
-  type BrowserRelease,
-} from '../release-browser';
+import { newestReleases } from '../browser-releases';
+import { ReleaseBrowser } from '../release-browser';
 
 function formatDateUTC(input: string): string {
   const date = new Date(input);
@@ -52,25 +48,6 @@ function formatDateUTC(input: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(date);
-}
-
-function browserReleases(): BrowserRelease[] {
-  return getReleases().map((release) => ({
-    tag: release.tag_name,
-    name: release.name || release.tag_name,
-    date: release.published_at,
-    prerelease: release.prerelease,
-    htmlUrl: release.html_url,
-    bodyHtml: renderMarkdown(
-      release.body || 'No release notes were supplied for this release.'
-    ),
-    assets: (release.assets || []).map((asset) => ({
-      name: asset.name,
-      size: asset.size,
-      digest: asset.digest,
-      url: asset.browser_download_url,
-    })),
-  }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -487,7 +464,7 @@ export function FeaturesPage() {
               {
                 label: 'Code mode',
                 value:
-                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token in a mode-600 file, multi-terminal switcher, Background Tasks for bridge jobs and cloud agent commands, 5 permission modes, and blorple CLI commands (bridge v1.3.0). Optional cloud coding agents: Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent.',
+                  'Connects Termux or Android Linux Terminal (AVF) over 127.0.0.1 with a 256-bit Bearer token in a mode-600 file, multi-terminal switcher, Background Tasks for bridge jobs and cloud agent commands, 5 permission modes, and blorple CLI commands. Optional cloud coding agents: Antigravity, OpenCode, Gemini CLI, Qwen Code, pi, Codex and Claude Agent.',
               },
               {
                 label: 'Local API',
@@ -1140,7 +1117,7 @@ shasum -a 256 app-arm64-v8a-release.apk`}</code>
 
 export function DownloadPage() {
   const latest = getLatestApkRelease();
-  const releases = browserReleases();
+  const { newest, total } = newestReleases();
   const version = latest?.tag_name ?? `v${APP_VERSION}`;
   const apks = (latest?.assets ?? []).filter((asset) =>
     /\.apk$/i.test(asset.name)
@@ -1391,7 +1368,7 @@ export function DownloadPage() {
               }
               body="Release notes come straight from GitHub."
             />
-            <ReleaseBrowser releases={releases} />
+            <ReleaseBrowser releases={newest} total={total} />
             <p className="muted-note" style={{ marginTop: 24 }}>
               Prefer GitHub?{' '}
               <a
@@ -1414,7 +1391,7 @@ export function DownloadPage() {
 /* ------------------------------------------------------------------ */
 
 export function ChangelogPage() {
-  const releases = browserReleases();
+  const { newest, total } = newestReleases();
   return (
     <>
       <PageHero
@@ -1426,7 +1403,7 @@ export function ChangelogPage() {
       />
       <section className="section-tight">
         <div className="shell narrow">
-          <ReleaseBrowser releases={releases} variant="timeline" />
+          <ReleaseBrowser releases={newest} total={total} variant="timeline" />
           <p className="muted-note" style={{ marginTop: 28 }}>
             Looking for a download?{' '}
             <Link href="/download">Open the download page</Link>.

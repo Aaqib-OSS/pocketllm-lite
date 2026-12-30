@@ -184,7 +184,7 @@ class ErrorLogService {
 
     final box = _requireBox();
     await box.put(entry.id, entry.toJson());
-    await _rotateIfNeeded();
+    if (box.length > maxEntries + 50) await _rotateIfNeeded();
   }
 
   List<ErrorEntry> _readEntries() {

@@ -1,4 +1,4 @@
-import 'package:blorple_phone_control/services/updater.dart';
+import 'package:blorple_shared/app_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

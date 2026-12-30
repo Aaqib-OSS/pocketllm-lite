@@ -105,15 +105,52 @@ class PhoneChannel implements Phone {
   /// Whether another app asked for the list of past tasks, once.
   Future<bool> takeHistory() async => await _call<bool>('takeHistory') ?? false;
 
-  /// Whether the button at the edge of the screen shows, after setting it to
-  /// [on] if that is given.
-  Future<bool> sideButton([bool? on]) async {
+  /// Whether it listens now, with the light and the words over this app. What
+  /// the user says arrives through [calls].
+  Future<bool> listen() async {
     try {
-      return await _channel.invokeMethod<bool>('sideButton', on) ?? true;
+      return await _channel.invokeMethod<bool>('listen') ?? false;
     } on MissingPluginException {
       return false; // not Android
     }
   }
+
+  /// Whether the button at the edge of the screen shows, after setting it to
+  /// [on] if that is given.
+  Future<bool> sideButton([bool? on]) async {
+    try {
+      return await _channel.invokeMethod<bool>('sideButton', on) ?? false;
+    } on MissingPluginException {
+      return false; // not Android
+    }
+  }
+
+  /// Whether pressing both volume buttons opens the bar, after setting it to
+  /// [on] if that is given.
+  Future<bool> volumeKeys([bool? on]) async {
+    try {
+      return await _channel.invokeMethod<bool>('volumeKeys', on) ?? false;
+    } on MissingPluginException {
+      return false; // not Android
+    }
+  }
+
+  /// Whether phone control switches itself off when one of the banking apps
+  /// opens, after setting it to [on] with those [apps] if that is given.
+  Future<bool> stepAside({bool? on, List<String> apps = const []}) async =>
+      await _call<bool>('stepAside', {'on': on, 'apps': apps}) ?? false;
+
+  /// Asks to show the notification that leads back after stepping aside.
+  Future<void> allowNotes() => _call('allowNotes');
+
+  /// Whether Android lets an app offer its tile for Quick Settings.
+  Future<bool> canOfferTile() async =>
+      await _call<bool>('canOfferTile') ?? false;
+
+  Future<void> offerTile() => _call('offerTile');
+
+  /// Opens the settings where the user picks the phone's assistant.
+  Future<void> chooseAssistant() => _call('chooseAssistant');
 
   @override
   Stream<PhoneEvent> get events => _events.stream;

@@ -8,6 +8,7 @@ import 'package:llamadart/llamadart.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/utils/chat_images.dart';
 import '../core/presets/performance_preset.dart';
 import '../features/chat/domain/models/sampler_settings.dart';
 import 'chat_template_presets.dart';
@@ -16,6 +17,7 @@ import 'error_log_service.dart';
 import 'gguf_header_parser.dart';
 import 'inference_service.dart';
 import 'load_recovery_guard.dart';
+import 'engine_tuner.dart';
 import 'model_bundle_validator.dart';
 import 'token_counter.dart';
 
@@ -237,7 +239,18 @@ class LlamaCppInferenceService
   ComputeDevice _computeDevice;
   PerformancePreset _performancePreset;
   final Future<Directory> Function()? _modelsDirectoryOverride;
-  final LlamaTemplatedEngineLoader _loader;
+  final LlamaTemplatedEngineLoader? _loaderOverride;
+  late final LlamaTemplatedEngineLoader _loader =
+      _loaderOverride ?? _defaultLoader;
+
+  late final Future<EngineTuner> tuner = _modelsDirectory().then(
+    (directory) => EngineTuner(
+      stateFile: File(p.join(directory.path, '.engine_speed.json')),
+    ),
+  );
+
+  /// CPU threads the loaded model runs with. Zero is the runtime's choice.
+  int _threads = 0;
   final ChatTemplatePreset Function(String modelId)? _chatTemplateResolver;
   final Future<String> Function() _vulkanDriver;
   LoadRecoveryGuard? _recoveryGuard;
@@ -377,7 +390,7 @@ class LlamaCppInferenceService
         _modelsDirectoryOverride = modelsDirectory,
         _chatTemplateResolver = chatTemplateResolver,
         _recoveryGuard = recoveryGuard,
-        _loader = templatedLoader ??
+        _loaderOverride = templatedLoader ??
             (configuredLoader != null
                 ? (path, ctx, proj,
                         {cacheTypeK = KvCacheType.f16,
@@ -402,7 +415,7 @@ class LlamaCppInferenceService
                             isLiteRtLm = false,
                             chatTemplate}) =>
                         loader(path, ctx, proj)
-                    : _defaultLoader));
+                    : null));
 
   static Future<String> _readVulkanDriver() async {
     if (!Platform.isAndroid) return '';
@@ -595,7 +608,7 @@ class LlamaCppInferenceService
     }
   }
 
-  static Future<LlamaEngine> _defaultLoader(
+  Future<LlamaEngine> _defaultLoader(
     String path,
     int contextSize,
     String? projectorPath, {
@@ -632,6 +645,8 @@ class LlamaCppInferenceService
         device: effectiveDevice,
         gpuLayers:
             effectiveDevice == ComputeDevice.cpu ? 0 : ModelParams.maxGpuLayers,
+        numberOfThreads: _threads,
+        numberOfThreadsBatch: _threads,
         cacheTypeK: cacheTypeK,
         cacheTypeV: cacheTypeV,
         flashAttention:
@@ -650,6 +665,36 @@ class LlamaCppInferenceService
     }
   }
 
+  /// Folders read before. One is read again when a file was added to it or
+  /// removed, or its model file grew.
+  final Map<String, ({DateTime changed, int length, GgufModelLocation model})>
+      _folders = {};
+
+  Future<GgufModelLocation?> _knownFolder(Directory folder) async {
+    final known = _folders[folder.path];
+    if (known == null) return null;
+    final (changed, file) = await (folder.stat(), known.model.file.stat()).wait;
+    return changed.modified == known.changed && file.size == known.length
+        ? known.model
+        : null;
+  }
+
+  Future<void> _rememberFolder(
+    Directory folder,
+    List<File> files,
+    GgufModelLocation model,
+  ) async {
+    // A change inside a subfolder does not show on the folder itself.
+    if (files.any((file) => !p.equals(p.dirname(file.path), folder.path))) {
+      return;
+    }
+    _folders[folder.path] = (
+      changed: (await folder.stat()).modified,
+      length: await model.file.length(),
+      model: model,
+    );
+  }
+
   /// Every GGUF or LiteRT-LM model in app storage, as folders or loose files.
   Future<List<GgufModelLocation>> discover() async {
     final root = await _modelsDirectory();
@@ -659,6 +704,10 @@ class LlamaCppInferenceService
       final name = p.basename(entity.path);
       if (name.startsWith('.')) continue;
       if (entity is Directory) {
+        if (await _knownFolder(entity) case final model?) {
+          found.add(model);
+          continue;
+        }
         final inspection = await const ModelBundleValidator().inspect(entity);
         if (inspection.format != LocalModelFormat.gguf &&
             inspection.format != LocalModelFormat.liteRtLm) {
@@ -674,22 +723,26 @@ class LlamaCppInferenceService
         if (inspection.format == LocalModelFormat.liteRtLm) {
           final bundle = pickPrimaryLiteRtLm(files);
           if (bundle == null) continue;
-          found.add(GgufModelLocation(
+          final model = GgufModelLocation(
             id: name,
             file: bundle,
             totalBytes: inspection.totalBytes,
             isLiteRtLm: true,
-          ));
+          );
+          await _rememberFolder(entity, files, model);
+          found.add(model);
           continue;
         }
         final primary = pickPrimaryGguf(files);
         if (primary == null) continue;
-        found.add(GgufModelLocation(
+        final model = GgufModelLocation(
           id: name,
           file: primary,
           totalBytes: inspection.totalBytes,
           projector: findProjector(files),
-        ));
+        );
+        await _rememberFolder(entity, files, model);
+        found.add(model);
       } else if (entity is File && name.toLowerCase().endsWith('.gguf')) {
         found.add(GgufModelLocation(
           id: p.basenameWithoutExtension(name),
@@ -816,6 +869,17 @@ class LlamaCppInferenceService
           _performancePreset.effectiveContextLength(plan.contextSize);
       final loadKv = plan.kvCacheType;
       final loadDevice = plan.computeDevice;
+      _threads = 0;
+      var fasterDevice = loadDevice;
+      if (!location.isLiteRtLm) {
+        final speeds = await tuner;
+        if (loadDevice == ComputeDevice.auto) {
+          fasterDevice = await speeds.fasterProcessor(modelId) ?? loadDevice;
+        }
+        if (await _safeDevice(fasterDevice) != ComputeDevice.gpu) {
+          _threads = await speeds.threads(modelId);
+        }
+      }
       if (_performancePreset == PerformancePreset.standard) {
         _contextSize = loadContext;
       }
@@ -848,7 +912,7 @@ class LlamaCppInferenceService
             projector.path,
             cacheTypeK: loadKv,
             cacheTypeV: loadKv,
-            computeDevice: await _safeDevice(loadDevice),
+            computeDevice: await _safeDevice(fasterDevice),
             isLiteRtLm: false,
             chatTemplate: chatTemplateSource,
           );
@@ -871,7 +935,7 @@ class LlamaCppInferenceService
             chatTemplate: chatTemplateSource,
           ),
           loadContext,
-          loadDevice,
+          fasterDevice,
         );
         if (location.isLiteRtLm) {
           _visionReady = _performancePreset.loadVisionProjector &&
@@ -1056,8 +1120,10 @@ class LlamaCppInferenceService
 
   /// Serializes [tools] identically to what `chatStream` sends so the pipeline
   /// and runtime reserve the exact same tool-schema token budget.
-  static String encodeToolSchemas(List<ToolSchema> tools) =>
-      jsonEncode([for (final t in tools) toLlamaToolDefinition(t).toJson()]);
+  static String encodeToolSchemas(List<ToolSchema> tools) => '[${[
+        for (final t in tools)
+          _encodedTools[t] ??= jsonEncode(toLlamaToolDefinition(t).toJson()),
+      ].join(',')}]';
 
   /// Converts an internal [ToolSchema] into a `llamadart` [ToolDefinition]
   /// that is guaranteed not to throw [LlamaUnsupportedException] on keywords
@@ -1067,7 +1133,13 @@ class LlamaCppInferenceService
   /// Strict constraint checks (`pattern`, numeric ranges, bounds) continue to
   /// be enforced by `ToolCallingService.validateArguments` before execution.
   @visibleForTesting
-  static ToolDefinition toLlamaToolDefinition(ToolSchema tool) {
+  static ToolDefinition toLlamaToolDefinition(ToolSchema tool) =>
+      _llamaTools[tool] ??= _toLlamaToolDefinition(tool);
+
+  static final _llamaTools = Expando<ToolDefinition>();
+  static final _encodedTools = Expando<String>();
+
+  static ToolDefinition _toLlamaToolDefinition(ToolSchema tool) {
     final schema = tool.parameters;
     final rawProps = schema['properties'];
     final props = rawProps is Map ? rawProps : const <String, dynamic>{};
@@ -1339,9 +1411,8 @@ class LlamaCppInferenceService
           : [for (final tool in request.tools) toLlamaToolDefinition(tool)];
 
       final counter = tokenCounterFor(request.modelId);
-      final encodedTools = llamaTools == null
-          ? null
-          : jsonEncode([for (final t in llamaTools) t.toJson()]);
+      final encodedTools =
+          llamaTools == null ? null : encodeToolSchemas(request.tools);
 
       if (request.isBackground && isBackgroundPreempted) {
         throw const InferenceCancelledError();
@@ -1648,7 +1719,16 @@ class LlamaCppInferenceService
       final tail = thinkWrapper.finish();
       if (tail.isNotEmpty) yield ChatToken(text: tail);
       if (usage != null && !request.isBackground) {
-        _lastMetrics = metricsFromUsage(usage);
+        final metrics = _lastMetrics = metricsFromUsage(usage);
+        // Only a plain CPU run says how good the number of threads is.
+        if (_threads > 0 && await activeProcessor() == ComputeDevice.cpu) {
+          await (await tuner).recordReply(
+            request.modelId,
+            threads: _threads,
+            tokensPerSecond: metrics.tokensPerSecond,
+            tokens: metrics.completionTokens,
+          );
+        }
       }
     } on InferenceCancelledError {
       rethrow;
@@ -1768,7 +1848,8 @@ class LlamaCppInferenceService
       content: [
         if (hasImages)
           for (final image in images)
-            LlamaImageContent(bytes: base64Decode(image)),
+            if (ChatImages.bytes(image) case final bytes?)
+              LlamaImageContent(bytes: bytes),
         if (hasAudio)
           for (final audioPath in audioPaths)
             LlamaAudioContent(path: audioPath),

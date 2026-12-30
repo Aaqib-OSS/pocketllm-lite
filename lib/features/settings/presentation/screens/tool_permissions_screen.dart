@@ -536,6 +536,9 @@ class _ToolEntryTile extends StatelessWidget {
       case 'list_calendar_events':
       case 'create_calendar_event':
         return LucideIcons.calendar;
+      case 'project_chat_search':
+      case 'project_chat_read':
+        return LucideIcons.messagesSquare;
       case 'folder_search':
         return LucideIcons.folderSearch;
       case 'folder_read':

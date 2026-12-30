@@ -14,6 +14,10 @@ Videos: [connecting to Blorple](videos/phone-control-1-0-0-connect.mp4), [a task
 
 ## Install it
 
+In Blorple from GitHub, open **Settings > Phone control** and tap **Install**. Blorple downloads the app, checks it against the checksum GitHub publishes and opens Android's installer. The page shows the three steps, ticks what is already done and offers the next one.
+
+The same by hand:
+
 1. Download `blorple-phone-control-<version>.apk` from [the Phone Control release](https://github.com/blorpleapp/blorple/releases/tag/phone-control) and open it.
 2. If Android asks, allow your browser to install apps.
 
@@ -21,27 +25,45 @@ Once a day the app looks for a new version on GitHub and offers it at the top of
 
 ## Turn it on
 
-1. Open Phone Control, read what it does and tap **Turn on**.
-2. Tap **Connect**. Blorple opens and asks once whether this app may use your models. Tap **Allow**.
-3. Tap **Open Android settings**, choose **Phone control** and switch it on. Then come back.
+Open Phone Control, read what it does and tap **Set up**. It ticks each step by itself and goes on where you stopped:
 
-If the switch is grey, Android is holding it back because the app did not come from a store. Go back, tap **Is the switch greyed out?** and follow the steps there: the three dots at the top of the App info page, then **Allow restricted settings**.
+1. **Install Blorple**, if it is missing or too old.
+2. **Connect your models.** Blorple opens and asks once whether this app may use your models. Tap **Allow**.
+3. **Turn on the switch in Android.** Tap **Open Android settings**, choose **Phone control**, switch it on and tap **Allow**. If you see a list first, look under **Downloaded apps** or **Installed apps**. Phone Control opens again by itself.
+
+If the switch is grey, Android is holding it back because the app did not come from a store. Go back, and the page says what to do: **Open App info**, the three dots at the top, then **Allow restricted settings**.
+
+Android 17's **Advanced Protection** does not let apps like this one use the switch. Phone Control cannot work while it is on.
 
 To switch it off, use **Turn off phone control** on the same page. In Blorple, **+ > Phone** or **Settings > Phone control** shows whether it is connected, the models it can use and its history. You can take the models away from it there too. Tasks are given in Phone Control only.
 
 ## Run a task
 
-Tap **Tap to talk** and say what you want, and it starts when you finish speaking. Or type it and tap **Start**, or tap one of the examples. While it works, a glow moves around the edges of the screen. A bar shows the app it is in and each step, and the control it is about to use gets an outline. A small pointer with eyes glides to it and taps, so you always see where it is working.
+Tap **Tap to talk** and say what you want, and it starts when you finish speaking. Or type it and tap **Start**, or tap one of the examples. While it works, a glow moves around the edges of the screen. A row of glass pieces at the bottom shows the app it is in and each step, and the control it is about to use gets an outline. A small pointer with eyes glides to it and taps, so you always see where it is working.
 
-You do not have to open the app first. A round button with the app's face waits at the side of the screen. Tap it in any app and a bar opens with **Talk** and **Type**. It listens only after you tap **Talk**, and **Stop talking** ends your sentence early. Drag the button to where it is not in the way. **Side button** in Options turns it off. It hides while a task runs, on the lock screen and in Phone Control itself.
+While you speak, a soft blue and violet light rises from the bottom of the screen with your voice, and your words appear one by one above it. The microphone button mutes it, so you can pause in the middle of a sentence and go on. The arrow sends what you said without waiting, and the cross takes it back. When you have finished, the light sweeps from side to side until the task begins.
 
-Your touches are held back during that time, so that you do not get in each other's way. The bar has three small buttons:
+You do not have to open the app first. Tap **Open with both volume buttons** in Phone Control once. From then on, press volume up and down together in any app and the row opens at the bottom with a microphone and a keyboard. It listens only after you tap the microphone. The pointer leaps in and turns into the light around the screen; on Android 12 and older, with TalkBack, or with Android's animations off, the row just appears. The volume stays as it was, and each button still works on its own. Your phone's assistant does not change. Turn the shortcut off in Options.
+
+While the shortcut is on, Android shows Phone Control the presses of the phone's buttons and of a connected keyboard. It looks only at the two volume buttons and keeps nothing.
+
+Other ways to open the same row are in Options:
+
+- **Side button** puts a small button with the app's face at the side of the screen. Drag it to where it is not in the way. It hides while a task runs, on the lock screen and in Phone Control itself.
+- **Add to Quick Settings** puts a tile next to Wi-Fi and Bluetooth.
+- **Set as assistant** opens Android's settings, where you can pick Phone control as the phone's assistant. The gesture or button that opened your assistant then opens the row. Pick your old assistant there to go back.
+
+The pointer's face tells you how it is going. It looks up while the model thinks, narrows its eyes before it touches something, squints when a step did not work, sleeps while you have the phone, and does a somersault when the task is done. Touch it and it reacts.
+
+Everything Phone Control says is in that one place at the bottom: your words while you speak, each step, its questions and the result. A finished task turns the row green, with the microphone ready for the next one. For a new app, one button allows it once, and the arrow on it opens the other answers. When it needs a control that lies there, the row moves right above it for a moment.
+
+Your touches are held back during that time, so that you do not get in each other's way. The row has three buttons:
 
 - **The cross** stops the task at once. Locking the phone does too.
 - **Pause** gives the phone back to you. Do what you want, then tap play. It looks at the screen again and goes on from there.
 - **The keyboard** adds an instruction. You can speak it with your keyboard's microphone.
 
-Drag the bar by its handle to any height. The arrow makes it a small pill, and a tap opens it again. It stays where you put it, also for the next task. With TalkBack, use the actions **Move up** and **Move down**.
+Drag the row to any height. Tap its words to make it small, and tap the sign to open it again. It stays where you put it, also for the next task. With TalkBack, use the actions **Move up** and **Move down**.
 
 A task ends by itself after 30 rounds or 10 minutes of work.
 
@@ -55,7 +77,15 @@ A task ends by itself after 30 rounds or 10 minutes of work.
 | **Auto** | Goes ahead | Asks | Never |
 | **Bypass all** | Goes ahead | Goes ahead | Never |
 
+Before it sends a message, it shows the text and who gets it: *Send "I'm bringing chocolate cake" to Anna?* The send button in the app is outlined meanwhile. If it cannot tell the name from the screen for certain, it asks whether it may tap the button.
+
 The phone app is asked about in every setting, unless you allowed it for good. **Bypass all** needs a second yes, because a model can make mistakes and text in an app or on a web page can trick it. Use it for tasks you are watching.
+
+## Banking apps that refuse to open
+
+Some banking apps do not open while any app has Android's accessibility access. Turn on **Switch off for banking apps** in Options, and Phone Control switches itself off when you open one. The banking app may still complain the first time, so open it again.
+
+Android lets only you switch the access on again. A notification takes you there when you are done. To know when a banking app opens, Phone Control hears which app comes to the front while this option is on. It reads nothing in the app and records nothing.
 
 ## See what it did
 
@@ -75,7 +105,7 @@ You can wake it with your voice from across the room, without touching the phone
 
 The pointer appears and grows with your voice, and the bar shows what it understood. You have a moment to tap the cross before it begins. If you say the wake word during a task, it pauses, takes your next words as an instruction and goes on.
 
-A few things are done at once, without a model: the time, the battery level, the flashlight, the volume, music (play, pause, next, previous), a timer such as "set a timer for 5 minutes", and an alarm such as "set an alarm for 7 am". It shows and says the answer.
+A few things are done at once, without a model: the time, the battery level, the flashlight, the volume, music (play, pause, next, previous), a timer such as "set a timer for 5 minutes", an alarm such as "set an alarm for 7 am", and "go home". It shows and says the answer. Ask it to turn off Bluetooth when it is off already, and it only tells you so. The same goes for Wi-Fi, airplane mode, dark mode, battery saver and location.
 
 **Reacts** sets how easily it wakes. Choose **Rarely** if the television wakes it, or **Easily** if you have to repeat yourself. **Teach it again** starts over with new recordings.
 
@@ -83,7 +113,7 @@ A few things are done at once, without a model: the time, the battery level, the
 
 | You say | Phone unlocked | Phone locked |
 | --- | --- | --- |
-| One of the quick things above | Done | Done |
+| One of the quick things above | Done | Done, but "go home" waits until you unlock |
 | Anything else | It starts | It asks you to unlock the phone, then starts by itself |
 
 It never unlocks the phone and never works behind the lock screen. Turn off **Answer when locked** and it stays silent until you have unlocked the phone.
@@ -100,7 +130,7 @@ It never unlocks the phone and never works behind the lock screen. Turn off **An
 
 - **Read steps aloud** speaks each step, question and result. A task you start with the wake word always speaks its questions and its result.
 - **Slower steps** keeps the outline on a control for longer before it is used.
-- Questions use large text and full-width buttons, follow Android's text size, and are announced by TalkBack. Moving signs stand still when Android's animations are off.
+- Questions use large text and large buttons, follow Android's text size, and are announced by TalkBack. Moving signs stand still when Android's animations are off.
 
 ## Which models work
 
@@ -120,7 +150,7 @@ Neither app keeps screenshots or screen text. The history holds what you said, t
 
 These rules are in the app's code, not in the model's instructions:
 
-- **Each app asks first** unless you chose Auto or Bypass all: only this time, always allow, or don't allow. The model sees nothing of an app before you allow it. An app set to **Never** stays closed in every setting.
+- **Each app asks first** unless you chose Auto or Bypass all: allow once, always allow, or don't allow. The model sees nothing of an app before you allow it. An app set to **Never** stays closed in every setting.
 - **Your turn:** permission questions, saved passwords and Google's sign-in and payment sheets. It waits until you have answered them, then goes on.
 - **Off limits:** Android settings, installer screens, the Play Store, Blorple and Phone Control themselves, and banking, payment, crypto, password and authenticator apps that it recognises. Nothing in the app can allow these.
 - **The phone app** starts as **Never**, because a call costs money and reaches someone at once. You can change that in the list of apps.

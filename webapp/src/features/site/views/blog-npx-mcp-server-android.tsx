@@ -124,7 +124,7 @@ export function NpxMcpServerAndroidPost() {
         <ol>
           <li>
             Pair Termux, Android Linux Terminal or a tunnelled computer in{' '}
-            <strong>Code</strong> mode (bridge 1.4.0 or newer; Blorple asks you
+            <strong>Code</strong> mode (bridge 1.5.0 or newer; Blorple asks you
             to update if older). In Termux, install what the server needs:{' '}
             <code>pkg install nodejs</code> for <code>npx</code> or{' '}
             <code>pkg install python uv</code> for <code>uvx</code>.

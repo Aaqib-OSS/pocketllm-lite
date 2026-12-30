@@ -68,6 +68,15 @@ String stripModelCardFrontmatter(String raw) {
   return trimmed.substring(match.end).trimLeft();
 }
 
+/// What the store shows of the models on this phone. Download progress is not
+/// part of it.
+String _installedModelsKey(ModelManagerState state) => [
+      state.activeLoadedId ?? '',
+      for (final m in state.models.values)
+        '${m.id}\u0000${m.name}\u0000${m.status.name}'
+            '\u0000${m.fileSizeInBytes}',
+    ].join('\n');
+
 /// Unified Model Store for every on-device model type (GGUF, LiteRT-LM,
 /// Image Studio SD, Speech/Neural TTS, Translator packs, Embeddings)
 /// with search, format filters, direct local import, load/offload, and
@@ -475,7 +484,8 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
     final l10n = AppLocalizations.of(context);
     final installedIds =
         ref.watch(installedStoreModelIdsProvider).asData?.value ?? <String>{};
-    final managerState = ref.watch(modelManagerProvider);
+    ref.watch(modelManagerProvider.select(_installedModelsKey));
+    final managerState = ref.read(modelManagerProvider);
     final localDownloadedCount = managerState.models.values
         .where((m) => m.status == DownloadStatus.downloaded)
         .length;
@@ -720,7 +730,8 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final query = _search.text.trim().toLowerCase();
-    final managerState = ref.watch(modelManagerProvider);
+    ref.watch(modelManagerProvider.select(_installedModelsKey));
+    final managerState = ref.read(modelManagerProvider);
     final localModels = managerState.models.values
         .where((m) =>
             m.status == DownloadStatus.downloaded ||
@@ -2023,7 +2034,9 @@ class _ModelProductDetailPageState
     required String displayName,
   }) {
     final colors = Theme.of(context).colorScheme;
-    final isLoaded = ref.watch(modelManagerProvider).activeLoadedId == modelId;
+    final isLoaded = ref.watch(
+      modelManagerProvider.select((s) => s.activeLoadedId == modelId),
+    );
     final isSpeech = speechModelById(modelId) != null;
     return Row(
       children: [
@@ -2189,10 +2202,12 @@ class _ModelProductDetailPageState
     final entry = widget.entry;
     final installedSet =
         ref.watch(installedStoreModelIdsProvider).asData?.value ?? <String>{};
-    final localModels = ref.watch(modelManagerProvider).models;
+    final onPhone = ref.watch(
+      modelManagerProvider
+          .select((s) => s.models.containsKey(entry.catalog?.id)),
+    );
     final isInstalled = entry.catalog != null &&
-        (installedSet.contains(entry.catalog!.id) ||
-            localModels.containsKey(entry.catalog!.id));
+        (installedSet.contains(entry.catalog!.id) || onPhone);
 
     final company = CompanyLogoBadge.companyName(
       entry.displayName,
@@ -2451,7 +2466,8 @@ class _ModelProductDetailPageState
     );
     final installedSet =
         ref.watch(installedStoreModelIdsProvider).asData?.value ?? <String>{};
-    final localModels = ref.watch(modelManagerProvider).models;
+    ref.watch(modelManagerProvider.select((s) => s.models.keys.join('\n')));
+    final localModels = ref.read(modelManagerProvider).models;
 
     final cleanedReadme = model.description == null
         ? ''

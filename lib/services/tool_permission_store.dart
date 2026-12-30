@@ -4,6 +4,18 @@ import 'local_app_connector_service.dart';
 import 'storage_service.dart';
 import 'tool_calling_service.dart';
 
+/// How the open chat treats tools that normally ask first.
+enum ToolApprovalMode {
+  /// What is set per tool in Settings.
+  saved,
+
+  /// Ask, also for tools that are set to run freely.
+  ask,
+
+  /// Do not ask. High-risk tools still do.
+  never,
+}
+
 enum ToolExecutionPolicy {
   autoRun,
   askBeforeRunning,
@@ -203,6 +215,25 @@ class ToolCatalog {
       networkBadge: ToolNetworkBadge.offline,
       defaultPolicy: ToolExecutionPolicy.askBeforeRunning,
       defaultEnabled: false,
+    ),
+    // Offered only in a chat that belongs to a project.
+    ToolCatalogEntry(
+      id: 'project_chat_search',
+      title: 'Project Chat Search',
+      description: 'Search the other chats in the project of this chat.',
+      category: ToolCategory.productivityAndKnowledge,
+      networkBadge: ToolNetworkBadge.offline,
+      defaultPolicy: ToolExecutionPolicy.autoRun,
+      defaultEnabled: true,
+    ),
+    ToolCatalogEntry(
+      id: 'project_chat_read',
+      title: 'Project Chat Read',
+      description: 'Read another chat in the project of this chat.',
+      category: ToolCategory.productivityAndKnowledge,
+      networkBadge: ToolNetworkBadge.offline,
+      defaultPolicy: ToolExecutionPolicy.autoRun,
+      defaultEnabled: true,
     ),
     ToolCatalogEntry(
       id: 'handoff_persona',
@@ -517,9 +548,36 @@ class ToolPermissionStore {
         ToolExecutionPolicy.askBeforeRunning;
   }
 
+  /// Whether the user lets a tool run freely that normally asks first.
+  bool get skipsSomeApprovals => _readConfig().keys.any(
+        (id) =>
+            policyFor(id) == ToolExecutionPolicy.autoRun &&
+            ToolCatalog.byId[id]?.defaultPolicy != ToolExecutionPolicy.autoRun,
+      );
+
   /// [policyFor], except that a connector tool the user never set runs without
   /// asking when its server is allowed to read freely.
-  ToolExecutionPolicy policyForTool(ToolDefinition tool) {
+  ///
+  /// [mode] is what the open chat asked for. A tool that is switched off stays
+  /// off in every mode.
+  ToolExecutionPolicy policyForTool(
+    ToolDefinition tool, {
+    ToolApprovalMode mode = ToolApprovalMode.saved,
+  }) {
+    final saved = _savedPolicyForTool(tool);
+    if (saved == ToolExecutionPolicy.disabled) return saved;
+    return switch (mode) {
+      ToolApprovalMode.saved => saved,
+      ToolApprovalMode.never => ToolExecutionPolicy.autoRun,
+      ToolApprovalMode.ask => tool.requiresConfirmation ||
+              ToolCatalog.byId[tool.name]?.defaultPolicy ==
+                  ToolExecutionPolicy.askBeforeRunning
+          ? ToolExecutionPolicy.askBeforeRunning
+          : saved,
+    };
+  }
+
+  ToolExecutionPolicy _savedPolicyForTool(ToolDefinition tool) {
     final policy = policyFor(tool.name);
     final cfg = _readConfig()[tool.name];
     return policy == ToolExecutionPolicy.askBeforeRunning &&

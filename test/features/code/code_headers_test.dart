@@ -58,6 +58,9 @@ class _MemoryStorage extends StorageService {
   ValueListenable<Box<ChatPersona>> get personaBoxListenable => _personas;
 
   @override
+  Listenable settingsListenable(List<String> keys) => settingsBoxListenable;
+
+  @override
   ValueListenable<Box<dynamic>> get settingsBoxListenable =>
       _settingsListenable;
 

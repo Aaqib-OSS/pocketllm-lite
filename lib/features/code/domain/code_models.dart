@@ -123,7 +123,7 @@ class BridgeDevice {
   Uri get baseUri => Uri(scheme: 'http', host: host, port: port);
 
   /// Latest recommended `blorple-bridge` version shipped with this release.
-  static const String latestBridgeVersion = '1.4.0';
+  static const String latestBridgeVersion = '1.5.1';
 
   /// First bridge version that ships the `blorple` CLI (`start`, `update`, etc.).
   static const String blorpleCliMinVersion = '1.3.0';
@@ -615,6 +615,8 @@ String formatReasoningLevel(String raw) {
   final id = raw.trim();
   if (id.isEmpty) return id;
   if (id.toLowerCase() == 'xhigh') return 'X-High';
+  // The model decides.
+  if (id.toLowerCase() == 'default') return 'Auto';
   return id
       .split(RegExp(r'[_\-\s]+'))
       .where((w) => w.isNotEmpty)

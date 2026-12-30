@@ -134,13 +134,14 @@ void main() {
     expect(await indexed(), 0);
   });
 
-  test('a summary an earlier version left behind is removed at start',
+  test('a summary an earlier version left behind is removed after the start',
       () async {
     await summarize('gone', 'A chat that was deleted long ago.');
     await summarize('code_1', 'A Code session.');
     await Hive.close();
     storage = StorageService();
     await storage.init(testPath: folder.path);
+    await storage.tidyUp();
 
     final kept = StorageRollingSummaryRepository(storage);
     expect(await kept.load('gone'), isNull);

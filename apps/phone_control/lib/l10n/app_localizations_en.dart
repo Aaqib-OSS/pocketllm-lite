@@ -65,20 +65,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your touches are held back while it works. Tap pause to take over, or the cross to stop. A model can make mistakes, so watch what it does.';
 
   @override
-  String get phoneSwitchTitle => 'One switch left';
-
-  @override
-  String get phoneSwitchStep1 => 'Open Android settings with the button below.';
-
-  @override
-  String phoneSwitchStep2(String name) {
-    return 'Choose $name and switch it on.';
-  }
-
-  @override
-  String get phoneSwitchStep3 => 'Come back here.';
-
-  @override
   String get phoneGreyedHelp =>
       'Android holds this switch back for apps from outside a store. On the next page, tap the three dots at the top, then Allow restricted settings.';
 
@@ -87,7 +73,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'This also turns the switch in Android settings off. To use phone control again, you turn it on there.';
 
   @override
-  String get phoneTurnOn => 'Turn on';
+  String get setupStart => 'Set up';
+
+  @override
+  String get setupTitle => 'Three steps and it is ready';
+
+  @override
+  String get setupBlorple => 'Install Blorple';
+
+  @override
+  String get setupModels => 'Connect your models';
+
+  @override
+  String get setupSwitch => 'Turn on the switch in Android';
+
+  @override
+  String setupSwitchHelp(String name) {
+    return 'Choose $name, switch it on and tap Allow. If you see a list first, look under Downloaded apps or Installed apps. This app opens again by itself.';
+  }
+
+  @override
+  String get setupAppInfo => 'Open App info';
 
   @override
   String get phoneTurnOff => 'Turn off phone control';
@@ -173,7 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneContinue => 'Continue';
 
   @override
-  String get phoneOnce => 'Only this time';
+  String get phoneOnce => 'Allow once';
 
   @override
   String get phoneAlways => 'Always allow';
@@ -228,9 +234,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The model did not answer. Check it in Blorple and try again.';
 
   @override
-  String get linkGetTitle => 'First, get Blorple';
-
-  @override
   String get linkGet => 'Phone control uses the models you set up in Blorple.';
 
   @override
@@ -241,9 +244,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkOld => 'Phone control needs a newer version of Blorple.';
-
-  @override
-  String get linkConnectTitle => 'Connect to Blorple';
 
   @override
   String get linkConnect =>
@@ -393,4 +393,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sideButton => 'Side button';
+
+  @override
+  String get stepAside => 'Switch off for banking apps';
+
+  @override
+  String get quickStart => 'Start from anywhere';
+
+  @override
+  String get quickTile => 'Add to Quick Settings';
+
+  @override
+  String get quickAssistant => 'Set as assistant';
+
+  @override
+  String get volumeKeys => 'Open with both volume buttons';
+
+  @override
+  String sendTo(String text, String name) {
+    return 'Send \"$text\" to $name?';
+  }
+
+  @override
+  String get sendNow => 'Send';
+
+  @override
+  String get sendCancel => 'Cancel';
+
+  @override
+  String alreadyOn(String name) {
+    return '$name is already on';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '$name is already off';
+  }
 }

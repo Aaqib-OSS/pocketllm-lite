@@ -134,9 +134,8 @@ export function UsageLimitsPost() {
 
         <h2>Update the bridge now</h2>
         <p>
-          Bridge 1.4.0 is already published. In Termux, run{' '}
-          <code>blorple update</code>. The page appears after you install the
-          next app release.
+          The page needs Blorple 1.0.69 and bridge 1.4.0 or newer. In Termux,
+          run <code>blorple update</code>.
         </p>
       </Prose>
     </BlogArticle>

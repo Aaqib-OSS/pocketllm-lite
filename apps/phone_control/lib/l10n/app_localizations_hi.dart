@@ -65,20 +65,6 @@ class AppLocalizationsHi extends AppLocalizations {
       'काम के दौरान आपका टच ऐप तक नहीं पहुंचता। खुद चलाने के लिए पॉज़ पर, बंद करने के लिए क्रॉस पर टैप करें। मॉडल गलती कर सकता है, इसलिए देखते रहें कि वह क्या करता है।';
 
   @override
-  String get phoneSwitchTitle => 'बस एक स्विच बाकी है';
-
-  @override
-  String get phoneSwitchStep1 => 'नीचे दिए बटन से Android सेटिंग खोलें।';
-
-  @override
-  String phoneSwitchStep2(String name) {
-    return '$name चुनें और उसे चालू करें।';
-  }
-
-  @override
-  String get phoneSwitchStep3 => 'यहां वापस आएं।';
-
-  @override
   String get phoneGreyedHelp =>
       'स्टोर के बाहर से आए ऐप के लिए Android यह स्विच रोक देता है। अगले पेज पर ऊपर तीन बिंदुओं पर टैप करें, फिर प्रतिबंधित सेटिंग की अनुमति दें चुनें।';
 
@@ -87,7 +73,27 @@ class AppLocalizationsHi extends AppLocalizations {
       'इससे Android सेटिंग का स्विच भी बंद हो जाता है। फिर इस्तेमाल करने के लिए उसे वहीं चालू करना होगा।';
 
   @override
-  String get phoneTurnOn => 'चालू करें';
+  String get setupStart => 'सेट अप करें';
+
+  @override
+  String get setupTitle => 'बस तीन कदम और यह तैयार है';
+
+  @override
+  String get setupBlorple => 'Blorple इंस्टॉल करें';
+
+  @override
+  String get setupModels => 'अपने मॉडल कनेक्ट करें';
+
+  @override
+  String get setupSwitch => 'Android में स्विच चालू करें';
+
+  @override
+  String setupSwitchHelp(String name) {
+    return '$name चुनें, उसे चालू करें और अनुमति दें पर टैप करें। अगर पहले सूची दिखे, तो डाउनलोड किए गए ऐप या इंस्टॉल किए गए ऐप में देखें। यह ऐप अपने आप फिर खुल जाएगा।';
+  }
+
+  @override
+  String get setupAppInfo => 'ऐप की जानकारी खोलें';
 
   @override
   String get phoneTurnOff => 'फ़ोन कंट्रोल बंद करें';
@@ -172,7 +178,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get phoneContinue => 'जारी रखें';
 
   @override
-  String get phoneOnce => 'सिर्फ़ इस बार';
+  String get phoneOnce => 'एक बार अनुमति दें';
 
   @override
   String get phoneAlways => 'हमेशा अनुमति दें';
@@ -227,9 +233,6 @@ class AppLocalizationsHi extends AppLocalizations {
       'मॉडल ने जवाब नहीं दिया। Blorple में जांचें और फिर कोशिश करें।';
 
   @override
-  String get linkGetTitle => 'पहले Blorple इंस्टॉल करें';
-
-  @override
   String get linkGet =>
       'फ़ोन कंट्रोल उन्हीं मॉडल का इस्तेमाल करता है जो आपने Blorple में सेट किए हैं।';
 
@@ -241,9 +244,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get linkOld => 'फ़ोन कंट्रोल के लिए Blorple का नया वर्शन चाहिए।';
-
-  @override
-  String get linkConnectTitle => 'Blorple से कनेक्ट करें';
 
   @override
   String get linkConnect =>
@@ -393,4 +393,40 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get sideButton => 'साइड बटन';
+
+  @override
+  String get stepAside => 'बैंकिंग ऐप के लिए बंद करें';
+
+  @override
+  String get quickStart => 'कहीं से भी शुरू करें';
+
+  @override
+  String get quickTile => 'क्विक सेटिंग में जोड़ें';
+
+  @override
+  String get quickAssistant => 'असिस्टेंट बनाएं';
+
+  @override
+  String get volumeKeys => 'दोनों वॉल्यूम बटन से खोलें';
+
+  @override
+  String sendTo(String text, String name) {
+    return '$name को \"$text\" भेजें?';
+  }
+
+  @override
+  String get sendNow => 'भेजें';
+
+  @override
+  String get sendCancel => 'रद्द करें';
+
+  @override
+  String alreadyOn(String name) {
+    return '$name पहले से चालू है';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '$name पहले से बंद है';
+  }
 }

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../../../core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,12 +25,14 @@ class PocketSidebarFilterController extends ChangeNotifier {
   final TextEditingController searchController = TextEditingController();
   bool _searchVisible = false;
   String _query = '';
+  Timer? _typing;
 
   bool get searchVisible => _searchVisible;
   String get query => _query;
 
   void toggleSearch() {
     _searchVisible = !_searchVisible;
+    _typing?.cancel();
     if (!_searchVisible) {
       searchController.clear();
       _query = '';
@@ -37,12 +42,17 @@ class PocketSidebarFilterController extends ChangeNotifier {
 
   void setQuery(String value) {
     final normalized = value.trim().toLowerCase();
+    _typing?.cancel();
     if (_query == normalized) return;
-    _query = normalized;
-    notifyListeners();
+    // The search starts when the typing pauses.
+    _typing = Timer(const Duration(milliseconds: 150), () {
+      _query = normalized;
+      notifyListeners();
+    });
   }
 
   void clearQuery() {
+    _typing?.cancel();
     searchController.clear();
     if (_query.isEmpty) return;
     _query = '';
@@ -51,6 +61,7 @@ class PocketSidebarFilterController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _typing?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -209,6 +220,14 @@ class PocketGlassSidebarBody extends ConsumerWidget {
     context.push(route);
   }
 
+  static final _searchTexts = Expando<String>();
+
+  /// Title and messages in lower case, kept as long as the chat is.
+  static String _searchText(ChatSession session) => _searchTexts[session] ??= [
+        session.title,
+        for (final message in session.messages) message.content,
+      ].join('\n').toLowerCase();
+
   String _sessionTitle(ChatSession session) {
     if (session.title.trim().isNotEmpty) return session.title.trim();
     if (session.messages.isNotEmpty) {
@@ -309,7 +328,10 @@ class PocketGlassSidebarBody extends ConsumerWidget {
         filterController,
         storage.chatBoxListenable,
         storage.projectsBoxListenable,
-        storage.settingsBoxListenable,
+        storage.settingsListenable(const [
+          AppConstants.pinnedChatsKey,
+          AppConstants.archivedChatsKey,
+        ]),
       ]),
       builder: (context, _) {
         final query = filterController.query;
@@ -320,14 +342,13 @@ class PocketGlassSidebarBody extends ConsumerWidget {
           return project.name.toLowerCase().contains(query);
         }).toList(growable: false);
 
-        final filtered = allSessions.where((ChatSession s) {
-          if (query.isEmpty) return true;
-          if (s.title.toLowerCase().contains(query)) return true;
-          return s.messages.any(
-            (m) => m.content.toLowerCase().contains(query),
-          );
-        }).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        // Newest first already.
+        final filtered = query.isEmpty
+            ? allSessions
+            : [
+                for (final session in allSessions)
+                  if (_searchText(session).contains(query)) session,
+              ];
 
         final pinnedSessions = filtered
             .where((s) => pinnedIds.contains(s.id))
@@ -485,13 +506,16 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               const SizedBox(height: 12),
               const _SidebarSectionLabel(label: 'Pinned'),
               const SizedBox(height: 2),
+              // Built when it comes into view.
               for (final session in pinnedSessions)
-                _buildSessionTile(
-                  context,
-                  ref,
-                  session: session,
-                  isPinned: true,
-                  isCurrent: session.id == currentSessionId,
+                Builder(
+                  builder: (_) => _buildSessionTile(
+                    context,
+                    ref,
+                    session: session,
+                    isPinned: true,
+                    isCurrent: session.id == currentSessionId,
+                  ),
                 ),
             ],
             const SizedBox(height: 12),
@@ -562,12 +586,14 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               )
             else
               for (final session in recentSessions.take(25))
-                _buildSessionTile(
-                  context,
-                  ref,
-                  session: session,
-                  isPinned: false,
-                  isCurrent: session.id == currentSessionId,
+                Builder(
+                  builder: (_) => _buildSessionTile(
+                    context,
+                    ref,
+                    session: session,
+                    isPinned: false,
+                    isCurrent: session.id == currentSessionId,
+                  ),
                 ),
           ],
         );

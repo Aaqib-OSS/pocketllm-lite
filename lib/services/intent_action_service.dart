@@ -25,13 +25,13 @@ abstract class IntentActionService {
   Future<Map<String, String>> apps();
 
   /// Opens the app, on the results for [search] if it takes searches.
-  Future<AppOpened> openApp(
-    String package, {
-    String search = '',
-  });
+  Future<AppOpened> openApp(String package, {String search = ''});
 
   /// Opens the list of past tasks in the Phone Control app.
   Future<bool> openPhoneHistory();
+
+  /// Whether the user turned the Phone Control app on in Android's settings.
+  Future<bool> phoneControlIsOn();
 }
 
 class PlatformIntentActionService implements IntentActionService {
@@ -69,6 +69,9 @@ class PlatformIntentActionService implements IntentActionService {
   Future<bool> openPhoneHistory() => _call('openPhoneHistory', const {});
 
   @override
+  Future<bool> phoneControlIsOn() => _call('phoneControlIsOn', const {});
+
+  @override
   Future<Map<String, String>> apps() async {
     try {
       final list = await _channel.invokeListMethod<Object?>('apps') ?? const [];
@@ -82,10 +85,7 @@ class PlatformIntentActionService implements IntentActionService {
   }
 
   @override
-  Future<AppOpened> openApp(
-    String package, {
-    String search = '',
-  }) async {
+  Future<AppOpened> openApp(String package, {String search = ''}) async {
     final outcome = await _channel.invokeMethod<String>('openApp', {
       'package': package,
       'search': search,

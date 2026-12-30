@@ -408,4 +408,36 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get volumeKeys => 'दोनों वॉल्यूम बटन से खोलें';
+
+  @override
+  String nowOpen(String what) {
+    return '$what खोल रहा है';
+  }
+
+  @override
+  String nowTap(String what) {
+    return '$what पर टैप कर रहा है';
+  }
+
+  @override
+  String nowHold(String what) {
+    return '$what को दबाए रख रहा है';
+  }
+
+  @override
+  String nowType(String what) {
+    return '“$what” टाइप कर रहा है';
+  }
+
+  @override
+  String get nowScroll => 'स्क्रॉल कर रहा है';
+
+  @override
+  String get nowBack => 'वापस जा रहा है';
+
+  @override
+  String get nowHome => 'होम स्क्रीन पर जा रहा है';
+
+  @override
+  String get nowWait => 'स्क्रीन का इंतज़ार कर रहा है';
 }

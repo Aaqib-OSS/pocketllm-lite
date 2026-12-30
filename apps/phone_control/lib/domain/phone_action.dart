@@ -24,6 +24,7 @@ class PhoneAction {
   const PhoneAction(
     this.type, {
     this.element,
+    this.name = '',
     this.text = '',
     this.enter = false,
     this.direction = 'down',
@@ -33,6 +34,9 @@ class PhoneAction {
   final PhoneActionType type;
   final int? element;
 
+  /// The control by its name, for one on a screen the model has not seen yet.
+  final String name;
+
   /// Text to type, the app to open, a question, or the final answer.
   final String text;
   final bool enter;
@@ -41,10 +45,21 @@ class PhoneAction {
   /// With `open`: what to search for in the app.
   final String search;
 
+  /// The same on the control with this number.
+  PhoneAction at(int element) => PhoneAction(
+        type,
+        element: element,
+        text: text,
+        enter: enter,
+        direction: direction,
+        search: search,
+      );
+
   @override
   String toString() => [
         type.name,
         if (element != null) '[$element]',
+        if (element == null && name.isNotEmpty) '($name)',
         if (type == PhoneActionType.scroll) direction,
         if (text.isNotEmpty) '"$text"',
         if (search.isNotEmpty) 'search "$search"',
@@ -52,7 +67,8 @@ class PhoneAction {
       ].join(' ');
 }
 
-/// A model's reply: a short line for the user and the next actions.
+/// A model's reply: the next actions, and a short line for the user when the
+/// actions alone would not explain themselves.
 class PhonePlan {
   const PhonePlan(this.say, this.actions);
 
@@ -94,6 +110,7 @@ class PhonePlan {
                   ],
                 },
                 'on': {'type': 'integer'},
+                'name': {'type': 'string'},
                 'text': {'type': 'string'},
                 'enter': {'type': 'boolean'},
                 'search': {'type': 'string'},
@@ -106,7 +123,7 @@ class PhonePlan {
             },
           },
         },
-        'required': ['say', 'actions'],
+        'required': ['actions'],
       },
     },
   };
@@ -151,7 +168,8 @@ class PhonePlan {
     if (type == null) throw FormatException('Unknown action "${item['do']}".');
     final on = item['on'];
     final element = on is num ? on.toInt() : int.tryParse('$on');
-    if (type.needsElement && element == null) {
+    final name = item['name']?.toString().trim() ?? '';
+    if (type.needsElement && element == null && name.isEmpty) {
       throw FormatException('"${type.name}" needs "on", the control number.');
     }
     final text = item['text']?.toString() ?? item['app']?.toString() ?? '';
@@ -162,6 +180,7 @@ class PhonePlan {
     return PhoneAction(
       type,
       element: element,
+      name: element == null ? name : '',
       text: type == PhoneActionType.type ? text : text.trim(),
       enter: item['enter'] == true,
       search: item['search']?.toString().trim() ?? '',
@@ -192,5 +211,121 @@ class PhonePlan {
         yield text.substring(start, i + 1);
       }
     }
+  }
+}
+
+/// Reads a plan while the model still writes it, so that its first action can
+/// begin before the last one is there.
+class PlanReader {
+  final _text = StringBuffer();
+  var _all = '';
+  var _at = 0;
+
+  /// The brackets that are open, and where each began.
+  final _open = <(String, int)>[];
+  var _inString = false;
+  var _inActions = false;
+
+  /// The line for the user, once all of it is there.
+  String? say;
+
+  /// The actions that are complete.
+  final actions = <PhoneAction>[];
+
+  /// The whole plan is there. What the model still writes means nothing.
+  bool isClosed = false;
+
+  String get text => _all;
+
+  /// Takes the next piece of the reply. Throws [FormatException] with a reason
+  /// the model can use.
+  void add(String piece) {
+    _text.write(piece);
+    _all = _text.toString();
+    for (; _at < _all.length && !isClosed; _at++) {
+      final c = _all[_at];
+      if (_inString) {
+        if (c == r'\') {
+          // What it escapes may still be on its way.
+          if (_at + 1 >= _all.length) return;
+          _at++;
+        } else if (c == '"') {
+          _inString = false;
+          if (_open.length == 1) _readSay();
+        }
+      } else if (c == '"') {
+        _inString = _open.isNotEmpty;
+      } else if (c == '{' || c == '[') {
+        if (_open.isEmpty && (c == '[' || _isThinking)) continue;
+        if (_open.length == 1 && c == '[') {
+          _inActions = _actionsKey.hasMatch(_all.substring(0, _at));
+        }
+        _open.add((c, _at));
+      } else if ((c == '}' || c == ']') && _open.isNotEmpty) {
+        final (_, start) = _open.removeLast();
+        if (_open.isEmpty) {
+          _close(_all.substring(start, _at + 1));
+        } else if (_open.length == 2 && _inActions && c == '}') {
+          _readAction(_all.substring(start, _at + 1));
+        } else if (_open.length == 1) {
+          _inActions = false;
+        }
+      }
+    }
+  }
+
+  /// The reply is over. Throws when there is no action in it.
+  void end() {
+    if (actions.isEmpty) {
+      final plan = PhonePlan.parse(_all);
+      say ??= plan.say.isEmpty ? null : plan.say;
+      actions.addAll(plan.actions);
+    }
+    isClosed = true;
+  }
+
+  static final _actionsKey = RegExp(r'"actions"\s*:\s*$');
+
+  bool get _isThinking =>
+      _all.lastIndexOf('<think>', _at) > _all.lastIndexOf('</think>', _at);
+
+  void _readSay() {
+    if (say != null) return;
+    try {
+      final json = jsonDecode('${_all.substring(_open.single.$2, _at + 1)}}');
+      if (json case {'say': final String line} when line.trim().isNotEmpty) {
+        say = line.trim();
+      }
+    } on FormatException {
+      // It was a key, or a value is still missing.
+    }
+  }
+
+  void _readAction(String json) {
+    if (actions.length >= PhonePlan.maxActions) return;
+    final Object? item;
+    try {
+      item = jsonDecode(json);
+    } on FormatException {
+      throw const FormatException('An action was not correct JSON.');
+    }
+    actions.add(PhonePlan._action(item));
+  }
+
+  /// An object ended. Without actions it was something else, and the plan can
+  /// still follow.
+  void _close(String json) {
+    if (actions.isEmpty) {
+      final PhonePlan plan;
+      try {
+        plan = PhonePlan.parse(json);
+      } on FormatException {
+        if (json.contains('"actions"') || json.contains('"do"')) rethrow;
+        return;
+      }
+      say ??= plan.say.isEmpty ? null : plan.say;
+      actions.addAll(plan.actions);
+    }
+    isClosed = true;
   }
 }

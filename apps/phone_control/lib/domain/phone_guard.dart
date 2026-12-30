@@ -31,13 +31,20 @@ abstract final class PhoneGuard {
   /// Apps Blorple never acts in. Settings, installers and the Play Store are
   /// refused again in the Android service, which this list cannot loosen.
   static bool isSensitiveApp(String package, String label) =>
-      isOwnersStep(package) ||
-      isMoneyApp(package, label) ||
-      _secretPackage.hasMatch(package.toLowerCase()) ||
-      _secretLabel.hasMatch(label.toLowerCase());
+      _sensitive[(package, label)] ??= isOwnersStep(package) ||
+          isMoneyApp(package, label) ||
+          _secretPackage.hasMatch(package.toLowerCase()) ||
+          _secretLabel.hasMatch(label.toLowerCase());
+
+  /// The answers so far. They depend on nothing but the two names.
+  static final _sensitive = <(String, String), bool>{};
+  static final _money = <(String, String), bool>{};
 
   /// Banks, brokers, wallets and payment apps.
   static bool isMoneyApp(String package, String label) =>
+      _money[(package, label)] ??= _looksLikeMoney(package, label);
+
+  static bool _looksLikeMoney(String package, String label) =>
       _moneyPackage.hasMatch(package.toLowerCase()) ||
       _moneyLabel.hasMatch(label.toLowerCase()) ||
       _bankPackage.hasMatch(package.toLowerCase()) ||

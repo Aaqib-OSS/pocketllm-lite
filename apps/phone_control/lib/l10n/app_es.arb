@@ -118,5 +118,13 @@
   "quickStart": "Empezar desde cualquier sitio",
   "quickTile": "Añadir a Ajustes rápidos",
   "quickAssistant": "Usar como asistente",
-  "volumeKeys": "Abrir con los dos botones de volumen"
+  "volumeKeys": "Abrir con los dos botones de volumen",
+  "nowOpen": "Abriendo {what}",
+  "nowTap": "Tocando {what}",
+  "nowHold": "Manteniendo pulsado {what}",
+  "nowType": "Escribiendo «{what}»",
+  "nowScroll": "Desplazando",
+  "nowBack": "Volviendo atrás",
+  "nowHome": "Yendo a la pantalla de inicio",
+  "nowWait": "Esperando a la pantalla"
 }

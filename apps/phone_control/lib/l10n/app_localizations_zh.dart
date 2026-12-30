@@ -393,4 +393,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get volumeKeys => '同时按两个音量键打开';
+
+  @override
+  String nowOpen(String what) {
+    return '正在打开$what';
+  }
+
+  @override
+  String nowTap(String what) {
+    return '正在点按$what';
+  }
+
+  @override
+  String nowHold(String what) {
+    return '正在长按$what';
+  }
+
+  @override
+  String nowType(String what) {
+    return '正在输入“$what”';
+  }
+
+  @override
+  String get nowScroll => '正在滚动';
+
+  @override
+  String get nowBack => '正在返回';
+
+  @override
+  String get nowHome => '正在回到主屏幕';
+
+  @override
+  String get nowWait => '正在等待屏幕';
 }

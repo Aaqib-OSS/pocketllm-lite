@@ -819,6 +819,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open with both volume buttons'**
   String get volumeKeys;
+
+  /// No description provided for @nowOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {what}'**
+  String nowOpen(String what);
+
+  /// No description provided for @nowTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tapping {what}'**
+  String nowTap(String what);
+
+  /// No description provided for @nowHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Holding {what}'**
+  String nowHold(String what);
+
+  /// No description provided for @nowType.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing “{what}”'**
+  String nowType(String what);
+
+  /// No description provided for @nowScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrolling'**
+  String get nowScroll;
+
+  /// No description provided for @nowBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Going back'**
+  String get nowBack;
+
+  /// No description provided for @nowHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Going to the home screen'**
+  String get nowHome;
+
+  /// No description provided for @nowWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the screen'**
+  String get nowWait;
 }
 
 class _AppLocalizationsDelegate

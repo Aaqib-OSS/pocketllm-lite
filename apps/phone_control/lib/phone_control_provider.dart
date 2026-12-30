@@ -8,6 +8,7 @@ import 'blorple_provider.dart';
 import 'domain/phone_action.dart';
 import 'domain/phone_guard.dart';
 import 'domain/phone_record.dart';
+import 'domain/task_words.dart';
 import 'l10n/app_localizations.dart';
 import 'services/phone_agent.dart';
 import 'services/phone_channel.dart';
@@ -109,6 +110,9 @@ class PhoneControlNotifier extends Notifier<PhoneControlState> {
   PhoneControlState build() {
     final settings = ref.read(settingsProvider);
     ref.onDispose(() => _agent?.stop());
+    final bars =
+        ref.read(phoneChannelProvider).bars.listen((_) => unawaited(_warmUp()));
+    ref.onDispose(bars.cancel);
     return PhoneControlState(
       agreed: settings.getBool(_agreedKey) ?? false,
       mode: PhoneMode.values.asNameMap()[settings.getString(_modeKey)] ??
@@ -191,30 +195,82 @@ class PhoneControlNotifier extends Notifier<PhoneControlState> {
     }
   }
 
-  /// The same words, whether typed or spoken.
-  static bool _same(String one, String other) => _words(one) == _words(other);
+  /// How [task] went when it last worked.
+  Future<PhoneKnown> _known(String task) async {
+    final last = (await ref.read(phoneHistoryProvider.future))
+        .where(
+          (r) => r.result?.end == PhoneTaskEnd.done && isSameTask(r.task, task),
+        )
+        .firstOrNull;
+    return PhoneKnown(
+      steps: last?.steps ?? const [],
+      ending: last?.ending,
+      answer: last?.result?.text ?? '',
+    );
+  }
 
-  static String _words(String task) => task
-      .toLowerCase()
-      .replaceAll(RegExp(r'[.,!?。！？।]'), ' ')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), ' ');
+  /// Gets the model ready while the user still speaks or types.
+  Future<void> _warmUp() async {
+    if (!state.agreed || state.running || _warming) return;
+    _warming = true;
+    try {
+      final link = ref.read(blorpleLinkProvider);
+      if (!link.isConnected) {
+        await ref.read(blorpleProvider.notifier).connect(quietly: true);
+      }
+      final model = modelFor(state.modelId, ref.read(blorpleProvider).models);
+      if (!link.isConnected || model == null || state.running) return;
+      await link.warmUp(model, system: PhoneAgent.systemPrompt(state.mode));
+    } finally {
+      _warming = false;
+    }
+  }
+
+  var _warming = false;
+
+  /// Does [task] without a model when it is one small thing.
+  Future<String?> _quick(String task) async {
+    try {
+      return await ref.read(phoneChannelProvider).quick(task);
+    } on PhoneException {
+      return null; // The task itself says what is wrong.
+    }
+  }
 
   /// Someone who said the task from [afar] hears questions and the result.
   Future<void> start(String task, Locale locale, {bool afar = false}) async {
     if (state.running || task.trim().isEmpty) return;
     if (!state.agreed) return _notStarted(locale);
     state = state.copyWith(running: true, steps: const [], result: () => null);
-    // Blorple may have been closed, or have other models by now.
-    // That can take a while, and the user can stop it meanwhile.
     final stopped = _stopped = Completer<void>();
     final events = ref.read(phoneChannelProvider).events.listen((event) {
       if (event is PhoneStopped) stop();
     });
-    await Future.any([
-      ref.read(blorpleProvider.notifier).connect(),
-      stopped.future,
-    ]);
+    // Here, so that the task itself is not found.
+    final known = _known(task);
+    var record = PhoneRecord(at: DateTime.now(), task: task.trim());
+    // After every line, so that a closed app does not lose what was done.
+    void keep(PhoneRecord now) =>
+        unawaited(ref.read(phoneHistoryProvider.notifier).put(record = now));
+    if (await _quick(task) case final done?) {
+      unawaited(events.cancel());
+      final result = PhoneTaskResult(PhoneTaskEnd.done, done);
+      keep(record.copyWith(result: result));
+      state = state.copyWith(running: false, result: () => result);
+      if (afar || state.readAloud) {
+        unawaited(ref.read(readAloudProvider).say(done, locale));
+      }
+      return;
+    }
+    // The models known so far will do; what changed meanwhile comes later.
+    // Otherwise it can take a while, and the user can stop it.
+    final blorple = ref.read(blorpleProvider.notifier);
+    if (ref.read(blorpleLinkProvider).isConnected &&
+        ref.read(blorpleProvider).models.isNotEmpty) {
+      unawaited(blorple.refresh());
+    } else {
+      await Future.any([blorple.connect(), stopped.future]);
+    }
     unawaited(events.cancel());
     if (stopped.isCompleted) {
       state = state.copyWith(running: false);
@@ -225,49 +281,43 @@ class PhoneControlNotifier extends Notifier<PhoneControlState> {
       state = state.copyWith(running: false);
       return _notStarted(locale);
     }
-    final known = switch (await ref.read(phoneHistoryProvider.future)) {
-      final records => records
-          .where(
-              (r) => r.result?.end == PhoneTaskEnd.done && _same(r.task, task))
-          .firstOrNull
-          ?.steps,
-    };
-    var record = PhoneRecord(at: DateTime.now(), task: task.trim());
-    // After every line, so that a closed app does not lose what was done.
-    void keep(PhoneRecord now) =>
-        unawaited(ref.read(phoneHistoryProvider.notifier).put(record = now));
     keep(record);
     final agent = _agent = PhoneAgent(
       phone: ref.read(phoneChannelProvider),
-      known: known ?? const [],
-      model: (system, messages, cancelled, {required think}) =>
+      known: known,
+      model: (system, messages, {required think}) =>
           ref.read(blorpleLinkProvider).ask(
                 model,
                 think: think,
                 system: system,
                 messages: model.isAgent ? messages : [messages.last],
                 format: PhonePlan.jsonSchema,
-                cancelled: cancelled,
               ),
       l10n: lookupAppLocalizations(locale),
       accessFor: (package) => state.accessFor(package),
       rememberAccess: setApp,
       sendImages: state.sendImages && model.vision,
+      brief: !model.leavesDevice && !model.isAgent,
+      remembers: model.isAgent,
       slow: state.slow,
       mode: state.mode,
       readSteps: state.readAloud,
       readAloud: state.readAloud || afar
           ? (text) => unawaited(ref.read(readAloudProvider).say(text, locale))
           : null,
-      onEntry: (entry) {
-        keep(record.copyWith(entries: [...record.entries, entry]));
-        if (entry.kind != PhoneEntryKind.said) return;
-        state = state.copyWith(steps: [...state.steps, entry.text]);
-      },
+      onEntry: (entry) =>
+          keep(record.copyWith(entries: [...record.entries, entry])),
+      onLine: (line) => state = state.copyWith(steps: [...state.steps, line]),
     );
     final result = await agent.run(task.trim());
     _agent = null;
-    keep(record.copyWith(steps: agent.learned, result: result));
+    keep(
+      record.copyWith(
+        steps: agent.learned,
+        ending: agent.ending,
+        result: result,
+      ),
+    );
     state = state.copyWith(running: false, result: () => result);
   }
 }

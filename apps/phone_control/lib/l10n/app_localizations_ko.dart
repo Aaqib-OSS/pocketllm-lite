@@ -397,4 +397,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get volumeKeys => '볼륨 버튼 두 개를 함께 눌러 열기';
+
+  @override
+  String nowOpen(String what) {
+    return '$what 여는 중';
+  }
+
+  @override
+  String nowTap(String what) {
+    return '$what 탭하는 중';
+  }
+
+  @override
+  String nowHold(String what) {
+    return '$what 길게 누르는 중';
+  }
+
+  @override
+  String nowType(String what) {
+    return '“$what” 입력하는 중';
+  }
+
+  @override
+  String get nowScroll => '스크롤하는 중';
+
+  @override
+  String get nowBack => '뒤로 가는 중';
+
+  @override
+  String get nowHome => '홈 화면으로 가는 중';
+
+  @override
+  String get nowWait => '화면을 기다리는 중';
 }

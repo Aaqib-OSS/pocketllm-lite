@@ -33,7 +33,7 @@ class _Link extends BlorpleLink {
       };
 
   @override
-  Future<LinkResult> connect() async {
+  Future<LinkResult> connect({bool quietly = false}) async {
     asked++;
     _open = result == LinkResult.ok;
     return result;

@@ -395,4 +395,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get volumeKeys => '音量ボタンの同時押しで開く';
+
+  @override
+  String nowOpen(String what) {
+    return '$whatを開いています';
+  }
+
+  @override
+  String nowTap(String what) {
+    return '$whatをタップしています';
+  }
+
+  @override
+  String nowHold(String what) {
+    return '$whatを長押ししています';
+  }
+
+  @override
+  String nowType(String what) {
+    return '「$what」と入力しています';
+  }
+
+  @override
+  String get nowScroll => 'スクロールしています';
+
+  @override
+  String get nowBack => '前の画面に戻っています';
+
+  @override
+  String get nowHome => 'ホーム画面に戻っています';
+
+  @override
+  String get nowWait => '画面を待っています';
 }

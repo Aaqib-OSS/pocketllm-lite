@@ -118,5 +118,10 @@
   "quickStart": "어디서나 시작",
   "quickTile": "빠른 설정에 추가",
   "quickAssistant": "어시스턴트로 설정",
-  "volumeKeys": "볼륨 버튼 두 개를 함께 눌러 열기"
+  "volumeKeys": "볼륨 버튼 두 개를 함께 눌러 열기",
+  "sendTo": "{name} 님에게 \"{text}\" 메시지를 보낼까요?",
+  "sendNow": "보내기",
+  "sendCancel": "취소",
+  "alreadyOn": "이미 켜져 있어요: {name}",
+  "alreadyOff": "이미 꺼져 있어요: {name}"
 }

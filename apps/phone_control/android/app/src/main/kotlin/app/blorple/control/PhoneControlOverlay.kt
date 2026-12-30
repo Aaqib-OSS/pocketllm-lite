@@ -979,6 +979,7 @@ class PhoneControlOverlay(
     /** Large words, and only the cross beside them. */
     private fun question(text: String) {
         closeInput()
+        hideOutline.run()
         val parts = text.split("\n\n", limit = 2)
         talking(false)
         green(false)
@@ -1130,7 +1131,8 @@ class PhoneControlOverlay(
         // With one answer the user does the step, and it would be in the way.
         if (choices.size == 1) mascot.visibility = View.INVISIBLE
         if (about == null) return
-        mark(about, 4000)
+        // For as long as the question stands.
+        mark(about, 600_000)
         // Only after this layout is the size of the question known.
         bar.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
@@ -1155,6 +1157,7 @@ class PhoneControlOverlay(
         val waiting = answer ?: return
         answer = null
         idle()
+        hideOutline.run()
         waiting(index)
     }
 

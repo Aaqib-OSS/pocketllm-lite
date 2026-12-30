@@ -118,5 +118,10 @@
   "quickStart": "どこからでも開始",
   "quickTile": "クイック設定に追加",
   "quickAssistant": "アシスタントに設定",
-  "volumeKeys": "音量ボタンの同時押しで開く"
+  "volumeKeys": "音量ボタンの同時押しで開く",
+  "sendTo": "{name} に「{text}」を送信しますか？",
+  "sendNow": "送信",
+  "sendCancel": "キャンセル",
+  "alreadyOn": "{name} はすでにオンです",
+  "alreadyOff": "{name} はすでにオフです"
 }

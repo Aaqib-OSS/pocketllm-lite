@@ -1,5 +1,6 @@
 package app.blorple.control
 
+import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -11,6 +12,7 @@ import android.hardware.camera2.CameraManager
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
+import android.location.LocationManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
@@ -19,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -34,8 +37,8 @@ import java.util.Locale
  * One command after the wake word or the side button: listens, shows what it heard with time to
  * take it back, and then does it.
  *
- * A locked phone stays locked. Only a [QuickAction] runs there; everything else
- * waits until the user has unlocked the phone themself.
+ * A locked phone stays locked. Only a [QuickAction] runs there, except going home; everything
+ * else waits until the user has unlocked the phone themself.
  */
 class VoiceCommand(
     private val service: PhoneControlService,
@@ -193,7 +196,7 @@ class VoiceCommand(
     private fun run(said: String) {
         val locked = isLocked
         if (locked && !WakeStore(service).whenLocked) return end(null, false)
-        QuickAction.of(said)?.let { action ->
+        QuickAction.of(said)?.takeUnless { locked && it == QuickAction.Home }?.let { action ->
             val reply = try {
                 perform(action)
             } catch (_: Exception) {
@@ -205,7 +208,12 @@ class VoiceCommand(
         // It goes on by itself once the user has unlocked the phone.
         bar.waitFor("$said\n\n${service.getString(R.string.voice_unlock)}")
         unlock = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) = task(said)
+            override fun onReceive(context: Context?, intent: Intent?) {
+                unlock?.let(service::unregisterReceiver)
+                unlock = null
+                main.removeCallbacksAndMessages(null)
+                run(said)
+            }
         }.also { service.registerReceiver(it, IntentFilter(Intent.ACTION_USER_PRESENT)) }
         main.postDelayed({ end(null, false) }, 60_000)
     }
@@ -239,7 +247,8 @@ class VoiceCommand(
         main.postDelayed({ end(text, true) }, 6_000)
     }
 
-    private fun perform(action: QuickAction): String {
+    /** Does [action] and returns what to say, or null when it is a task after all. */
+    private fun perform(action: QuickAction): String? {
         val sound = service.getSystemService(AudioManager::class.java)
         fun volume(direction: Int) = repeat(if (direction == AudioManager.ADJUST_MUTE) 1 else 3) {
             sound.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
@@ -262,6 +271,13 @@ class VoiceCommand(
             QuickAction.Mute -> volume(AudioManager.ADJUST_MUTE)
             QuickAction.Play -> media(KeyEvent.KEYCODE_MEDIA_PLAY)
             QuickAction.Pause -> media(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            QuickAction.Home ->
+                if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)) return null
+            is QuickAction.Check -> {
+                if (isOn(action.setting) != action.on) return null
+                val text = if (action.on) R.string.voice_already_on else R.string.voice_already_off
+                return service.getString(text, service.getString(nameOf(action.setting)))
+            }
             QuickAction.Next -> media(KeyEvent.KEYCODE_MEDIA_NEXT)
             QuickAction.Previous -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             // These say what was set, so that a misheard number is noticed.
@@ -286,6 +302,30 @@ class VoiceCommand(
             }
         }
         return service.getString(R.string.voice_done)
+    }
+
+    private fun isOn(setting: QuickAction.Setting): Boolean {
+        fun global(key: String) = Settings.Global.getInt(service.contentResolver, key)
+        return when (setting) {
+            // 2 is on in airplane mode, and 3 is Wi-Fi that airplane mode holds off.
+            QuickAction.Setting.BLUETOOTH -> global(Settings.Global.BLUETOOTH_ON) in 1..2
+            QuickAction.Setting.WIFI -> global(Settings.Global.WIFI_ON) in 1..2
+            QuickAction.Setting.AIRPLANE -> global(Settings.Global.AIRPLANE_MODE_ON) != 0
+            QuickAction.Setting.DARK -> service.resources.configuration.isNightModeActive
+            QuickAction.Setting.SAVER ->
+                service.getSystemService(PowerManager::class.java).isPowerSaveMode
+            QuickAction.Setting.LOCATION ->
+                service.getSystemService(LocationManager::class.java).isLocationEnabled
+        }
+    }
+
+    private fun nameOf(setting: QuickAction.Setting) = when (setting) {
+        QuickAction.Setting.BLUETOOTH -> R.string.setting_bluetooth
+        QuickAction.Setting.WIFI -> R.string.setting_wifi
+        QuickAction.Setting.AIRPLANE -> R.string.setting_airplane
+        QuickAction.Setting.DARK -> R.string.setting_dark
+        QuickAction.Setting.SAVER -> R.string.setting_saver
+        QuickAction.Setting.LOCATION -> R.string.setting_location
     }
 
     /** "1 hour, 5 minutes" in the user's language. */

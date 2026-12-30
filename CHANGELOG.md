@@ -19,6 +19,8 @@ We use a specific versioning pattern:
 
 ### Added
 - **Phone Control: a new opening.** The pointer leaps out from where you opened it, bursts into blue and violet light that fills the screen, and the light runs out to the edges as the row comes in. It takes two seconds and never makes you wait: speak and the row is there at once. It needs Android 13, and stays off with TalkBack or when Android's animations are off.
+- **Phone Control: a clearer question before it sends.** When it can tell from the screen who gets a message, it asks `Send "I'm bringing chocolate cake" to Anna?` with **Cancel** and **Send**, and the app's send button stays outlined until you answer. When the name is not certain, it asks as before.
+- **Phone Control: "Go home" and "already off".** Saying "go home" shows the home screen at once, without a model. If Bluetooth, Wi-Fi, airplane mode, dark mode, battery saver or location is already the way you ask, it says so and stops. The same goes for a switch on the page of an app you allowed.
 
 ### Changed
 - **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.

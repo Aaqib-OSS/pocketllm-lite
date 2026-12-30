@@ -408,4 +408,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get volumeKeys => 'Open with both volume buttons';
+
+  @override
+  String sendTo(String text, String name) {
+    return 'Send \"$text\" to $name?';
+  }
+
+  @override
+  String get sendNow => 'Send';
+
+  @override
+  String get sendCancel => 'Cancel';
+
+  @override
+  String alreadyOn(String name) {
+    return '$name is already on';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '$name is already off';
+  }
 }

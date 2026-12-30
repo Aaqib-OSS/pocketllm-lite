@@ -138,6 +138,6 @@ class PairedComputersController {
   void _changed() {
     _ref
       ..invalidate(pairedComputersProvider)
-      ..invalidate(unifiedModelsProvider);
+      ..invalidate(networkModelsProvider);
   }
 }

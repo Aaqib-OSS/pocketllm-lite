@@ -148,7 +148,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
         .saveSetting(AppConstants.ollamaBaseUrlKey, url);
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);
-    ref.invalidate(unifiedModelsProvider);
+    ref.invalidate(networkModelsProvider);
     unawaited(ref.read(autoConnectionStatusProvider.notifier).refresh());
 
     if (!mounted) return;
@@ -196,7 +196,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
       streaming: true,
     );
     await ref.read(remoteProviderRegistryProvider).save(cfg);
-    ref.invalidate(unifiedModelsProvider);
+    ref.invalidate(networkModelsProvider);
     final encoded = RemoteProviderConfig.encodeSelection(id, modelId);
     ref.read(chatProvider.notifier).setModel(encoded);
 

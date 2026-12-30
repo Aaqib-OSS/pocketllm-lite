@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -29,7 +30,11 @@ class ComposerApprovalPill extends ConsumerWidget {
     final mode = ref.watch(chatProvider.select((s) => s.approvalMode));
     final store = ref.watch(toolPermissionStoreProvider);
     return ListenableBuilder(
-      listenable: ref.watch(storageServiceProvider).settingsBoxListenable,
+      listenable: ref.watch(storageServiceProvider).settingsListenable(const [
+        ToolPermissionStore.settingKey,
+        AppConstants.toolConfigKey,
+        AppConstants.appConnectorCapsKey,
+      ]),
       builder: (context, _) {
         // Without own rules in Settings, "saved" is the same as "ask".
         final custom = store.skipsSomeApprovals;
@@ -196,7 +201,9 @@ class ComposerTray extends ConsumerWidget {
     final narrow = MediaQuery.sizeOf(context).width < 400;
 
     return ListenableBuilder(
-      listenable: ref.watch(storageServiceProvider).settingsBoxListenable,
+      listenable: ref
+          .watch(storageServiceProvider)
+          .settingsListenable(const [AppConstants.mcpToolServersKey]),
       builder: (context, _) {
         final connected = {
           for (final server in registry.listServers())

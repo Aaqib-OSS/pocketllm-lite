@@ -470,7 +470,7 @@ class _ProvidersSettingsScreenState
                       await ref
                           .read(remoteProviderRegistryProvider)
                           .save(config);
-                      ref.invalidate(unifiedModelsProvider);
+                      ref.invalidate(networkModelsProvider);
                       await _loadRemoteProviders();
                       if (dialogContext.mounted) Navigator.pop(dialogContext);
                     } catch (error) {
@@ -923,7 +923,7 @@ class _ProvidersSettingsScreenState
                               await ref
                                   .read(remoteProviderRegistryProvider)
                                   .delete(provider.id);
-                              ref.invalidate(unifiedModelsProvider);
+                              ref.invalidate(networkModelsProvider);
                               await _loadRemoteProviders();
                             },
                           ),
@@ -1998,7 +1998,7 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
       await flow.completion;
       _cancelPending = null;
       ref.invalidate(chatGptAccountProvider);
-      ref.invalidate(unifiedModelsProvider);
+      ref.invalidate(networkModelsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2030,7 +2030,7 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
     try {
       await ref.read(chatGptAuthServiceProvider).signOut();
       ref.invalidate(chatGptAccountProvider);
-      ref.invalidate(unifiedModelsProvider);
+      ref.invalidate(networkModelsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -601,7 +601,8 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       if (prev != next) _follow();
     });
 
-    final sessionsState = ref.watch(codeSessionsProvider);
+    ref.watch(codeSessionsProvider.select((s) => s.pageOf(widget.sessionId)));
+    final sessionsState = ref.read(codeSessionsProvider);
     final session = sessionsState.sessions
         .where((s) => s.id == widget.sessionId)
         .firstOrNull;
@@ -620,7 +621,11 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     }
 
     ref.watch(codeDevicesLiveProvider);
-    final devicesState = ref.watch(codeDevicesProvider);
+    ref.watch(
+      codeDevicesProvider
+          .select((s) => (s.devices, s.activeDeviceId, s.agentsByDevice)),
+    );
+    final devicesState = ref.read(codeDevicesProvider);
     final device = (session.deviceId != null
             ? devicesState.devices
                 .where((d) => d.id == session.deviceId)
@@ -630,7 +635,9 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
     final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
     final modelsAsync = ref.watch(unifiedModelsProvider);
-    final localState = ref.watch(modelManagerProvider);
+    final activeLoadedId = ref.watch(
+      modelManagerProvider.select((s) => s.activeLoadedId),
+    );
     final traceStyle = ref.watch(traceStyleProvider);
     final detailedTrace =
         traceStyle == TraceStyle.detailed || traceStyle == TraceStyle.auto;
@@ -896,7 +903,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                                 : 'Code',
                             models: models,
                             selectedId: selectedModel,
-                            activeLoadedId: localState.activeLoadedId,
+                            activeLoadedId: activeLoadedId,
                             onGetModels: () => showModelSetupSheet(context),
                             onSelected: (newModel) {
                               ref
@@ -1224,38 +1231,44 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
                       }
                       final streamIdx = session.messages.length;
                       if (isGenerating && index == streamIdx) {
-                        final liveMessage = ChatMessage(
-                          role: 'assistant',
-                          content: sessionsState.streamingContent,
-                          timestamp: DateTime.now(),
-                          thinkingContent:
-                              sessionsState.streamingThinkingContent.isNotEmpty
-                                  ? sessionsState.streamingThinkingContent
-                                  : null,
-                        );
-                        return ChatBubble(
+                        // Only this bubble follows the reply being written.
+                        return Consumer(
                           key: const ValueKey('code_streaming_turn'),
-                          message: liveMessage,
-                          isStreaming: true,
-                          showAuthor: session.messages.isEmpty ||
-                              session.messages.last.role != 'assistant',
-                          isModelLoading: sessionsState.isModelLoading,
-                          detailedTrace: detailedTrace,
-                          streamingToolCalls: sessionsState.activeToolCalls,
-                          starSessionId: 'code_${session.id}',
-                          reportModelName: selectedModel,
-                          onConfirmToolStep: (
-                            callId,
-                            approved, {
-                            editedArgs,
-                          }) {
-                            ref
-                                .read(codeSessionsProvider.notifier)
-                                .resolveToolConfirmation(
-                                  callId,
-                                  approved,
-                                  editedArgs: editedArgs,
-                                );
+                          builder: (context, ref, _) {
+                            final live = ref.watch(codeSessionsProvider);
+                            final liveMessage = ChatMessage(
+                              role: 'assistant',
+                              content: live.streamingContent,
+                              timestamp: DateTime.now(),
+                              thinkingContent:
+                                  live.streamingThinkingContent.isNotEmpty
+                                      ? live.streamingThinkingContent
+                                      : null,
+                            );
+                            return ChatBubble(
+                              message: liveMessage,
+                              isStreaming: true,
+                              showAuthor: session.messages.isEmpty ||
+                                  session.messages.last.role != 'assistant',
+                              isModelLoading: live.isModelLoading,
+                              detailedTrace: detailedTrace,
+                              streamingToolCalls: live.activeToolCalls,
+                              starSessionId: 'code_${session.id}',
+                              reportModelName: selectedModel,
+                              onConfirmToolStep: (
+                                callId,
+                                approved, {
+                                editedArgs,
+                              }) {
+                                ref
+                                    .read(codeSessionsProvider.notifier)
+                                    .resolveToolConfirmation(
+                                      callId,
+                                      approved,
+                                      editedArgs: editedArgs,
+                                    );
+                              },
+                            );
                           },
                         );
                       }

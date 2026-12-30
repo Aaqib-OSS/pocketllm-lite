@@ -90,6 +90,8 @@ class Hearing(private val context: Context) {
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, onPhone ?: language)
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        // No dictionary has this word. Androids before 13 ignore it.
+        .putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf("Blorple"))
 
     /** One for a sentence. Whoever takes it destroys it. */
     fun take(): SpeechRecognizer {

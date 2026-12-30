@@ -788,7 +788,7 @@ class PhoneControlOverlay(
 
     /** Asks for a task. [onTalk] listens to a spoken one. */
     fun ready(onTalk: () -> Unit) {
-        question(context.getString(R.string.bar_ready))
+        question(context.getString(R.string.bar_ready), State.READY)
         tell.visibility = View.VISIBLE
         tell.contentDescription = context.getString(R.string.bar_type)
         input.hint = context.getString(R.string.bar_ready)
@@ -796,7 +796,6 @@ class PhoneControlOverlay(
         mic.visibility = View.VISIBLE
         onMic = onTalk
         shape(small = false, open = false)
-        state(State.READY)
     }
 
     val isReady get() = sign.state == State.READY && inputRow.visibility == View.GONE
@@ -1002,7 +1001,7 @@ class PhoneControlOverlay(
     }
 
     /** Large words, and only the cross beside them. */
-    private fun question(text: String) {
+    private fun question(text: String, now: State = State.ASKING) {
         closeInput()
         stage.unmark()
         val parts = text.split("\n\n", limit = 2)
@@ -1016,7 +1015,7 @@ class PhoneControlOverlay(
         buttons(View.GONE)
         stop.visibility = View.VISIBLE
         shape(small = false, open = false)
-        state(State.ASKING)
+        state(now)
         clearAnswers()
         // A question is for the user, so the screen reader goes to it.
         message.post {

@@ -48,7 +48,19 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      {
+        // Pictures and videos. A changed one needs a new file name.
+        source: "/:path*.(png|jpg|jpeg|webp|avif|svg|gif|mp4|webm)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=2592000, stale-while-revalidate=86400",
+          },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [

@@ -35,6 +35,7 @@ We use a specific versioning pattern:
 - **Less work on screen.** A download or a change in another chat no longer redraws the page you are on, in Chat, Code and the Model Store. Long code is coloured twice a second while it is written instead of 15 times.
 - **The shark swims at a calmer pace behind a chat**, so more of the processor is left for the model.
 - **Search waits until you pause typing**, in the side menu and in the history.
+- **Long model names use two lines** in the model list, so names that differ only at the end can be told apart. Thanks to @tale12.
 - **The model list no longer asks your providers again** when only something on the phone changed.
 - **Faster start.** Stored data opens side by side, and housekeeping waits until the first screen is up.
 - **Lighter chats.** Pictures are saved as files next to the chats, not inside them, so saving and opening a chat with pictures takes much less work. Existing chats are converted once. Backups still contain the pictures.

@@ -644,7 +644,7 @@ class _ModelSheetState extends State<_ModelSheet>
                               children: [
                                 Text(
                                   model.name,
-                                  maxLines: 1,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w600,

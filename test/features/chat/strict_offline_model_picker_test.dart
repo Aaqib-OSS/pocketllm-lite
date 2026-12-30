@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,6 +215,49 @@ void main() {
   });
 
   group('ModelPickerChip strict offline UI', () {
+    testWidgets('a long model name is readable to its end', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const name = 'DeepSeek V4.1 Flash 1214';
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: ModelPickerChip(
+                models: [
+                  for (final (id, name) in const [('a', 'Short'), ('b', name)])
+                    UnifiedModel(
+                      id: id,
+                      name: name,
+                      isLocal: true,
+                      size: 1024,
+                      backend: 'local',
+                      leavesDevice: false,
+                    ),
+                ],
+                selectedId: 'a',
+                activeLoadedId: 'a',
+                onSelected: (_) {},
+                onGetModels: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Short').first);
+      await tester.pumpAndSettle();
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(name),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+    });
+
     testWidgets(
         'strict-offline remote model is dimmed, shows Offline mode, and is not selected on tap while local model stays selectable',
         (tester) async {

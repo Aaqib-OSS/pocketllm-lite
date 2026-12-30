@@ -7,7 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/core/theme/app_theme.dart';
 import 'package:pocketllm_lite/core/widgets/liquid_glass_chat/chat_session_focus_overlay.dart';
-import 'package:pocketllm_lite/core/widgets/liquid_glass_chat/liquid_glass_composer.dart';
+import 'package:pocketllm_lite/design_system/components/composer_shell.dart';
 import 'package:pocketllm_lite/core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
 import 'package:pocketllm_lite/core/widgets/liquid_glass_chat/user_message_focus_overlay.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_message.dart';
@@ -62,6 +62,9 @@ class _MemorySidebarStorage extends StorageService {
   ValueListenable<Box<ChatSession>> get chatBoxListenable => _chatsListenable;
 
   @override
+  Listenable settingsListenable(List<String> keys) => settingsBoxListenable;
+
+  @override
   ValueListenable<Box<dynamic>> get settingsBoxListenable =>
       _settingsListenable;
 
@@ -111,7 +114,7 @@ class _MemorySidebarStorage extends StorageService {
 
 void main() {
   testWidgets(
-      'LiquidGlassComposerShell preserves action slots and shows Accept/Reject only while reviewing',
+      'ComposerShell preserves action slots and shows Accept/Reject only while reviewing',
       (tester) async {
     var enhanceState = PromptEnhanceState.idle;
     var accepted = false;
@@ -127,10 +130,8 @@ void main() {
             builder: (context, setState) {
               return Align(
                 alignment: Alignment.bottomCenter,
-                child: LiquidGlassComposerShell(
+                child: ComposerShell(
                   enhanceState: enhanceState,
-                  onEnhanceTap: () => setState(
-                      () => enhanceState = PromptEnhanceState.reviewing),
                   onAcceptEnhance: () {
                     accepted = true;
                     setState(() => enhanceState = PromptEnhanceState.idle);
@@ -139,9 +140,10 @@ void main() {
                     rejected = true;
                     setState(() => enhanceState = PromptEnhanceState.idle);
                   },
-                  leadingActions: [
+                  leading: [
                     IconButton(
-                      onPressed: () {},
+                      onPressed: () => setState(
+                          () => enhanceState = PromptEnhanceState.reviewing),
                       icon: const Icon(Icons.add),
                     ),
                     IconButton(
@@ -149,10 +151,12 @@ void main() {
                       icon: const Icon(Icons.mic),
                     ),
                   ],
-                  trailingAction: IconButton(
-                    onPressed: () => sendTapped = true,
-                    icon: const Icon(Icons.arrow_upward),
-                  ),
+                  trailing: [
+                    IconButton(
+                      onPressed: () => sendTapped = true,
+                      icon: const Icon(Icons.arrow_upward),
+                    ),
+                  ],
                   inputChild: const TextField(
                     decoration: InputDecoration(hintText: 'Message'),
                   ),
@@ -172,7 +176,7 @@ void main() {
     expect(micTapped, isTrue);
     expect(sendTapped, isTrue);
 
-    await tester.tap(find.byType(LiquidGlassEnhanceButton));
+    await tester.tap(find.byIcon(Icons.add));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 280));
 

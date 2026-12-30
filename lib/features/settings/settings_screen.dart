@@ -1,5 +1,4 @@
 import 'package:pocketllm_lite/design_system/design_system.dart';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/utils/chat_images.dart';
 import '../../core/build_config.dart';
 import '../../core/constants/legal_constants.dart';
 import '../../core/localization/language_picker.dart';
@@ -533,11 +533,13 @@ class _ProfileAvatarBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    if (profile.avatarImageBase64 != null) {
+    // Decoded once and kept, so the image cache knows the picture again.
+    if (profile.avatarImageBase64 case final image?
+        when ChatImages.bytes(image) != null) {
       return CircleAvatar(
         radius: 34,
         backgroundColor: colors.surfaceContainerHigh,
-        backgroundImage: MemoryImage(base64Decode(profile.avatarImageBase64!)),
+        backgroundImage: MemoryImage(ChatImages.bytes(image)!),
       );
     }
     final svg = profile.resolvedInkfolkSvg;

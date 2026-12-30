@@ -18,17 +18,62 @@ We use a specific versioning pattern:
 ## [Unreleased]
 
 ### Added
+- **Phone Control: a new opening.** The pointer leaps out from where you opened it, bursts into blue and violet light that fills the screen, and the light runs out to the edges as the row comes in. It takes two seconds and never makes you wait: speak and the row is there at once. It needs Android 13, and stays off with TalkBack or when Android's animations are off.
+- **Phone Control: a clearer question before it sends.** When it can tell from the screen who gets a message, it asks `Send "I'm bringing chocolate cake" to Anna?` with **Cancel** and **Send**, and the app's send button stays outlined until you answer. When the name is not certain, it asks as before.
+- **Phone Control: "Go home" and "already off".** Saying "go home" shows the home screen at once, without a model. If Bluetooth, Wi-Fi, airplane mode, dark mode, battery saver or location is already the way you ask, it says so and stops. The same goes for a switch on the page of an app you allowed.
+
+### Changed
+- **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.
+- **Documents no longer freeze the screen.** Reading a PDF and cutting it into passages happens in the background. Scanned PDFs are read faster, because the next page is prepared while the current one is read.
+- **Smoother replies.** While a model writes, the app looks at the growing text about 15 times a second instead of at every token, in Chat and in Code, so more of the processor is left for the model.
+- **The number of processor threads is tuned per model.** Your ordinary replies show which setting is fastest on your phone, and the app keeps it. When you compare processors in Settings, Automatic uses the faster one from then on.
+- **Smoother scrolling.** Glass in lists, such as your own messages and the cards in Settings, no longer makes the phone blur the screen once per card. It looks the same.
+- **Less work on screen.** A download or a change in another chat no longer redraws the page you are on, in Chat, Code and the Model Store. Long code is coloured twice a second while it is written instead of 15 times.
+- **The shark swims at a calmer pace behind a chat**, so more of the processor is left for the model.
+- **Search waits until you pause typing**, in the side menu and in the history.
+- **The model list no longer asks your providers again** when only something on the phone changed.
+- **Faster start.** Stored data opens side by side, and housekeeping waits until the first screen is up.
+- **Lighter chats.** Pictures are saved as files next to the chats, not inside them, so saving and opening a chat with pictures takes much less work. Existing chats are converted once. Backups still contain the pictures.
+- **Smaller saves.** Memories, Code sessions, drafts and the reply being written are saved one by one, not as one large block with all settings.
+- **Quieter device checks.** Paired devices are checked at the same time, once a minute while Code is closed, and not at all in the background unless a job is running.
+- **Faster connectors.** The connection to a tool server is kept between calls, so a tool answers without greeting the server again.
+- **Smaller app.** Unused icon fonts and four unused packages are gone.
+- **Faster first start after an update.** Android prepares the app's start-up code while installing.
+- **Lighter website.** The download and changelog pages are about a third of their old size. Older releases load when you ask for them, pictures stay in the browser's cache, and fewer fonts load up front.
+- **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
+
+### Security
+- **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
+
+## [1.0.70]
+
+### Added
 - **Connected apps.** Another app on the phone can use the models you set up in Blorple after you allow it. It gets the model's answers and nothing else: no chats, files or keys. Remove it in Settings > Providers.
 - **Reminders you can change.** Settings > Reminders lists every reminder still to come, also the ones made in chat. Edit the text or the time, delete one, or add a new one.
 - **Phone Control, a separate app from GitHub.** Give it a task and it uses the apps on your phone with any model you have in Blorple. Its page in Blorple connects it, lists the models it can use and opens its history. It asks before it uses a new app and before it sends, posts, calls or deletes, never types passwords or pays, and stays out of banking apps and the phone app. While it works, a glow moves around the screen, a small pointer shows every tap, and your touches are held back. Pause it to use the phone yourself and hand it back, or stop it with one tap. See `docs/PHONE_CONTROL.md`.
 - **"Hello Blorple" in Phone Control.** Teach it your voice and a name of your choice, then wake it from across the room. Timers, alarms, the time, battery, flashlight, volume and music work at once, also with the phone locked. For anything else it asks you to unlock first.
+- **Work in a project.** Pick a project below the message box, or make a new one there. The chat then knows the titles of the other chats in that project, and the model can search and read them. On-device models and chats with tools off get the parts that fit your message. Temporary chats stay out of projects.
+- **Choose when tools ask, per chat.** The approval button in the message box opens a menu: ask first, use your own rules from Settings, or run without asking. Opening links, calls, and reading or sending messages always ask. A new chat asks again.
 - **Open an app from chat.** Ask Blorple to open an app or look something up in it ("open YouTube and play Katy Perry"). It asks first, then opens the app on the results. Apps that take no searches from other apps just open. Turn it on when the chat offers it, or in Settings.
-- **Phone Control 1.0.1.** Choose how much it asks: every time, only before it sends, posts, calls or deletes, or never. Start a task from a button at the side of any screen, and talk or type there. Move the bar anywhere or make it small. History keeps your tasks with every step, on the phone only. A task you do again repeats the steps that worked and asks the model only at the end, and waits between steps are shorter.
+- **Phone Control 1.0.1.** Choose how much it asks: every time, only before it sends, posts, calls or deletes, or never. Start a task from any screen, and talk or type there. Move the bar anywhere or make it small. History keeps your tasks with every step, on the phone only. A task you do again repeats the steps that worked and asks the model only at the end, and waits between steps are shorter.
+- **Phone Control: start it from anywhere.** Press both volume buttons together, once you have turned that on with one tap. A tile in Quick Settings and the phone's assistant button work too. The small button at the side of the screen is off unless you turn it on in Options.
+- **Phone Control: switch off for banking apps.** Some of them do not open while an app has accessibility access. With this option it switches itself off when you open one, and a notification leads back.
+- **Phone Control: a pointer with feelings.** It thinks, listens, concentrates, gets bored, squints when a step fails, sleeps while it is paused and celebrates a finished task. It looks where you touch and reacts when you poke it. The side button has the same face and dozes off when you do not need it.
+- **Phone Control: a light that follows your voice.** It rises from the bottom while you speak, in the same soft, moving blue and violet as the sides of the screen, and sweeps from side to side until the task begins. Your words appear one by one between a mute button and a cross. Mute it to pause in the middle of a sentence.
 
 ### Changed
+- **A new message box in Chat and Code.** One liquid glass card with the approval mode, the reasoning level, the microphone and Send in a row. In Chat, the row below picks a project to work in and shows your connected apps. Phone folders are in Connect apps. In Code, permissions and reasoning moved here from the + menu, and a new cloud agent session shows its working folder.
 - **One Reply settings.** Chat settings is gone from the chat menu. Its system prompt, context, knowledge base and tools are now in Reply settings, for every model.
+- The message box and the page above it no longer overlap. Text and messages stop above the box however tall it gets, in Chat and Code.
 - The close button of every sheet is easier to hit.
 - Background steps and Phone Control ask online models for a quick answer instead of long thinking, where the provider allows it. Chats are not affected.
+- Phone Control types like a keyboard in fields that ignore the usual way, and presses Search or Send there (Android 13 and later).
+- Phone Control shows everything in one place at the bottom, in separate pieces of liquid glass: your words, each step, its questions and the result. Nothing floats at the top any more, and the row moves only as far as it must to leave a control free. The pointer is a little over half its old size.
+- Phone Control ends a task in that same place: the row turns green with a tick and the result, and the microphone is there for the next task.
+- Phone Control asks about an app with one button. Tap it to allow once, or open the arrow for "Always allow" and "Don't allow".
+- **Setting up Phone Control is three ticked steps**, in Blorple and in the app itself. Each page sees what is already installed, connected and switched on, and offers the next step. Blorple outside Google Play downloads, checks and installs the app for you.
+- Phone Control keeps its bar and side button in place on a turned phone with a camera cutout.
+- **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it. If the website cannot be reached, setup now gets the same files from GitHub.
 
 ### Fixed
 - Long model names in the model picker now scroll instead of being cut off with an ellipsis.

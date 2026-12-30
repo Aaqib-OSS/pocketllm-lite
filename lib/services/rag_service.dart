@@ -495,8 +495,9 @@ class RAGService {
     }
     final payload =
         <({IngestedDocument document, List<DocumentChunk> chunks})>[];
+    final chunksByDocument = await _vectorStore.getChunksByDocument();
     for (final doc in docs) {
-      final chunks = await _vectorStore.getChunksForDocument(doc.id);
+      final chunks = chunksByDocument[doc.id] ?? const [];
       if (chunks.isNotEmpty) {
         payload.add((document: doc, chunks: chunks));
       }
@@ -1482,13 +1483,15 @@ class RAGService {
     );
   }
 
+  static final RegExp _namedPagePattern = RegExp(
+    r'(?:\bpage|\bp[áa]gina|पृष्ठ|पेज)\s*(\d{1,4})(?!\d)|(\d{1,4})\s*(?:页|頁|ページ|페이지|쪽)',
+    caseSensitive: false,
+  );
+
   /// The page a question names, in the app's languages: "page 2", "página 2",
   /// "पृष्ठ 2", "第2页", "2ページ", "2페이지".
   static int? namedPage(String question) {
-    final match = RegExp(
-      r'(?:\bpage|\bp[áa]gina|पृष्ठ|पेज)\s*(\d{1,4})(?!\d)|(\d{1,4})\s*(?:页|頁|ページ|페이지|쪽)',
-      caseSensitive: false,
-    ).firstMatch(question);
+    final match = _namedPagePattern.firstMatch(question);
     return int.tryParse(match?.group(1) ?? match?.group(2) ?? '');
   }
 
@@ -1507,12 +1510,13 @@ class RAGService {
       return results;
     }
     final byDocument = <IngestedDocument, List<DocumentChunk>>{};
+    final chunksByDocument = await _vectorStore.getChunksByDocument();
     for (final document in await _vectorStore.getAllDocuments()) {
       if (allowedDocumentIds != null &&
           !allowedDocumentIds.contains(document.id)) {
         continue;
       }
-      final chunks = await _vectorStore.getChunksForDocument(document.id);
+      final chunks = chunksByDocument[document.id] ?? const [];
       final onPage = [
         for (final chunk in chunks)
           if (!chunk.isMemory && chunk.metadata['page'] == page) chunk,

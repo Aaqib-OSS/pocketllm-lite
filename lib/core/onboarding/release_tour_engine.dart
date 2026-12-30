@@ -109,7 +109,6 @@ class ReleaseTourRegistry {
 
   static Map<String, ReleaseTourDefinition> buildReleases({
     required GlobalKey composerKey,
-    required GlobalKey enhanceButtonKey,
     required GlobalKey menuButtonKey,
     required GlobalKey sidebarToolsKey,
     GlobalKey? automationsKey,
@@ -125,6 +124,22 @@ class ReleaseTourRegistry {
         version: '1.0.70',
         badgeLabel: "What's New · v1.0.70",
         steps: [
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'A new message box',
+            description:
+                'Tap Request approval to choose when tools ask first. Below the box, connect your apps.',
+            tip: 'With models that think, set how hard next to the microphone.',
+            spotlightRadius: 28,
+          ),
+          ReleaseTourStep(
+            targetKey: composerKey,
+            title: 'Work in a project',
+            description:
+                'Tap Work in a project below the box and pick one. This chat then knows the other chats in it and can look things up there.',
+            tip: 'Try "What did we decide about the budget?"',
+            spotlightRadius: 28,
+          ),
           ReleaseTourStep(
             targetKey: composerKey,
             title: 'Open your apps from chat',
@@ -154,7 +169,7 @@ class ReleaseTourRegistry {
               targetKey: composerKey,
               title: 'Let your models use your apps',
               description:
-                  'Tap +, then Phone, to get the Phone Control app and connect it. Then give it tasks from the button at the side of any screen.',
+                  'Tap +, then Phone, and three steps set up the Phone Control app. Then give it a task from any screen.',
               tip: 'Its page here shows the models it can use and its history.',
               spotlightRadius: 28,
             ),
@@ -653,7 +668,7 @@ class ReleaseTourRegistry {
             onBeforeEnter: onCloseSidebar,
           ),
           ReleaseTourStep(
-            targetKey: enhanceButtonKey,
+            targetKey: composerKey,
             title: 'Accept & Reject Prompt Review',
             description:
                 'Compare local prompt refinements right inside the composer before sending.',

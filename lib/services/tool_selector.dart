@@ -665,31 +665,22 @@ class ToolSelector {
     if (queryTerms.isEmpty || candidates.isEmpty || limit <= 0) {
       return const [];
     }
-    final corpusByName = <String, List<String>>{
-      for (final tool in corpusTools)
-        tool.name: _tokenizeForSearch(searchableText(tool)),
-    };
-    final corpusDocs = corpusByName.values.toList(growable: false);
-    final averageLength = corpusDocs.fold<int>(
-          0,
-          (sum, terms) => sum + terms.length,
-        ) /
-        math.max(1, corpusDocs.length);
-
-    final scored = <({ToolDefinition tool, double score})>[];
-    for (final tool in candidates) {
-      final docTerms =
-          corpusByName[tool.name] ?? _tokenizeForSearch(searchableText(tool));
-      final score = Bm25Scorer.normalizedScore(
-        queryTerms: queryTerms,
-        documentTerms: docTerms,
-        corpus: corpusDocs,
-        averageDocumentLength: averageLength,
-      );
-      if (score > 0) {
-        scored.add((tool: tool, score: score));
-      }
-    }
+    final documents = [
+      for (final tool in corpusTools) _tokenizeForSearch(searchableText(tool)),
+    ];
+    final terms = queryTerms.toSet().toList(growable: false);
+    final scores = Bm25Scorer.scoreAll(
+      termCount: terms.length,
+      documentLengths: [for (final words in documents) words.length],
+      frequency: (term, at) =>
+          documents[at].where((word) => word == terms[term]).length,
+    );
+    final wanted = {for (final tool in candidates) tool.name};
+    final scored = <({ToolDefinition tool, double score})>[
+      for (var i = 0; i < corpusTools.length; i++)
+        if (scores[i] > 0 && wanted.contains(corpusTools[i].name))
+          (tool: corpusTools[i], score: scores[i]),
+    ];
 
     scored.sort((left, right) {
       final byScore = right.score.compareTo(left.score);

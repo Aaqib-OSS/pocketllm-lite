@@ -86,9 +86,16 @@ class DeviceSpecService {
   DeviceSpecService({DeviceHardwareProbe? probe})
       : _probe = probe ?? MethodChannelDeviceProbe();
 
-  Future<DeviceHardwareProfile> getHardwareProfile(
-      {bool refresh = false}) async {
-    if (!refresh && _cachedProfile != null) return _cachedProfile!;
+  Future<DeviceHardwareProfile>? _reading;
+
+  /// Everyone who asks while the phone is being read gets the same answer.
+  Future<DeviceHardwareProfile> getHardwareProfile({bool refresh = false}) {
+    final cached = _cachedProfile;
+    if (!refresh && cached != null) return Future.value(cached);
+    return _reading ??= _read().whenComplete(() => _reading = null);
+  }
+
+  Future<DeviceHardwareProfile> _read() async {
     Map<String, dynamic> values = const {};
     if (Platform.isAndroid || Platform.isIOS) {
       try {

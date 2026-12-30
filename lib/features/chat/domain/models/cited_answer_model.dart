@@ -33,11 +33,13 @@ class CitedSource {
   final String? publishedDate;
   final MessageCitation? ragCitation;
 
+  static final _letterOrDigit = RegExp('[A-Za-z0-9]');
+
   String get monogram {
     final source = domain.isNotEmpty ? domain : title;
     for (var i = 0; i < source.length; i++) {
       final ch = source[i];
-      if (RegExp(r'[A-Za-z0-9]').hasMatch(ch)) {
+      if (_letterOrDigit.hasMatch(ch)) {
         return ch.toUpperCase();
       }
     }

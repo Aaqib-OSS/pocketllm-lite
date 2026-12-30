@@ -1,6 +1,7 @@
 package app.blorple.control
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -20,9 +21,12 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Base64
 import android.view.Display
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
+import androidx.annotation.RequiresApi
 import app.blorple.shared.AppLauncher
 import io.flutter.plugin.common.MethodCall
 import java.io.ByteArrayOutputStream
@@ -82,7 +86,7 @@ class PhoneControlService : AccessibilityService() {
     private var overlay: PhoneControlOverlay? = null
         set(value) {
             field = value
-            listen(value != null)
+            listenAgain()
             syncSide()
         }
 
@@ -118,7 +122,10 @@ class PhoneControlService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
-        listen(false)
+        EdgeGlow.warmUp()
+        Launch.warmUp()
+        StepAside(this).clear()
+        listenAgain()
         registerReceiver(
             screen,
             IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
@@ -128,6 +135,7 @@ class PhoneControlService : AccessibilityService() {
         )
         syncSide()
         PhoneControlHandler.emit("connected")
+        PhoneControlHandler.comeBack(this)
         WakeService.sync(this)
     }
 
@@ -163,6 +171,9 @@ class PhoneControlService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** Only comes with the volume shortcut on, see [listenAgain]. */
+    override fun onKeyEvent(event: KeyEvent) = volumeKeys.take(event)
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             // The bar itself causes these too, so they say nothing about the app.
@@ -174,18 +185,39 @@ class PhoneControlService : AccessibilityService() {
         }
         if (event == null || event.packageName == packageName) return
         lastEventAt = SystemClock.elapsedRealtime()
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) lastPageAt = lastEventAt
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        lastPageAt = lastEventAt
+        stepAside(event.packageName?.toString() ?: return)
     }
 
-    /** Events are only wanted with a bar: when a screen settles, and where the keyboard is. */
-    private fun listen(active: Boolean) {
-        serviceInfo = serviceInfo?.apply {
-            eventTypes = if (active) {
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            } else {
-                0
+    /** Switches itself off when the user, not a task, opened a banking app. */
+    private fun stepAside(pkg: String) {
+        if (working && overlay?.halted != true) return
+        val aside = StepAside(this)
+        if (!aside.isFor(pkg)) return
+        aside.tell(labelOf(pkg))
+        disableSelf()
+    }
+
+    /**
+     * Events are only wanted with a bar: when a screen settles, and where the
+     * keyboard is. To step aside it also has to hear which app opens. The
+     * phone's buttons are only wanted for the volume shortcut.
+     */
+    fun listenAgain() {
+        // Android has none any more once it switches the service off.
+        val info = serviceInfo?.takeIf { instance === this } ?: return
+        serviceInfo = info.apply {
+            val keys = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            flags = if (VolumeKeys.isWanted(this@PhoneControlService)) flags or keys else flags and keys.inv()
+            eventTypes = when {
+                overlay != null ->
+                    AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                        AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                        AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                StepAside(this@PhoneControlService).isWanted ->
+                    AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                else -> 0
             }
         }
     }
@@ -220,7 +252,7 @@ class PhoneControlService : AccessibilityService() {
         // While it works, the words are an instruction for the task.
         val task = overlay?.takeIf { working }
         task?.pauseForVoice()
-        listenTo(task ?: panel().also { it.show() }, afar = true)
+        listenTo(task ?: panel().also { it.show(leaps = true) }, afar = true)
         return true
     }
 
@@ -256,8 +288,19 @@ class PhoneControlService : AccessibilityService() {
         }, 60_000)
     }
 
-    /** Someone [afar] may not see the bar, so the task answers aloud. */
-    private fun listenTo(shown: PhoneControlOverlay, afar: Boolean) {
+    /** Listens over the app itself. False when it cannot now. */
+    fun listenHere(): Boolean {
+        if (command != null) return true
+        if (working || !mayRecord(this)) return false
+        listenTo(panel().also { it.show(leaps = true) }, afar = false, again = false)
+        return true
+    }
+
+    /**
+     * Someone [afar] may not see the bar, so the task answers aloud. After
+     * silence the bar stays to try [again].
+     */
+    private fun listenTo(shown: PhoneControlOverlay, afar: Boolean, again: Boolean = !afar) {
         val task = working
         WakeService.resting = true
         command = VoiceCommand(
@@ -273,7 +316,7 @@ class PhoneControlService : AccessibilityService() {
                     task -> shown.resumeAfterVoice()
                     overlay !== shown -> Unit
                     // Nothing was said. The user is right here and can try again.
-                    text == null && !afar && !shown.halted -> ask(shown)
+                    text == null && again && !shown.halted -> ask(shown)
                     else -> {
                         overlay = null
                         BlorpleHold.release(this, "task")
@@ -293,7 +336,15 @@ class PhoneControlService : AccessibilityService() {
         }, 45_000)
     }
 
-    private val side by lazy { SideButton(this) { ask(panel().also { it.show(asks = true) }) } }
+    private val side by lazy { SideButton(this, ::askForTask) }
+    private val volumeKeys by lazy { VolumeKeys(this, ::askForTask) }
+
+    /** Opens the bar for a new task, unless there is one or the app itself is open. */
+    fun askForTask() {
+        if (overlay != null || MainActivity.isInFront) return
+        val from = side.middle
+        ask(panel().also { it.show(asks = true, leaps = true, from = from) })
+    }
 
     /** Shows the side button whenever there is no bar and the phone is in use. */
     fun syncSide() {
@@ -327,8 +378,17 @@ class PhoneControlService : AccessibilityService() {
 
     private fun leave(shown: PhoneControlOverlay, text: String?, ok: Boolean, brief: Boolean = false) {
         if (text.isNullOrBlank()) return shown.remove()
-        shown.finish(text, ok, brief)
+        shown.finish(text, ok, brief) {
+            // Without the microphone it can still be typed there.
+            val next = panel().also { it.show(asks = true) }
+            if (mayRecord(this)) listenTo(next, afar = false) else ask(next)
+        }
         ended = shown
+    }
+
+    /** The model has the screen now and decides what is next. */
+    fun thinks() {
+        if (working && overlay?.halted == false) overlay?.mascot?.mood = Mood.THINKING
     }
 
     fun showStatus(text: String) {
@@ -660,7 +720,15 @@ class PhoneControlService : AccessibilityService() {
         if (shown.halted) throw PhoneControlException("PAUSED", "The owner took over.")
     }
 
-    suspend fun act(call: MethodCall): Any {
+    suspend fun act(call: MethodCall): Any = try {
+        overlay?.mascot?.mood = Mood.CALM
+        perform(call)
+    } catch (e: PhoneControlException) {
+        if (overlay?.halted == false) overlay?.mascot?.oops()
+        throw e
+    }
+
+    private suspend fun perform(call: MethodCall): Any {
         requireRunning()
         when (call.argument<String>("type")) {
             "open" -> return open(
@@ -704,6 +772,7 @@ class PhoneControlService : AccessibilityService() {
         val outcome = AppLauncher.open(this, pkg, search)
         if (outcome == "none") throw PhoneControlException("NO_APP", "That app cannot be opened.")
         overlay?.inApp(iconOf(pkg))
+        overlay?.mascot?.hop(Mood.SURPRISED)
         waitForFront(pkg)
         acted()
         return outcome
@@ -731,6 +800,7 @@ class PhoneControlService : AccessibilityService() {
     private suspend fun point(at: Rect) {
         overlay?.makeRoomFor(at)
         overlay?.mark(at, markMillis + 350)
+        overlay?.mascot?.feel(Mood.FOCUSED, markMillis)
         delay(markMillis)
         requireRunning()
     }
@@ -770,6 +840,7 @@ class PhoneControlService : AccessibilityService() {
         val at = Rect().also { node.getBoundsInScreen(it) }
         point(at)
         overlay?.mascot?.tap()
+        overlay?.mascot?.feel(Mood.TYPING, 1400)
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         delay(250)
@@ -783,15 +854,50 @@ class PhoneControlService : AccessibilityService() {
         val value = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) {
+        val before = field.text?.toString()
+        val taken = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)
+        delay(150)
+        requireRunning()
+        // Some fields say yes and stay as they were.
+        val ignored = taken && before != text && field.refresh() && field.text?.toString() == before
+        if ((!taken || ignored) && !typeAsKeyboard(field, text) && !taken) {
             throw PhoneControlException("NO_FIELD", "This field does not take text.")
         }
         if (!submit) return
         delay(150)
         requireRunning()
-        if (!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) {
+        if (!field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) &&
+            !enterAsKeyboard(field)
+        ) {
             throw PhoneControlException("NO_ENTER", "The text is there, but Enter did not work.")
         }
+    }
+
+    /** What a keyboard would type into, if that is [field]'s app. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun keyboardFor(field: AccessibilityNodeInfo) = inputMethod
+        ?.takeIf { it.currentInputEditorInfo?.packageName == field.packageName?.toString() }
+
+    /** Replaces the text the way a keyboard does. */
+    private fun typeAsKeyboard(field: AccessibilityNodeInfo, text: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val keys = keyboardFor(field)?.currentInputConnection ?: return false
+        keys.performContextMenuAction(android.R.id.selectAll)
+        keys.commitText(text, 1, null)
+        return true
+    }
+
+    /** Presses the button in the keyboard's corner, such as Search or Send. */
+    private fun enterAsKeyboard(field: AccessibilityNodeInfo): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val keyboard = keyboardFor(field) ?: return false
+        val action = (keyboard.currentInputEditorInfo?.imeOptions ?: 0) and
+            EditorInfo.IME_MASK_ACTION
+        if (action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED) {
+            return false
+        }
+        keyboard.currentInputConnection?.performEditorAction(action) ?: return false
+        return true
     }
 
     private suspend fun scroll(list: AccessibilityNodeInfo?, direction: String) {

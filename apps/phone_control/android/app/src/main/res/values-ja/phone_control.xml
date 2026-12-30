@@ -3,9 +3,19 @@
     <string name="phone_control_label">スマホ操作</string>
     <string name="phone_control_description">あなたが始めたタスクの実行中だけ、Blorple が代わりにアプリを操作します。画面の項目を読み取り、タップや入力をします。確認なしでできることはあなたが選びます。パスワードの入力や支払いは決して行いません。</string>
     <string name="voice_listening">聞いています</string>
+    <string name="voice_muted">ミュート中</string>
+    <string name="voice_moment">少々お待ちください</string>
     <string name="voice_unlock">ロックを解除すると続けます。</string>
     <string name="voice_done">完了</string>
     <string name="voice_none">音声認識できませんでした。もう一度お試しください。</string>
+    <string name="voice_already_on">%1$s はすでにオンです</string>
+    <string name="voice_already_off">%1$s はすでにオフです</string>
+    <string name="setting_bluetooth">Bluetooth</string>
+    <string name="setting_wifi">Wi-Fi</string>
+    <string name="setting_airplane">機内モード</string>
+    <string name="setting_dark">ダークモード</string>
+    <string name="setting_saver">バッテリー セーバー</string>
+    <string name="setting_location">位置情報</string>
     <string name="voice_say">「%1$s」と話しかけてください</string>
     <string name="voice_off">オフにする</string>
     <string name="bar_ready">何をしましょうか？</string>
@@ -17,6 +27,7 @@
     <string name="bar_tell">新しい指示</string>
     <string name="bar_answer">答える</string>
     <string name="bar_send">送信</string>
+    <string name="bar_more">ほかの答え</string>
     <string name="bar_cancel">キャンセル</string>
     <string name="bar_close">閉じる</string>
     <string name="bar_minimize">最小化</string>
@@ -25,5 +36,8 @@
     <string name="bar_move_down">下に移動</string>
     <string name="bar_talk">話す</string>
     <string name="bar_type">入力する</string>
-    <string name="bar_said">話し終える</string>
+    <string name="bar_mute">ミュート</string>
+    <string name="bar_unmute">ミュートを解除</string>
+    <string name="aside_title">スマホ操作はオフです</string>
+    <string name="aside_text">%1$s を開きました。オンに戻すときはここをタップしてください。</string>
 </resources>

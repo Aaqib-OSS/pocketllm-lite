@@ -153,7 +153,8 @@ void main() {
         file.readAsStringSync(),
         isNot(anyOf(
           contains('BIND_ACCESSIBILITY_SERVICE'),
-          contains('AccessibilityService'),
+          // The class: asking Android which services are on is not one.
+          matches(RegExp(r'\bAccessibilityService\b')),
         )),
         reason: file.path,
       );

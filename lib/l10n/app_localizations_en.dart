@@ -4715,14 +4715,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTour => 'What\'s New Tour';
 
   @override
+  String get phoneControlSetUp => 'Set up Phone control';
+
+  @override
+  String get phoneControlStepInstall => 'Install the app';
+
+  @override
+  String get phoneControlStepConnect => 'Connect it to your models';
+
+  @override
+  String get phoneControlStepSwitch => 'Turn on the switch in Android';
+
+  @override
+  String get phoneControlSwitchHelp =>
+      'Phone control opens and shows you where it is.';
+
+  @override
+  String get phoneControlInstall => 'Install';
+
+  @override
+  String get phoneControlTurnOn => 'Turn on';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Allow installs from Blorple, then come back. It goes on by itself.';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'That did not work. Try again, or get it from GitHub.';
+
+  @override
+  String get phoneControlGithub => 'Open GitHub';
+
+  @override
   String get phoneControlTitle => 'Phone control';
 
   @override
   String get phoneControlAbout =>
-      'This is a separate app from GitHub. It uses your models from here to do tasks in your other apps.';
-
-  @override
-  String get phoneControlGet => 'Get it';
+      'This is a separate app from GitHub for Android 11 or newer. It uses your models from here to do tasks in your other apps.';
 
   @override
   String get remindersTitle => 'Reminders';
@@ -4765,4 +4795,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get phoneControlRemoveConfirm =>
       'It can no longer use your models until you connect it again.';
+
+  @override
+  String get composerRequestApproval => 'Request approval';
+
+  @override
+  String get composerCustomApproval => 'Custom approval';
+
+  @override
+  String get composerApprovalTooltip => 'Tool approval';
+
+  @override
+  String get composerWorkInFolder => 'Work in a folder';
+
+  @override
+  String get composerWorkInProject => 'Work in a project';
+
+  @override
+  String get composerRunWithoutAsking => 'Run without asking';
+
+  @override
+  String get composerRunWithoutAskingTitle => 'Let tools run without asking?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'In this chat, tools can change notes, files, your calendar and connected apps without asking first. Opening links, calls, and reading or sending messages still ask.';
+
+  @override
+  String get composerRunWithoutAskingAllow => 'Allow';
+
+  @override
+  String get composerConnectApps => 'Connect apps';
+
+  @override
+  String get composerReasoning => 'Reasoning';
 }

@@ -32,6 +32,7 @@ void main() {
 
     final restarted = StorageService();
     await restarted.init(testPath: directory.path);
+    await restarted.tidyUp();
     final restored = restarted.getChatSession('prompt-chat')!;
     expect(restored.systemPromptId, prompt.id);
     expect(restored.systemPrompt, prompt.content);

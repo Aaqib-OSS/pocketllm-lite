@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BRIDGE_VERSION } from '../config';
 import { CopyCommandBox } from '../copy-command-box';
 import { LoopVideo } from '../loop-video';
 import {
@@ -148,7 +149,7 @@ export function CodePage() {
       <section className="section" id="commands">
         <div className="shell narrow">
           <SectionHead
-            eyebrow="CLI · Bridge v1.3.0"
+            eyebrow={`CLI · Bridge v${BRIDGE_VERSION}`}
             title="Manage the bridge with blorple."
             body="After setup, blorple (aliased to blorple-bridge in ~/.local/bin) handles starting, stopping, logs, pairing, updates and diagnostics."
           />
@@ -157,8 +158,9 @@ export function CodePage() {
             rows={BRIDGE_COMMANDS}
           />
           <p className="muted-note" style={{ marginTop: 14 }}>
-            Bridges older than v1.3.0 do not include the <code>blorple</code>{' '}
-            subcommands yet; rerun the setup command above once to update.
+            Update with <code>blorple update</code>. Bridges older than v1.3.0
+            do not have the <code>blorple</code> commands yet; run the setup
+            command above once instead.
           </p>
         </div>
       </section>

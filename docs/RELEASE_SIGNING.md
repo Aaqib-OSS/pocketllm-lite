@@ -1,6 +1,6 @@
 # Release signing and updates
 
-State on 2026-12-25, version 1.0.69.
+State on 2026-12-29, version 1.0.70.
 
 ## Who signs what
 
@@ -10,7 +10,7 @@ State on 2026-12-25, version 1.0.69.
 | Google Play | A key that Google made and keeps (Play App Signing) | Shown by Google Play |
 
 The production key is on the maintainer's computer, outside the repository.
-Releases are built and signed there. The three APKs of v1.0.69 carry the
+Releases are built and signed there. The three APKs of v1.0.70 carry the
 certificate above and Android's v2 signature.
 
 Every release has a `SHA256SUMS.txt`. The certificate is also in
@@ -40,7 +40,7 @@ has to be removed before step 3. Copy the backup somewhere safe first.
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
-apksigner verify --print-certs Blorple-v1.0.69-arm64-v8a.apk
+apksigner verify --print-certs Blorple-v1.0.70-arm64-v8a.apk
 ```
 
 The certificate digest has to match the table above.

@@ -200,6 +200,22 @@ void main() {
       }
     });
 
+    test('only apps for money make phone control step aside', () {
+      for (final (package, label, money) in [
+        ('de.ingdiba.bankingapp', 'ING Banking to go', true),
+        ('com.paypal.android.p2pmobile', 'PayPal', true),
+        ('jp.ne.paypay.android.app', 'PayPay', true),
+        ('com.google.android.apps.walletnfcrel', 'Google Wallet', true),
+        ('com.android.settings', 'Settings', false),
+        ('com.x8bit.bitwarden', 'Bitwarden', false),
+        ('com.google.android.apps.authenticator2', 'Authenticator', false),
+        ('com.google.android.gms', 'Google Play services', false),
+        ('com.google.android.deskclock', 'Clock', false),
+      ]) {
+        expect(PhoneGuard.isMoneyApp(package, label), money, reason: label);
+      }
+    });
+
     test('the phone dialer is blocked until the user allows it', () {
       for (final package in [
         'com.google.android.dialer',

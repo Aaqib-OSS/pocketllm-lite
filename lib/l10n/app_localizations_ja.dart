@@ -4604,14 +4604,43 @@ class AppLocalizationsJa extends AppLocalizations {
   String get whatsNewTour => '新機能ツアー';
 
   @override
+  String get phoneControlSetUp => 'スマホ操作の設定';
+
+  @override
+  String get phoneControlStepInstall => 'アプリをインストール';
+
+  @override
+  String get phoneControlStepConnect => 'モデルに接続';
+
+  @override
+  String get phoneControlStepSwitch => 'Android のスイッチをオンにする';
+
+  @override
+  String get phoneControlSwitchHelp => 'スマホ操作が開き、場所を案内します。';
+
+  @override
+  String get phoneControlInstall => 'インストール';
+
+  @override
+  String get phoneControlTurnOn => 'オンにする';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Blorple からのインストールを許可して戻ってください。続きは自動で進みます。';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'うまくいきませんでした。もう一度試すか、GitHub から入手してください。';
+
+  @override
+  String get phoneControlGithub => 'GitHub を開く';
+
+  @override
   String get phoneControlTitle => 'スマホ操作';
 
   @override
   String get phoneControlAbout =>
-      'GitHub で配布している別のアプリです。ここで設定したモデルを使って、ほかのアプリで作業をします。';
-
-  @override
-  String get phoneControlGet => '入手';
+      'GitHub で配布している別のアプリです（Android 11 以降）。ここで設定したモデルを使って、ほかのアプリで作業をします。';
 
   @override
   String get remindersTitle => 'リマインダー';
@@ -4651,4 +4680,38 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get phoneControlRemoveConfirm => 'もう一度接続するまで、モデルを使えなくなります。';
+
+  @override
+  String get composerRequestApproval => '承認を求める';
+
+  @override
+  String get composerCustomApproval => 'カスタム承認';
+
+  @override
+  String get composerApprovalTooltip => 'ツールの承認';
+
+  @override
+  String get composerWorkInFolder => 'フォルダで作業';
+
+  @override
+  String get composerWorkInProject => 'プロジェクトで作業';
+
+  @override
+  String get composerRunWithoutAsking => '確認なしで実行';
+
+  @override
+  String get composerRunWithoutAskingTitle => 'ツールを確認なしで実行しますか？';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'このチャットでは、ツールが確認なしでメモ、ファイル、カレンダー、接続済みアプリを変更できます。リンクを開く、電話をかける、メッセージを読む・送る操作は引き続き確認します。';
+
+  @override
+  String get composerRunWithoutAskingAllow => '許可';
+
+  @override
+  String get composerConnectApps => 'アプリを接続';
+
+  @override
+  String get composerReasoning => '推論';
 }

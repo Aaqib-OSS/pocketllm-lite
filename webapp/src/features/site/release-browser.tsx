@@ -112,13 +112,34 @@ function ReleaseCard({ release }: { release: BrowserRelease }) {
 }
 
 export function ReleaseBrowser({
-  releases,
+  releases: newest,
+  total,
   variant = 'full',
 }: {
+  /** The newest releases. Older ones are fetched when asked for. */
   releases: BrowserRelease[];
+  total: number;
   variant?: 'full' | 'timeline';
 }) {
   const [search, setSearch] = useState('');
+  const [older, setOlder] = useState<BrowserRelease[] | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const releases = useMemo(() => [...newest, ...(older ?? [])], [newest, older]);
+  const hasMore = older === null && total > newest.length;
+
+  async function loadOlder() {
+    if (!hasMore || state === 'loading') return;
+    setState('loading');
+    try {
+      const response = await fetch('/older-releases.json');
+      if (!response.ok) throw new Error(String(response.status));
+      setOlder((await response.json()) as BrowserRelease[]);
+      setState('idle');
+    } catch {
+      setState('failed');
+    }
+  }
+
   const value = search.trim().toLowerCase();
   const filtered = useMemo(() => {
     if (!value) return releases;
@@ -145,18 +166,25 @@ export function ReleaseBrowser({
                 : 'Search a version…'
             }
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onFocus={loadOlder}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              void loadOlder();
+            }}
             maxLength={60}
           />
         </label>
         <span className="muted-note">
-          {filtered.length} of {releases.length}{' '}
-          {releases.length === 1 ? 'release' : 'releases'}
+          {filtered.length} of {total} {total === 1 ? 'release' : 'releases'}
         </span>
       </div>
 
       {filtered.length === 0 ? (
-        <p className="load-state">No releases match “{search}”.</p>
+        <p className="load-state">
+          {state === 'loading'
+            ? 'Searching older releases…'
+            : `No releases match “${search}”.`}
+        </p>
       ) : variant === 'timeline' ? (
         <ol className="timeline">
           {filtered.map((release) => (
@@ -183,6 +211,26 @@ export function ReleaseBrowser({
           ))}
         </div>
       )}
+
+      {hasMore ? (
+        <div style={{ marginTop: 28 }}>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={loadOlder}
+            disabled={state === 'loading'}
+          >
+            {state === 'loading'
+              ? 'Loading…'
+              : `Show ${total - newest.length} older releases`}
+          </button>
+          {state === 'failed' ? (
+            <p className="muted-note" role="alert">
+              Older releases did not load. Try again.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </>
   );
 }

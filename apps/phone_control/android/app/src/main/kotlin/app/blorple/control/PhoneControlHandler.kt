@@ -1,11 +1,16 @@
 package app.blorple.control
 
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import app.blorple.shared.AppLauncher
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -35,8 +40,9 @@ object PhoneControlHandler {
         channel = MethodChannel(messenger, CHANNEL).also { created ->
             created.setMethodCallHandler { call, result -> handle(app, call, result) }
         }
-        // A new engine means the Dart task that drove a session is gone.
-        PhoneControlService.instance?.endSession(null, ok = false)
+        // A new engine means the Dart task that drove a session is gone. One that
+        // was opened for a task begins it, and the bar waits for that.
+        if (!openedForTask) PhoneControlService.instance?.endSession(null, ok = false)
     }
 
     /** The app was closed, and with it the Dart task that drove a session. */
@@ -45,6 +51,19 @@ object PhoneControlHandler {
         this.messenger = null
         channel = null
         PhoneControlService.instance?.endSession(null, ok = false)
+    }
+
+    /** When the user left for the switch in Android's settings, or 0. */
+    private var leftAt = 0L
+
+    /** The switch the user left for is on, so the app comes back by itself. */
+    fun comeBack(context: Context) {
+        val away = SystemClock.elapsedRealtime() - leftAt
+        if (leftAt == 0L || away > 10 * 60_000) return
+        leftAt = 0
+        context.startActivity(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     private var task: Map<String, Any>? = null
@@ -84,7 +103,11 @@ object PhoneControlHandler {
     private fun handle(context: Context, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isOn" -> {
-                result.success(PhoneControlService.instance != null)
+                // Android can forget to stop a service that was switched off.
+                val on = context.getSystemService(AccessibilityManager::class.java)
+                    .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                    .any { it.resolveInfo.serviceInfo.packageName == context.packageName }
+                result.success(on && PhoneControlService.instance != null)
                 return
             }
             "takeTask" -> {
@@ -104,7 +127,54 @@ object PhoneControlHandler {
                 result.success(SideButton.isWanted(context))
                 return
             }
+            // Whether both volume buttons open the bar, after a change if there is one.
+            "volumeKeys" -> {
+                (call.arguments as? Boolean)?.let { VolumeKeys.want(context, it) }
+                PhoneControlService.instance?.listenAgain()
+                result.success(VolumeKeys.isWanted(context))
+                return
+            }
+            // Whether it switches off for banking apps, after a change if there is one.
+            "stepAside" -> {
+                val aside = StepAside(context)
+                call.argument<Boolean>("on")?.let {
+                    aside.want(it, call.argument<List<String>>("apps").orEmpty())
+                    PhoneControlService.instance?.listenAgain()
+                }
+                result.success(aside.isWanted)
+                return
+            }
+            // For the notification that leads back.
+            "allowNotes" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    activity.get()?.requestPermissions(
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0,
+                    )
+                }
+                result.success(null)
+                return
+            }
+            // Whether it listens now, with the light and the words over this app.
+            "listen" -> {
+                result.success(PhoneControlService.instance?.listenHere() == true)
+                return
+            }
+            "canOfferTile" -> {
+                result.success(QuickStart.canOfferTile)
+                return
+            }
+            "offerTile" -> {
+                QuickStart.offerTile(activity.get() ?: context)
+                result.success(null)
+                return
+            }
+            "chooseAssistant" -> {
+                QuickStart.chooseAssistant(context)
+                result.success(null)
+                return
+            }
             "openSettings" -> {
+                leftAt = SystemClock.elapsedRealtime()
                 openSettings(context)
                 result.success(null)
                 return
@@ -160,6 +230,7 @@ object PhoneControlHandler {
             "apps" -> service.installedApps()
             "usualApp" -> AppLauncher.usual(service, call.argument<String>("kind").orEmpty())
             "read" -> service.readScreen(call.argument<Boolean>("image") == true)
+                .also { service.thinks() }
             "act" -> service.act(call)
             "say" -> service.showStatus(call.argument<String>("text").orEmpty())
             "askInWords" -> service.askInWords(call.argument<String>("text").orEmpty())

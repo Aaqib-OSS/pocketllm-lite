@@ -1,5 +1,6 @@
 package app.blorple.control
 
+import app.blorple.control.QuickAction.Setting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -54,6 +55,37 @@ class QuickActionTest {
     )
 
     @Test
+    fun goesHome() = check(
+        *listOf(
+            "Go home", "go to the home screen, please", "home screen",
+            "Ve a la pantalla de inicio", "Ve al inicio por favor",
+            "होम स्क्रीन पर जाओ", "ホーム画面に戻ってください", "ホーム画面に戻る",
+            "홈 화면으로 가 줘", "홈으로 이동해 주세요", "请回到主屏幕", "返回桌面吧",
+        ).map { it to QuickAction.Home }.toTypedArray(),
+    )
+
+    @Test
+    fun knowsWhatCanAlreadyBeSet() = check(
+        "Turn off Bluetooth" to QuickAction.Check(Setting.BLUETOOTH, false),
+        "turn the Wi-Fi on" to QuickAction.Check(Setting.WIFI, true),
+        "enable airplane mode" to QuickAction.Check(Setting.AIRPLANE, true),
+        "disable dark mode" to QuickAction.Check(Setting.DARK, false),
+        "turn on battery saver" to QuickAction.Check(Setting.SAVER, true),
+        "switch off location" to QuickAction.Check(Setting.LOCATION, false),
+        "Desactiva el Bluetooth" to QuickAction.Check(Setting.BLUETOOTH, false),
+        "activa el modo avión" to QuickAction.Check(Setting.AIRPLANE, true),
+        "ब्लूटूथ बंद करो" to QuickAction.Check(Setting.BLUETOOTH, false),
+        "डार्क मोड चालू करो" to QuickAction.Check(Setting.DARK, true),
+        "Bluetoothをオフにして" to QuickAction.Check(Setting.BLUETOOTH, false),
+        "ダークモードをオンにしてください" to QuickAction.Check(Setting.DARK, true),
+        "블루투스 꺼 줘" to QuickAction.Check(Setting.BLUETOOTH, false),
+        "비행기 모드를 켜 주세요" to QuickAction.Check(Setting.AIRPLANE, true),
+        "关闭Wi-Fi" to QuickAction.Check(Setting.WIFI, false),
+        "把蓝牙关掉" to QuickAction.Check(Setting.BLUETOOTH, false),
+        "开启省电模式" to QuickAction.Check(Setting.SAVER, true),
+    )
+
+    @Test
     fun leavesEverythingElseToTheModel() {
         for (words in listOf(
             "",
@@ -68,6 +100,14 @@ class QuickActionTest {
             "open the battery settings",
             "text Ann that the torch is on",
             "send 100 to Ann",
+            "go home and turn on the light",
+            "show me the way home",
+            "text Ann that I go home",
+            "add a widget to the home screen",
+            "turn off Bluetooth and open Maps",
+            "turn off dark mode in Slack",
+            "send my location to Ann",
+            "is Bluetooth on or off",
         )) assertNull(words, QuickAction.of(words))
     }
 }

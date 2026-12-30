@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../core/utils/chat_images.dart';
 import '../features/chat/domain/models/sampler_settings.dart';
 import 'remote_usage.dart';
 
@@ -66,7 +67,8 @@ class ChatRequestMessage {
     return {
       'role': role,
       'content': content,
-      if (images != null && images!.isNotEmpty) 'images': images,
+      if (images != null && images!.isNotEmpty)
+        'images': ChatImages.embed(images!),
     };
   }
 }

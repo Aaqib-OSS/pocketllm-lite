@@ -619,6 +619,8 @@ class _AgentOutput {
 }
 
 class GenerationPipeline {
+  static final _compactSchemas = Expando<ToolSchema>();
+
   final Future<InferenceService> Function(String modelId) _resolveInference;
   final LocalMemoryService _memoryService;
   final HybridRetrievalService _retrievalService;
@@ -913,10 +915,10 @@ class GenerationPipeline {
       );
       memories =
           selected.map((result) => result.memory).toList(growable: false);
-      if (!options.isTemporary) {
-        for (final memory in memories) {
-          await _memoryService.markUsed(memory.id);
-        }
+      if (!options.isTemporary && memories.isNotEmpty) {
+        unawaited(
+          _memoryService.markUsed({for (final memory in memories) memory.id}),
+        );
       }
     }
 
@@ -965,7 +967,7 @@ class GenerationPipeline {
         for (final tool
             in toolService.toolSchemas(allowedTools: effectiveAllowedTools))
           options.onDevice && ToolSelector.isMcpTool(tool.name)
-              ? ToolSchema(
+              ? _compactSchemas[tool] ??= ToolSchema(
                   name: tool.name,
                   description: tool.description,
                   parameters: ToolSelector.compactParameters(tool.parameters),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../core/utils/chat_images.dart';
 import '../../../services/inference_service.dart';
 import '../domain/agent_environment_brief.dart';
 import '../domain/code_models.dart';
@@ -256,7 +257,11 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
       // turn with sub-agents can run for a long time.
       Object? failure;
       final turn = active.engine
-          .prompt(prompt.toString(), images: last.images)
+          .prompt(prompt.toString(),
+              images: switch (last.images) {
+                final images? => ChatImages.embed(images),
+                null => null,
+              })
           .then<void>((_) {}, onError: (Object e) {
         failure = e;
         if (!out.isClosed) {

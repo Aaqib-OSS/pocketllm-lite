@@ -1339,11 +1339,14 @@ class ToolCallingService {
   }
 
   /// Builds a single compact [ToolSchema] matching [toolSchemas] formatting.
-  ToolSchema schemaForDefinition(ToolDefinition tool) => ToolSchema(
+  ToolSchema schemaForDefinition(ToolDefinition tool) =>
+      _schemas[tool] ??= ToolSchema(
         name: tool.name,
         description: _compactDescription(tool.description),
         parameters: tool.parameters,
       );
+
+  static final _schemas = Expando<ToolSchema>();
 
   List<ToolDefinition> _matchingTools({Set<String>? allowedTools}) {
     final matching = _tools.values

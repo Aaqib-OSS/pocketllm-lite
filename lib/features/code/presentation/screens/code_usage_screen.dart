@@ -60,6 +60,7 @@ class _CodeUsageScreenState extends ConsumerState<CodeUsageScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    ref.watch(codeDevicesLiveProvider);
     final devices = ref.watch(codeDevicesProvider);
     final device = devices.activeDevice;
     ref.listen(

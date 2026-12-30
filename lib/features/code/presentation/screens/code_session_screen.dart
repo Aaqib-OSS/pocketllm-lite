@@ -620,6 +620,7 @@ class _CodeSessionScreenState extends ConsumerState<CodeSessionScreen>
       );
     }
 
+    ref.watch(codeDevicesLiveProvider);
     ref.watch(
       codeDevicesProvider
           .select((s) => (s.devices, s.activeDeviceId, s.agentsByDevice)),

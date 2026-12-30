@@ -8,6 +8,14 @@
     <string name="voice_unlock">잠금을 해제하면 계속할게요.</string>
     <string name="voice_done">완료</string>
     <string name="voice_none">음성 인식에 실패했습니다. 다시 시도하세요.</string>
+    <string name="voice_already_on">이미 켜져 있어요: %1$s</string>
+    <string name="voice_already_off">이미 꺼져 있어요: %1$s</string>
+    <string name="setting_bluetooth">블루투스</string>
+    <string name="setting_wifi">Wi-Fi</string>
+    <string name="setting_airplane">비행기 모드</string>
+    <string name="setting_dark">다크 모드</string>
+    <string name="setting_saver">절전 모드</string>
+    <string name="setting_location">위치</string>
     <string name="voice_say">“%1$s”라고 말하세요</string>
     <string name="voice_off">끄기</string>
     <string name="bar_ready">무엇을 할까요?</string>

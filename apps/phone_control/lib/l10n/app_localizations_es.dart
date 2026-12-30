@@ -411,4 +411,25 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get volumeKeys => 'Abrir con los dos botones de volumen';
+
+  @override
+  String sendTo(String text, String name) {
+    return '¿Enviar \"$text\" a $name?';
+  }
+
+  @override
+  String get sendNow => 'Enviar';
+
+  @override
+  String get sendCancel => 'Cancelar';
+
+  @override
+  String alreadyOn(String name) {
+    return 'Ya está activado: $name';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return 'Ya está desactivado: $name';
+  }
 }

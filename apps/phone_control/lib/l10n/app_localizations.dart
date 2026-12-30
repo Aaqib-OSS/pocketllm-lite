@@ -819,6 +819,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open with both volume buttons'**
   String get volumeKeys;
+
+  /// No description provided for @sendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send \"{text}\" to {name}?'**
+  String sendTo(String text, String name);
+
+  /// No description provided for @sendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get sendNow;
+
+  /// No description provided for @sendCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get sendCancel;
+
+  /// No description provided for @alreadyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already on'**
+  String alreadyOn(String name);
+
+  /// No description provided for @alreadyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already off'**
+  String alreadyOff(String name);
 }
 
 class _AppLocalizationsDelegate

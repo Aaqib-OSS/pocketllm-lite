@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
@@ -122,6 +123,9 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
         wake()
         feel(Mood.HAPPY, 900)
     }
+
+    /** Where it is on the screen, if it is there. */
+    val middle get() = if (isAttachedToWindow) Point(params.x + size / 2, params.y + size / 2) else null
 
     private fun feel(mood: Mood, millis: Long) {
         face.feel(mood, millis, SystemClock.uptimeMillis())

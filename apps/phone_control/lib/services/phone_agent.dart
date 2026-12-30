@@ -9,6 +9,8 @@ import '../domain/phone_guard.dart';
 import '../domain/phone_record.dart';
 import '../domain/phone_screen.dart';
 import '../domain/phone_step.dart';
+import '../domain/send_question.dart';
+import '../domain/switch_task.dart';
 import 'blorple_link.dart';
 import 'phone_channel.dart';
 
@@ -89,6 +91,9 @@ class PhoneAgent {
   final _log = <String>[];
   Completer<void>? _answerSaid;
   final _learned = <PhoneStep>[];
+
+  /// This task has touched a switch, so one that is set is no news.
+  var _switched = false;
 
   /// Ends with the first step that depends on what the screen or the user says.
   var _learning = true;
@@ -235,7 +240,7 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
     String task,
     String say,
   ) async {
-    final outcome = await _perform(action, screen, usable);
+    final outcome = await _perform(action, screen, usable, task);
     // By name too: the numbers mean something else on the next screen.
     final element = usable ? screen.element(action.element) : null;
     final control = _short(hideCardNumbers(element?.title ?? ''), 40);
@@ -273,6 +278,13 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
       }
       handedOver = ownersStep;
       final usable = await _mayUse(screen);
+      // The model would only find out the same, or switch it by mistake.
+      if (usable && !_switched && _said.isEmpty) {
+        if (alreadySet(task, screen) case final done?) {
+          final name = switchName(done);
+          return done.checked! ? l10n.alreadyOn(name) : l10n.alreadyOff(name);
+        }
+      }
       final prompt = _prompt(task, screen, usable, note);
       final message = PhoneMessage(
         'user',
@@ -406,6 +418,7 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
     PhoneAction action,
     PhoneScreen screen,
     bool usable,
+    String task,
   ) async {
     switch (action.type) {
       case PhoneActionType.wait:
@@ -456,13 +469,23 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
         final question = action.type == PhoneActionType.type
             ? l10n.phoneAskEnter(screen.app)
             : l10n.phoneAskTap(_short(title, 60), screen.app);
+        final out = action.type == PhoneActionType.tap
+            ? messageOut(screen, element, task: task, typed: text)
+            : null;
         final answer = await _ask(
-          text == null ? question : '$question\n\n${_short(text, 300)}',
-          [l10n.phoneAllow, l10n.phoneNo],
+          out != null
+              ? l10n.sendTo(_short(hideCardNumbers(out.text), 300), out.to)
+              : text == null
+                  ? question
+                  : '$question\n\n${_short(text, 300)}',
+          out != null
+              ? [l10n.sendNow, l10n.sendCancel]
+              : [l10n.phoneAllow, l10n.phoneNo],
           about: action.element,
         );
         if (answer != 0) return 'the owner said no';
     }
+    if (element?.checked != null) _switched = true;
     final outcome = await _act(action, screen);
     if (outcome == null && action.type == PhoneActionType.type) {
       _typed[screen.package] = action.text;

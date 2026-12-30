@@ -16,6 +16,8 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.TextView
+import androidx.annotation.RequiresApi
+import kotlin.math.roundToInt
 
 /**
  * The words in the bar, the user's as they are understood and Blorple's own:
@@ -28,6 +30,16 @@ class SpokenText(context: Context) : TextView(context) {
     private val dp = resources.displayMetrics.density
     private var fades = emptyList<Fade>()
     private var stream: ValueAnimator? = null
+
+    /** From hardly blurred to most, so that no frame has to make its own. */
+    @get:RequiresApi(Build.VERSION_CODES.S)
+    private val blurs by lazy(LazyThreadSafetyMode.NONE) {
+        List(BLURS) {
+            val blur = 2 * dp * (it + 1) / BLURS
+            RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL)
+        }
+    }
+    private var blurred = 0
 
     /** The last text, also while the one before it still leaves. */
     var now = ""
@@ -95,10 +107,10 @@ class SpokenText(context: Context) : TextView(context) {
         alpha = share
         translationY = side * 4 * dp * (1 - share)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val blur = 2 * dp * (1 - share)
-        setRenderEffect(
-            if (blur < .1f) null else RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL),
-        )
+        val step = ((1 - share) * BLURS).roundToInt().coerceIn(0, BLURS)
+        if (step == blurred) return
+        blurred = step
+        setRenderEffect(if (step == 0) null else blurs[step - 1])
     }
 
     /** Shows [words], of which only the new ones fade in. */
@@ -136,6 +148,7 @@ class SpokenText(context: Context) : TextView(context) {
     }
 
     companion object {
+        private const val BLURS = 8
         private const val SWAP_MILLIS = 150L
         private const val FADE_MILLIS = 350L
 

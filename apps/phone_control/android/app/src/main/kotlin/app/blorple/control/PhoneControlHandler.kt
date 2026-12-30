@@ -26,31 +26,43 @@ object PhoneControlHandler {
     private const val CHANNEL = "blorple_control/phone"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var channel: MethodChannel? = null
-    private var messenger: BinaryMessenger? = null
 
     private var activity = WeakReference<Activity>(null)
 
     /** The app was only opened to run a task, so it steps back once that begins. */
     private var openedForTask = false
 
-    fun attach(activity: Activity, messenger: BinaryMessenger) {
-        val app = activity.applicationContext
-        this.activity = WeakReference(activity)
-        this.messenger = messenger
+    /** Dart's side is ready. It lives on without a screen, see [DartSide]. */
+    fun attach(app: Context, messenger: BinaryMessenger) {
         channel = MethodChannel(messenger, CHANNEL).also { created ->
             created.setMethodCallHandler { call, result -> handle(app, call, result) }
         }
-        // A new engine means the Dart task that drove a session is gone. One that
-        // was opened for a task begins it, and the bar waits for that.
-        if (!openedForTask) PhoneControlService.instance?.endSession(null, ok = false)
     }
 
-    /** The app was closed, and with it the Dart task that drove a session. */
-    fun detach(messenger: BinaryMessenger) {
-        if (this.messenger !== messenger) return
-        this.messenger = null
+    /** Dart's side is gone, and with it the task that drove a session. */
+    fun detach() {
+        channel?.setMethodCallHandler(null)
         channel = null
         PhoneControlService.instance?.endSession(null, ok = false)
+    }
+
+    /** The app is on screen. */
+    fun shownBy(activity: Activity) {
+        this.activity = WeakReference(activity)
+    }
+
+    /** The screen of the app, for what only that can ask Android for. */
+    val screen get() = activity.get()?.takeUnless { it.isDestroyed }
+
+    /**
+     * Opens the app for a moment, for something a task needs a screen for. It
+     * steps back once the task begins.
+     */
+    fun openForTask(context: Context) {
+        openedForTask = true
+        context.startActivity(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     /** When the user left for the switch in Android's settings, or 0. */
@@ -75,17 +87,11 @@ object PhoneControlHandler {
             if (value) emit("history")
         }
 
-    /**
-     * Hands a task to Dart, and opens the app when it is not running. Someone
-     * [afar] hears the answers.
-     */
+    /** Hands a task to Dart, and starts that when it is not running. Someone [afar] hears the answers. */
     fun giveTask(context: Context, said: String, afar: Boolean) {
         task = mapOf("text" to said, "afar" to afar)
-        if (channel != null) return emit("task")
-        openedForTask = true
-        context.startActivity(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        DartSide.engine(context)
+        emit("task")
     }
 
     /** Ends the task, also one that Dart has not begun. */
@@ -93,6 +99,15 @@ object PhoneControlHandler {
         task = null
         openedForTask = false
         emit("stopped", why)
+    }
+
+    /** A bar opened before Dart's side was there. */
+    private var missedBar = false
+
+    /** The bar opened, so a task can come at any moment. */
+    fun barOpened() {
+        missedBar = channel == null
+        emit("bar")
     }
 
     /** Tells Dart about something that happened outside a method call. */
@@ -112,6 +127,8 @@ object PhoneControlHandler {
             }
             "takeTask" -> {
                 result.success(task)
+                if (missedBar && task == null) emit("bar")
+                missedBar = false
                 task = null
                 return
             }
@@ -147,7 +164,7 @@ object PhoneControlHandler {
             // For the notification that leads back.
             "allowNotes" -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    activity.get()?.requestPermissions(
+                    screen?.requestPermissions(
                         arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0,
                     )
                 }
@@ -164,7 +181,7 @@ object PhoneControlHandler {
                 return
             }
             "offerTile" -> {
-                QuickStart.offerTile(activity.get() ?: context)
+                QuickStart.offerTile(screen ?: context)
                 result.success(null)
                 return
             }
@@ -220,7 +237,7 @@ object PhoneControlHandler {
                     blocked = call.argument<List<String>>("blocked").orEmpty().toSet(),
                     slow = call.argument<Boolean>("slow") == true,
                 )
-                if (openedForTask) activity.get()?.moveTaskToBack(true)
+                if (openedForTask) screen?.moveTaskToBack(true)
                 openedForTask = false
             }
             "end" -> service.endSession(
@@ -229,9 +246,15 @@ object PhoneControlHandler {
             )
             "apps" -> service.installedApps()
             "usualApp" -> AppLauncher.usual(service, call.argument<String>("kind").orEmpty())
-            "read" -> service.readScreen(call.argument<Boolean>("image") == true)
+            "read" -> service.readScreen(ScreenImage.of(call.argument("image")))
                 .also { service.thinks() }
             "act" -> service.act(call)
+            "aim" -> service.aim(
+                call.argument<Number>("screen")?.toLong() ?: 0,
+                call.argument<Int>("element") ?: -1,
+            )
+            "changed" -> service.changed(call.argument<Number>("most")?.toLong() ?: 0)
+            "quick" -> service.quick(call.argument<String>("text").orEmpty())
             "say" -> service.showStatus(call.argument<String>("text").orEmpty())
             "askInWords" -> service.askInWords(call.argument<String>("text").orEmpty())
             "ask" -> service.ask(

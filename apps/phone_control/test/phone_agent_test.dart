@@ -41,6 +41,7 @@ class FakePhone implements Phone {
   /// Refuses the next step, as Android does when the screen moved.
   var moved = false;
   var reads = 0;
+  final aims = <int>[];
   final images = <PhoneImage>[];
   final questions = <String>[];
   final asked = <int?>[];
@@ -95,6 +96,9 @@ class FakePhone implements Phone {
     screen = after.removeAt(0);
     return true;
   }
+
+  @override
+  void aim(PhoneScreen screen, int element) => aims.add(element);
 
   @override
   Future<PhoneScreen?> act(
@@ -786,7 +790,12 @@ void main() {
     await pumpEventQueue();
     expect(phone.said, ['Opening the timer']);
     expect(phone.done, isEmpty);
-    one.add('{"do":"tap","on":0},{"do":');
+    one.add('{"do":"tap","on":0,');
+    await pumpEventQueue();
+    // The pointer is on its way, but nothing is touched yet.
+    expect(phone.aims, [0]);
+    expect(phone.done, isEmpty);
+    one.add('"enter":false},{"do":');
     await pumpEventQueue();
     expect(phone.done, ['tap [0]']);
     expect(stopped.first, isFalse);

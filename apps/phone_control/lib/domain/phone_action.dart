@@ -232,6 +232,9 @@ class PlanReader {
   /// The actions that are complete.
   final actions = <PhoneAction>[];
 
+  /// The control the first action is for, while that is still being written.
+  int? aim;
+
   /// The whole plan is there. What the model still writes means nothing.
   bool isClosed = false;
 
@@ -255,6 +258,13 @@ class PlanReader {
         }
       } else if (c == '"') {
         _inString = _open.isNotEmpty;
+      } else if (c == ',') {
+        if (_inActions && _open.length == 3 && actions.isEmpty) {
+          final named = _elementKey.firstMatch(
+            _all.substring(_open.last.$2, _at).trimRight(),
+          );
+          aim ??= int.tryParse(named?[1] ?? '');
+        }
       } else if (c == '{' || c == '[') {
         if (_open.isEmpty && (c == '[' || _isThinking)) continue;
         if (_open.length == 1 && c == '[') {
@@ -284,6 +294,7 @@ class PlanReader {
     isClosed = true;
   }
 
+  static final _elementKey = RegExp(r'"on"\s*:\s*(\d+)$');
   static final _actionsKey = RegExp(r'"actions"\s*:\s*$');
 
   bool get _isThinking =>

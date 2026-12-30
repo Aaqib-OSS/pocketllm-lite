@@ -71,6 +71,9 @@ abstract interface class Phone {
   /// [most] at the longest. False when nothing did.
   Future<bool> changed(Duration most);
 
+  /// Sends the pointer ahead to a control on [screen] that will be used next.
+  void aim(PhoneScreen screen, int element);
+
   /// Does [action] on [screen]. With [next] it answers with the screen after
   /// it, unless that cannot be read.
   Future<PhoneScreen?> act(
@@ -243,6 +246,13 @@ class PhoneChannel implements Phone {
   @override
   Future<bool> changed(Duration most) async =>
       await _call<bool>('changed', {'most': most.inMilliseconds}) ?? false;
+
+  @override
+  void aim(PhoneScreen screen, int element) => unawaited(
+        _call<void>('aim', {'screen': screen.id, 'element': element})
+            // Only for the eye: the step itself says when something is wrong.
+            .catchError((Object _) {}, test: (e) => e is PhoneException),
+      );
 
   static PhoneScreen? _screenIn(Map<Object?, Object?>? answer) =>
       answer?['screen'] is Map

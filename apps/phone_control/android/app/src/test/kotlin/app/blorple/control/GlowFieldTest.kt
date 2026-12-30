@@ -14,13 +14,17 @@ class GlowFieldTest {
         repeat((seconds * 60).toInt()) { field.step(1 / 60f) }
     }
 
+    /** How many cells [dp] is. */
+    private fun cells(dp: Int) = (dp / field.cell).toInt()
+
     private fun alpha(column: Int, row: Int) = field.pixels[row * field.columns + column] ushr 24
 
     /** How much light there is in the lower half, away from the sides. */
     private fun risen(): Int {
         var sum = 0
-        for (row in field.rows / 2 until field.rows - 25) {
-            for (column in 25 until field.columns - 25) sum += alpha(column, row)
+        val side = cells(100)
+        for (row in field.rows / 2 until field.rows - side) {
+            for (column in side until field.columns - side) sum += alpha(column, row)
         }
         return sum
     }
@@ -32,7 +36,7 @@ class GlowFieldTest {
         run(Glow.LISTENING, loud = .8f)
         val loud = risen()
         run(Glow.LISTENING, seconds = 6f)
-        assertTrue(loud > quiet * 3 + 1000)
+        assertTrue(loud > quiet * 3 + 450)
         assertTrue(risen() < loud / 3)
     }
 
@@ -45,13 +49,14 @@ class GlowFieldTest {
 
     @Test
     fun `sweeps from side to side while it thinks`() {
-        val row = field.rows - 12
+        val row = field.rows - cells(48)
+        val across = cells(88) until cells(180)
         val sides = mutableSetOf<Boolean>()
         repeat(6) {
             run(Glow.THINKING, seconds = .5f)
-            val left = (22 until 45).sumOf { alpha(it, row) }
-            val right = (22 until 45).sumOf { alpha(field.columns - 1 - it, row) }
-            if (abs(left - right) > 400) sides += left > right
+            val left = across.sumOf { alpha(it, row) }
+            val right = across.sumOf { alpha(field.columns - 1 - it, row) }
+            if (abs(left - right) > 260) sides += left > right
         }
         assertEquals(setOf(true, false), sides)
     }

@@ -86,6 +86,17 @@ void main() {
     });
   });
 
+  test('a plan names its control before the action is complete', () {
+    final reader = PlanReader()
+      ..add('{"say":"Hi","actions":[{"do":"type","on":1');
+    expect(reader.aim, isNull); // It could still become 12.
+    reader.add('2,"text":"on:');
+    expect(reader.aim, 12);
+    expect(reader.actions, isEmpty);
+    reader.add(' 3"},{"do":"tap","on":4,');
+    expect(reader.aim, 12);
+  });
+
   group('words of a task', () {
     test('small words change nothing', () {
       for (final (one, other) in [

@@ -500,7 +500,8 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
         prompt,
         image: usable ? screen.image : null,
       );
-      final reply = await _request([...history, message]);
+      final reply =
+          await _request([...history, message], usable ? screen : null);
       _shown = shown;
       _think = false;
       note = '';
@@ -597,8 +598,14 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
   /// Asks the model, and returns once its first action or its last word is
   /// there. Asks once more when that failed: a dropped connection should not
   /// end a task that is half done.
-  Future<_Reply> _request(List<PhoneMessage> messages) async {
+  ///
+  /// The pointer is on its way as soon as a control on [screen] is named.
+  Future<_Reply> _request(
+    List<PhoneMessage> messages,
+    PhoneScreen? screen,
+  ) async {
     var said = false;
+    var aimed = false;
     for (var again = false;; again = true) {
       final reply = _reply = _Reply(
         model(systemPrompt(mode), messages, think: _think),
@@ -611,6 +618,11 @@ ${mode == PhoneMode.bypass ? '- Nobody checks before you send, post, call or del
           await _say(reply.say);
         }
         if (reply.actions.isNotEmpty || reply.isOver) break;
+        final aim = reply.aim;
+        if (!aimed && aim != null && _paused == null && !_takenOver) {
+          aimed = true;
+          if (screen?.element(aim) != null) phone.aim(screen!, aim);
+        }
         await _guarded(reply.news);
       }
       final error = reply.error;
@@ -1045,6 +1057,7 @@ class _Reply {
   String get text => _text.toString();
   String get say => _plan.say ?? '';
   List<PhoneAction> get actions => _plan.actions;
+  int? get aim => _plan.aim;
 
   /// Completes with the next change.
   Future<void> get news => _news.future;

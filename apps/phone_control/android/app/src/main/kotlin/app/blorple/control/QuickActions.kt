@@ -18,6 +18,10 @@ sealed interface QuickAction {
     /** Only says so when [setting] is [on], or off, already. Changing it is a task. */
     data class Check(val setting: Setting, val on: Boolean) : QuickAction
 
+    /** Easy to take back, or nothing to take back, so it need not wait for a second thought. */
+    val isHarmless
+        get() = this is Light || this is Volume || this == Mute || this == Time || this == Battery || this is Check
+
     /** What the user can switch in Android and any app can look up. */
     enum class Setting(internal val words: List<String>) {
         BLUETOOTH(listOf("bluetooth", "ब्लूटूथ", "ブルートゥース", "블루투스", "蓝牙")),

@@ -77,15 +77,18 @@ class OpenAiCompatibleInferenceService
         ...config.customHeaders,
       };
 
-  /// Models that refused [_thinkLess] since the app started.
-  static final _alwaysThinks = <String>{};
+  /// What each model refused since the app started, such as [_thinkLess].
+  static final _refusals = <String>{};
+
+  String _refusal(String model, String option) =>
+      '${config.baseUrl} $model $option';
 
   /// Asks for a quick answer where the provider has a way to say so. A chat
   /// thinks as its model does; only background steps and connected apps ask.
   Map<String, Object> _thinkLess(ChatRequest request, String model) {
     if (request.enableThinking ||
         request.sampler != null ||
-        _alwaysThinks.contains('${config.baseUrl} $model')) {
+        _refusals.contains(_refusal(model, 'thinking'))) {
       return const {};
     }
     if (config.paired) return const {'reasoning_effort': 'none'};
@@ -105,14 +108,39 @@ class OpenAiCompatibleInferenceService
     };
   }
 
-  /// Takes [asked] out of [body] when the model refused it.
-  bool _refused(
-      int status, Map<String, Object> asked, Map<String, dynamic> body) {
-    if (asked.isEmpty || status != 400 && status != 422) return false;
-    if (!asked.keys.every(body.containsKey)) return false;
-    asked.keys.forEach(body.remove);
-    _alwaysThinks.add('${config.baseUrl} ${body['model']}');
-    return true;
+  /// The form the answer has to have, for models that can keep to one.
+  Map<String, Object> _answerForm(ChatRequest request, String model) => {
+        if (request.responseFormat case final format?
+            when request.tools.isEmpty &&
+                !_refusals.contains(_refusal(model, 'format')))
+          'response_format': format,
+      };
+
+  /// Posts [body], and again without the [options] a model refuses, one more
+  /// each time. What it did without is remembered once that worked.
+  Future<R> _post<R extends http.BaseResponse>(
+    Map<String, dynamic> body,
+    Map<String, Map<String, Object>> options,
+    Future<R> Function() send,
+  ) async {
+    var response = await send();
+    final without = <String>[];
+    for (final MapEntry(key: name, value: option) in options.entries) {
+      if (response.statusCode != 400 && response.statusCode != 422) break;
+      if (option.isEmpty || !option.keys.every(body.containsKey)) continue;
+      if (response case final http.StreamedResponse refused) {
+        await refused.stream.drain<void>();
+      }
+      option.keys.forEach(body.remove);
+      without.add(name);
+      response = await send();
+    }
+    if (response.statusCode == 200) {
+      _refusals.addAll([
+        for (final name in without) _refusal('${body['model']}', name),
+      ]);
+    }
+    return response;
   }
 
   String _modelFromSelection(String selection) {
@@ -255,8 +283,11 @@ class OpenAiCompatibleInferenceService
       );
       if (plan.supported) body.addAll(plan.bodyPatch);
     }
-    final thinkLess = _thinkLess(request, modelId);
-    body.addAll(thinkLess);
+    final options = {
+      'format': _answerForm(request, modelId),
+      'thinking': _thinkLess(request, modelId),
+    };
+    options.values.forEach(body.addAll);
     try {
       if (!config.streaming) {
         Future<http.Response> post() => _network
@@ -271,10 +302,7 @@ class OpenAiCompatibleInferenceService
             )
             .timeout(
                 config.paired ? _pairedPatience : const Duration(minutes: 3));
-        var response = await post();
-        if (_refused(response.statusCode, thinkLess, body)) {
-          response = await post();
-        }
+        final response = await _post(body, options, post);
         if (response.statusCode != 200) {
           throw RemoteProviderError(
             'Remote completion returned HTTP ${response.statusCode}.',
@@ -310,11 +338,7 @@ class OpenAiCompatibleInferenceService
             .timeout(
               config.paired ? _pairedPatience : const Duration(seconds: 30),
             );
-        var response = await send();
-        if (_refused(response.statusCode, thinkLess, body)) {
-          await response.stream.drain<void>();
-          response = await send();
-        }
+        final response = await _post(body, options, send);
         if (response.statusCode != 200) {
           throw RemoteProviderError(
             'Remote completion returned HTTP ${response.statusCode}.',

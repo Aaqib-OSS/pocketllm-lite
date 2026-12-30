@@ -96,6 +96,71 @@ void main() {
     });
   });
 
+  test('sends the wanted form, and only goes without what is refused',
+      () async {
+    const format = {
+      'type': 'json_schema',
+      'json_schema': {'name': 'plan', 'schema': <String, dynamic>{}},
+    };
+    Future<List<Set<String>>> sent(String model, Set<String> refused) async {
+      final bodies = <Set<String>>[];
+      final service = OpenAiCompatibleInferenceService(
+        RemoteProviderConfig(
+          id: 'p',
+          name: 'P',
+          baseUrl: 'https://openrouter.ai/api/v1',
+          apiKey: 'test-key',
+          modelId: model,
+        ),
+        network: NetworkGateway(
+          client: MockClient((request) async {
+            final keys = (jsonDecode(request.body) as Map).keys.toSet();
+            bodies.add(
+              keys
+                  .cast<String>()
+                  .intersection({'response_format', 'reasoning'}),
+            );
+            return keys.any(refused.contains)
+                ? http.Response('no such option', 400)
+                : http.Response(
+                    'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
+                    200,
+                  );
+          }),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        await service
+            .chatStream(
+              ChatRequest(
+                modelId: model,
+                messages: const [
+                  ChatRequestMessage(role: 'user', content: 'hi'),
+                ],
+                enableThinking: false,
+                responseFormat: format,
+              ),
+            )
+            .drain<void>();
+      }
+      return bodies;
+    }
+
+    const both = {'response_format', 'reasoning'};
+    expect(await sent('form-1', {}), [both, both]);
+    expect(await sent('form-2', {'response_format'}), [
+      both,
+      {'reasoning'},
+      {'reasoning'},
+    ]);
+    expect(await sent('form-3', both), [
+      both,
+      {'reasoning'},
+      <String>{},
+      <String>{},
+    ]);
+  });
+
   test('lists models, streams chat, and creates embeddings through gateway',
       () async {
     final requests = <http.Request>[];

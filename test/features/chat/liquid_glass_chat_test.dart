@@ -62,6 +62,9 @@ class _MemorySidebarStorage extends StorageService {
   ValueListenable<Box<ChatSession>> get chatBoxListenable => _chatsListenable;
 
   @override
+  Listenable settingsListenable(List<String> keys) => settingsBoxListenable;
+
+  @override
   ValueListenable<Box<dynamic>> get settingsBoxListenable =>
       _settingsListenable;
 

@@ -666,7 +666,7 @@ class CloudBackupController extends Notifier<CloudBackupState> {
         ..invalidate(appLocaleProvider)
         ..invalidate(codeDevicesProvider)
         ..invalidate(agentDefaultsProvider)
-        ..invalidate(unifiedModelsProvider);
+        ..invalidate(networkModelsProvider);
     }
     if (touched.contains('blorple_automations')) {
       try {

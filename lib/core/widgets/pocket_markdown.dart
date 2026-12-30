@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -73,9 +75,11 @@ MarkdownStyleSheet pocketMarkdownStyle(
 
 final _codeBlockBuilder = _CodeBlockBuilder();
 
-Map<String, MarkdownElementBuilder> pocketMarkdownBuilders() => {
-      'pre': _codeBlockBuilder,
-    };
+final Map<String, MarkdownElementBuilder> _builders = {
+  'pre': _codeBlockBuilder,
+};
+
+Map<String, MarkdownElementBuilder> pocketMarkdownBuilders() => _builders;
 
 /// Columns as wide as their text, up to a readable width, so words are never
 /// split letter by letter; the table scrolls instead.
@@ -164,8 +168,55 @@ class _PocketCodeBlockState extends State<PocketCodeBlock> {
   /// Above this, highlighting costs more frames than it is worth.
   static const _highlightLimit = 20000;
 
+  /// While code is being written it is coloured twice a second; what came
+  /// after that is plain until the next time.
+  static const _highlightInterval = Duration(milliseconds: 500);
+
   bool _copied = false;
   bool _inline = false;
+
+  String? _colouredCode;
+  String? _colouredLanguage;
+  Map<String, TextStyle>? _colouredTheme;
+  List<TextSpan>? _coloured;
+  final _sinceColoured = Stopwatch();
+  Timer? _nextColouring;
+
+  @override
+  void dispose() {
+    _nextColouring?.cancel();
+    super.dispose();
+  }
+
+  List<TextSpan>? _spans(Map<String, TextStyle> theme) {
+    final code = widget.code;
+    final before = _colouredCode;
+    if (before != null &&
+        widget.language == _colouredLanguage &&
+        identical(theme, _colouredTheme)) {
+      if (code == before) return _coloured;
+      final wait = _highlightInterval - _sinceColoured.elapsed;
+      if (wait > Duration.zero && code.startsWith(before)) {
+        _nextColouring ??= Timer(wait, () {
+          _nextColouring = null;
+          if (mounted) setState(() {});
+        });
+        final coloured = _coloured;
+        return coloured == null
+            ? null
+            : [...coloured, TextSpan(text: code.substring(before.length))];
+      }
+    }
+    _nextColouring?.cancel();
+    _nextColouring = null;
+    _colouredCode = code;
+    _colouredLanguage = widget.language;
+    _colouredTheme = theme;
+    _sinceColoured
+      ..reset()
+      ..start();
+    return _coloured = _highlighted(theme);
+  }
 
   String get _label {
     final name = _names[widget.language];
@@ -225,7 +276,7 @@ class _PocketCodeBlockState extends State<PocketCodeBlock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final spans = _highlighted(
+    final spans = _spans(
       theme.brightness == Brightness.dark
           ? atomOneDarkTheme
           : atomOneLightTheme,

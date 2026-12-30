@@ -182,6 +182,7 @@ final modelsProvider = FutureProvider<List<OllamaModel>>((ref) async {
 /// listener of its own Riverpod would leave the list unfinished when something
 /// it depends on changes meanwhile, as it does while Blorple starts.
 Future<List<UnifiedModel>> readModelsAfresh(Ref ref) async {
+  ref.invalidate(networkModelsProvider);
   ref.invalidate(unifiedModelsProvider);
   final models = ref.container.listen(unifiedModelsProvider.future, (_, __) {});
   try {
@@ -191,32 +192,13 @@ Future<List<UnifiedModel>> readModelsAfresh(Ref ref) async {
   }
 }
 
-final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
-  final localState = ref.watch(modelManagerProvider);
-  final preset = ref.watch(performancePresetProvider);
-  final List<UnifiedModel> list = [];
-
-  // 1. Add all downloaded local chat models, not embedding or speech models.
-  for (final m in localState.models.values) {
-    if (m.status == DownloadStatus.downloaded &&
-        !isKnownEmbeddingModelId(m.id) &&
-        speechModelById(m.id) == null) {
-      list.add(UnifiedModel(
-        id: m.id,
-        name: m.name,
-        isLocal: true,
-        size: m.fileSizeInBytes,
-        backend: 'local',
-        providerId: 'local',
-        providerLabel: 'On this device',
-        engine: 'local',
-        leavesDevice: false,
-        supportsVision:
-            preset.loadVisionProjector && m.manifest?.supportsVision == true,
-      ));
-    }
-  }
-
+/// The models of Ollama, other providers and the ChatGPT plan. Kept apart from
+/// [unifiedModelsProvider], so a change on the phone, such as a loaded model,
+/// asks nobody over the network again.
+///
+/// Invalidate this one when a provider, its settings or the offline mode
+/// changed.
+final networkModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
   final discoveryTimeout = ref.watch(modelDiscoveryTimeoutProvider);
   final ollama = ref.watch(ollamaServiceProvider);
   final storage = ref.watch(storageServiceProvider);
@@ -251,6 +233,46 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
         discoveryTimeout,
       ),
   ];
+  return [
+    for (final discovered in await Future.wait(discoveries)) ...discovered,
+  ];
+});
+
+/// What the model list shows of the models on this phone.
+String _downloadedModelsKey(ModelManagerState state) => [
+      for (final m in state.models.values)
+        if (m.status == DownloadStatus.downloaded)
+          '${m.id}\u0000${m.name}\u0000${m.fileSizeInBytes}'
+              '\u0000${m.manifest?.supportsVision}',
+    ].join('\n');
+
+final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
+  ref.watch(modelManagerProvider.select(_downloadedModelsKey));
+  final localState = ref.read(modelManagerProvider);
+  final preset = ref.watch(performancePresetProvider);
+  final List<UnifiedModel> list = [];
+
+  // 1. Add all downloaded local chat models, not embedding or speech models.
+  for (final m in localState.models.values) {
+    if (m.status == DownloadStatus.downloaded &&
+        !isKnownEmbeddingModelId(m.id) &&
+        speechModelById(m.id) == null) {
+      list.add(UnifiedModel(
+        id: m.id,
+        name: m.name,
+        isLocal: true,
+        size: m.fileSizeInBytes,
+        backend: 'local',
+        providerId: 'local',
+        providerLabel: 'On this device',
+        engine: 'local',
+        leavesDevice: false,
+        supportsVision:
+            preset.loadVisionProjector && m.manifest?.supportsVision == true,
+      ));
+    }
+  }
+
   // Signed-in coding agents on the paired bridge, with the models they
   // last reported (Settings › Providers refreshes them).
   // Watch only what changes the list: the bridge poll rewrites the devices
@@ -264,15 +286,14 @@ final unifiedModelsProvider = FutureProvider<List<UnifiedModel>>((ref) async {
     ),
   );
 
-  for (final discovered in await Future.wait(discoveries)) {
-    for (final model in discovered) {
-      if (!list.any((item) => item.id == model.id)) {
-        list.add(model);
-      }
-    }
+  for (final model in await ref.watch(networkModelsProvider.future)) {
+    if (!list.any((item) => item.id == model.id)) list.add(model);
   }
 
-  return applyStrictOfflineAvailability(list, strictOffline: strictOffline);
+  return applyStrictOfflineAvailability(
+    list,
+    strictOffline: NetworkPolicyService().isStrictOfflineMode,
+  );
 });
 
 Future<List<UnifiedModel>> _discoverOllamaModels(

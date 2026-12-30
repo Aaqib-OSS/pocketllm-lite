@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -206,14 +207,37 @@ class _LiquidGlassSidebarScaffoldState extends State<LiquidGlassSidebarScaffold>
                       HapticFeedback.selectionClick();
                       widget.controller.close();
                     },
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(
-                        sigmaX: (7.0 * t).clamp(0.001, 7.0),
-                        sigmaY: (7.0 * t).clamp(0.001, 7.0),
-                      ),
-                      child: Container(
-                        color: scrimColor.withValues(alpha: scrimColor.a * t),
-                      ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Only beside the panel: under it, the panel's own
+                        // stronger blur covers this one.
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          left: math.max(
+                            0,
+                            effectiveWidth +
+                                (t - 1.0) * (effectiveWidth + 8.0) -
+                                24,
+                          ),
+                          child: ClipRect(
+                            child: BackdropFilter(
+                              filter: ui.ImageFilter.blur(
+                                sigmaX: (7.0 * t).clamp(0.001, 7.0),
+                                sigmaY: (7.0 * t).clamp(0.001, 7.0),
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                        ColoredBox(
+                          color: scrimColor.withValues(
+                            alpha: scrimColor.a * t,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

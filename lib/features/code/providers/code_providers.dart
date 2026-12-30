@@ -1000,6 +1000,22 @@ class CodeSessionsState {
     this.error,
   });
 
+  /// What the page of session [id] shows, without the reply being written:
+  /// that is drawn by its own bubble.
+  Object pageOf(String id) => (
+        sessions.where((session) => session.id == id).firstOrNull,
+        isGenerating,
+        activePlanEntries,
+        activeSubagents,
+        activeUsage,
+        activeAgentModels,
+        activeReasoningLevels,
+        activeSlashCommands,
+        historyGapDetected,
+        blockedEgressHosts,
+        error,
+      );
+
   CodeSession? get activeSession {
     if (activeSessionId == null) return null;
     for (final s in sessions) {

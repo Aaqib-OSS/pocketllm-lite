@@ -936,12 +936,7 @@ class GenerationPipeline {
     String? currentLorebookContext = options.lorebookContext;
     String? currentDocumentContext = options.documentContext;
 
-    // Coding agents (OpenCode, Claude Code, Codex) run their own tools and
-    // permission loop. Sending Blorple's JSON tool instructions alongside
-    // them confuses the agent and makes its reasoning look like a truncated
-    // Blorple tool call, so let the agent own the whole turn.
-    final toolsEnabled =
-        options.effectiveEnableTools && !_isCodingAgentModel(request.modelId);
+    final toolsEnabled = options.effectiveEnableTools;
     final toolService = _toolService;
     ToolSelectionResult? toolSelection;
     Set<String>? effectiveAllowedTools = options.allowedTools;
@@ -1411,8 +1406,7 @@ class GenerationPipeline {
       await _ensureLocalModelLoaded(service, request.modelId, options);
       prepared = await _prepareWithService(request, service, options);
       RemoteUsage? accumulatedRemoteUsage;
-      if (!options.effectiveEnableTools ||
-          _isCodingAgentModel(request.modelId)) {
+      if (!options.effectiveEnableTools) {
         await for (final token in _ReplyBudgetMeter(options.replyBudget)
             .guard(service.chatStream(prepared.request))) {
           options.cancellationToken?.throwIfCancelled();
@@ -1483,23 +1477,22 @@ class GenerationPipeline {
       await _preemptBackgroundWork(service);
       await _ensureLocalModelLoaded(service, request.modelId, options);
       prepared = await _prepareWithService(request, service, options);
-      final output =
-          options.effectiveEnableTools && !_isCodingAgentModel(request.modelId)
-              ? await _runAgentLoop(
-                  service,
-                  prepared.request,
-                  options,
-                  question: request.messages.last.content,
-                  toolSelection: prepared.toolSelection,
-                )
-              : _AgentOutput(
-                  await _collect(
-                    _ReplyBudgetMeter(options.replyBudget)
-                        .guard(service.chatStream(prepared.request)),
-                    options,
-                  ),
-                  const [],
-                );
+      final output = options.effectiveEnableTools
+          ? await _runAgentLoop(
+              service,
+              prepared.request,
+              options,
+              question: request.messages.last.content,
+              toolSelection: prepared.toolSelection,
+            )
+          : _AgentOutput(
+              await _collect(
+                _ReplyBudgetMeter(options.replyBudget)
+                    .guard(service.chatStream(prepared.request)),
+                options,
+              ),
+              const [],
+            );
       final metrics = await service.getMetrics();
       replyText = output.text;
       completedNormally = options.cancellationToken?.isCancelled != true;
@@ -1990,11 +1983,12 @@ class GenerationPipeline {
         onRoundUsage((await service.getMetrics()).remoteUsage);
       }
       final calls = _withoutInventedSearch(
-        toolService.parseToolCalls(response),
+        _callsIn(response, toolService, initialRequest.modelId),
         question,
       );
       if (calls.isEmpty) {
-        if (_looksLikeTruncatedToolCall(response)) {
+        if (!_isCodingAgentModel(initialRequest.modelId) &&
+            _looksLikeTruncatedToolCall(response)) {
           final partialProse = _proseBeforeTruncatedToolCall(response);
           throw ContextExhaustedError(
             'The step was cut off before it finished: the reply or context '
@@ -2223,11 +2217,12 @@ class GenerationPipeline {
         options,
       );
       final calls = _withoutInventedSearch(
-        toolService.parseToolCalls(response),
+        _callsIn(response, toolService, initialRequest.modelId),
         question,
       );
       if (calls.isEmpty) {
-        if (_looksLikeTruncatedToolCall(response)) {
+        if (!_isCodingAgentModel(initialRequest.modelId) &&
+            _looksLikeTruncatedToolCall(response)) {
           throw ContextExhaustedError(
             'The step was cut off before it finished: the reply or context '
             'limit was reached. Ask for a smaller step, or pick a larger '
@@ -2295,10 +2290,28 @@ class GenerationPipeline {
     'arxiv_search',
   };
 
-  /// Coding agents run their own tool loop; Blorple must not inject tool
-  /// schemas or JSON tool instructions into their requests.
+  /// Coding agents (OpenCode, Claude Agent, Codex) run their own tools and end
+  /// their own turn.
   static bool _isCodingAgentModel(String modelId) =>
       modelId.startsWith('agent:');
+
+  /// The Blorple tools [response] asks for. A coding agent also writes about
+  /// tools and shows JSON in its answers, so only names Blorple has count.
+  static List<ParsedToolCall> _callsIn(
+    String response,
+    ToolCallingService toolService,
+    String modelId,
+  ) {
+    final calls = toolService.parseToolCalls(response);
+    if (!_isCodingAgentModel(modelId)) return calls;
+    return calls
+        .where(
+          (call) =>
+              call.name == ToolSelector.findToolsName ||
+              toolService.getTool(call.name) != null,
+        )
+        .toList();
+  }
 
   static bool _isSearchBudgetTool(String name) =>
       _searchBudgetToolNames.contains(name);

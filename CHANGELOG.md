@@ -42,6 +42,9 @@ We use a specific versioning pattern:
 - **Lighter website.** The download and changelog pages are about a third of their old size. Older releases load when you ask for them, pictures stay in the browser's cache, and fewer fonts load up front.
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
+### Fixed
+- **Coding agents in chat.** A reply with an unfinished piece of JSON or code no longer fails with "The step was cut off before it finished", and an agent's own tools are no longer mistaken for Blorple's. Thanks to @tale12.
+
 ### Security
 - **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
 
@@ -74,9 +77,6 @@ We use a specific versioning pattern:
 - **Setting up Phone Control is three ticked steps**, in Blorple and in the app itself. Each page sees what is already installed, connected and switched on, and offers the next step. Blorple outside Google Play downloads, checks and installs the app for you.
 - Phone Control keeps its bar and side button in place on a turned phone with a camera cutout.
 - **Bridge 1.5.0.** blorple.app now serves the bridge with local MCP programs and computer pairing. Run `blorple update` in Termux to get it. If the website cannot be reached, setup now gets the same files from GitHub.
-
-### Fixed
-- Coding agent models (OpenCode, Claude Code, Codex) now run without Blorple tool schemas or tool-loop instructions, which could confuse the agent and make its replies look truncated.
 
 ## [1.0.69]
 

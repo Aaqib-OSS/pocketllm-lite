@@ -202,6 +202,19 @@ class _ToolLoopInference extends _FakeInference {
   }
 }
 
+class _FixedReplyInference extends _FakeInference {
+  _FixedReplyInference(this.reply);
+
+  final String reply;
+  int calls = 0;
+
+  @override
+  Stream<ChatToken> chatStream(ChatRequest request) async* {
+    calls++;
+    yield ChatToken(text: reply);
+  }
+}
+
 class _ChunkedToolAndProseInference extends _FakeInference {
   int round = 0;
 
@@ -445,56 +458,52 @@ void main() {
     expect(backend.calls, 2);
   });
 
-  test('coding agent models run without Blorple tool schemas or loop',
-      () async {
-    final backend = _FakeInference();
-    final pipeline = GenerationPipeline(
-      resolveInference: (_) async => backend,
-      toolService: ToolCallingService(),
-    );
-    const request = ChatRequest(
-      modelId: 'agent:opencode:opencode/big-pickle',
-      messages: [ChatRequestMessage(role: 'user', content: 'hello')],
-    );
-
-    final result = await pipeline.complete(
-      request,
-      options: const GenerationOptions(
-        enableTools: true,
-        allowedTools: {'calculator'},
-      ),
-    );
-
-    expect(result.text, 'real output');
-    expect(result.toolResults, isEmpty);
-    expect(backend.received?.tools, isEmpty);
-    expect(backend.received?.modelId, 'agent:opencode:opencode/big-pickle');
-  });
-
-  test('coding agent models do not enter Blorple tool loop when streaming',
-      () async {
-    final backend = _ToolLoopInference();
-    final pipeline = GenerationPipeline(
-      resolveInference: (_) async => backend,
-      toolService: ToolCallingService(),
-    );
+  group('coding agent models', () {
     const request = ChatRequest(
       modelId: 'agent:opencode:opencode/big-pickle',
       messages: [ChatRequestMessage(role: 'user', content: 'Calculate')],
     );
+    const options = GenerationOptions(
+      enableTools: true,
+      allowedTools: {'calculator'},
+    );
+    GenerationPipeline pipelineFor(InferenceService backend) =>
+        GenerationPipeline(
+          resolveInference: (_) async => backend,
+          toolService: ToolCallingService(),
+        );
 
-    final chunks = await pipeline
-        .stream(
-          request,
-          options: const GenerationOptions(
-            enableTools: true,
-            allowedTools: {'calculator'},
-          ),
-        )
-        .toList();
+    // What an agent writes about code: an unknown tool name, then an open
+    // brace, which used to fail as "The step was cut off".
+    const answers = {
+      'an open brace': 'Your config sets "tool" here: `{ "tool": "bash",`',
+      'a tool of its own':
+          '{"tool":"bash","arguments":{"command":"ls"}} is what I ran.',
+    };
+    answers.forEach((what, answer) {
+      test('keep a reply with $what', () async {
+        final backend = _FixedReplyInference(answer);
+        final result =
+            await pipelineFor(backend).complete(request, options: options);
+        expect(result.text, answer);
+        expect(result.toolResults, isEmpty);
 
-    expect(backend.calls, 1);
-    expect(chunks.map((token) => token.text).join(), contains('calculator'));
+        final streamed = await pipelineFor(backend)
+            .stream(request, options: options)
+            .toList();
+        expect(streamed.map((token) => token.text).join(), answer);
+        expect(backend.calls, 2);
+      });
+    });
+
+    test('can still use the tools of the app', () async {
+      final backend = _ToolLoopInference();
+      final result =
+          await pipelineFor(backend).complete(request, options: options);
+      expect(result.text, 'The calculated answer is 42.');
+      expect(result.toolResults.single.success, isTrue);
+      expect(backend.calls, 2);
+    });
   });
 
   test('malformed tool arguments are rejected without executing the handler',

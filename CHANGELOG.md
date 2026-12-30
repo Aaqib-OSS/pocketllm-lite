@@ -41,6 +41,7 @@ We use a specific versioning pattern:
 - **Smaller saves.** Memories, Code sessions, drafts and the reply being written are saved one by one, not as one large block with all settings.
 - **Quieter device checks.** Paired devices are checked at the same time, once a minute while Code is closed, and not at all in the background unless a job is running.
 - **Faster connectors.** The connection to a tool server is kept between calls, so a tool answers without greeting the server again.
+- **Tools work with more Qwen models.** Some runtimes hand over Qwen's tool calls as text (`<function=web_search>`). Blorple now runs them instead of showing them in the chat. Thanks to @tale12.
 - **Smaller app.** Unused icon fonts and four unused packages are gone.
 - **Faster first start after an update.** Android prepares the app's start-up code while installing.
 - **Lighter website.** The download and changelog pages are about a third of their old size. Older releases load when you ask for them, pictures stay in the browser's cache, and fewer fonts load up front.

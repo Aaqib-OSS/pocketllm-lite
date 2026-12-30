@@ -162,6 +162,46 @@ void main() {
     expect(named.single.arguments, isEmpty);
   });
 
+  test('an XML call keeps JSON values and lists as arguments', () async {
+    final calls = service.parseToolCalls(
+      '<tool_call><function=web_search>'
+      '<parameter=query>{"tool":"calculator","arguments":{"expression":"1"}}'
+      '</parameter><parameter=domains_allow>["dart.dev"]</parameter>'
+      '<parameter=search_depth>Deep</parameter></function></tool_call>',
+    );
+    expect(calls.single.name, 'web_search');
+    expect(calls.single.arguments['query'], startsWith('{"tool"'));
+
+    final denied = await service.execute(
+      calls.single,
+      confirm: (tool, call) async => false,
+    );
+    expect(denied.error, contains('not confirmed'));
+    expect(denied.call.arguments['domains_allow'], ['dart.dev']);
+    expect(denied.call.arguments['search_depth'], 'deep');
+  });
+
+  test('XML text inside a JSON call is not a call of its own', () {
+    final calls = service.parseToolCalls(
+      '{"tool":"calculator","arguments":{"expression":'
+      '"<function=web_search><parameter=query>x</parameter></function>"}}',
+    );
+    expect(calls.single.name, 'calculator');
+  });
+
+  test('XML calls can ask for more tools but not for unknown ones', () {
+    expect(
+      service
+          .parseToolCalls(
+            '<function=find_tools><parameter=query>notes</parameter></function>',
+          )
+          .single
+          .name,
+      'find_tools',
+    );
+    expect(service.parseToolCalls('<function=nope></function>'), isEmpty);
+  });
+
   test('does not expose canned knowledge search', () {
     expect(service.getTool('knowledge_search'), isNull);
   });

@@ -148,7 +148,8 @@ void main() {
         ),
       );
     }
-    final pages = const PdfiumTextBackend().extractPages(await document.save());
+    final pages =
+        await const PdfiumTextBackend().extractPages(await document.save());
     expect(pages, hasLength(150));
     for (var i = 0; i < 150; i++) {
       expect(pages[i], 'Страница $i. Σελίδα $i. Größe $i.');
@@ -292,6 +293,9 @@ class _FakeRenderer implements PdfPageRenderPlatform {
     rendered.add(file.path);
     return file.path;
   }
+
+  @override
+  Future<void> close() async {}
 }
 
 class _FakeOcr implements OcrPlatform {

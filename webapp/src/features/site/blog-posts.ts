@@ -33,6 +33,9 @@ const post = (
 ): BlogPostMeta => ({ category, minutes, topics });
 
 export const BLOG_POSTS: Record<string, BlogPostMeta> = {
+  '/blog/minicpm5-2b-android': post('guides', 5, 'models'),
+  '/blog/local-llm-gibberish-android': post('guides', 5, 'models', 'verification'),
+  '/blog/sillytavern-character-card-android': post('guides', 5, 'offline', 'models'),
   '/blog/blorple-1-0-69': post('news', 4, 'servers', 'voice'),
   '/blog/transcribe-audio-offline-android': post('guides', 6, 'voice', 'offline'),
   '/blog/sillytavern-lorebook-android': post('guides', 6, 'offline', 'models'),

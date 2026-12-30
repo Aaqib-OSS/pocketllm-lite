@@ -22,7 +22,8 @@ import { SITE_NAME, SITE_URL, SITE_TAGLINE } from "@/features/site/config";
 
 /**
  * Fonts are downloaded at build time and served from this origin, so visitors
- * never contact Google Fonts. The CSS variables are consumed in globals.css.
+ * never contact Google Fonts. Only the two families of the public pages are
+ * preloaded; the others load when a page uses them. The CSS variables are consumed in globals.css.
  */
 const inter = Inter({
   subsets: ["latin"],
@@ -33,16 +34,19 @@ const outfit = Outfit({
   subsets: ["latin"],
   display: "swap",
   variable: "--ff-outfit",
+  preload: false,
 });
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   display: "swap",
   variable: "--ff-jetbrains-mono",
+  preload: false,
 });
 const manrope = Manrope({
   subsets: ["latin"],
   display: "swap",
   variable: "--ff-manrope",
+  preload: false,
 });
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -55,6 +59,7 @@ const caveat = Caveat({
   subsets: ["latin"],
   display: "swap",
   variable: "--ff-caveat",
+  preload: false,
 });
 
 const fontVariables = [

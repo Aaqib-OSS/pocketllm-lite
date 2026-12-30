@@ -4718,14 +4718,44 @@ class AppLocalizationsHi extends AppLocalizations {
   String get whatsNewTour => 'नई सुविधाओं का टूर';
 
   @override
+  String get phoneControlSetUp => 'फ़ोन कंट्रोल सेट अप करें';
+
+  @override
+  String get phoneControlStepInstall => 'ऐप इंस्टॉल करें';
+
+  @override
+  String get phoneControlStepConnect => 'उसे अपने मॉडल से कनेक्ट करें';
+
+  @override
+  String get phoneControlStepSwitch => 'Android में स्विच चालू करें';
+
+  @override
+  String get phoneControlSwitchHelp =>
+      'फ़ोन कंट्रोल खुलेगा और दिखाएगा कि वह कहां है।';
+
+  @override
+  String get phoneControlInstall => 'इंस्टॉल करें';
+
+  @override
+  String get phoneControlTurnOn => 'चालू करें';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Blorple से इंस्टॉल की अनुमति दें, फिर वापस आएं। आगे का काम अपने आप होगा।';
+
+  @override
+  String get phoneControlInstallFailed =>
+      'यह नहीं हो पाया। फिर कोशिश करें या GitHub से लें।';
+
+  @override
+  String get phoneControlGithub => 'GitHub खोलें';
+
+  @override
   String get phoneControlTitle => 'फ़ोन कंट्रोल';
 
   @override
   String get phoneControlAbout =>
-      'यह GitHub पर मिलने वाला अलग ऐप है। यह आपके यहां के मॉडल से आपके दूसरे ऐप में काम करता है।';
-
-  @override
-  String get phoneControlGet => 'पाएं';
+      'यह GitHub पर मिलने वाला अलग ऐप है, Android 11 या नए के लिए। यह आपके यहां के मॉडल से आपके दूसरे ऐप में काम करता है।';
 
   @override
   String get remindersTitle => 'रिमाइंडर';
@@ -4768,4 +4798,38 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get phoneControlRemoveConfirm =>
       'दोबारा जोड़ने तक यह आपके मॉडल इस्तेमाल नहीं कर पाएगा।';
+
+  @override
+  String get composerRequestApproval => 'मंज़ूरी माँगें';
+
+  @override
+  String get composerCustomApproval => 'कस्टम मंज़ूरी';
+
+  @override
+  String get composerApprovalTooltip => 'टूल की मंज़ूरी';
+
+  @override
+  String get composerWorkInFolder => 'फ़ोल्डर में काम करें';
+
+  @override
+  String get composerWorkInProject => 'प्रोजेक्ट में काम करें';
+
+  @override
+  String get composerRunWithoutAsking => 'बिना पूछे चलाएँ';
+
+  @override
+  String get composerRunWithoutAskingTitle => 'टूल को बिना पूछे चलने दें?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      'इस चैट में टूल बिना पहले पूछे नोट्स, फ़ाइलें, आपका कैलेंडर और जुड़े ऐप बदल सकते हैं। लिंक खोलने, कॉल करने और मैसेज पढ़ने या भेजने से पहले फिर भी पूछा जाएगा।';
+
+  @override
+  String get composerRunWithoutAskingAllow => 'अनुमति दें';
+
+  @override
+  String get composerConnectApps => 'ऐप जोड़ें';
+
+  @override
+  String get composerReasoning => 'रीज़निंग';
 }

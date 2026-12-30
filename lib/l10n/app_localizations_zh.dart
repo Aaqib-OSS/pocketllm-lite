@@ -4565,13 +4565,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whatsNewTour => '新功能导览';
 
   @override
+  String get phoneControlSetUp => '设置手机控制';
+
+  @override
+  String get phoneControlStepInstall => '安装应用';
+
+  @override
+  String get phoneControlStepConnect => '连接到你的模型';
+
+  @override
+  String get phoneControlStepSwitch => '在 Android 中打开开关';
+
+  @override
+  String get phoneControlSwitchHelp => '手机控制会打开并告诉你开关在哪里。';
+
+  @override
+  String get phoneControlInstall => '安装';
+
+  @override
+  String get phoneControlTurnOn => '开启';
+
+  @override
+  String get phoneControlInstallAllow => '请允许 Blorple 安装应用，然后返回。之后会自动继续。';
+
+  @override
+  String get phoneControlInstallFailed => '没有成功。请重试，或从 GitHub 获取。';
+
+  @override
+  String get phoneControlGithub => '打开 GitHub';
+
+  @override
   String get phoneControlTitle => '手机控制';
 
   @override
-  String get phoneControlAbout => '这是 GitHub 上的一个独立应用。它使用你在这里设置的模型，在其他应用中完成任务。';
-
-  @override
-  String get phoneControlGet => '获取';
+  String get phoneControlAbout =>
+      '这是 GitHub 上的一个独立应用，需要 Android 11 或更高版本。它使用你在这里设置的模型，在其他应用中完成任务。';
 
   @override
   String get remindersTitle => '提醒';
@@ -4611,4 +4639,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneControlRemoveConfirm => '在你重新连接之前，它无法再使用你的模型。';
+
+  @override
+  String get composerRequestApproval => '请求批准';
+
+  @override
+  String get composerCustomApproval => '自定义批准';
+
+  @override
+  String get composerApprovalTooltip => '工具批准';
+
+  @override
+  String get composerWorkInFolder => '在文件夹中工作';
+
+  @override
+  String get composerWorkInProject => '在项目中工作';
+
+  @override
+  String get composerRunWithoutAsking => '无需询问直接运行';
+
+  @override
+  String get composerRunWithoutAskingTitle => '允许工具无需询问直接运行？';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      '在此聊天中，工具可以不经询问就更改笔记、文件、日历和已连接的应用。打开链接、拨打电话以及读取或发送短信仍会询问。';
+
+  @override
+  String get composerRunWithoutAskingAllow => '允许';
+
+  @override
+  String get composerConnectApps => '连接应用';
+
+  @override
+  String get composerReasoning => '推理';
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers.dart';
 import '../../../../design_system/design_system.dart';
 
@@ -17,9 +18,11 @@ class TemplatesSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final storage = ref.watch(storageServiceProvider);
 
-    return ValueListenableBuilder(
-      valueListenable: storage.settingsBoxListenable,
-      builder: (context, box, _) {
+    return ListenableBuilder(
+      listenable: storage.settingsListenable(
+        const [AppConstants.messageTemplatesKey],
+      ),
+      builder: (context, _) {
         final templates = storage.getMessageTemplates();
 
         if (templates.isEmpty) {

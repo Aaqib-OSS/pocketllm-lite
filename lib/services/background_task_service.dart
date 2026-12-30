@@ -10,27 +10,47 @@ import '../core/domain/background_task.dart';
 class BackgroundTaskService {
   BackgroundTaskService({Uuid uuid = const Uuid()}) : _uuid = uuid;
 
+  /// How often progress alone is written to disk. A change of state always is.
+  static const Duration _progressSaveInterval = Duration(seconds: 5);
+
   final Uuid _uuid;
+  final Map<String, BackgroundTask> _known = {};
+  final Map<String, DateTime> _savedAt = {};
+  final Set<Map> _ownWrites = Set.identity();
   Box<Map>? _box;
   StreamSubscription<BoxEvent>? _subscription;
   final ValueNotifier<List<BackgroundTask>> tasks = ValueNotifier(const []);
 
-  Future<void> init() async {
-    if (_box != null) return;
+  Future<void>? _opening;
+
+  Future<void> init() => _opening ??= _open();
+
+  Future<void> _open() async {
     _box = await Hive.openBox<Map>(AppConstants.backgroundTasksBoxName);
+    for (final MapEntry(:key, value: raw) in _box!.toMap().entries) {
+      _known['$key'] = BackgroundTask.fromJson(Map<String, dynamic>.from(raw));
+    }
     await _recoverInterruptedTasks();
-    _refresh();
-    _subscription = _box!.watch().listen((_) => _refresh());
+    _publish();
+    _subscription = _box!.watch().listen(_onStored);
+  }
+
+  /// Takes over what something else wrote, such as a restored backup.
+  void _onStored(BoxEvent event) {
+    final raw = event.value;
+    if (event.deleted) {
+      if (_known.remove('${event.key}') == null) return;
+    } else if (raw is Map) {
+      if (_ownWrites.remove(raw)) return;
+      _known['${event.key}'] =
+          BackgroundTask.fromJson(Map<String, dynamic>.from(raw));
+    }
+    _publish();
   }
 
   List<BackgroundTask> get snapshot => List.unmodifiable(tasks.value);
 
-  BackgroundTask? find(String id) {
-    final raw = _box?.get(id);
-    return raw == null
-        ? null
-        : BackgroundTask.fromJson(Map<String, dynamic>.from(raw));
-  }
+  BackgroundTask? find(String id) => _known[id];
 
   Future<BackgroundTask> create({
     required BackgroundTaskType type,
@@ -75,7 +95,7 @@ class BackgroundTaskService {
     double? progress,
     Map<String, dynamic>? metadata,
   }) =>
-      _change(id, (task) {
+      _change(id, progressOnly: metadata == null, (task) {
         final normalized = progress?.clamp(0.0, 1.0);
         return task.copyWith(
           state: BackgroundTaskState.running,
@@ -159,14 +179,14 @@ class BackgroundTaskService {
         task.state != BackgroundTaskState.interrupted) {
       throw StateError('Stop the task before removing it.');
     }
+    _known.remove(id);
+    _savedAt.remove(id);
+    _publish();
     await _box!.delete(id);
   }
 
   Future<void> _recoverInterruptedTasks() async {
-    for (final key in _box!.keys.toList()) {
-      final raw = _box!.get(key);
-      if (raw == null) continue;
-      final task = BackgroundTask.fromJson(Map<String, dynamic>.from(raw));
+    for (final task in _known.values.toList()) {
       if (task.state == BackgroundTaskState.running ||
           task.state == BackgroundTaskState.queued ||
           task.state == BackgroundTaskState.paused) {
@@ -185,27 +205,39 @@ class BackgroundTaskService {
 
   Future<BackgroundTask> _change(
     String id,
-    BackgroundTask Function(BackgroundTask task) update,
-  ) async {
+    BackgroundTask Function(BackgroundTask task) update, {
+    bool progressOnly = false,
+  }) async {
     await init();
     final current = find(id);
     if (current == null) throw StateError('Task $id was not found.');
     final next = update(current);
-    await _put(next);
+    final savedAt = _savedAt[id];
+    if (progressOnly &&
+        next.state == current.state &&
+        savedAt != null &&
+        DateTime.now().difference(savedAt) < _progressSaveInterval) {
+      _known[id] = next;
+      _publish();
+    } else {
+      await _put(next);
+    }
     return next;
   }
 
-  Future<void> _put(BackgroundTask task) => _box!.put(task.id, task.toJson());
-
-  void _refresh() {
-    final box = _box;
-    if (box == null) return;
-    final values = box.values
-        .map((raw) => BackgroundTask.fromJson(Map<String, dynamic>.from(raw)))
-        .toList()
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    tasks.value = List.unmodifiable(values);
+  Future<void> _put(BackgroundTask task) async {
+    final raw = task.toJson();
+    _known[task.id] = task;
+    _savedAt[task.id] = DateTime.now();
+    _publish();
+    if (_subscription != null) _ownWrites.add(raw);
+    await _box!.put(task.id, raw);
   }
+
+  void _publish() => tasks.value = List.unmodifiable(
+        _known.values.toList()
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)),
+      );
 
   Future<void> dispose() async {
     await _subscription?.cancel();

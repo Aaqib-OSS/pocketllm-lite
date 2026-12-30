@@ -1,6 +1,7 @@
 import 'package:pocketllm_lite/design_system/design_system.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:crypto/crypto.dart';
@@ -603,6 +604,11 @@ class ModelDownloadService {
     }
   }
 
+  /// In the background: a file of several GB takes a while.
+  static Future<String> _sha256Of(String path) => Isolate.run(
+        () async => '${await sha256.bind(File(path).openRead()).first}',
+      );
+
   /// Checks a finished download byte for byte, then moves it into place.
   /// Nothing is installed unless the size, the SHA-256 (when known) and the
   /// GGUF header all match.
@@ -622,9 +628,8 @@ class ModelDownloadService {
       if (task != null) {
         await _tasks!.report(task.id, phase: 'Verifying checksum');
       }
-      final digest = await sha256.bind(partialFile.openRead()).first;
-      if (digest.toString().toLowerCase() !=
-          expectedSha256!.trim().toLowerCase()) {
+      final digest = await _sha256Of(partialFile.path);
+      if (digest != expectedSha256!.trim().toLowerCase()) {
         if (await partialFile.exists()) await partialFile.delete();
         throw StateError('Downloaded file checksum verification failed.');
       }

@@ -20,9 +20,10 @@
 
 set -euo pipefail
 
-BRIDGE_VERSION="1.4.0"
+BRIDGE_VERSION="1.5.1"
 PRIMARY_BASE="${BLORPLE_PRIMARY_BASE:-https://www.blorple.app/bridge}"
-RELEASE_BASE="${BLORPLE_RELEASE_BASE:-https://github.com/blorpleapp/blorple/releases/download/v${BRIDGE_VERSION}}"
+# Same files as PRIMARY_BASE, for when the website cannot be reached.
+RELEASE_BASE="${BLORPLE_RELEASE_BASE:-https://raw.githubusercontent.com/blorpleapp/blorple/main/webapp/public/bridge}"
 INSTALL_DIR="${HOME}/.local/bin"
 WORKSPACE_DIR="${HOME}/blorple_workspace"
 CONFIG_DIR="${BLORPLE_CONFIG_DIR:-${HOME}/.config/blorple-bridge}"

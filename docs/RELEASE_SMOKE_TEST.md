@@ -33,4 +33,5 @@ Add one line per release.
 
 | Version | Date | Phone and Android | Result |
 | --- | --- | --- | --- |
+| 1.0.70 | 2026-12-29 | Android 16 emulator (signed APK) | Steps 1 to 6, 8, 11 and 12 pass; 7 passed on the build before it. Phone Control 1.0.2 installs from **+ > Phone** and connects. Steps 9 and 10 were not run: they need the maintainer's Supabase project and voice |
 | 1.0.69 | 2026-12-25 | Android 14 emulator (signed APK), Pixel 10 with Android 17 (profile build) | Steps 1 to 8, 11 and 12 pass on the emulator; 1, 2, 3 and 4 also on the Pixel. Steps 9 and 10 were not run: they need the maintainer's Supabase project and voice |

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/utils/chat_images.dart';
 import '../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers.dart';
@@ -502,8 +504,24 @@ class CodeDevicesState {
   }
 }
 
+/// Watched by the screens that show whether a device is reachable. While none
+/// of them is on screen the devices are checked less often.
+final codeDevicesLiveProvider = Provider.autoDispose<void>((ref) {
+  final devices = ref.read(codeDevicesProvider.notifier);
+  devices.setLive(true);
+  ref.onCancel(() => devices.setLive(false));
+  ref.onResume(() => devices.setLive(true));
+});
+
 class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
+  static const _checkEvery = Duration(seconds: 12);
+
+  /// Checks between two looks at the devices while nobody watches them.
+  static const _quietChecks = 5;
+
   Timer? _pollTimer;
+  bool _live = false;
+  int _skipped = 0;
   static const _uuid = Uuid();
 
   @override
@@ -544,11 +562,32 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
     _pollTimer?.cancel();
     // Initial async probe once provider initializes.
     Future.microtask(refreshAll);
-    _pollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (state.devices.isNotEmpty) {
-        unawaited(refreshAll());
+    _pollTimer = Timer.periodic(_checkEvery, (_) {
+      if (state.devices.isEmpty || state.isPolling) return;
+      final phase = SchedulerBinding.instance.lifecycleState;
+      final inFront = phase == null || phase == AppLifecycleState.resumed;
+      final working = state.runningJobsCount > 0 ||
+          ref.read(agentCommandTasksProvider).any((task) => task.isRunning);
+      if (!working) {
+        if (!inFront) return;
+        if (!_live && ++_skipped < _quietChecks) return;
       }
+      _skipped = 0;
+      unawaited(refreshAll());
     });
+  }
+
+  /// Whether a screen that shows the devices is open.
+  void setLive(bool live) {
+    if (_live == live) return;
+    _live = live;
+    // The last look may be a minute old.
+    if (live && _skipped > 0) {
+      _skipped = 0;
+      Future.microtask(() {
+        if (ref.mounted) unawaited(refreshAll());
+      });
+    }
   }
 
   Future<void> _persistDevices(
@@ -697,9 +736,9 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
     if (state.devices.isEmpty) return;
     state = state.copyWith(isPolling: true);
     try {
-      for (final device in List<BridgeDevice>.from(state.devices)) {
-        await refreshDevice(device.id);
-      }
+      await Future.wait([
+        for (final device in state.devices) refreshDevice(device.id),
+      ]);
     } finally {
       state = state.copyWith(isPolling: false);
     }
@@ -752,16 +791,22 @@ class CodeDevicesNotifier extends Notifier<CodeDevicesState> {
       );
       _replaceDevice(updated);
 
-      final sessions = await client.listSessions(device: updated, token: token);
-      final jobs = await client.listJobs(device: updated, token: token);
-      List<BridgeAgentDescriptor> agents = const [];
-      if (health.agentRelay) {
+      Future<List<BridgeAgentDescriptor>> readAgents() async {
+        if (!health.agentRelay) return const [];
         try {
-          agents = await client.listAgents(device: updated, token: token);
+          return await client.listAgents(device: updated, token: token);
         } catch (_) {
-          agents = state.agentsFor(deviceId);
+          return state.agentsFor(deviceId);
         }
       }
+
+      final sessionsRead = client.listSessions(device: updated, token: token);
+      final jobsRead = client.listJobs(device: updated, token: token);
+      final agentsRead = readAgents();
+      await Future.wait([sessionsRead, jobsRead, agentsRead]);
+      final sessions = await sessionsRead;
+      final jobs = await jobsRead;
+      final agents = await agentsRead;
 
       final nextSessionsMap = Map<String, List<TerminalSessionInfo>>.from(
         state.sessionsByDevice,
@@ -999,6 +1044,22 @@ class CodeSessionsState {
     this.error,
   });
 
+  /// What the page of session [id] shows, without the reply being written:
+  /// that is drawn by its own bubble.
+  Object pageOf(String id) => (
+        sessions.where((session) => session.id == id).firstOrNull,
+        isGenerating,
+        activePlanEntries,
+        activeSubagents,
+        activeUsage,
+        activeAgentModels,
+        activeReasoningLevels,
+        activeSlashCommands,
+        historyGapDetected,
+        blockedEgressHosts,
+        error,
+      );
+
   CodeSession? get activeSession {
     if (activeSessionId == null) return null;
     for (final s in sessions) {
@@ -1084,6 +1145,10 @@ class _ActiveCloudAgent {
   final String deviceId;
   StreamSubscription<AgentTurnEvent>? subscription;
   Completer<void>? activeTurnCompleter;
+
+  /// Runs until the next look at the growing reply is due.
+  Timer? nextUpdate;
+  bool updateWaits = false;
   final StringBuffer textBuffer = StringBuffer();
   final StringBuffer thoughtBuffer = StringBuffer();
   String? lastTurnError;
@@ -1110,6 +1175,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   CodeSessionsState build() {
     ref.onDispose(() {
       for (final entry in _cloudAgents.values) {
+        entry.nextUpdate?.cancel();
         unawaited(entry.subscription?.cancel());
         unawaited(entry.engine.dispose());
       }
@@ -1149,12 +1215,15 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     }
   }
 
+  /// The stored form of each session, so only a changed one is written again.
+  static final _saved = Expando<Map<String, dynamic>>();
+
   Future<void> _persist(List<CodeSession> sessions) async {
     try {
       final storage = ref.read(storageServiceProvider);
       await storage.saveSetting(
         AppConstants.codeSessionsKey,
-        [for (final s in sessions) s.toJson()],
+        [for (final s in sessions) _saved[s] ??= s.toJson()],
       );
     } catch (_) {}
   }
@@ -1299,6 +1368,23 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     );
     await _persist(next);
     return true;
+  }
+
+  /// Starts the agent again in its new working folder. Only before the first
+  /// message: afterwards the conversation belongs to its folder.
+  Future<void> restartIdleAgent(String sessionId) async {
+    final target = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null || !target.isCloudAgent || target.messages.isNotEmpty) {
+      return;
+    }
+    await _disposeCloudAgent(sessionId, killRemoteSession: true);
+    final next = [
+      for (final s in state.sessions)
+        s.id == sessionId ? s.copyWith(clearAgentSessionId: true) : s,
+    ];
+    state = state.copyWith(sessions: next);
+    await _persist(next);
+    await discoverCloudAgentModels(sessionId);
   }
 
   /// Connects the cloud agent session over the bridge (when installed & ready)
@@ -1980,6 +2066,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     if (session == null) return;
+    if (images != null) images = ChatImages.storeAll(images);
 
     final devicesState = ref.read(codeDevicesProvider);
     BridgeDevice? device;
@@ -2092,6 +2179,8 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       clearError: true,
     );
 
+    // Kept outside: a reply that hits its limit still shows what it wrote.
+    final written = StringBuffer();
     try {
       final hasBridge =
           device != null && bridgeToken != null && bridgeToken.isNotEmpty;
@@ -2129,7 +2218,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       );
 
       final pipeline = ref.read(generationPipelineProvider);
-      final buffer = StringBuffer();
+      final buffer = written;
       var savedParts = 0;
 
       final stream = pipeline.stream(
@@ -2267,6 +2356,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       );
 
       DateTime? firstTokenAt;
+      final sinceUpdate = Stopwatch();
       await for (final chunk in stream) {
         if (firstTokenAt == null) {
           firstTokenAt = DateTime.now();
@@ -2278,6 +2368,12 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           }
         }
         buffer.write(chunk.text);
+        if (sinceUpdate.isRunning && sinceUpdate.elapsed < _screenInterval) {
+          continue;
+        }
+        sinceUpdate
+          ..reset()
+          ..start();
         final parsed = parseThinking(buffer.toString());
         state = state.copyWith(
           streamingContent: parsed.mainContent,
@@ -2343,8 +2439,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         // A reply that hit its limit keeps what it wrote.
         content: e is ReplyBudgetExceededError
             ? [
-                if (state.streamingContent.trim().isNotEmpty)
-                  state.streamingContent.trim(),
+                if (parseThinking(written.toString()).mainContent.trim()
+                    case final text when text.isNotEmpty)
+                  text,
                 '⏱️ ${e.message}',
               ].join('\n\n')
             : e is InferenceException
@@ -2639,7 +2736,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       active.pendingBrief = null;
       await active.engine.prompt(
         brief == null ? trimmed : '$brief\n\n$trimmed',
-        images: images,
+        images: images == null ? null : ChatImages.embed(images),
       );
       await turnDone.future;
 
@@ -2785,6 +2882,28 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     return true;
   }
 
+  /// How often a growing reply is drawn: about 15 times a second.
+  static const _screenInterval = Duration(milliseconds: 66);
+
+  /// Shows what the agent wrote so far. Pieces that follow each other closely
+  /// are shown together.
+  void _showStreaming(String sessionId, _ActiveCloudAgent active) {
+    if (active.nextUpdate?.isActive ?? false) {
+      active.updateWaits = true;
+      return;
+    }
+    if (state.activeSessionId == sessionId && state.isGenerating) {
+      state = state.copyWith(
+        streamingContent: active.textBuffer.toString(),
+        streamingThinkingContent: active.thoughtBuffer.toString(),
+      );
+    }
+    active.updateWaits = false;
+    active.nextUpdate = Timer(_screenInterval, () {
+      if (active.updateWaits) _showStreaming(sessionId, active);
+    });
+  }
+
   void _handleAgentEvent(
     String sessionId,
     _ActiveCloudAgent active,
@@ -2801,19 +2920,11 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         }
       case AgentTextDelta(:final text):
         active.textBuffer.write(text);
-        if (isCurrent) {
-          state = state.copyWith(
-            streamingContent: active.textBuffer.toString(),
-          );
-        }
+        _showStreaming(sessionId, active);
       case AgentThoughtDelta(:final text):
         _saveCloudPart(sessionId, active);
         active.thoughtBuffer.write(text);
-        if (isCurrent) {
-          state = state.copyWith(
-            streamingThinkingContent: active.thoughtBuffer.toString(),
-          );
-        }
+        _showStreaming(sessionId, active);
       case AgentToolCallEvent():
         // A late update to a step that is already saved needs no new card.
         if (active.savedCallIds.contains(event.id)) return;
@@ -3053,6 +3164,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       stepsAlone: stepsAlone,
     );
     if (!saved) return;
+    active.updateWaits = false;
     active.savedParts++;
     active.savedCallIds.addAll(ids);
     active.textBuffer.clear();

@@ -7,9 +7,12 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -20,20 +23,29 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.random.Random
 
 /**
  * A small button at the edge of the screen, over every app, to give a task
- * without opening Phone control. It can be dragged along both edges.
+ * without opening Phone control. It is off until the user wants it, and can be
+ * dragged along both edges.
+ *
+ * It has the pointer's face. Now and then it blinks or looks around, and after a
+ * while without the user it falls asleep. It draws nothing in between, since it
+ * is there all day.
  */
 @SuppressLint("ViewConstructor")
 class SideButton(context: Context, private val onTap: () -> Unit) : View(context) {
     companion object {
         private const val SIZE = 56
 
+        /** It sleeps after this long without the user. */
+        private const val SLEEPY_MILLIS = 40_000L
+
         private fun settings(context: Context) =
             context.getSharedPreferences("side", Context.MODE_PRIVATE)
 
-        fun isWanted(context: Context) = settings(context).getBoolean("on", true)
+        fun isWanted(context: Context) = settings(context).getBoolean("on", false)
 
         fun want(context: Context, on: Boolean) =
             settings(context).edit().putBoolean("on", on).apply()
@@ -44,12 +56,23 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
     private val dp = resources.displayMetrics.density
     private val size = (SIZE * dp).toInt()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private val face = checkNotNull(context.getDrawable(R.drawable.mascot))
+    private val face = Face(context)
+    private val zed = Path()
+    private var idleSince = 0L
+    private val alive = Runnable { live() }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(24, 24, 27) }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(113, 113, 122)
         style = Paint.Style.STROKE
         strokeWidth = dp
+    }
+
+    private val sleep = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 1.4f * dp
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
 
     /** At the right edge, and how far down, from 0 to 1. */
@@ -72,6 +95,9 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
     ).apply {
         gravity = Gravity.TOP or Gravity.LEFT
         fitInsetsTypes = 0
+        // Its place is counted from the edge of the screen, also beside a cutout.
+        layoutInDisplayCutoutMode =
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         title = "Blorple"
     }
 
@@ -89,11 +115,55 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
     fun show() {
         if (isAttachedToWindow) return
         place()
-        windows.addView(this, params)
+        try {
+            windows.addView(this, params)
+        } catch (_: WindowManager.BadTokenException) {
+            return // The service was switched off a moment ago.
+        }
+        wake()
+        feel(Mood.HAPPY, 900)
+    }
+
+    /** Where it is on the screen, if it is there. */
+    val middle get() = if (isAttachedToWindow) Point(params.x + size / 2, params.y + size / 2) else null
+
+    private fun feel(mood: Mood, millis: Long) {
+        face.feel(mood, millis, SystemClock.uptimeMillis())
+        invalidate()
+        postDelayed({ invalidate() }, millis + 20)
+    }
+
+    private fun wake() {
+        idleSince = SystemClock.uptimeMillis()
+        face.mood = Mood.CALM
+        face.target = null
+        invalidate()
+        removeCallbacks(alive)
+        postDelayed(alive, Face.nextBlink())
+    }
+
+    /** One small sign of life, then the next one is planned. */
+    private fun live() {
+        if (!isAttachedToWindow || !ValueAnimator.areAnimatorsEnabled()) return
+        if (SystemClock.uptimeMillis() - idleSince > SLEEPY_MILLIS) {
+            face.target = null
+            face.mood = Mood.ASLEEP
+            return invalidate()
+        }
+        when {
+            face.target != null -> face.target = null
+            // Mostly at what is on the screen.
+            Random.nextInt(3) == 0 ->
+                face.target = (if (right) -.9f else .9f) to Random.nextFloat() * 1.6f - .8f
+            else -> face.blink()
+        }
+        invalidate()
+        postDelayed(alive, if (face.target != null) 1_100 else Face.nextBlink())
     }
 
     fun remove() {
         glide?.cancel()
+        removeCallbacks(alive)
         if (isAttachedToWindow) windows.removeViewImmediate(this)
     }
 
@@ -154,9 +224,26 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
         val c = width / 2f
         canvas.drawCircle(c, c, 22 * dp, fill)
         canvas.drawCircle(c, c, 22 * dp, edge)
-        val half = (14 * dp).toInt()
-        face.setBounds(width / 2 - half, height / 2 - half, width / 2 + half, height / 2 + half)
-        face.draw(canvas)
+        face.step(SystemClock.uptimeMillis())
+        val size = 32 * dp / Face.HEIGHT
+        canvas.save()
+        canvas.rotate(face.tilt, c, c)
+        canvas.translate(c - Face.WIDTH * size / 2f, c - Face.HEIGHT * size / 2f + face.drop * size)
+        canvas.scale(size, size)
+        face.draw(canvas, big = 1.45f)
+        canvas.restore()
+        if (face.now == Mood.ASLEEP) {
+            val x = c + 12 * dp
+            val y = c - 13 * dp
+            val r = 2.6f * dp
+            zed.rewind()
+            zed.moveTo(x - r, y - r)
+            zed.lineTo(x + r, y - r)
+            zed.lineTo(x - r, y + r)
+            zed.lineTo(x + r, y + r)
+            canvas.drawPath(zed, sleep)
+        }
+        if (!face.settled) postInvalidateOnAnimation()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -167,6 +254,8 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
             MotionEvent.ACTION_DOWN -> {
                 glide?.cancel()
                 alpha = 1f
+                wake()
+                feel(Mood.SURPRISED, 400)
                 dragged = false
                 fingerX = event.rawX
                 fingerY = event.rawY
@@ -179,6 +268,9 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
                 if (hypot(x, y) > slop) dragged = true
                 if (!dragged) return true
                 val room = room()
+                // Looks back at where it is dragged away from.
+                face.target = Face.towards(-x, -y)
+                feel(Mood.SURPRISED, 300)
                 move(
                     (startX + x.toInt()).coerceIn(room.left, room.right - size),
                     (startY + y.toInt()).coerceIn(room.top, room.bottom - size),
@@ -187,6 +279,8 @@ class SideButton(context: Context, private val onTap: () -> Unit) : View(context
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 alpha = .8f
                 if (dragged) {
+                    wake()
+                    feel(Mood.HAPPY, 900)
                     val room = room()
                     val middle = params.x + size / 2
                     settle(

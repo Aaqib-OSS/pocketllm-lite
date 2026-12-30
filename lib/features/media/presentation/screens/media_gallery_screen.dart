@@ -1,10 +1,10 @@
 import 'package:pocketllm_lite/design_system/design_system.dart';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import '../../../../core/utils/image_decoder.dart';
 import '../../../../core/providers.dart';
 import '../../../chat/domain/models/chat_session.dart';
 
@@ -43,7 +43,7 @@ class MediaGalleryScreen extends ConsumerWidget {
                     chatId: session.id,
                     chatTitle: session.title,
                     timestamp: message.timestamp,
-                    base64: image,
+                    image: image,
                   ),
                 );
               }
@@ -72,17 +72,10 @@ class MediaGalleryScreen extends ConsumerWidget {
             itemCount: mediaItems.length,
             itemBuilder: (context, index) {
               final item = mediaItems[index];
-              final bytes = base64Decode(item.base64);
-              return GestureDetector(
-                onTap: () => _showViewer(context, bytes, item),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.memory(
-                    bytes,
-                    fit: BoxFit.cover,
-                    cacheWidth: 300,
-                  ),
-                ),
+              return _GalleryPicture(
+                key: ValueKey((item.timestamp, item.image)),
+                image: item.image,
+                onOpen: (bytes) => _showViewer(context, bytes, item),
               );
             },
           );
@@ -129,12 +122,47 @@ class _MediaItem {
   final String chatId;
   final String chatTitle;
   final DateTime timestamp;
-  final String base64;
+  final String image;
 
   const _MediaItem({
     required this.chatId,
     required this.chatTitle,
     required this.timestamp,
-    required this.base64,
+    required this.image,
   });
+}
+
+class _GalleryPicture extends StatefulWidget {
+  const _GalleryPicture({super.key, required this.image, required this.onOpen});
+
+  final String image;
+  final void Function(Uint8List bytes) onOpen;
+
+  @override
+  State<_GalleryPicture> createState() => _GalleryPictureState();
+}
+
+class _GalleryPictureState extends State<_GalleryPicture> {
+  late final _bytes = IsolateImageDecoder.decodeImages([widget.image]);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _bytes,
+        builder: (context, snapshot) {
+          final bytes = snapshot.data?.first;
+          return GestureDetector(
+            onTap: bytes == null || bytes.isEmpty
+                ? null
+                : () => widget.onOpen(bytes),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: bytes == null
+                  ? ColoredBox(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                    )
+                  : Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 300),
+            ),
+          );
+        },
+      );
 }

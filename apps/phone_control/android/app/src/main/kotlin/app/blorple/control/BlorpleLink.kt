@@ -17,6 +17,7 @@ class BlorpleLink(private val activity: Activity) : MethodChannel.MethodCallHand
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "installed" -> result.success(missing() ?: "ok")
             "connect" -> connect(result)
             "openBlorple" -> {
                 activity.packageManager.getLaunchIntentForPackage(BLORPLE)?.let(activity::startActivity)
@@ -26,14 +27,17 @@ class BlorpleLink(private val activity: Activity) : MethodChannel.MethodCallHand
         }
     }
 
+    private val ask get() = Intent("app.blorple.action.CONNECT").setPackage(BLORPLE)
+
+    /** Why there is no Blorple to ask, or null. */
+    private fun missing() = when {
+        activity.packageManager.getLaunchIntentForPackage(BLORPLE) == null -> "missing"
+        ask.resolveActivity(activity.packageManager) == null -> "old"
+        else -> null
+    }
+
     private fun connect(result: MethodChannel.Result) {
-        val ask = Intent("app.blorple.action.CONNECT").setPackage(BLORPLE)
-        val status = when {
-            waiting != null -> "busy"
-            activity.packageManager.getLaunchIntentForPackage(BLORPLE) == null -> "missing"
-            ask.resolveActivity(activity.packageManager) == null -> "old"
-            else -> null
-        }
+        val status = if (waiting != null) "busy" else missing()
         if (status != null) return result.success(mapOf("status" to status))
         waiting = result
         @Suppress("DEPRECATION")

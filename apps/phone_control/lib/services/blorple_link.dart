@@ -87,6 +87,19 @@ class BlorpleLink {
 
   Future<void> openBlorple() => channel.invokeMethod('openBlorple');
 
+  /// Whether Blorple is on this phone and new enough. Asks the user nothing.
+  Future<LinkResult> installed() async {
+    try {
+      return switch (await channel.invokeMethod<String>('installed')) {
+        'ok' => LinkResult.ok,
+        'old' => LinkResult.old,
+        _ => LinkResult.missing,
+      };
+    } on MissingPluginException {
+      return LinkResult.missing; // not Android
+    }
+  }
+
   Future<LinkResult> connect() async {
     final answer =
         await channel.invokeMapMethod<String, Object?>('connect') ?? const {};

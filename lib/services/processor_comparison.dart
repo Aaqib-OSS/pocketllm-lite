@@ -122,6 +122,21 @@ class ProcessorComparison {
         );
       }
     }
+    final cpu =
+        results.where((r) => r.requested == ComputeDevice.cpu).firstOrNull;
+    final gpu =
+        results.where((r) => r.requested == ComputeDevice.gpu).firstOrNull;
+    if (cpu != null && gpu != null && !_cancelled) {
+      double speed(ProcessorResult r) =>
+          r.answeredCorrectly && r.error == null && !r.fellBack
+              ? r.tokensPerSecond
+              : 0;
+      await (await service.tuner).recordComparison(
+        modelId,
+        cpu: speed(cpu),
+        gpu: speed(gpu),
+      );
+    }
     return results;
   }
 

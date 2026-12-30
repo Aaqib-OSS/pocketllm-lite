@@ -31,6 +31,13 @@ class AppConstants {
   static const String ragConnectionsBoxName = 'rag_connections_v1';
   static const String lorebookSyncPrefixKey = 'lorebook_v1_';
   static const String transcriptsBoxName = 'transcripts_v1';
+  static const String recordsBoxName = 'records_v1';
+
+  /// The reply an on-device model is writing right now.
+  static const String pendingReplyKey = 'pending_generation';
+
+  /// Set when the one-time repairs of the stored chats are done.
+  static const String chatsTidiedKey = 'chats_tidied_v1';
   static const String transcriptSyncPrefixKey = 'transcript_v1_';
 
   // Keys

@@ -64,20 +64,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '작동 중에는 화면을 터치해도 앱에 전달되지 않습니다. 직접 하려면 일시중지를, 끝내려면 X를 탭하세요. 모델은 실수할 수 있으니 동작을 지켜봐 주세요.';
 
   @override
-  String get phoneSwitchTitle => '스위치 하나만 남았습니다';
-
-  @override
-  String get phoneSwitchStep1 => '아래 버튼으로 Android 설정을 여세요.';
-
-  @override
-  String phoneSwitchStep2(String name) {
-    return '$name을(를) 선택하고 켜세요.';
-  }
-
-  @override
-  String get phoneSwitchStep3 => '여기로 돌아오세요.';
-
-  @override
   String get phoneGreyedHelp =>
       '스토어 밖에서 설치한 앱은 Android가 이 스위치를 막아 둡니다. 다음 페이지에서 위쪽의 점 세 개를 탭한 뒤 제한된 설정 허용을 탭하세요.';
 
@@ -86,7 +72,27 @@ class AppLocalizationsKo extends AppLocalizations {
       'Android 설정의 스위치도 꺼집니다. 다시 사용하려면 그곳에서 켜야 합니다.';
 
   @override
-  String get phoneTurnOn => '켜기';
+  String get setupStart => '설정하기';
+
+  @override
+  String get setupTitle => '세 단계면 준비가 끝납니다';
+
+  @override
+  String get setupBlorple => 'Blorple 설치';
+
+  @override
+  String get setupModels => '모델 연결';
+
+  @override
+  String get setupSwitch => 'Android에서 스위치 켜기';
+
+  @override
+  String setupSwitchHelp(String name) {
+    return '$name을(를) 선택해 켜고 허용을 탭하세요. 목록이 먼저 보이면 다운로드한 앱이나 설치된 앱에서 찾으세요. 이 앱은 저절로 다시 열립니다.';
+  }
+
+  @override
+  String get setupAppInfo => '앱 정보 열기';
 
   @override
   String get phoneTurnOff => '휴대전화 제어 끄기';
@@ -169,7 +175,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get phoneContinue => '계속';
 
   @override
-  String get phoneOnce => '이번만';
+  String get phoneOnce => '이번만 허용';
 
   @override
   String get phoneAlways => '항상 허용';
@@ -222,9 +228,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get phoneModelFailed => '모델이 응답하지 않았습니다. Blorple에서 확인한 뒤 다시 시도하세요.';
 
   @override
-  String get linkGetTitle => '먼저 Blorple을 설치하세요';
-
-  @override
   String get linkGet => '휴대전화 제어는 Blorple에서 설정한 모델을 사용합니다.';
 
   @override
@@ -235,9 +238,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get linkOld => '휴대전화 제어에는 더 새로운 버전의 Blorple이 필요합니다.';
-
-  @override
-  String get linkConnectTitle => 'Blorple에 연결';
 
   @override
   String get linkConnect => '이 앱이 모델을 사용해도 되는지 Blorple이 한 번 물어봅니다.';
@@ -382,4 +382,40 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sideButton => '측면 버튼';
+
+  @override
+  String get stepAside => '은행 앱에서는 끄기';
+
+  @override
+  String get quickStart => '어디서나 시작';
+
+  @override
+  String get quickTile => '빠른 설정에 추가';
+
+  @override
+  String get quickAssistant => '어시스턴트로 설정';
+
+  @override
+  String get volumeKeys => '볼륨 버튼 두 개를 함께 눌러 열기';
+
+  @override
+  String sendTo(String text, String name) {
+    return '$name 님에게 \"$text\" 메시지를 보낼까요?';
+  }
+
+  @override
+  String get sendNow => '보내기';
+
+  @override
+  String get sendCancel => '취소';
+
+  @override
+  String alreadyOn(String name) {
+    return '이미 켜져 있어요: $name';
+  }
+
+  @override
+  String alreadyOff(String name) {
+    return '이미 꺼져 있어요: $name';
+  }
 }

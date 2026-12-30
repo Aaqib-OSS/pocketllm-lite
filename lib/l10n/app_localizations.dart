@@ -8316,6 +8316,66 @@ abstract class AppLocalizations {
   /// **'What\'s New Tour'**
   String get whatsNewTour;
 
+  /// No description provided for @phoneControlSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Phone control'**
+  String get phoneControlSetUp;
+
+  /// No description provided for @phoneControlStepInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the app'**
+  String get phoneControlStepInstall;
+
+  /// No description provided for @phoneControlStepConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect it to your models'**
+  String get phoneControlStepConnect;
+
+  /// No description provided for @phoneControlStepSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the switch in Android'**
+  String get phoneControlStepSwitch;
+
+  /// No description provided for @phoneControlSwitchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone control opens and shows you where it is.'**
+  String get phoneControlSwitchHelp;
+
+  /// No description provided for @phoneControlInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get phoneControlInstall;
+
+  /// No description provided for @phoneControlTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get phoneControlTurnOn;
+
+  /// No description provided for @phoneControlInstallAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installs from Blorple, then come back. It goes on by itself.'**
+  String get phoneControlInstallAllow;
+
+  /// No description provided for @phoneControlInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again, or get it from GitHub.'**
+  String get phoneControlInstallFailed;
+
+  /// No description provided for @phoneControlGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Open GitHub'**
+  String get phoneControlGithub;
+
   /// No description provided for @phoneControlTitle.
   ///
   /// In en, this message translates to:
@@ -8325,14 +8385,8 @@ abstract class AppLocalizations {
   /// No description provided for @phoneControlAbout.
   ///
   /// In en, this message translates to:
-  /// **'This is a separate app from GitHub. It uses your models from here to do tasks in your other apps.'**
+  /// **'This is a separate app from GitHub for Android 11 or newer. It uses your models from here to do tasks in your other apps.'**
   String get phoneControlAbout;
-
-  /// No description provided for @phoneControlGet.
-  ///
-  /// In en, this message translates to:
-  /// **'Get it'**
-  String get phoneControlGet;
 
   /// No description provided for @remindersTitle.
   ///
@@ -8411,6 +8465,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It can no longer use your models until you connect it again.'**
   String get phoneControlRemoveConfirm;
+
+  /// No description provided for @composerRequestApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Request approval'**
+  String get composerRequestApproval;
+
+  /// No description provided for @composerCustomApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom approval'**
+  String get composerCustomApproval;
+
+  /// No description provided for @composerApprovalTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool approval'**
+  String get composerApprovalTooltip;
+
+  /// No description provided for @composerWorkInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Work in a folder'**
+  String get composerWorkInFolder;
+
+  /// No description provided for @composerWorkInProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Work in a project'**
+  String get composerWorkInProject;
+
+  /// No description provided for @composerRunWithoutAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Run without asking'**
+  String get composerRunWithoutAsking;
+
+  /// No description provided for @composerRunWithoutAskingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let tools run without asking?'**
+  String get composerRunWithoutAskingTitle;
+
+  /// No description provided for @composerRunWithoutAskingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In this chat, tools can change notes, files, your calendar and connected apps without asking first. Opening links, calls, and reading or sending messages still ask.'**
+  String get composerRunWithoutAskingBody;
+
+  /// No description provided for @composerRunWithoutAskingAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get composerRunWithoutAskingAllow;
+
+  /// No description provided for @composerConnectApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect apps'**
+  String get composerConnectApps;
+
+  /// No description provided for @composerReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get composerReasoning;
 }
 
 class _AppLocalizationsDelegate

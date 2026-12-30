@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/avatar/avatar_identity_service.dart';
 import '../core/avatar/pixel_orb_seed.dart';
 import '../core/constants/app_constants.dart';
+import '../core/utils/chat_images.dart';
 import '../features/chat/domain/models/chat_session.dart';
 import '../features/chat/domain/models/chat_message.dart';
 import '../features/chat/domain/models/message_citation.dart';
@@ -23,6 +27,7 @@ import '../features/projects/domain/project.dart';
 import '../core/constants/system_prompt_presets.dart';
 import 'pdf_export_service.dart';
 import '../features/chat/domain/models/reply_fallback.dart';
+import 'record_box.dart';
 import 'remote_usage.dart';
 import 'reply_run_log.dart';
 import 'vector_store_service.dart';
@@ -39,6 +44,15 @@ class StorageService {
   Box<Map>? _transcriptsBox;
   late Box _settingsBox;
   late Box _activityLogBox;
+  RecordBox? _records;
+
+  final _DecodedRecords<Project> _projects = _DecodedRecords(Project.fromJson);
+  final _DecodedRecords<Automation> _automations =
+      _DecodedRecords(Automation.fromJson);
+  final _DecodedRecords<Lorebook> _lorebooks =
+      _DecodedRecords(Lorebook.fromJson);
+  final _DecodedRecords<Transcript> _transcripts =
+      _DecodedRecords(Transcript.fromJson);
 
   static final ValueNotifier<int> _emptyProjectsListenable =
       ValueNotifier<int>(0);
@@ -51,6 +65,7 @@ class StorageService {
   // Cache for chat tags
   Map<String, List<String>>? _cachedTags;
   // Cache for starred messages (O(1) lookup)
+  List<StarredMessage>? _cachedStars;
   Set<ChatMessage>? _cachedStarredMessages;
 
   /// Opens only what an automation change check reads, for the background
@@ -88,17 +103,39 @@ class StorageService {
     register(ChatPersonaAdapter());
     register(SkillAdapter());
 
-    _chatBox = await Hive.openBox<ChatSession>(AppConstants.chatBoxName);
-    _systemPromptBox = await Hive.openBox<SystemPrompt>(
-      AppConstants.systemPromptsBoxName,
-    );
-    _personaBox = await Hive.openBox<ChatPersona>(AppConstants.personasBoxName);
-    _skillsBox = await Hive.openBox<Skill>(AppConstants.skillsBoxName);
-    _projectsBox = await Hive.openBox<Map>(AppConstants.projectsBoxName);
-    _automationsBox = await Hive.openBox<Map>(AppConstants.automationsBoxName);
-    _lorebooksBox = await Hive.openBox<Map>(AppConstants.lorebooksBoxName);
-    _transcriptsBox = await Hive.openBox<Map>(AppConstants.transcriptsBoxName);
-    _settingsBox = await Hive.openBox(AppConstants.settingsBoxName);
+    // Pictures are read as soon as a chat is on screen.
+    ChatImages.directory = Directory(p.join(
+      testPath ?? (await getApplicationDocumentsDirectory()).path,
+      'chat_images',
+    ));
+
+    late final Box records;
+    await Future.wait([
+      Hive.openBox<ChatSession>(AppConstants.chatBoxName)
+          .then((box) => _chatBox = box),
+      Hive.openBox<SystemPrompt>(AppConstants.systemPromptsBoxName)
+          .then((box) => _systemPromptBox = box),
+      Hive.openBox<ChatPersona>(AppConstants.personasBoxName)
+          .then((box) => _personaBox = box),
+      Hive.openBox<Skill>(AppConstants.skillsBoxName)
+          .then((box) => _skillsBox = box),
+      Hive.openBox<Map>(AppConstants.projectsBoxName)
+          .then((box) => _projectsBox = box),
+      Hive.openBox<Map>(AppConstants.automationsBoxName)
+          .then((box) => _automationsBox = box),
+      Hive.openBox<Map>(AppConstants.lorebooksBoxName)
+          .then((box) => _lorebooksBox = box),
+      Hive.openBox<Map>(AppConstants.transcriptsBoxName)
+          .then((box) => _transcriptsBox = box),
+      Hive.openBox(AppConstants.settingsBoxName)
+          .then((box) => _settingsBox = box),
+      Hive.openBox(AppConstants.activityLogBoxName)
+          .then((box) => _activityLogBox = box),
+      Hive.openBox(AppConstants.recordsBoxName).then((box) => records = box),
+    ]);
+    final recordBox = RecordBox(records);
+    await recordBox.takeOver(_settingsBox);
+    _records = recordBox;
 
     // Seed initial skills if empty
     if (_skillsBox.isEmpty) {
@@ -122,8 +159,6 @@ class StorageService {
       ];
       await _skillsBox.putAll({for (final s in initialSkills) s.id: s});
     }
-    _activityLogBox = await Hive.openBox(AppConstants.activityLogBoxName);
-    await _deleteOrphanedSummaries();
 
     // Seed system prompts if empty
     if (_systemPromptBox.isEmpty) {
@@ -132,7 +167,6 @@ class StorageService {
         for (final prompt in initialPrompts) prompt.id: prompt,
       });
     }
-    await _migrateChatSystemPromptIds();
 
     // Seed personas if empty
     final healthPersonaAlreadySeeded = _settingsBox.get(
@@ -233,49 +267,174 @@ class StorageService {
   }
 
   void _onChatBoxEvent(BoxEvent event) {
-    if (_cachedSessions == null) return;
-
     if (event.deleted) {
-      _cachedSessions!.removeWhere((session) => session.id == event.key);
-    } else if (event.value != null) {
-      final ChatSession updatedSession = event.value as ChatSession;
-      final index = _cachedSessions!.indexWhere(
-        (session) => session.id == updatedSession.id,
-      );
-
-      if (index != -1) {
-        final oldSession = _cachedSessions![index];
-        _cachedSessions![index] = updatedSession;
-
-        // Only resort if sort key changed
-        if (updatedSession.createdAt != oldSession.createdAt) {
-          _cachedSessions!.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        }
-      } else {
-        _cachedSessions!.add(updatedSession);
-        _cachedSessions!.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      }
+      _cachedSessions?.removeWhere((session) => session.id == event.key);
+    } else if (event.value case final ChatSession session) {
+      _placeInCache(session);
     }
   }
 
-  Future<void> _migrateChatSystemPromptIds() async {
+  /// Puts [session] where it belongs in the list, newest first.
+  void _placeInCache(ChatSession session) {
+    final sessions = _cachedSessions;
+    if (sessions == null) return;
+    sessions.removeWhere((other) => other.id == session.id);
+    final index = sessions
+        .indexWhere((other) => !other.createdAt.isAfter(session.createdAt));
+    sessions.insert(index == -1 ? sessions.length : index, session);
+  }
+
+  /// Repairs what earlier versions stored, once. Runs after the first screen
+  /// is up, and again after chats came in from a backup or an import.
+  Future<void> tidyUp() async {
+    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true) {
+      await _deleteOrphanedSummaries();
+      await _migrateChats();
+      await _storeStarredImages();
+      await _settingsBox.put(AppConstants.chatsTidiedKey, true);
+      await _chatBox.compact();
+    }
+    await _trimActivityLog();
+    await _deleteUnusedImages();
+  }
+
+  /// Links chats to their saved system prompt and moves their pictures out of
+  /// the chat into files.
+  Future<void> _migrateChats() async {
     final promptsByContent = <String, String>{
       for (final prompt in _systemPromptBox.values) prompt.content: prompt.id,
     };
     for (final key in _chatBox.keys.toList(growable: false)) {
       final session = _chatBox.get(key);
-      if (session == null || session.systemPromptId != null) continue;
-      final content = session.systemPrompt;
-      final matchedId = content == null ? null : promptsByContent[content];
-      if (matchedId != null) {
-        await _chatBox.put(key, session.copyWith(systemPromptId: matchedId));
-      }
+      if (session == null) continue;
+      final promptId =
+          session.systemPromptId ?? promptsByContent[session.systemPrompt];
+      final stored = _withStoredImages(
+        promptId == session.systemPromptId
+            ? session
+            : session.copyWith(systemPromptId: promptId),
+      );
+      if (identical(stored, session)) continue;
+      await _chatBox.put(key, stored);
+      // Let the screen draw between chats.
+      await Future<void>.delayed(Duration.zero);
     }
-    _cachedSessions = null;
   }
 
-  ValueListenable<Box<ChatSession>> get chatBoxListenable =>
-      _chatBox.listenable();
+  static ChatMessage _messageWithStoredImages(ChatMessage message) {
+    final images = message.images;
+    if (images == null || images.every(ChatImages.isStored)) return message;
+    final stored = ChatImages.storeAll(images);
+    return listEquals(stored, images)
+        ? message
+        : message.copyWith(images: stored);
+  }
+
+  static ChatSession _withStoredImages(ChatSession session) {
+    final messages = [
+      for (final message in session.messages) _messageWithStoredImages(message),
+    ];
+    for (var i = 0; i < messages.length; i++) {
+      if (!identical(messages[i], session.messages[i])) {
+        return session.copyWith(messages: messages);
+      }
+    }
+    return session;
+  }
+
+  Future<void> _storeStarredImages() async {
+    final starred = getStarredMessages();
+    if (starred.any((star) => star.message.images?.isNotEmpty ?? false)) {
+      await saveStarredMessages(starred);
+    }
+  }
+
+  Future<void> _deleteUnusedImages() => ChatImages.sweep({
+        for (final session in _chatBox.values)
+          for (final message in session.messages) ...?message.images,
+        for (final star in getStarredMessages()) ...?star.message.images,
+        for (final session
+            in getSetting(AppConstants.codeSessionsKey) as List? ?? const [])
+          if (session is Map)
+            for (final message in session['messages'] as List? ?? const [])
+              if (message is Map)
+                ...(message['images'] as List? ?? const []).whereType<String>(),
+      });
+
+  /// [value] the way it is stored: pictures as references to their files.
+  dynamic _storable(String key, dynamic value) {
+    if (key == AppConstants.starredMessagesKey && value is List) {
+      return [
+        for (final star in value)
+          if (star is Map && star['message'] is Map)
+            {
+              ...star,
+              'message': _mapWithImages(
+                star['message'] as Map,
+                ChatImages.storeAll,
+              ),
+            }
+          else
+            star,
+      ];
+    }
+    if (key == AppConstants.codeSessionsKey && value is List) {
+      return [
+        for (final session in value)
+          if (session is Map && _hasEmbeddedImages(session))
+            {
+              ...session,
+              'messages': [
+                for (final message in session['messages'] as List)
+                  message is Map
+                      ? _mapWithImages(message, ChatImages.storeAll)
+                      : message,
+              ],
+            }
+          else
+            session,
+      ];
+    }
+    return value;
+  }
+
+  static bool _hasEmbeddedImages(Map<dynamic, dynamic> session) =>
+      (session['messages'] as List? ?? const []).whereType<Map>().any(
+            (message) => (message['images'] as List? ?? const [])
+                .whereType<String>()
+                .any((image) => !ChatImages.isStored(image)),
+          );
+
+  static Map<dynamic, dynamic> _mapWithImages(
+    Map<dynamic, dynamic> message,
+    List<String> Function(List<String>) change,
+  ) =>
+      message['images'] is! List
+          ? message
+          : {
+              ...message,
+              'images': change(
+                (message['images'] as List).whereType<String>().toList(),
+              ),
+            };
+
+  /// Starred messages as they leave the phone, with their pictures.
+  static dynamic _starsWithImages(dynamic stars) => stars is! List
+      ? stars
+      : [
+          for (final star in stars)
+            if (star is Map && star['message'] is Map)
+              {
+                ...star,
+                'message':
+                    _mapWithImages(star['message'] as Map, ChatImages.embed),
+              }
+            else
+              star,
+        ];
+
+  ValueListenable<Box<ChatSession>> get chatBoxListenable => _chatListenable;
+  late final _chatListenable = _chatBox.listenable();
 
   // Chats
   List<ChatSession> getChatSessions() {
@@ -291,27 +450,10 @@ class StorageService {
 
   Future<void> saveChatSession(ChatSession session, {bool log = true}) async {
     final isNew = !_chatBox.containsKey(session.id);
+    session = _withStoredImages(session);
 
-    // Optimistic update for immediate UI response
-    if (_cachedSessions != null) {
-      final index = _cachedSessions!.indexWhere((s) => s.id == session.id);
-      if (index != -1) {
-        _cachedSessions![index] = session;
-        // Assume createdAt didn't change for optimization in save path
-      } else {
-        // If it's a new session, it's likely the newest, so insert at top
-        if (_cachedSessions!.isEmpty ||
-            session.createdAt.isAfter(_cachedSessions!.first.createdAt) ||
-            session.createdAt.isAtSameMomentAs(
-              _cachedSessions!.first.createdAt,
-            )) {
-          _cachedSessions!.insert(0, session);
-        } else {
-          _cachedSessions!.add(session);
-          _cachedSessions!.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        }
-      }
-    }
+    // The list is right before the save is done.
+    _placeInCache(session);
     await _chatBox.put(session.id, session);
 
     if (log && isNew) {
@@ -372,7 +514,8 @@ class StorageService {
     for (final summary in getChatSummaries()) {
       await deleteRollingSummary(summary.chatId);
     }
-    _cachedStarredMessages = null;
+    _forgetStars();
+    unawaited(_deleteUnusedImages());
     await logActivity('History Cleared', 'Deleted all chat history');
   }
 
@@ -384,10 +527,16 @@ class StorageService {
   ValueListenable<Box<SystemPrompt>> get promptBoxListenable =>
       _systemPromptBox.listenable();
 
-  ValueListenable<Box> get settingsBoxListenable => _settingsBox.listenable();
+  ValueListenable<Box> get settingsBoxListenable => _settingsListenable;
+  late final _settingsListenable = _settingsBox.listenable();
 
-  ValueListenable<Box> get starredMessagesListenable =>
+  ValueListenable<Box> get starredMessagesListenable => _starsListenable;
+  late final _starsListenable =
       _settingsBox.listenable(keys: [AppConstants.starredMessagesKey]);
+
+  /// Fires only when one of [keys] changes.
+  Listenable settingsListenable(List<String> keys) =>
+      _settingsBox.listenable(keys: keys);
 
   ValueListenable<Box> get activityLogBoxListenable =>
       _activityLogBox.listenable();
@@ -478,30 +627,11 @@ class StorageService {
   List<Project> getProjects({bool includeArchived = false}) {
     final box = _projectsBox;
     if (box == null) return const [];
-    final items = <Project>[];
-    for (final raw in box.values) {
-      try {
-        final project = Project.fromJson(Map<String, dynamic>.from(raw));
-        if (includeArchived || !project.archived) {
-          items.add(project);
-        }
-      } catch (_) {
-        // Ignore malformed legacy/corrupt entries rather than crashing startup.
-      }
-    }
-    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    return items;
+    return _projects.all(box, (a, b) => b.updatedAt.compareTo(a.updatedAt))
+      ..removeWhere((project) => project.archived && !includeArchived);
   }
 
-  Project? getProject(String id) {
-    final raw = _projectsBox?.get(id);
-    if (raw == null) return null;
-    try {
-      return Project.fromJson(Map<String, dynamic>.from(raw));
-    } catch (_) {
-      return null;
-    }
-  }
+  Project? getProject(String id) => _projects.get(_projectsBox, id);
 
   Future<void> saveProject(Project project, {bool log = true}) async {
     final box = _projectsBox;
@@ -543,29 +673,13 @@ class StorageService {
   List<Automation> getAutomations() {
     final box = _automationsBox;
     if (box == null || !box.isOpen) return const [];
-    final items = <Automation>[];
-    for (final raw in box.values) {
-      try {
-        items.add(Automation.fromJson(Map<String, dynamic>.from(raw)));
-      } catch (_) {
-        // Ignore malformed entries rather than crashing startup.
-      }
-    }
-    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    return items;
+    return _automations.all(
+      box,
+      (a, b) => b.updatedAt.compareTo(a.updatedAt),
+    );
   }
 
-  Automation? getAutomation(String id) {
-    final box = _automationsBox;
-    if (box == null || !box.isOpen) return null;
-    final raw = box.get(id);
-    if (raw == null) return null;
-    try {
-      return Automation.fromJson(Map<String, dynamic>.from(raw));
-    } catch (_) {
-      return null;
-    }
-  }
+  Automation? getAutomation(String id) => _automations.get(_automationsBox, id);
 
   Future<void> saveAutomation(Automation automation, {bool log = true}) async {
     final box = _automationsBox;
@@ -601,29 +715,10 @@ class StorageService {
   List<Lorebook> getLorebooks() {
     final box = _lorebooksBox;
     if (box == null || !box.isOpen) return const [];
-    final items = <Lorebook>[];
-    for (final raw in box.values) {
-      try {
-        items.add(Lorebook.fromJson(Map<String, dynamic>.from(raw)));
-      } catch (_) {
-        // Ignore malformed entries rather than crashing startup.
-      }
-    }
-    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    return items;
+    return _lorebooks.all(box, (a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
-  Lorebook? getLorebook(String id) {
-    final box = _lorebooksBox;
-    if (box == null || !box.isOpen) return null;
-    final raw = box.get(id);
-    if (raw == null) return null;
-    try {
-      return Lorebook.fromJson(Map<String, dynamic>.from(raw));
-    } catch (_) {
-      return null;
-    }
-  }
+  Lorebook? getLorebook(String id) => _lorebooks.get(_lorebooksBox, id);
 
   Future<void> saveLorebook(Lorebook book, {bool log = true}) async {
     final box = _lorebooksBox;
@@ -674,20 +769,10 @@ class StorageService {
   List<Transcript> getTranscripts() {
     final box = _transcriptsBox;
     if (box == null || !box.isOpen) return const [];
-    return box.keys.map((id) => getTranscript(id as String)).nonNulls.toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return _transcripts.all(box, (a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
-  Transcript? getTranscript(String id) {
-    final box = _transcriptsBox;
-    final raw = box == null || !box.isOpen ? null : box.get(id);
-    if (raw == null) return null;
-    try {
-      return Transcript.fromJson(Map<String, dynamic>.from(raw));
-    } catch (_) {
-      return null; // One unreadable entry must not hide the others.
-    }
-  }
+  Transcript? getTranscript(String id) => _transcripts.get(_transcriptsBox, id);
 
   Future<void> saveTranscript(Transcript transcript) async {
     final box = _transcriptsBox;
@@ -800,7 +885,12 @@ class StorageService {
 
   // Settings
   Future<void> saveSetting(String key, dynamic value) async {
+    value = _storable(key, value);
+    if (_records case final records? when RecordBox.owns(key)) {
+      return records.write(key, value);
+    }
     await _settingsBox.put(key, value);
+    if (key == AppConstants.starredMessagesKey) _forgetStars();
     // Don't log every setting change to avoid noise, or log specific important ones?
     // logging Ollama URL change might be good.
     if (key == AppConstants.ollamaBaseUrlKey) {
@@ -809,10 +899,24 @@ class StorageService {
   }
 
   dynamic getSetting(String key, {dynamic defaultValue}) {
+    if (_records case final records? when RecordBox.owns(key)) {
+      return records.read(key) ?? defaultValue;
+    }
     return _settingsBox.get(key, defaultValue: defaultValue);
   }
 
-  Future<void> deleteSetting(String key) => _settingsBox.delete(key);
+  Future<void> deleteSetting(String key) async {
+    if (_records case final records? when RecordBox.owns(key)) {
+      return records.delete(key);
+    }
+    await _settingsBox.delete(key);
+    if (key == AppConstants.starredMessagesKey) _forgetStars();
+  }
+
+  void _forgetStars() {
+    _cachedStars = null;
+    _cachedStarredMessages = null;
+  }
 
   /// The summaries of earlier turns that long chats have. Code sessions keep
   /// theirs under a `code_` id.
@@ -854,14 +958,15 @@ class StorageService {
   /// Every stored setting, for the cloud backup to pick from.
   Map<String, dynamic> settingsSnapshot() => {
         for (final entry in _settingsBox.toMap().entries)
-          '${entry.key}': entry.value,
+          '${entry.key}': entry.key == AppConstants.starredMessagesKey
+              ? _starsWithImages(entry.value)
+              : entry.value,
       };
 
   /// Saves a setting that came from a backup and drops what was cached.
   Future<void> restoreSetting(String key, dynamic value) async {
-    await _settingsBox.put(key, value);
+    await saveSetting(key, value);
     _cachedTags = null;
-    _cachedStarredMessages = null;
   }
 
   /// Every phone adds the built-in prompts under its own ids. The one from the
@@ -914,6 +1019,12 @@ class StorageService {
       _settingsBox.watch().listen((event) {
         if (includeSetting('${event.key}')) controller.add(null);
       }),
+      if (_records case final records?)
+        records.box.watch().listen((event) {
+          if (includeSetting(RecordBox.settingOf('${event.key}'))) {
+            controller.add(null);
+          }
+        }),
     ];
     controller.onCancel = () async {
       for (final subscription in subscriptions) {
@@ -990,10 +1101,13 @@ class StorageService {
 
     if (archived) {
       archivedIds.addAll(targetIds);
-      for (final chatId in targetIds) {
-        if (isPinned(chatId)) {
-          await togglePin(chatId);
-        }
+      final pinned = getPinnedChatIds();
+      final stillPinned = [
+        for (final id in pinned)
+          if (!targetIds.contains(id)) id,
+      ];
+      if (stillPinned.length != pinned.length) {
+        await _settingsBox.put(AppConstants.pinnedChatsKey, stillPinned);
       }
     } else {
       archivedIds.removeAll(targetIds);
@@ -1217,67 +1331,38 @@ class StorageService {
   }
 
   // Chat Drafts
-  Map<String, String> _getDraftsMap() {
-    final rawMap = _settingsBox.get(
-      AppConstants.chatDraftsKey,
-      defaultValue: <dynamic, dynamic>{},
-    );
-    return Map<String, String>.from(rawMap);
-  }
+  Future<void> saveDraft(String chatId, String draft) async =>
+      draft.trim().isEmpty
+          ? _records?.deleteDraft(chatId)
+          : _records?.saveDraft(chatId, draft);
 
-  Future<void> saveDraft(String chatId, String draft) async {
-    // If draft is empty, delete it
-    if (draft.trim().isEmpty) {
-      await deleteDraft(chatId);
-      return;
-    }
+  String? getDraft(String chatId) => _records?.draft(chatId);
 
-    final drafts = _getDraftsMap();
-    // Only save if changed to reduce writes
-    if (drafts[chatId] != draft) {
-      drafts[chatId] = draft;
-      await _settingsBox.put(AppConstants.chatDraftsKey, drafts);
-    }
-  }
+  Future<void> deleteDraft(String chatId) async =>
+      _records?.deleteDraft(chatId);
 
-  String? getDraft(String chatId) {
-    final drafts = _getDraftsMap();
-    return drafts[chatId];
-  }
-
-  Future<void> deleteDraft(String chatId) async {
-    final drafts = _getDraftsMap();
-    if (drafts.containsKey(chatId)) {
-      drafts.remove(chatId);
-      await _settingsBox.put(AppConstants.chatDraftsKey, drafts);
-    }
-  }
-
-  Future<void> clearAllDrafts() async {
-    await _settingsBox.delete(AppConstants.chatDraftsKey);
-  }
+  Future<void> clearAllDrafts() async => _records?.clearDrafts();
 
   // Starred Messages
   List<StarredMessage> getStarredMessages() {
-    final rawList = _settingsBox.get(
-      AppConstants.starredMessagesKey,
-      defaultValue: <dynamic>[],
-    );
-    final messages = (rawList as List)
-        .map((e) => StarredMessage.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-
-    _cachedStarredMessages = messages.map((m) => m.message).toSet();
-    return messages;
+    final cached = _cachedStars ??= [
+      for (final star in _settingsBox.get(
+        AppConstants.starredMessagesKey,
+        defaultValue: const <dynamic>[],
+      ) as List)
+        StarredMessage.fromJson(Map<String, dynamic>.from(star)),
+    ];
+    return [...cached];
   }
 
-  Future<void> saveStarredMessages(List<StarredMessage> messages) async {
-    final rawList = messages.map((m) => m.toJson()).toList();
-    await _settingsBox.put(AppConstants.starredMessagesKey, rawList);
-    _cachedStarredMessages = messages.map((m) => m.message).toSet();
-  }
+  Future<void> saveStarredMessages(List<StarredMessage> messages) =>
+      saveSetting(
+        AppConstants.starredMessagesKey,
+        [for (final star in messages) star.toJson()],
+      );
 
   Future<void> toggleStarMessage(String chatId, ChatMessage message) async {
+    message = _messageWithStoredImages(message);
     final starred = getStarredMessages();
     final index = starred.indexWhere((s) => s.message == message);
 
@@ -1304,10 +1389,11 @@ class StorageService {
   }
 
   bool isMessageStarred(ChatMessage message) {
-    if (_cachedStarredMessages == null) {
-      getStarredMessages();
-    }
-    return _cachedStarredMessages!.contains(message);
+    final starred = _cachedStarredMessages ??= {
+      for (final star in getStarredMessages()) star.message,
+    };
+    return starred.isNotEmpty &&
+        starred.contains(_messageWithStoredImages(message));
   }
 
   Future<void> unstarMessage(String starredMessageId) async {
@@ -1345,20 +1431,27 @@ class StorageService {
       'details': details,
     };
     await _activityLogBox.add(log);
+    // Trimmed in groups, not at every entry.
+    if (_activityLogBox.isOpen &&
+        _activityLogBox.length > _maxActivityLogs + 100) {
+      await _trimActivityLog();
+    }
   }
 
-  List<Map<String, dynamic>> getActivityLogs() {
-    final logs = _activityLogBox.values
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-    // Sort by timestamp desc
-    logs.sort((a, b) {
-      final tA = DateTime.parse(a['timestamp']);
-      final tB = DateTime.parse(b['timestamp']);
-      return tB.compareTo(tA);
-    });
-    return logs;
+  static const int _maxActivityLogs = 1000;
+
+  Future<void> _trimActivityLog() async {
+    final extra = _activityLogBox.length - _maxActivityLogs;
+    if (extra <= 0) return;
+    await _activityLogBox
+        .deleteAll(_activityLogBox.keys.take(extra).toList(growable: false));
   }
+
+  /// Newest first. Entries are stored in the order they were added.
+  List<Map<String, dynamic>> getActivityLogs() => [
+        for (final log in _activityLogBox.values.toList().reversed)
+          Map<String, dynamic>.from(log),
+      ];
 
   Future<void> clearActivityLogs() async {
     await _activityLogBox.clear();
@@ -1597,7 +1690,9 @@ class StorageService {
       if (exportKeys.contains(keyStr) ||
           keyStr.startsWith(AppConstants.modelSettingsPrefixKey) ||
           keyStr.startsWith(AppConstants.rollingSummaryPrefixKey)) {
-        settings[keyStr] = _settingsBox.get(key);
+        settings[keyStr] = keyStr == AppConstants.starredMessagesKey
+            ? _starsWithImages(_settingsBox.get(key))
+            : _settingsBox.get(key);
       }
     }
 
@@ -1763,12 +1858,20 @@ class StorageService {
     };
   }
 
-  Map<String, dynamic> chatMessageToJson(ChatMessage message) {
+  /// [embedImages] puts the pictures themselves in the result, for a file that
+  /// leaves the phone.
+  Map<String, dynamic> chatMessageToJson(
+    ChatMessage message, {
+    bool embedImages = true,
+  }) {
     return {
       'role': message.role,
       'content': message.content,
       'timestamp': message.timestamp.toIso8601String(),
-      'images': message.images,
+      'images': switch (message.images) {
+        final images? when embedImages => ChatImages.embed(images),
+        final images => images,
+      },
       'attachments': message.attachments
           ?.map(
             (attachment) => {
@@ -2016,11 +2119,12 @@ class StorageService {
             incomingLedger,
           ).toJson();
         } else {
-          safeSettings[entry.key] = entry.value;
+          safeSettings[entry.key] = _storable(entry.key, entry.value);
         }
       }
     }
-    safeSettings[AppConstants.localMemoryRecordsKey] = memories;
+    // The next tidy-up looks at what came in.
+    safeSettings[AppConstants.chatsTidiedKey] = false;
 
     final chatSnapshot = Map<dynamic, ChatSession>.from(_chatBox.toMap());
     final promptSnapshot =
@@ -2044,9 +2148,12 @@ class StorageService {
         ? const <dynamic, Map>{}
         : Map<dynamic, Map>.from(transcriptsBox.toMap());
     final settingsSnapshot = Map<dynamic, dynamic>.from(_settingsBox.toMap());
+    final memoriesBefore = getSetting(AppConstants.localMemoryRecordsKey);
 
     try {
-      await _chatBox.putAll({for (final item in chats) item.id: item});
+      await _chatBox.putAll({
+        for (final item in chats) item.id: _withStoredImages(item),
+      });
       await _systemPromptBox
           .putAll({for (final item in prompts) item.id: item});
       await _personaBox.putAll({for (final item in personas) item.id: item});
@@ -2071,6 +2178,7 @@ class StorageService {
         });
       }
       await _settingsBox.putAll(safeSettings);
+      await saveSetting(AppConstants.localMemoryRecordsKey, memories);
       await afterStorageWrite?.call();
     } catch (error) {
       await _chatBox.clear();
@@ -2099,6 +2207,10 @@ class StorageService {
       }
       await _settingsBox.clear();
       await _settingsBox.putAll(settingsSnapshot);
+      await saveSetting(
+        AppConstants.localMemoryRecordsKey,
+        memoriesBefore ?? const <dynamic>[],
+      );
       _invalidateCaches();
       _automationsListenable.value++;
       _lorebooksListenable.value++;
@@ -2136,7 +2248,7 @@ class StorageService {
   void _invalidateCaches() {
     _cachedSessions = null;
     _cachedTags = null;
-    _cachedStarredMessages = null;
+    _forgetStars();
   }
 
   // Import
@@ -2277,13 +2389,11 @@ class StorageService {
         } else {
           await saveSetting(key, value);
         }
-        if (key == AppConstants.starredMessagesKey) {
-          _cachedStarredMessages = null;
-        }
         settingsImported++;
       }
     }
 
+    await _settingsBox.delete(AppConstants.chatsTidiedKey);
     await logActivity(
       'Data Import',
       'Imported $chatsImported chats, $promptsImported prompts, and $settingsImported settings',
@@ -2541,4 +2651,36 @@ class DailyActivity {
   final int messageCount;
 
   DailyActivity(this.date, this.chatCount, this.messageCount);
+}
+
+/// Records of a box turned into objects. Each is read again only when the box
+/// holds a new one.
+class _DecodedRecords<T extends Object> {
+  _DecodedRecords(this._decode);
+
+  final T Function(Map<String, dynamic> json) _decode;
+  final Map<dynamic, ({Map raw, T? value})> _cache = {};
+
+  T? get(Box<Map>? box, dynamic id) {
+    final raw = box == null || !box.isOpen ? null : box.get(id);
+    if (raw == null) {
+      _cache.remove(id);
+      return null;
+    }
+    final cached = _cache[id];
+    if (cached != null && identical(cached.raw, raw)) return cached.value;
+    T? value;
+    try {
+      value = _decode(Map<String, dynamic>.from(raw));
+    } catch (_) {
+      // One unreadable entry must not hide the others.
+    }
+    _cache[id] = (raw: raw, value: value);
+    return value;
+  }
+
+  List<T> all(Box<Map> box, Comparator<T> compare) => [
+        for (final id in box.keys)
+          if (get(box, id) case final value?) value,
+      ]..sort(compare);
 }

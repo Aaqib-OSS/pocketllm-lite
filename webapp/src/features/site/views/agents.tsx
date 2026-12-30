@@ -339,7 +339,7 @@ export function AgentsPage() {
 
       <CtaBand
         title="Local by default. Cloud agents when you choose."
-        body="Install Blorple, keep chats private on-device, or connect your own coding CLI through blorple-bridge v1.1.0."
+        body="Install Blorple, keep chats private on-device, or connect your own coding CLI through blorple-bridge."
       />
     </>
   );

@@ -3,9 +3,19 @@
     <string name="phone_control_label">फ़ोन कंट्रोल</string>
     <string name="phone_control_description">Blorple को आपके लिए ऐप इस्तेमाल करने देता है, सिर्फ़ तब जब आपका शुरू किया कोई काम चल रहा हो। यह स्क्रीन के बटन पढ़ता है, टैप करता है और टाइप करता है। बिना पूछे क्या कर सकता है, यह आप चुनते हैं। यह कभी पासवर्ड टाइप या भुगतान नहीं करता।</string>
     <string name="voice_listening">मैं सुन रहा हूं</string>
+    <string name="voice_muted">म्यूट है</string>
+    <string name="voice_moment">एक पल</string>
     <string name="voice_unlock">फ़ोन अनलॉक करें, फिर मैं आगे बढ़ूंगा।</string>
     <string name="voice_done">हो गया</string>
     <string name="voice_none">आवाज़ पहचानी नहीं जा सकी। फिर कोशिश करें।</string>
+    <string name="voice_already_on">%1$s पहले से चालू है</string>
+    <string name="voice_already_off">%1$s पहले से बंद है</string>
+    <string name="setting_bluetooth">ब्लूटूथ</string>
+    <string name="setting_wifi">वाई-फ़ाई</string>
+    <string name="setting_airplane">हवाई जहाज़ मोड</string>
+    <string name="setting_dark">डार्क मोड</string>
+    <string name="setting_saver">बैटरी सेवर</string>
+    <string name="setting_location">लोकेशन</string>
     <string name="voice_say">“%1$s” बोलें</string>
     <string name="voice_off">बंद करें</string>
     <string name="bar_ready">मैं क्या करूं?</string>
@@ -17,6 +27,7 @@
     <string name="bar_tell">नया निर्देश</string>
     <string name="bar_answer">जवाब दें</string>
     <string name="bar_send">भेजें</string>
+    <string name="bar_more">और जवाब</string>
     <string name="bar_cancel">रद्द करें</string>
     <string name="bar_close">बंद करें</string>
     <string name="bar_minimize">छोटा करें</string>
@@ -25,5 +36,8 @@
     <string name="bar_move_down">नीचे ले जाएं</string>
     <string name="bar_talk">बोलें</string>
     <string name="bar_type">टाइप करें</string>
-    <string name="bar_said">बोलना खत्म करें</string>
+    <string name="bar_mute">म्यूट करें</string>
+    <string name="bar_unmute">अनम्यूट करें</string>
+    <string name="aside_title">फ़ोन कंट्रोल बंद है</string>
+    <string name="aside_text">आपने %1$s खोला। इसे फिर चालू करने के लिए यहां टैप करें।</string>
 </resources>

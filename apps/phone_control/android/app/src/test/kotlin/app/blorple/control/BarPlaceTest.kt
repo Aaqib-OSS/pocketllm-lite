@@ -30,4 +30,18 @@ class BarPlaceTest {
         assertEquals(700, BarPlace(false, 40).top(500, 100, 1900, keys = 1200))
         assertEquals(140, BarPlace(true, 40).top(500, 100, 1900, keys = 1200))
     }
+
+    @Test
+    fun movesOnlyAsFarAsNeeded() {
+        fun beside(from: Int, to: Int, top: Int = 1700) =
+            BarPlace.beside(top, 150, from, to, 100, 1900, space = 10)
+        // Clear of it already.
+        assertEquals(1700, beside(1200, 1400))
+        // A button at the bottom: right above it, not at the other end.
+        assertEquals(1590, beside(1750, 1880))
+        // One at the top, for a bar the user keeps there.
+        assertEquals(310, beside(120, 300, top = 110))
+        // The whole screen: nowhere to go.
+        assertEquals(1700, beside(0, 2000))
+    }
 }

@@ -205,6 +205,11 @@ class ChatMessage {
   }
 }
 
+// Messages never change their lists, so each is unpacked once.
+final _citations = Expando<List<MessageCitation>>();
+final _toolCalls = Expando<List<ToolCallRecord>>();
+final _versions = Expando<List<ReplyVersion>>();
+
 extension ChatMessageRemoteUsage on ChatMessage {
   /// Decoded remote usage for this reply, or `null` when absent/malformed.
   RemoteUsage? get decodedRemoteUsage => RemoteUsage.tryDecode(remoteUsage);
@@ -223,11 +228,15 @@ extension ChatMessageCitations on ChatMessage {
 
   /// The readable citations, skipping any stored value that cannot be decoded
   /// or represents a retrieval status notice rather than a source passage.
-  List<MessageCitation> get decodedCitations => [
-        for (final raw in citations ?? const <String>[])
-          if (MessageCitation.tryDecode(raw) case final c?)
-            if (!c.isNotice) c,
-      ];
+  List<MessageCitation> get decodedCitations {
+    final stored = citations;
+    if (stored == null || stored.isEmpty) return const [];
+    return _citations[stored] ??= List.unmodifiable([
+      for (final raw in stored)
+        if (MessageCitation.tryDecode(raw) case final c?)
+          if (!c.isNotice) c,
+    ]);
+  }
 
   /// Optional retrieval notice (for example when semantic search fell back to
   /// keyword search because the embedder was missing or failed).
@@ -244,18 +253,26 @@ extension ChatMessageCitations on ChatMessage {
 
 extension ChatMessageToolCalls on ChatMessage {
   /// Decoded tool-call timeline entries for this message.
-  List<ToolCallRecord> get decodedToolCalls => [
-        for (final raw in toolCalls ?? const <String>[])
-          if (ToolCallRecord.tryDecode(raw) case final r?) r,
-      ];
+  List<ToolCallRecord> get decodedToolCalls {
+    final stored = toolCalls;
+    if (stored == null || stored.isEmpty) return const [];
+    return _toolCalls[stored] ??= List.unmodifiable([
+      for (final raw in stored)
+        if (ToolCallRecord.tryDecode(raw) case final r?) r,
+    ]);
+  }
 }
 
 extension ChatMessageVersions on ChatMessage {
   /// The other (non-active) versions of this reply, skipping malformed JSON.
-  List<ReplyVersion> get decodedOtherVersions => [
-        for (final raw in versions ?? const <String>[])
-          if (ReplyVersion.tryDecode(raw) case final v?) v,
-      ];
+  List<ReplyVersion> get decodedOtherVersions {
+    final stored = versions;
+    if (stored == null || stored.isEmpty) return const [];
+    return _versions[stored] ??= List.unmodifiable([
+      for (final raw in stored)
+        if (ReplyVersion.tryDecode(raw) case final v?) v,
+    ]);
+  }
 
   /// Total number of versions (active plus stored alternatives).
   int get versionCount => 1 + decodedOtherVersions.length;

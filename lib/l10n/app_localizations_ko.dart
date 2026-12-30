@@ -4604,14 +4604,42 @@ class AppLocalizationsKo extends AppLocalizations {
   String get whatsNewTour => '새 기능 둘러보기';
 
   @override
+  String get phoneControlSetUp => '휴대전화 제어 설정';
+
+  @override
+  String get phoneControlStepInstall => '앱 설치';
+
+  @override
+  String get phoneControlStepConnect => '모델에 연결';
+
+  @override
+  String get phoneControlStepSwitch => 'Android에서 스위치 켜기';
+
+  @override
+  String get phoneControlSwitchHelp => '휴대전화 제어가 열리고 위치를 알려 줍니다.';
+
+  @override
+  String get phoneControlInstall => '설치';
+
+  @override
+  String get phoneControlTurnOn => '켜기';
+
+  @override
+  String get phoneControlInstallAllow =>
+      'Blorple에서 설치를 허용한 뒤 돌아오세요. 이어서 저절로 진행됩니다.';
+
+  @override
+  String get phoneControlInstallFailed => '설치하지 못했습니다. 다시 시도하거나 GitHub에서 받으세요.';
+
+  @override
+  String get phoneControlGithub => 'GitHub 열기';
+
+  @override
   String get phoneControlTitle => '휴대전화 제어';
 
   @override
   String get phoneControlAbout =>
-      'GitHub에서 받는 별도의 앱입니다. 여기에 있는 모델로 다른 앱에서 작업을 합니다.';
-
-  @override
-  String get phoneControlGet => '받기';
+      'GitHub에서 받는 별도의 앱입니다(Android 11 이상). 여기에 있는 모델로 다른 앱에서 작업을 합니다.';
 
   @override
   String get remindersTitle => '알림';
@@ -4651,4 +4679,38 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get phoneControlRemoveConfirm => '다시 연결할 때까지 모델을 사용할 수 없습니다.';
+
+  @override
+  String get composerRequestApproval => '승인 요청';
+
+  @override
+  String get composerCustomApproval => '맞춤 승인';
+
+  @override
+  String get composerApprovalTooltip => '도구 승인';
+
+  @override
+  String get composerWorkInFolder => '폴더에서 작업';
+
+  @override
+  String get composerWorkInProject => '프로젝트에서 작업';
+
+  @override
+  String get composerRunWithoutAsking => '묻지 않고 실행';
+
+  @override
+  String get composerRunWithoutAskingTitle => '도구를 묻지 않고 실행할까요?';
+
+  @override
+  String get composerRunWithoutAskingBody =>
+      '이 채팅에서는 도구가 먼저 묻지 않고 메모, 파일, 캘린더, 연결된 앱을 변경할 수 있습니다. 링크 열기, 전화 걸기, 메시지 읽기와 보내기는 계속 확인합니다.';
+
+  @override
+  String get composerRunWithoutAskingAllow => '허용';
+
+  @override
+  String get composerConnectApps => '앱 연결';
+
+  @override
+  String get composerReasoning => '추론';
 }

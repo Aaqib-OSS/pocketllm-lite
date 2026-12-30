@@ -149,19 +149,23 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
     final tokens = PocketDesignTokens.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final devicesState = ref.watch(codeDevicesProvider);
-    final sessionsState = ref.watch(codeSessionsProvider);
+    ref.watch(codeDevicesLiveProvider);
+    ref.watch(
+      codeDevicesProvider.select((s) => (s.devices, s.activeDeviceId)),
+    );
+    final devicesState = ref.read(codeDevicesProvider);
+    final sessions = ref.watch(codeSessionsProvider.select((s) => s.sessions));
     final showAsciiAnimations = ref.watch(
       appearanceProvider.select((s) => s.asciiAnimations),
     );
     final runningJobs = ref.watch(runningCodeTasksCountProvider);
 
-    final filteredSessions = sessionsState.sessions.where((s) {
+    final filteredSessions = sessions.where((s) {
       if (_query.isEmpty) return true;
       return s.title.toLowerCase().contains(_query);
     }).toList(growable: false);
 
-    final hasSessions = sessionsState.sessions.isNotEmpty;
+    final hasSessions = sessions.isNotEmpty;
     final showPuppy = showAsciiAnimations && !hasSessions && !_searching;
     if (_wasShowingPuppy && !showPuppy) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

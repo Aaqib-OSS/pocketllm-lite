@@ -435,6 +435,7 @@ class _AgentPickerSheetState extends ConsumerState<_AgentPickerSheet> {
     final colors = theme.colorScheme;
     final tokens = PocketDesignTokens.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    ref.watch(codeDevicesLiveProvider);
     final devicesState = ref.watch(codeDevicesProvider);
     final liveDevice = (widget.device != null
             ? devicesState.devices

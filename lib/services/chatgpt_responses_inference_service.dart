@@ -1,3 +1,4 @@
+import '../core/utils/chat_images.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -205,7 +206,7 @@ class ChatGptResponsesInferenceService
       'role': role,
       'content': [
         {'type': 'input_text', 'text': m.content},
-        for (final img in m.images!)
+        for (final img in ChatImages.embed(m.images!))
           {
             'type': 'input_image',
             'image_url': 'data:image/jpeg;base64,$img',

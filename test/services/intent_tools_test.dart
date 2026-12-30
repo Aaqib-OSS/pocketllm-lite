@@ -40,6 +40,9 @@ class _FakeIntents implements IntentActionService {
   Future<bool> openPhoneHistory() async => handled;
 
   @override
+  Future<bool> phoneControlIsOn() async => handled;
+
+  @override
   Future<Map<String, String>> apps() async => const {
         'yt': 'YouTube',
         'ytm': 'YouTube Music',

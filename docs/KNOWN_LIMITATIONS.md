@@ -1,6 +1,6 @@
 # Known Limitations
 
-Applies to Blorple v1.0.69.
+Applies to Blorple v1.0.70.
 
 - **Speed on a real phone is now measured for one phone**: Pixel 10 (Tensor G5, 12 GB), five models, see `docs/DEVICE_COMPATIBILITY.md`. No other phone has been measured. Llama 3.2 3B, Qwen3 4B, Phi-4 mini and Gemma 3 4B have no numbers. Two single replies ran far slower than the rest and were not explained.
 - **Downloads** use an Android background worker. In an emulator test one kept going while the app was in the background, and after the app was killed the partial file survived and resumed on the next launch. That the resumed download then finished and installed was **not** confirmed, and none of this has been run on the Pixel.

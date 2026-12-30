@@ -219,7 +219,7 @@ void main() {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      const name = 'DeepSeek V4.1 Flash OpenCode Free 1214';
+      const name = 'DeepSeek V4.1 Flash 1214';
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

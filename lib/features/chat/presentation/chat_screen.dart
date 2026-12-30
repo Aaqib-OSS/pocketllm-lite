@@ -246,8 +246,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       appearanceProvider.select((s) => s.asciiAnimations),
     );
     final modelsAsync = ref.watch(unifiedModelsProvider);
-    final localState = ref.watch(modelManagerProvider);
-    final activeLoadedId = localState.activeLoadedId;
+    final activeLoadedId = ref.watch(
+      modelManagerProvider.select((s) => s.activeLoadedId),
+    );
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;

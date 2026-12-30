@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -343,6 +344,10 @@ class _InteractiveSharkCanvasState extends State<InteractiveSharkCanvas>
   /// The ASCII field reads smoothly at 30 fps; drawing it at 60-120 fps
   /// doubles the work for no visible gain.
   static const double _frameInterval = 1 / 30;
+
+  /// Behind a conversation it is faint, and all glass above it is drawn again
+  /// with each of its frames.
+  static const double _dimmedFrameInterval = 1 / 12;
   Size _lastSize = Size.zero;
   bool _appResumed = true;
   bool _reduceMotion = false;
@@ -380,8 +385,7 @@ class _InteractiveSharkCanvasState extends State<InteractiveSharkCanvas>
   }
 
   void _syncTicker() {
-    // The shark keeps swimming behind a conversation (dimmed, capped at
-    // 30 fps); it pauses only off-screen, in the background or with
+    // The shark keeps swimming behind a conversation (dimmed, 12 fps); it pauses only off-screen, in the background or with
     // reduce-motion on.
     final shouldRun = _appResumed && !_reduceMotion && _routeActive;
     if (shouldRun && !_ticker.isActive) {
@@ -409,11 +413,16 @@ class _InteractiveSharkCanvasState extends State<InteractiveSharkCanvas>
             .clamp(0.001, 0.04);
     _lastElapsed = elapsed;
     _pendingDt += dt;
-    if (_pendingDt < _frameInterval) return;
-    final step = _pendingDt.clamp(0.001, 0.05);
+    if (_pendingDt <
+        (widget.dimmedForActiveChat ? _dimmedFrameInterval : _frameInterval)) {
+      return;
+    }
+    // Moved in small steps, so it swims the same way at every frame rate.
+    var rest = _pendingDt;
     _pendingDt = 0;
-    if (!_lastSize.isEmpty) {
-      _ctrl.step(step, _lastSize);
+    while (rest > 0 && !_lastSize.isEmpty) {
+      _ctrl.step(rest.clamp(0.001, 0.05), _lastSize);
+      rest -= 0.05;
     }
   }
 
@@ -485,6 +494,17 @@ class _InteractiveSharkPainter extends CustomPainter {
     required this.paintAtmosphere,
   }) : super(repaint: controller);
 
+  /// How far each point of the body swings: little at the head, much at the
+  /// tail.
+  static final Float64List _sway = Float64List.fromList([
+    for (final point in AsciiSculptureRegistry.shark)
+      0.015 +
+          math.pow(asciiClamp((point.u + 0.96) / 2.28, 0.0, 1.0), 1.8) * 0.25,
+  ]);
+
+  Paint? _wash;
+  Size? _washSize;
+
   final InteractiveSharkController controller;
   final AsciiFieldCompositor compositor;
   final AsciiEnginePalette palette;
@@ -495,8 +515,9 @@ class _InteractiveSharkPainter extends CustomPainter {
     if (size.isEmpty) return;
 
     if (paintAtmosphere) {
+      if (_washSize != size) _wash = null;
+      _washSize = size;
       // Soft ocean top radial atmosphere wash
-      final washRect = Rect.fromLTWH(0, 0, size.width, size.height * 0.58);
       final washAlpha = palette.washAlpha * 0.48;
       final washColor = const Color(0xFF38BDF8);
       canvas.save();
@@ -506,7 +527,7 @@ class _InteractiveSharkPainter extends CustomPainter {
       canvas.drawCircle(
         Offset.zero,
         r,
-        Paint()
+        _wash ??= Paint()
           ..shader = RadialGradient(
             colors: <Color>[
               washColor.withValues(alpha: washAlpha),
@@ -517,8 +538,6 @@ class _InteractiveSharkPainter extends CustomPainter {
           ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
       );
       canvas.restore();
-      // Suppress unused warning on washRect while keeping readable bounds intent
-      assert(!washRect.isEmpty);
     }
 
     compositor.ensureGrid(size.width, size.height);
@@ -544,9 +563,7 @@ class _InteractiveSharkPainter extends CustomPainter {
     for (var i = 0; i < sharkPts.length; i++) {
       final sp = sharkPts[i];
       final u = sp.u, v = sp.v;
-      final spineNorm = asciiClamp((u + 0.96) / 2.28, 0.0, 1.0);
-      final swv = math.sin(controller.swimPhase - u * 2.9) *
-          (0.015 + math.pow(spineNorm, 1.8).toDouble() * 0.25);
+      final swv = math.sin(controller.swimPhase - u * 2.9) * _sway[i];
       final turnBend = -controller.turnRate * 0.13 * (u * u);
       final lv = v + swv + turnBend;
       final px = controller.x + (u * cosA - lv * sinA) * scale;

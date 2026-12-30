@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../core/design_system/pocket_design_system.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -30,6 +32,10 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
   String _searchQuery = '';
   // Cache the RegExp to prevent recompilation on every list item build
   RegExp? _cachedSearchRegex;
+  Timer? _typing;
+
+  /// The text shown for each hit of the current search.
+  final Map<ChatSession, String?> _snippets = Map.identity();
 
   String? _selectedModelFilter;
   DateTime? _selectedDateFilter;
@@ -43,25 +49,36 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
 
   void _onSearchChanged() {
     // Only update state if the query actually changed
+    _typing?.cancel();
     final newQuery = _searchController.text;
-    if (newQuery != _searchQuery) {
-      setState(() {
-        _searchQuery = newQuery;
-        // Update cached RegExp
-        if (_searchQuery.isNotEmpty) {
-          _cachedSearchRegex = RegExp(
-            RegExp.escape(_searchQuery),
-            caseSensitive: false,
-          );
-        } else {
-          _cachedSearchRegex = null;
-        }
-      });
-    }
+    if (newQuery == _searchQuery) return;
+    // The search starts when the typing pauses; clearing it does not wait.
+    if (newQuery.isEmpty) return _search(newQuery);
+    _typing = Timer(
+      const Duration(milliseconds: 150),
+      () => _search(newQuery),
+    );
+  }
+
+  void _search(String newQuery) {
+    setState(() {
+      _snippets.clear();
+      _searchQuery = newQuery;
+      // Update cached RegExp
+      if (_searchQuery.isNotEmpty) {
+        _cachedSearchRegex = RegExp(
+          RegExp.escape(_searchQuery),
+          caseSensitive: false,
+        );
+      } else {
+        _cachedSearchRegex = null;
+      }
+    });
   }
 
   @override
   void dispose() {
+    _typing?.cancel();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
@@ -181,7 +198,10 @@ class _ChatHistoryScreenState extends ConsumerState<ChatHistoryScreen> {
       );
     }
 
-    final snippet = _getMatchingSnippet(session, queryRegex, query);
+    final snippet = _snippets.putIfAbsent(
+      session,
+      () => _getMatchingSnippet(session, queryRegex, query),
+    );
     if (snippet == null) {
       // Matched in title
       return Text(_formatDate(session.createdAt), style: defaultStyle);

@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'edge_fade.dart';
 import 'tap_target.dart';
 
 /// How much of the page shows through a glass surface.
@@ -60,26 +62,26 @@ class GlassPanel extends StatelessWidget {
     final tintBottom =
         isDark ? colors.surfaceContainer : colors.surfaceContainerLow;
 
+    final boxShadow = shadow
+        ? BoxShadow(
+            color: colors.shadow.withValues(alpha: isDark ? 0.5 : 0.16),
+            blurRadius: 44,
+            offset: const Offset(0, 16),
+          )
+        : null;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        boxShadow: shadow
-            ? [
-                BoxShadow(
-                  color: colors.shadow.withValues(alpha: isDark ? 0.5 : 0.16),
-                  blurRadius: 44,
-                  offset: const Offset(0, 16),
-                ),
-              ]
-            : null,
+        boxShadow: [if (boxShadow != null) boxShadow],
       ),
       child: ClipRRect(
         borderRadius: borderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.compose(
-            outer: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-            inner: const ColorFilter.matrix(_vibrancy),
-          ),
+        child: GlassBlur(
+          sigma: 32,
+          vibrant: true,
+          borderRadius: borderRadius,
+          shadow: boxShadow,
           child: CustomPaint(
             foregroundPainter: _GlassRimPainter(
               highlight: isDark ? colors.onSurface : colors.surfaceBright,
@@ -98,13 +100,86 @@ class GlassPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              child: child,
+              // Glass inside this panel shows the panel, not the page.
+              child: PlainBackdrop(plain: false, child: child),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The blur behind a glass surface.
+///
+/// In a list under an [EdgeFade] only the surface's own [shadow] is behind it.
+/// There the blurred shadow is painted, which looks the same and does not make
+/// the graphics chip read back the screen.
+class GlassBlur extends StatelessWidget {
+  const GlassBlur({
+    super.key,
+    required this.sigma,
+    required this.borderRadius,
+    required this.shadow,
+    required this.child,
+    this.vibrant = false,
+  });
+
+  final double sigma;
+  final BorderRadius borderRadius;
+  final BoxShadow? shadow;
+
+  /// Lifts the colours behind the glass a little.
+  final bool vibrant;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (PlainBackdrop.of(context)) {
+      return CustomPaint(
+        painter: _BlurredShadowPainter(shadow, sigma, borderRadius),
+        child: child,
+      );
+    }
+    final blur = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+    return BackdropFilter(
+      filter: vibrant
+          ? ImageFilter.compose(
+              outer: blur,
+              inner: const ColorFilter.matrix(_vibrancy),
+            )
+          : blur,
+      child: child,
+    );
+  }
+}
+
+class _BlurredShadowPainter extends CustomPainter {
+  const _BlurredShadowPainter(this.shadow, this.sigma, this.borderRadius);
+
+  final BoxShadow? shadow;
+  final double sigma;
+  final BorderRadius borderRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shadow = this.shadow;
+    if (shadow == null) return;
+    // Two blurs one after the other are one blur of this strength.
+    final both = math.sqrt(math.pow(shadow.blurSigma, 2) + math.pow(sigma, 2));
+    canvas.drawRRect(
+      borderRadius.toRRect((Offset.zero & size).shift(shadow.offset)),
+      Paint()
+        ..color = shadow.color
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, both),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BlurredShadowPainter oldDelegate) =>
+      oldDelegate.shadow != shadow ||
+      oldDelegate.sigma != sigma ||
+      oldDelegate.borderRadius != borderRadius;
 }
 
 /// Paints the glass rim: a bright specular line along the top edge that fades

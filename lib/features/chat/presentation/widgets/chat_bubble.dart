@@ -23,6 +23,7 @@ import '../../../../core/utils/markdown_handlers.dart';
 import '../../../../core/utils/url_validator.dart';
 import '../../../../services/tool_calling_service.dart' show ToolDefinition;
 import '../../../../services/remote_usage.dart';
+import '../../../../services/storage_service.dart';
 import '../../domain/models/chat_message.dart';
 import '../../domain/models/reply_fallback.dart';
 import '../../domain/models/cited_answer_model.dart';
@@ -304,16 +305,24 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
     }
   }
 
-  String _preprocessContent(String content, List<String> skillIds) {
-    if (skillIds.isEmpty) return content;
-    var result = content;
-    final sortedIds = List<String>.from(skillIds)
-      ..sort((a, b) => b.length.compareTo(a.length));
-    for (final id in sortedIds) {
-      final pattern = RegExp(r'\/' + RegExp.escape(id) + r'\b');
-      result = result.replaceAll(pattern, '[/$id](skill://$id)');
+  static List<String>? _skillPatternIds;
+  static RegExp? _skillPattern;
+
+  /// Turns `/skill` into a link, for the skills in [storage].
+  static String _linkSkills(String content, StorageService storage) {
+    if (!content.contains('/')) return content;
+    final ids = [for (final skill in storage.getSkills()) skill.id];
+    if (ids.isEmpty) return content;
+    if (!listEquals(ids, _skillPatternIds)) {
+      _skillPatternIds = ids;
+      // Longest first, so a skill whose name starts with another one's wins.
+      final names = [...ids]..sort((a, b) => b.length.compareTo(a.length));
+      _skillPattern = RegExp('/(${names.map(RegExp.escape).join('|')})\\b');
     }
-    return result;
+    return content.replaceAllMapped(
+      _skillPattern!,
+      (match) => '[/${match[1]}](skill://${match[1]})',
+    );
   }
 
   Future<void> _decodeImages() async {
@@ -523,12 +532,8 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                               elevated: appearance.bubbleElevation,
                               child: LayoutBuilder(
                                 builder: (context, constraints) {
-                                  final skillIds = storage
-                                      .getSkills()
-                                      .map((s) => s.id)
-                                      .toList();
-                                  final processed = _preprocessContent(
-                                      message.content, skillIds);
+                                  final processed =
+                                      _linkSkills(message.content, storage);
                                   final isMarkdown =
                                       processed != message.content;
                                   final bodyStyle =
@@ -1012,8 +1017,6 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                     if (rawBody.isNotEmpty)
                       Builder(
                         builder: (context) {
-                          final skillIds =
-                              storage.getSkills().map((s) => s.id).toList();
                           if (citedDoc != null) {
                             return Padding(
                               padding: const EdgeInsets.only(top: 4),
@@ -1026,7 +1029,9 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                                   fontSize,
                                   textColor,
                                 ),
-                                skillIds: skillIds,
+                                skillIds: [
+                                  for (final s in storage.getSkills()) s.id,
+                                ],
                                 retrievalNotice: message.retrievalNotice,
                                 onOpenSkill: (skillId) {
                                   context.push(
@@ -1053,7 +1058,7 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                             );
                           }
                           final processed = linkInlineCitations(
-                            _preprocessContent(rawBody, skillIds),
+                            _linkSkills(rawBody, storage),
                             citations,
                           );
                           final styleSheet = _getStyleSheet(

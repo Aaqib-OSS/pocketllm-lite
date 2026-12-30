@@ -1,5 +1,4 @@
-import 'dart:ui' show ImageFilter;
-
+import 'package:blorple_shared/glass.dart';
 import 'package:flutter/material.dart';
 
 /// The sent-message bubble as liquid glass: the page blurs through a
@@ -41,24 +40,27 @@ class GlassMessageBubble extends StatelessWidget {
       isDark ? 0.06 : 0.36,
     )!;
 
+    final shadow = BoxShadow(
+      color: colors.shadow.withValues(
+        alpha: isDark ? (elevated ? 0.42 : 0.28) : (elevated ? 0.14 : 0.06),
+      ),
+      blurRadius: elevated ? 24 : 12,
+      offset: Offset(0, elevated ? 8 : 3),
+    );
+
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
         boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(
-              alpha:
-                  isDark ? (elevated ? 0.42 : 0.28) : (elevated ? 0.14 : 0.06),
-            ),
-            blurRadius: elevated ? 24 : 12,
-            offset: Offset(0, elevated ? 8 : 3),
-          ),
+          shadow,
         ],
       ),
       child: ClipRRect(
         borderRadius: borderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: GlassBlur(
+          sigma: 20,
+          borderRadius: borderRadius,
+          shadow: shadow,
           child: CustomPaint(
             foregroundPainter: _BubbleRimPainter(
               highlight: isDark ? colors.onSurface : colors.surfaceBright,

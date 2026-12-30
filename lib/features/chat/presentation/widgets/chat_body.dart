@@ -72,6 +72,40 @@ class _ChatBodyState extends ConsumerState<ChatBody>
     }
   }
 
+  List<ChatMessage>? _itemsOf;
+  List<_ChatItem> _items = const [];
+
+  /// Runs of tool call / result messages become one activity group.
+  List<_ChatItem> _itemsFor(List<ChatMessage> messages) {
+    if (identical(messages, _itemsOf)) return _items;
+    final items = <_ChatItem>[];
+    for (var i = 0; i < messages.length;) {
+      if (isToolMessage(messages[i])) {
+        final start = i;
+        while (i < messages.length && isToolMessage(messages[i])) {
+          i++;
+        }
+        final run = messages.sublist(start, i);
+        items.add(
+          _ChatItem(
+            key: run.first.timestamp.microsecondsSinceEpoch,
+            tools: parseToolActivities(run),
+          ),
+        );
+      } else {
+        items.add(
+          _ChatItem(
+            key: messages[i].timestamp.microsecondsSinceEpoch,
+            message: messages[i],
+          ),
+        );
+        i++;
+      }
+    }
+    _itemsOf = messages;
+    return _items = items;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -137,9 +171,11 @@ class _ChatBodyState extends ConsumerState<ChatBody>
 
     final selectedModel =
         ref.watch(chatProvider.select((s) => s.selectedModel));
-    final localState = ref.watch(modelManagerProvider);
-    final isLocalModel = localState.models.containsKey(selectedModel) &&
-        localState.models[selectedModel]?.status == DownloadStatus.downloaded;
+    final isLocalModel = ref.watch(
+      modelManagerProvider.select(
+        (s) => s.models[selectedModel]?.status == DownloadStatus.downloaded,
+      ),
+    );
     final isRemoteModel =
         InferenceServiceFactory.isCloudSelection(selectedModel);
 
@@ -160,31 +196,7 @@ class _ChatBodyState extends ConsumerState<ChatBody>
 
         _bottomScroll.syncSession(currentSessionId, hasContent: true);
 
-        // Runs of tool call / result messages become one activity group.
-        final items = <_ChatItem>[];
-        for (var i = 0; i < messages.length;) {
-          if (isToolMessage(messages[i])) {
-            final start = i;
-            while (i < messages.length && isToolMessage(messages[i])) {
-              i++;
-            }
-            final run = messages.sublist(start, i);
-            items.add(
-              _ChatItem(
-                key: run.first.timestamp.microsecondsSinceEpoch,
-                tools: parseToolActivities(run),
-              ),
-            );
-          } else {
-            items.add(
-              _ChatItem(
-                key: messages[i].timestamp.microsecondsSinceEpoch,
-                message: messages[i],
-              ),
-            );
-            i++;
-          }
-        }
+        final items = _itemsFor(messages);
 
         return Stack(
           children: [

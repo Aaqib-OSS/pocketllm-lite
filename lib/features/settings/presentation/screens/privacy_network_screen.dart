@@ -145,7 +145,7 @@ class _PrivacyNetworkScreenState extends ConsumerState<PrivacyNetworkScreen> {
                         .read(codeSessionsProvider.notifier)
                         .stopAllCloudAgents();
                   }
-                  ref.invalidate(unifiedModelsProvider);
+                  ref.invalidate(networkModelsProvider);
                   if (mounted) setState(() {});
                 },
               ),

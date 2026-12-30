@@ -25,6 +25,16 @@ We use a specific versioning pattern:
 ### Changed
 - **Faster Knowledge Base search.** Large libraries answer in a fraction of the time. The app counts how rare a word is once per question instead of once for every passage, and keeps the passages ready between questions.
 - **Documents no longer freeze the screen.** Reading a PDF and cutting it into passages happens in the background. Scanned PDFs are read faster, because the next page is prepared while the current one is read.
+- **Smoother replies.** While a model writes, the app looks at the growing text about 15 times a second instead of at every token, in Chat and in Code, so more of the processor is left for the model.
+- **The number of processor threads is tuned per model.** Your ordinary replies show which setting is fastest on your phone, and the app keeps it. When you compare processors in Settings, Automatic uses the faster one from then on.
+- **Smoother scrolling.** Glass in lists, such as your own messages and the cards in Settings, no longer makes the phone blur the screen once per card. It looks the same.
+- **Less work on screen.** A download or a change in another chat no longer redraws the page you are on, in Chat, Code and the Model Store. Long code is coloured twice a second while it is written instead of 15 times.
+- **The shark swims at a calmer pace behind a chat**, so more of the processor is left for the model.
+- **Search waits until you pause typing**, in the side menu and in the history.
+- **The model list no longer asks your providers again** when only something on the phone changed.
+- **Faster start.** Stored data opens side by side, and housekeeping waits until the first screen is up.
+- **Lighter chats.** Pictures are saved as files next to the chats, not inside them, so saving and opening a chat with pictures takes much less work. Existing chats are converted once. Backups still contain the pictures.
+- **Smaller saves.** Memories, Code sessions, drafts and the reply being written are saved one by one, not as one large block with all settings.
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Security

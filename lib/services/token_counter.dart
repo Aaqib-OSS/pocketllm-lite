@@ -221,11 +221,12 @@ class TokenCounter {
   /// exact cached counts without hitting the native tokenizer again.
   Future<void> warmUp(Iterable<String> texts, {String? modelId}) async {
     if (!hasExactCounter) return;
-    for (final text in texts) {
-      if (text.isEmpty || _cache.containsKey(text)) continue;
-      if (_exactUnsupportedForScope) return;
-      await count(text, modelId: modelId);
-    }
+    // Asked together: each count is a trip to the engine and back.
+    await Future.wait([
+      for (final text in texts.toSet())
+        if (text.isNotEmpty && !_cache.containsKey(text))
+          count(text, modelId: modelId),
+    ]);
   }
 
   /// Whether [texts] take less than [room] tokens for sure, without asking the

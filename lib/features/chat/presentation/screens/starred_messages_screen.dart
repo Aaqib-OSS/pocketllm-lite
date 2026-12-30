@@ -39,7 +39,7 @@ class _StarredMessagesScreenState extends ConsumerState<StarredMessagesScreen> {
       ),
       body: AppBarFade(
           child: ValueListenableBuilder(
-        valueListenable: storage.settingsBoxListenable,
+        valueListenable: storage.starredMessagesListenable,
         builder: (context, box, _) {
           final starred = storage.getStarredMessages();
           // Sort by starredAt descending (newest stars first)

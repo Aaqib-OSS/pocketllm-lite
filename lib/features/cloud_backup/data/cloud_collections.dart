@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/chat_images.dart';
 import '../../../core/utils/image_actions.dart';
 import '../../../services/background_task_service.dart';
 import '../../../services/document_connections_graph.dart';
@@ -24,7 +25,7 @@ import 'cloud_item.dart';
 import 'cloud_vault.dart';
 import 'supabase_client.dart';
 
-const _imageScheme = 'blorple-file:';
+const _imageScheme = ChatImages.scheme;
 
 /// Moves pictures out of message JSON and back. Rows hold only the picture's
 /// fingerprint; the picture itself goes to the private bucket.
@@ -37,6 +38,7 @@ class CloudImages {
   final Map<String, String> known = {};
 
   static List<int>? _decode(String image) {
+    if (ChatImages.isStored(image)) return ChatImages.bytes(image);
     try {
       final comma = image.startsWith('data:') ? image.indexOf(',') + 1 : 0;
       return base64Decode(image.substring(comma));
@@ -48,6 +50,10 @@ class CloudImages {
   /// The reference stored in the row. Anything that is not an embedded picture
   /// is kept as it is.
   String toRef(String image) {
+    if (ChatImages.isStored(image)) {
+      known[image.substring(_imageScheme.length)] = image;
+      return image;
+    }
     if (image.length < 64) return image;
     final bytes = _decode(image);
     if (bytes == null) return image;
@@ -61,6 +67,7 @@ class CloudImages {
     if (!ref.startsWith(_imageScheme)) return ref;
     final sha = ref.substring(_imageScheme.length);
     if (known[sha] case final image?) return image;
+    if (ChatImages.exists(ref)) return ref;
     final bytes = await _download(sha);
     if (bytes == null) return null;
     if (sha256.convert(bytes).toString() != sha) {
@@ -114,7 +121,7 @@ class CloudChats extends CloudCollection {
   CloudPart _part(ChatMessage message) {
     var cached = _parts[message];
     if (cached == null) {
-      final json = _storage.chatMessageToJson(message);
+      final json = _storage.chatMessageToJson(message, embedImages: false);
       final refs = [
         for (final image in message.images ?? const <String>[])
           _images.toRef(image),
@@ -878,8 +885,9 @@ class CloudFiles extends CloudCollection {
   }
 
   CloudItem _imageItem(String sha) => CloudItem(sha, () {
-        final bytes =
-            Uint8List.fromList(CloudImages._decode(_images.known[sha]!)!);
+        final read = CloudImages._decode(_images.known[sha]!);
+        if (read == null) throw FormatException('Picture $sha is gone');
+        final bytes = Uint8List.fromList(read);
         final format = ImageActions.detectFormat(bytes);
         return _payload(sha, 'chat_image', '$sha.${format.ext}', bytes.length,
             format.mimeType, () async => bytes);

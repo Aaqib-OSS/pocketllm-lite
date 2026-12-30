@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
-/// Decodes base64 strings to Uint8List in a separate isolate to avoid blocking the UI thread.
+import 'chat_images.dart';
+
+/// Reads the pictures of messages, as files or as base64 text, in the background so the UI thread is not blocked.
 /// Includes an in-memory LRU cache to prevent repeated decoding of the same images (e.g. during scrolling).
 class IsolateImageDecoder {
   static int _maxCacheSize = 50;
@@ -42,7 +44,19 @@ class IsolateImageDecoder {
     if (toDecode.isNotEmpty) {
       // For a single image or small payload, the overhead of compute might be negligible,
       // but for consistent performance with potentially large images, we offload it.
-      final decoded = await compute(_decodeImagesInternal, toDecode);
+      final inline =
+          toDecode.where((img) => !ChatImages.isStored(img)).toList();
+      final inlineBytes = inline.isEmpty
+          ? const <Uint8List>[]
+          : await compute(_decodeImagesInternal, inline);
+      var next = 0;
+      final decoded = [
+        for (final img in toDecode)
+          if (ChatImages.isStored(img))
+            await ChatImages.read(img)
+          else
+            inlineBytes[next++],
+      ];
 
       for (int i = 0; i < decoded.length; i++) {
         final key = toDecode[i];

@@ -30,15 +30,43 @@ class ThinkingStep {
 /// heading as its title; otherwise a title is written from its first sentence.
 /// A single long paragraph is grouped into steps of two sentences.
 List<ThinkingStep> parseThinkingSteps(String raw) {
-  final text =
-      raw.replaceAll(RegExp(r'</?think>'), '').replaceAll('\r\n', '\n').trim();
-  if (text.isEmpty) return const [];
+  // While a model thinks, only the last paragraph changes. The steps before it
+  // are kept from the last call.
+  final end = raw.lastIndexOf('\n\n');
+  if (end > 0 && raw.substring(end).trim().isNotEmpty) {
+    final before = raw.substring(0, end);
+    if (before != _finishedText) {
+      _finishedText = before;
+      _finishedSteps = _stepsOf(_blocksOf(before));
+    }
+    // With one paragraph in all, lines or sentences are the steps.
+    if (_finishedSteps.isNotEmpty) {
+      return [..._finishedSteps, ..._stepsOf(_blocksOf(raw.substring(end)))];
+    }
+  }
+  return _parseWhole(raw);
+}
 
-  var blocks = text
-      .split(RegExp(r'\n\s*\n'))
-      .map((block) => block.trim())
-      .where((block) => block.isNotEmpty)
-      .toList();
+String _finishedText = '';
+List<ThinkingStep> _finishedSteps = const [];
+
+List<String> _blocksOf(String raw) => raw
+    .replaceAll(_thinkTag, '')
+    .replaceAll('\r\n', '\n')
+    .split(_blankLine)
+    .map((block) => block.trim())
+    .where((block) => block.isNotEmpty)
+    .toList();
+
+List<ThinkingStep> _stepsOf(List<String> blocks) =>
+    [for (final block in blocks) _stepFromBlock(block)].nonNulls.toList();
+
+final _thinkTag = RegExp(r'</?think>');
+final _blankLine = RegExp(r'\n\s*\n');
+
+List<ThinkingStep> _parseWhole(String raw) {
+  var blocks = _blocksOf(raw);
+  if (blocks.isEmpty) return const [];
 
   // One block written as separate lines: each line is a step.
   if (blocks.length == 1 && blocks.first.contains('\n')) {
@@ -60,12 +88,7 @@ List<ThinkingStep> parseThinkingSteps(String raw) {
     }
   }
 
-  final steps = <ThinkingStep>[];
-  for (final block in blocks) {
-    final step = _stepFromBlock(block);
-    if (step != null) steps.add(step);
-  }
-  return steps;
+  return _stepsOf(blocks);
 }
 
 ThinkingStep? _stepFromBlock(String block) {

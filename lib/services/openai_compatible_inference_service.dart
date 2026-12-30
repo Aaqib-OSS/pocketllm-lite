@@ -1,3 +1,4 @@
+import '../core/utils/chat_images.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -425,7 +426,7 @@ class OpenAiCompatibleInferenceService
       'role': message.role,
       'content': [
         {'type': 'text', 'text': message.content},
-        for (final image in message.images!)
+        for (final image in ChatImages.embed(message.images!))
           {
             'type': 'image_url',
             'image_url': {'url': 'data:image/jpeg;base64,$image'},

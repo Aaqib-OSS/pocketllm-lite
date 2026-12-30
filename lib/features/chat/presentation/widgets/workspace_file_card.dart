@@ -42,10 +42,12 @@ String? workspaceFilePath(String? href) {
 final _markdownLink = RegExp(r'(?<!!)\[[^\]]*\]\(<?([^)>\s]+)>?\)');
 
 /// Every file [markdown] links to, once each, in order.
-List<String> workspaceFileLinks(String markdown) => {
-      for (final match in _markdownLink.allMatches(markdown))
-        if (workspaceFilePath(match.group(1)) case final path?) path,
-    }.toList();
+List<String> workspaceFileLinks(String markdown) => !markdown.contains('](')
+    ? const []
+    : {
+        for (final match in _markdownLink.allMatches(markdown))
+          if (workspaceFilePath(match.group(1)) case final path?) path,
+      }.toList();
 
 /// The bridge only takes paths relative to its workspace folder unless it was
 /// started with broad access.

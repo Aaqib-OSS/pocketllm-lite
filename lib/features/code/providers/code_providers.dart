@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/utils/chat_images.dart';
 import '../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers.dart';
@@ -999,6 +1000,22 @@ class CodeSessionsState {
     this.error,
   });
 
+  /// What the page of session [id] shows, without the reply being written:
+  /// that is drawn by its own bubble.
+  Object pageOf(String id) => (
+        sessions.where((session) => session.id == id).firstOrNull,
+        isGenerating,
+        activePlanEntries,
+        activeSubagents,
+        activeUsage,
+        activeAgentModels,
+        activeReasoningLevels,
+        activeSlashCommands,
+        historyGapDetected,
+        blockedEgressHosts,
+        error,
+      );
+
   CodeSession? get activeSession {
     if (activeSessionId == null) return null;
     for (final s in sessions) {
@@ -1084,6 +1101,10 @@ class _ActiveCloudAgent {
   final String deviceId;
   StreamSubscription<AgentTurnEvent>? subscription;
   Completer<void>? activeTurnCompleter;
+
+  /// Runs until the next look at the growing reply is due.
+  Timer? nextUpdate;
+  bool updateWaits = false;
   final StringBuffer textBuffer = StringBuffer();
   final StringBuffer thoughtBuffer = StringBuffer();
   String? lastTurnError;
@@ -1110,6 +1131,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
   CodeSessionsState build() {
     ref.onDispose(() {
       for (final entry in _cloudAgents.values) {
+        entry.nextUpdate?.cancel();
         unawaited(entry.subscription?.cancel());
         unawaited(entry.engine.dispose());
       }
@@ -1149,12 +1171,15 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     }
   }
 
+  /// The stored form of each session, so only a changed one is written again.
+  static final _saved = Expando<Map<String, dynamic>>();
+
   Future<void> _persist(List<CodeSession> sessions) async {
     try {
       final storage = ref.read(storageServiceProvider);
       await storage.saveSetting(
         AppConstants.codeSessionsKey,
-        [for (final s in sessions) s.toJson()],
+        [for (final s in sessions) _saved[s] ??= s.toJson()],
       );
     } catch (_) {}
   }
@@ -1997,6 +2022,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     if (session == null) return;
+    if (images != null) images = ChatImages.storeAll(images);
 
     final devicesState = ref.read(codeDevicesProvider);
     BridgeDevice? device;
@@ -2109,6 +2135,8 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       clearError: true,
     );
 
+    // Kept outside: a reply that hits its limit still shows what it wrote.
+    final written = StringBuffer();
     try {
       final hasBridge =
           device != null && bridgeToken != null && bridgeToken.isNotEmpty;
@@ -2146,7 +2174,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       );
 
       final pipeline = ref.read(generationPipelineProvider);
-      final buffer = StringBuffer();
+      final buffer = written;
       var savedParts = 0;
 
       final stream = pipeline.stream(
@@ -2284,6 +2312,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       );
 
       DateTime? firstTokenAt;
+      final sinceUpdate = Stopwatch();
       await for (final chunk in stream) {
         if (firstTokenAt == null) {
           firstTokenAt = DateTime.now();
@@ -2295,6 +2324,12 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           }
         }
         buffer.write(chunk.text);
+        if (sinceUpdate.isRunning && sinceUpdate.elapsed < _screenInterval) {
+          continue;
+        }
+        sinceUpdate
+          ..reset()
+          ..start();
         final parsed = parseThinking(buffer.toString());
         state = state.copyWith(
           streamingContent: parsed.mainContent,
@@ -2360,8 +2395,9 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         // A reply that hit its limit keeps what it wrote.
         content: e is ReplyBudgetExceededError
             ? [
-                if (state.streamingContent.trim().isNotEmpty)
-                  state.streamingContent.trim(),
+                if (parseThinking(written.toString()).mainContent.trim()
+                    case final text when text.isNotEmpty)
+                  text,
                 '⏱️ ${e.message}',
               ].join('\n\n')
             : e is InferenceException
@@ -2656,7 +2692,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       active.pendingBrief = null;
       await active.engine.prompt(
         brief == null ? trimmed : '$brief\n\n$trimmed',
-        images: images,
+        images: images == null ? null : ChatImages.embed(images),
       );
       await turnDone.future;
 
@@ -2802,6 +2838,28 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
     return true;
   }
 
+  /// How often a growing reply is drawn: about 15 times a second.
+  static const _screenInterval = Duration(milliseconds: 66);
+
+  /// Shows what the agent wrote so far. Pieces that follow each other closely
+  /// are shown together.
+  void _showStreaming(String sessionId, _ActiveCloudAgent active) {
+    if (active.nextUpdate?.isActive ?? false) {
+      active.updateWaits = true;
+      return;
+    }
+    if (state.activeSessionId == sessionId && state.isGenerating) {
+      state = state.copyWith(
+        streamingContent: active.textBuffer.toString(),
+        streamingThinkingContent: active.thoughtBuffer.toString(),
+      );
+    }
+    active.updateWaits = false;
+    active.nextUpdate = Timer(_screenInterval, () {
+      if (active.updateWaits) _showStreaming(sessionId, active);
+    });
+  }
+
   void _handleAgentEvent(
     String sessionId,
     _ActiveCloudAgent active,
@@ -2818,19 +2876,11 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         }
       case AgentTextDelta(:final text):
         active.textBuffer.write(text);
-        if (isCurrent) {
-          state = state.copyWith(
-            streamingContent: active.textBuffer.toString(),
-          );
-        }
+        _showStreaming(sessionId, active);
       case AgentThoughtDelta(:final text):
         _saveCloudPart(sessionId, active);
         active.thoughtBuffer.write(text);
-        if (isCurrent) {
-          state = state.copyWith(
-            streamingThinkingContent: active.thoughtBuffer.toString(),
-          );
-        }
+        _showStreaming(sessionId, active);
       case AgentToolCallEvent():
         // A late update to a step that is already saved needs no new card.
         if (active.savedCallIds.contains(event.id)) return;
@@ -3070,6 +3120,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       stepsAlone: stepsAlone,
     );
     if (!saved) return;
+    active.updateWaits = false;
     active.savedParts++;
     active.savedCallIds.addAll(ids);
     active.textBuffer.clear();

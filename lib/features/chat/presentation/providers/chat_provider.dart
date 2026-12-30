@@ -1,3 +1,4 @@
+import '../../../../core/utils/chat_images.dart';
 import '../../../../core/avatar/avatar_identity_service.dart';
 import '../../../../core/avatar/pixel_orb_seed.dart';
 import '../../domain/models/tool_call_record.dart';
@@ -99,6 +100,38 @@ double estimateTokensPerSecond(
   final words =
       _word.allMatches(thinking).length + _word.allMatches(answer).length;
   return (words * 1.3).ceil() * 1000 / generating.inMilliseconds;
+}
+
+/// The same figure for a reply that is still growing: only the new words are
+/// counted.
+class SpeedEstimate {
+  final _thinking = _WordCount();
+  final _answer = _WordCount();
+
+  double tokensPerSecond(String thinking, String answer, Duration generating) {
+    final words = _thinking.of(thinking) + _answer.of(answer);
+    if (generating.inMilliseconds < 500) return 0;
+    return (words * 1.3).ceil() * 1000 / generating.inMilliseconds;
+  }
+}
+
+class _WordCount {
+  /// Words before [_end], where the last word seen starts: it may still grow.
+  int _words = 0;
+  int _end = 0;
+
+  int of(String text) {
+    if (text.length < _end) _words = _end = 0;
+    var words = _words;
+    var end = _end;
+    for (final match in _word.allMatches(text, _end)) {
+      _words = words;
+      end = match.start;
+      words++;
+    }
+    _end = end;
+    return words;
+  }
 }
 
 ThinkingParseResult parseThinking(String rawText) {
@@ -1129,7 +1162,10 @@ class ChatNotifier extends Notifier<ChatState> {
       role: 'user',
       content: text,
       timestamp: DateTime.now(),
-      images: images,
+      // A temporary chat leaves nothing on the phone.
+      images: images == null || state.isTemporary
+          ? images
+          : ChatImages.storeAll(images),
       attachments: attachments,
     );
 
@@ -1304,7 +1340,9 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   static bool _isUnclosedThinkingPrefix(String rawText) {
-    final lower = rawText.trimLeft().toLowerCase();
+    // Long enough for the longest prefix and some space before it.
+    final start = rawText.length > 200 ? rawText.substring(0, 200) : rawText;
+    final lower = start.trimLeft().toLowerCase();
     final hasPrefix = lower.startsWith('thinking process:') ||
         lower.startsWith('thought:') ||
         lower.startsWith('thinking:');
@@ -1562,10 +1600,9 @@ class ChatNotifier extends Notifier<ChatState> {
     // Save the question now, before the model starts, so it survives a crash.
     // Skip during regeneration so the previous reply stays intact on disk
     // until the new version finishes.
-    if (!isTemporary && replacingMessage == null) {
-      await _saveSession();
-    }
-
+    final saving = !isTemporary && replacingMessage == null
+        ? _saveSession()
+        : Future<void>.value();
     // An on-device reply keeps the app alive if the person switches apps.
     final replyLease = isLocalModel
         ? await ProcessKeepAlive.instance.acquire(
@@ -1574,6 +1611,12 @@ class ChatNotifier extends Notifier<ChatState> {
             kind: KeepAliveKind.reply,
           )
         : null;
+    try {
+      await saving;
+    } catch (_) {
+      unawaited(replyLease?.release());
+      rethrow;
+    }
 
     final buffer = StringBuffer();
     ({String modelId, ReplyFallback note})? retryOn;
@@ -2301,7 +2344,7 @@ class ChatNotifier extends Notifier<ChatState> {
       DateTime? lastHapticTime;
       DateTime? lastUiUpdateTime;
       DateTime? lastDiskSaveTime;
-      bool sawMainContent = false;
+      final speed = SpeedEstimate();
       final startTime = DateTime.now();
       int? timeToFirstTokenMs;
 
@@ -2332,14 +2375,19 @@ class ChatNotifier extends Notifier<ChatState> {
         }
         buffer.write(chunk.text);
 
+        // ~15 looks at the text a second: fluid to read, and it leaves the
+        // CPU to the model. What arrives in between shows with the next one.
+        if (lastUiUpdateTime != null &&
+            now.difference(lastUiUpdateTime) <
+                const Duration(milliseconds: 66)) {
+          continue;
+        }
+        lastUiUpdateTime = now;
+
         final rawText = buffer.toString();
         final parseResult = parseThinking(rawText);
         final thinking = parseResult.thinking;
         final mainContent = parseResult.mainContent;
-        final firstMainToken = !sawMainContent && mainContent.isNotEmpty;
-        if (firstMainToken) {
-          sawMainContent = true;
-        }
 
         if (streamSpeechLive &&
             !ttsNotifier.isVoiceModeActive &&
@@ -2360,27 +2408,17 @@ class ChatNotifier extends Notifier<ChatState> {
           }
         }
 
-        // ~15 UI updates a second: fluid to read, and it leaves the CPU to
-        // the model instead of re-rendering the Markdown 50 times a second.
-        if (firstMainToken ||
-            lastUiUpdateTime == null ||
-            now.difference(lastUiUpdateTime) >=
-                const Duration(milliseconds: 66)) {
-          final tps = estimateTokensPerSecond(
+        emit(state.copyWith(
+          streamingContent: mainContent,
+          streamingThinkingContent: thinking,
+          lastTps: speed.tokensPerSecond(
             thinking,
             mainContent,
             now.difference(startTime) -
                 Duration(milliseconds: timeToFirstTokenMs),
-          );
-
-          emit(state.copyWith(
-            streamingContent: mainContent,
-            streamingThinkingContent: thinking,
-            lastTps: tps,
-            lastTtftMs: timeToFirstTokenMs,
-          ));
-          lastUiUpdateTime = now;
-        }
+          ),
+          lastTtftMs: timeToFirstTokenMs,
+        ));
 
         if (replyStore != null &&
             conversationId != null &&
@@ -3049,15 +3087,9 @@ class ChatNotifier extends Notifier<ChatState> {
 
     String? existingTitle;
     if (chat.currentSessionId != null) {
-      for (final s in storage.getChatSessions()) {
-        // 'New chat' is a placeholder until the person has typed something.
-        if (s.id == id &&
-            s.title.trim().isNotEmpty &&
-            s.title.trim() != 'New chat') {
-          existingTitle = s.title.trim();
-          break;
-        }
-      }
+      final saved = storage.getChatSession(id)?.title.trim() ?? '';
+      // 'New chat' is a placeholder until the person has typed something.
+      if (saved.isNotEmpty && saved != 'New chat') existingTitle = saved;
     }
 
     String title = existingTitle ?? 'New chat';

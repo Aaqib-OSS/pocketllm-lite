@@ -1226,6 +1226,15 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get cloudStopped => 'रुका हुआ';
+
+  @override
+  String get cloudStoppedNotice => 'आपका Supabase बैकअप रुक गया है।';
+
+  @override
+  String get cloudStoppedOpen => 'खोलें';
+
+  @override
   String get cloudNotYet => 'अभी तक बैकअप नहीं हुआ';
 
   @override

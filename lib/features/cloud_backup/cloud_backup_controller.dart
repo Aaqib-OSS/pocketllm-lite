@@ -68,6 +68,22 @@ class CloudBackupState {
   final bool vaultLocked;
   final int filesTooLarge;
 
+  /// How long a project may stay out of reach before that counts as stopped.
+  /// Shorter gaps are ordinary: no signal, or a night without the app.
+  static const _outOfReach = Duration(days: 2);
+
+  /// Whether backups that used to work have stopped and will not start again
+  /// by themselves.
+  bool isStopped([DateTime? now]) {
+    final kind = error;
+    final last = lastSync;
+    if (kind == null || last == null || kind == CloudErrorKind.blocked) {
+      return false;
+    }
+    return CloudError(kind).needsUser ||
+        (now ?? DateTime.now()).difference(last) > _outOfReach;
+  }
+
   CloudBackupState copyWith({
     CloudStage? stage,
     CloudConnection? connection,
@@ -171,6 +187,7 @@ class CloudBackupController extends Notifier<CloudBackupState> {
       connection: connection,
       automatic: _sync.automatic,
       lastSync: _sync.lastSync,
+      error: () => _sync.loginEnded ? CloudErrorKind.sessionExpired : null,
     );
     if (connection == null) return;
     _client = _newClient(connection, session);
@@ -272,6 +289,7 @@ class CloudBackupController extends Notifier<CloudBackupState> {
         await _account.clearVaultKey();
       }
       await _sync.bind(account);
+      await _sync.setLoginEnded(false);
       var locked = false;
       try {
         _vault = await _vaults.open(password);
@@ -329,6 +347,7 @@ class CloudBackupController extends Notifier<CloudBackupState> {
     await _client?.signOut();
     await _account.clearSession();
     await _account.clearVaultKey();
+    await _sync.setLoginEnded(false);
     state = CloudBackupState(
       stage: CloudStage.signedOut,
       connection: state.connection,
@@ -418,6 +437,16 @@ class CloudBackupController extends Notifier<CloudBackupState> {
     if (_next?.isActive ?? false) _automaticRun();
   }
 
+  /// Whether to tell the user now that backups stopped: once per problem, not
+  /// at every retry or app start.
+  bool takeStopNotice() {
+    if (state.syncing || !state.isStopped()) return false;
+    final kind = state.error!.name;
+    if (_sync.noticed == kind) return false;
+    unawaited(_sync.setNoticed(kind));
+    return true;
+  }
+
   /// Runs a sync the user asked for. Returns whether it finished.
   Future<bool> syncNow({bool allowMassDelete = false}) =>
       _run('manual', allowMassDelete: allowMassDelete);
@@ -500,6 +529,7 @@ class CloudBackupController extends Notifier<CloudBackupState> {
         await engine.pushOnly('blorple_jobs');
       }
       await _sync.setLastSync(DateTime.now());
+      await _sync.setNoticed(null);
     } on CloudError catch (error) {
       failure = error;
     } catch (error, stack) {
@@ -543,6 +573,7 @@ class CloudBackupController extends Notifier<CloudBackupState> {
           );
     }
     if (failure.kind == CloudErrorKind.sessionExpired) {
+      await _sync.setLoginEnded(true);
       // The vault key stays, so a changed password can be handled at login.
       await _account.clearSession();
       _client?.session = null;

@@ -1223,6 +1223,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get cloudStopped => 'Stopped';
+
+  @override
+  String get cloudStoppedNotice => 'Your Supabase backup has stopped.';
+
+  @override
+  String get cloudStoppedOpen => 'Open';
+
+  @override
   String get cloudNotYet => 'Not backed up yet';
 
   @override

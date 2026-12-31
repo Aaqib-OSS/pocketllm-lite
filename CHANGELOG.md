@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Cloud backup tells you when it has stopped.** If your Supabase project is paused, your login ended, or the project could not be reached for more than two days, Blorple says so once and marks the backup in Settings until it works again. Before, you only saw it on the backup page, and a login that had ended looked like you had signed out yourself.
 - **Code mode names the command that works.** In Termux, bridges before 1.5.2 can't run `blorple update`, but the app told you to. It now copies the setup command for them, also when the bridge is offline because it can't start.
 - **Cleaner side menu and start screen.** The open side menu no longer shows a hard, dark edge around the page behind it. With the keyboard open, the shark fades back, so the welcome text stays readable.
 - **New files are used right away.** Add a file to Knowledge Base or to a project and the open chat uses it. Before, Knowledge Base stayed off until you found the switch.

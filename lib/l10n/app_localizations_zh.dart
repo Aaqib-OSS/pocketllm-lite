@@ -1199,6 +1199,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get cloudStopped => '已停止';
+
+  @override
+  String get cloudStoppedNotice => '你的 Supabase 备份已停止。';
+
+  @override
+  String get cloudStoppedOpen => '打开';
+
+  @override
   String get cloudNotYet => '尚未备份';
 
   @override

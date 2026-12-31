@@ -1208,6 +1208,15 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get cloudStopped => '停止中';
+
+  @override
+  String get cloudStoppedNotice => 'Supabaseのバックアップが停止しています。';
+
+  @override
+  String get cloudStoppedOpen => '開く';
+
+  @override
   String get cloudNotYet => 'まだバックアップなし';
 
   @override

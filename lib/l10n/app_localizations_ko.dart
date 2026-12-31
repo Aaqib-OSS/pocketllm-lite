@@ -1208,6 +1208,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get cloudStopped => '중지됨';
+
+  @override
+  String get cloudStoppedNotice => 'Supabase 백업이 중지되었습니다.';
+
+  @override
+  String get cloudStoppedOpen => '열기';
+
+  @override
   String get cloudNotYet => '아직 백업 안 됨';
 
   @override

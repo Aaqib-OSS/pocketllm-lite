@@ -98,14 +98,22 @@ jobs:
         env:
           GOOS: darwin
         run: go vet ./...
+      - name: Vet Go bridge (Android cross-check, for Termux)
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "0"
+        run: go vet ./...
       - name: Test Go bridge
         run: go test -race -v ./...
       - name: Check Go bridge for known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-      - name: Build static Linux bridge binary
-        env:
-          CGO_ENABLED: "0"
-        run: go build -o /tmp/blorple-bridge .
+      - name: Build the bridge for Termux, Linux, Mac and Windows
+        working-directory: .
+        run: node scripts/release/bridge.mjs /tmp/bridge --all
+      - name: Check the bridge files the website serves
+        working-directory: .
+        run: bash scripts/ci/check-bridge-files.sh
       - name: Syntax-check setup.sh
         working-directory: .
         run: bash -n webapp/public/setup.sh

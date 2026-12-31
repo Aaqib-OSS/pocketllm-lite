@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Bridge 1.5.2: starts in Termux on Android 16.** Android stopped the bridge the moment it looked for another program. Termux now gets a bridge built for Android. If yours crashes, run the setup command again; `blorple update` can't start on the broken version. Thanks to @SuperiomEx for the report (#551).
 - **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
 - **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.
 - **Phone Control hears "Blorple" better.** It tells Android's speech recognition to expect the name.

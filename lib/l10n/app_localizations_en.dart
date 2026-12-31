@@ -1993,7 +1993,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ragFileAdded =>
-      'File added. To use it, turn on Knowledge Base in Reply settings.';
+      'File added. The open chat is in a project. To use the file there, tap “Link file” in the project.';
 
   @override
   String get ragFileAddedToProject =>

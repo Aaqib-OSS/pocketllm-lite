@@ -795,7 +795,7 @@
   "ragPagesWithoutText": "Pages without text: {pages}",
   "@ragPagesWithoutText": {"placeholders": {"pages": {"type": "String"}}},
   "ragIndexingCancelled": "Document indexing cancelled.",
-  "ragFileAdded": "File added. To use it, turn on Knowledge Base in Reply settings.",
+  "ragFileAdded": "File added. The open chat is in a project. To use the file there, tap “Link file” in the project.",
   "ragFileAddedToProject": "File added. New chats in this project use it.",
   "ragFileAddedToChat": "File added. The open chat uses it.",
   "ragCancelIndexing": "Cancel",

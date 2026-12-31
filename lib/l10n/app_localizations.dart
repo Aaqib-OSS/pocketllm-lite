@@ -3627,7 +3627,7 @@ abstract class AppLocalizations {
   /// No description provided for @ragFileAdded.
   ///
   /// In en, this message translates to:
-  /// **'File added. To use it, turn on Knowledge Base in Reply settings.'**
+  /// **'File added. The open chat is in a project. To use the file there, tap “Link file” in the project.'**
   String get ragFileAdded;
 
   /// No description provided for @ragFileAddedToProject.

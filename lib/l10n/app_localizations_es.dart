@@ -2010,7 +2010,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ragFileAdded =>
-      'Archivo añadido. Para usarlo, activa Base de conocimiento en Ajustes de respuesta.';
+      'Archivo añadido. El chat abierto está en un proyecto. Para usar el archivo ahí, toca «Vincular archivo» en el proyecto.';
 
   @override
   String get ragFileAddedToProject =>

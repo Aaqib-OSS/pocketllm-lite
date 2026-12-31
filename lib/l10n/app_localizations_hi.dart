@@ -1995,7 +1995,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ragFileAdded =>
-      'फ़ाइल जोड़ी गई। इस्तेमाल करने के लिए उत्तर सेटिंग्स में ज्ञान आधार चालू करें।';
+      'फ़ाइल जोड़ी गई। खुली चैट एक प्रोजेक्ट में है। वहाँ इस्तेमाल करने के लिए प्रोजेक्ट में “फ़ाइल लिंक करें” पर टैप करें।';
 
   @override
   String get ragFileAddedToProject =>

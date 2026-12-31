@@ -20,7 +20,7 @@ CHAT WITH LOCAL PDFS & DOCUMENTS (OFFLINE RAG)
 • Hybrid BM25 + vector retrieval finds relevant passages with tappable source citations.
 
 VOICE, OFFLINE TRANSLATOR & IMAGE STUDIO
-• Offline Whisper dictation, audio-file transcription, and hands-free voice conversation (SHA-256-verified bundle).
+• Turn recordings into text on your phone with Whisper Tiny or Qwen3-ASR. Dictation and hands-free voice chat use your phone's own speech service.
 • On-device text and camera translation across 59 languages (~30 MB packs downloaded on demand; uses Google ML Kit with first-use consent).
 • On-device Image Studio for Stable Diffusion text-to-image (arm64) and subject background removal.
 

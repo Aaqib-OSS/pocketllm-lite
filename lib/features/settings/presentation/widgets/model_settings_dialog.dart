@@ -150,6 +150,7 @@ class _ModelSettingsDialogState extends ConsumerState<ModelSettingsDialog> {
     await storage.saveSetting(key, settings);
     if (widget.isOllamaModel) {
       ref.invalidate(networkModelsProvider);
+      ref.invalidate(unifiedModelsProvider);
     }
 
     if (mounted) {

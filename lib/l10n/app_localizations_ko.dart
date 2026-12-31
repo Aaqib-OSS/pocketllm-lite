@@ -4734,4 +4734,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return '$host의 이미지 불러오기';
   }
+
+  @override
+  String get comingSoonBadge => '출시 예정';
+
+  @override
+  String get imageStudioSoonTitle => '개발 중';
+
+  @override
+  String get imageStudioSoonBody => 'Image Studio는 Blorple의 이후 버전에서 제공됩니다.';
 }

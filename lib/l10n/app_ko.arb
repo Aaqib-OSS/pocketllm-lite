@@ -1407,5 +1407,8 @@
   "composerRunWithoutAskingAllow": "허용",
   "composerConnectApps": "앱 연결",
   "composerReasoning": "추론",
-  "picturesLoadFrom": "{host}의 이미지 불러오기"
+  "picturesLoadFrom": "{host}의 이미지 불러오기",
+  "comingSoonBadge": "출시 예정",
+  "imageStudioSoonTitle": "개발 중",
+  "imageStudioSoonBody": "Image Studio는 Blorple의 이후 버전에서 제공됩니다."
 }

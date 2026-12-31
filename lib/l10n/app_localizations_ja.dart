@@ -4735,4 +4735,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return '$host の画像を読み込む';
   }
+
+  @override
+  String get comingSoonBadge => '近日公開';
+
+  @override
+  String get imageStudioSoonTitle => '開発中';
+
+  @override
+  String get imageStudioSoonBody =>
+      'Image Studio は Blorple の今後のバージョンで利用できるようになります。';
 }

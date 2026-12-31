@@ -23,6 +23,7 @@ We use a specific versioning pattern:
 - **Phone Control: "Go home" and "already off".** Saying "go home" shows the home screen at once, without a model. If Bluetooth, Wi-Fi, airplane mode, dark mode, battery saver or location is already the way you ask, it says so and stops. The same goes for a switch on the page of an app you allowed.
 
 ### Changed
+- **Google Play version only: Image Studio is marked as in development.** Its page says it is coming in a later version. The version from GitHub keeps the working Image Studio.
 - **Side menu: "What's New Tour" is gone.** The notice after an update stays.
 - **Phone Control: faster tasks.** It goes on as soon as the screen has settled instead of waiting a fixed time after every step, sends the model a shorter list of what is on the screen, and keeps the parts that stay the same so the model does not read them again. The pointer sets off while the answer is still arriving.
 - **Phone Control: lighter while it works.** The light, the pointer and the outline share one window and take much less work to draw. They look the same.

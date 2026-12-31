@@ -1407,5 +1407,8 @@
   "composerRunWithoutAskingAllow": "許可",
   "composerConnectApps": "アプリを接続",
   "composerReasoning": "推論",
-  "picturesLoadFrom": "{host} の画像を読み込む"
+  "picturesLoadFrom": "{host} の画像を読み込む",
+  "comingSoonBadge": "近日公開",
+  "imageStudioSoonTitle": "開発中",
+  "imageStudioSoonBody": "Image Studio は Blorple の今後のバージョンで利用できるようになります。"
 }

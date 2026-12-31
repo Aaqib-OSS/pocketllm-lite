@@ -8567,6 +8567,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Load pictures from {host}'**
   String picturesLoadFrom(String host);
+
+  /// No description provided for @comingSoonBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Soon'**
+  String get comingSoonBadge;
+
+  /// No description provided for @imageStudioSoonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In development'**
+  String get imageStudioSoonTitle;
+
+  /// No description provided for @imageStudioSoonBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Studio is coming in a later version of Blorple.'**
+  String get imageStudioSoonBody;
 }
 
 class _AppLocalizationsDelegate

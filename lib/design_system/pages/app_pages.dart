@@ -1,3 +1,5 @@
+import '../../core/build_config.dart';
+
 /// Every screen in the app, in one list. The design-system gallery uses it to
 /// open any page for review, and docs/DESIGN_SYSTEM.md mirrors it. When a
 /// screen is added or removed, update this list.
@@ -72,8 +74,9 @@ const appPages = <AppPageInfo>[
     title: 'Image Studio',
     route: '/image-studio',
     group: 'Chat',
-    summary:
-        'On-device Stable Diffusion image generation and background removal.',
+    summary: BuildConfig.imageStudioAvailable
+        ? 'On-device Stable Diffusion image generation and background removal.'
+        : 'Says that Image Studio is still in development.',
   ),
   AppPageInfo(
     title: 'Automations',

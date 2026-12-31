@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
+import '../../../../core/build_config.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/liquid_glass_chat/chat_session_focus_overlay.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
@@ -428,7 +429,9 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               LiquidGlassSidebarTile(
                 leading: const Icon(LucideIcons.imagePlus),
                 title: 'Image Studio',
-                trailing: const BetaBadge(),
+                trailing: BuildConfig.imageStudioAvailable
+                    ? const BetaBadge()
+                    : BetaBadge(label: l10n?.comingSoonBadge ?? 'Soon'),
                 onTap: () => _navigateAndClose(context, '/image-studio'),
               ),
               KeyedSubtree(

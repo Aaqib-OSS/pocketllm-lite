@@ -15,6 +15,7 @@ import 'core/constants/app_constants.dart';
 import 'core/navigation.dart';
 import 'core/theme/app_theme.dart';
 import 'design_system/design_system.dart';
+import 'core/recent_closes.dart';
 import 'core/router.dart';
 import 'features/connected_apps/connected_apps_provider.dart';
 import 'features/launcher/launcher_provider.dart';
@@ -194,7 +195,7 @@ void _installErrorLogging(ErrorLogService errorLogService) {
     errorLogService.logCritical(
       category: ErrorCategory.unknown,
       message: 'Unexpected app error',
-      details: error.toString(),
+      details: recentCloses.addTo(error.toString()),
       stackTrace: stack.toString(),
       suggestedFix: 'Restart the app. If this repeats, export the error log.',
     );

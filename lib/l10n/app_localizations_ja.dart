@@ -793,7 +793,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）';
+      'ブリッジを更新：セットアップコマンドをもう一度実行（このバージョンでは `blorple update` は動作しません）';
 
   @override
   String get bridgeUpdateCopyButton => '更新コマンドをコピー';
@@ -1967,6 +1967,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ragIndexingCancelled => 'ドキュメントのインデックス作成をキャンセルしました。';
+
+  @override
+  String get ragFileAdded =>
+      'ファイルを追加しました。開いているチャットはプロジェクト内にあります。そこで使うには、プロジェクトで「ファイルをリンク」をタップしてください。';
+
+  @override
+  String get ragFileAddedToProject => 'ファイルを追加しました。このプロジェクトの新しいチャットで使われます。';
+
+  @override
+  String get ragFileAddedToChat => 'ファイルを追加しました。開いているチャットで使われます。';
 
   @override
   String get ragCancelIndexing => 'キャンセル';

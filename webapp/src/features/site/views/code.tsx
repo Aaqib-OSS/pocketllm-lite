@@ -158,9 +158,11 @@ export function CodePage() {
             rows={BRIDGE_COMMANDS}
           />
           <p className="muted-note" style={{ marginTop: 14 }}>
-            Update with <code>blorple update</code>. Bridges older than v1.3.0
-            do not have the <code>blorple</code> commands yet; run the setup
-            command above once instead.
+            <strong>In Termux with bridge v1.5.1 or older:</strong>{' '}
+            <code>blorple update</code> fails there, and on some phones the
+            bridge stops at once with &quot;bad system call&quot;. Run the setup
+            command above once more. From v1.5.2 on, update with{' '}
+            <code>blorple update</code>.
           </p>
         </div>
       </section>

@@ -816,7 +816,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'Actualizar puente: ejecuta el comando de instalación (antes de 1.3.0 no existe `blorple update`)';
+      'Actualizar puente: ejecuta otra vez el comando de instalación (`blorple update` no funciona en esta versión)';
 
   @override
   String get bridgeUpdateCopyButton => 'Copiar comando';
@@ -2017,6 +2017,17 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ragIndexingCancelled => 'Indexación del documento cancelada.';
+
+  @override
+  String get ragFileAdded =>
+      'Archivo añadido. El chat abierto está en un proyecto. Para usar el archivo ahí, toca «Vincular archivo» en el proyecto.';
+
+  @override
+  String get ragFileAddedToProject =>
+      'Archivo añadido. Los chats nuevos de este proyecto lo usan.';
+
+  @override
+  String get ragFileAddedToChat => 'Archivo añadido. El chat abierto lo usa.';
 
   @override
   String get ragCancelIndexing => 'Cancelar';

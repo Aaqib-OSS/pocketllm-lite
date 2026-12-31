@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/recent_closes.dart';
 import '../features/error_log/domain/error_entry.dart';
 
 export '../features/error_log/domain/error_entry.dart';
@@ -108,7 +109,7 @@ class ErrorLogService {
     return logError(
       category: ErrorCategory.unknown,
       message: details.exceptionAsString(),
-      details: details.context?.toDescription(),
+      details: recentCloses.addTo(details.context?.toDescription()),
       stackTrace: details.stack?.toString(),
       suggestedFix:
           'Try the action again. If it repeats, export the error log for debugging.',

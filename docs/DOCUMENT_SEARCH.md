@@ -2,6 +2,8 @@
 
 Knowledge Base finds passages in your documents and gives the best ones to the model. Four options under **Search options** change how it looks. They are all off at first, because each one costs time.
 
+When you add a file, the open chat uses it from then on. In a project, chats use that project's files. Any other new chat starts without Knowledge Base; switch it on under Reply settings. With an online model, the passages it finds are sent along with your question.
+
 | Option | What it does | Turn it on when |
 | --- | --- | --- |
 | Query rewriting | The chat model turns your question into search words | You ask in long or vague sentences |

@@ -793,7 +793,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      '브릿지 업데이트: 설치 명령을 실행하세요 (1.3.0 이전에는 `blorple update`가 없습니다)';
+      '브릿지 업데이트: 설치 명령을 한 번 더 실행하세요 (이 버전에서는 `blorple update`가 작동하지 않습니다)';
 
   @override
   String get bridgeUpdateCopyButton => '업데이트 복사';
@@ -1966,6 +1966,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ragIndexingCancelled => '문서 인덱싱이 취소되었습니다.';
+
+  @override
+  String get ragFileAdded =>
+      '파일을 추가했습니다. 열려 있는 채팅은 프로젝트에 있습니다. 거기서 사용하려면 프로젝트에서 “파일 연결”을 누르세요.';
+
+  @override
+  String get ragFileAddedToProject => '파일을 추가했습니다. 이 프로젝트의 새 채팅에서 사용합니다.';
+
+  @override
+  String get ragFileAddedToChat => '파일을 추가했습니다. 열려 있는 채팅에서 사용합니다.';
 
   @override
   String get ragCancelIndexing => '취소';

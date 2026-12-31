@@ -799,7 +799,10 @@ class ModelDownloadService {
   /// finds the tasks that were left "interrupted", asks the worker what became
   /// of each one, and either installs the finished file (after the same
   /// size, checksum and header checks) or follows the download to its end.
-  Future<void> resumeWorkerDownloads() async {
+  /// [onInstalled] runs after each one that is now ready to use.
+  Future<void> resumeWorkerDownloads({
+    Future<void> Function()? onInstalled,
+  }) async {
     final tasks = _tasks;
     if (tasks == null || !_background.isSupported) return;
     // The saved tasks are read after the first frame, later than this runs.
@@ -814,7 +817,9 @@ class ModelDownloadService {
       if (workId == null || partialPath == null || destination == null) {
         continue;
       }
-      unawaited(_reattach(task, workId, partialPath, destination));
+      unawaited(
+        _reattach(task, workId, partialPath, destination, onInstalled),
+      );
     }
   }
 
@@ -823,11 +828,13 @@ class ModelDownloadService {
     String workId,
     String partialPath,
     String destination,
+    Future<void> Function()? onInstalled,
   ) async {
     final tasks = _tasks!;
     final expectedSize =
         (task.metadata['expectedSizeBytes'] as num?)?.toInt() ?? 0;
     final expectedSha = task.metadata['expectedSha256'] as String?;
+    var installed = false;
     final lease = await _keepAlive.acquire(task.title, 'Resuming');
     try {
       final status = await _background.status(workId);
@@ -860,6 +867,7 @@ class ModelDownloadService {
         expectedSha256: expectedSha,
         task: tasks.find(task.id) ?? task,
       );
+      installed = true;
     } catch (error) {
       if (tasks.find(task.id)?.state != BackgroundTaskState.cancelled) {
         await tasks.fail(
@@ -873,6 +881,7 @@ class ModelDownloadService {
       _managedTokens.remove(task.id);
       await lease.release();
     }
+    if (installed) await onInstalled?.call();
   }
 
   /// Downloads a GGUF model and shows a UI dialog with progress.

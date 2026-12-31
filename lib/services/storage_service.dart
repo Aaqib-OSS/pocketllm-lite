@@ -2065,6 +2065,25 @@ class StorageService {
         order == 0 && here.messages.length >= incoming.messages.length;
   }
 
+  /// The chat from the backup, ready to be stored. When it went on there and
+  /// here, for example on two phones, it comes back beside the one on this
+  /// phone. Its id is always the same, so restoring twice adds it once.
+  ChatSession _besideOwn(ChatSession incoming) {
+    final here = _chatBox.get(incoming.id);
+    if (here == null || _isCurrentHere(incoming)) return incoming;
+    (String, int, String) key(ChatMessage message) => (
+          message.role,
+          message.timestamp.millisecondsSinceEpoch,
+          message.content,
+        );
+    final inBackup = incoming.messages.map(key).toSet();
+    if (here.messages.map(key).every(inBackup.contains)) return incoming;
+    return incoming.copyWith(
+      id: const Uuid().v5(Namespace.url.value, 'backup:${incoming.id}'),
+      title: '${incoming.title} (2)',
+    );
+  }
+
   bool _isNewer(DateTime incoming, DateTime? here) =>
       here == null || here.isBefore(incoming);
 
@@ -2123,7 +2142,7 @@ class StorageService {
     Map<String, dynamic> data, {
     Future<void> Function()? afterStorageWrite,
   }) async {
-    final chats = List<dynamic>.from(data['chats'] as List? ?? const [])
+    final backupChats = List<dynamic>.from(data['chats'] as List? ?? const [])
         .map(
           (item) => chatSessionFromJson(
             Map<String, dynamic>.from(item as Map),
@@ -2188,9 +2207,14 @@ class StorageService {
     );
     final allowedKeys = _getImportableSettingsKeys();
     final safeSettings = <String, dynamic>{};
+    final chats = [
+      for (final chat in backupChats.map(_besideOwn))
+        if (!_isCurrentHere(chat)) chat,
+    ];
+    final writtenChats = {for (final chat in chats) chat.id};
     final keptChats = {
-      for (final chat in chats)
-        if (_isCurrentHere(chat)) chat.id,
+      for (final chat in backupChats)
+        if (!writtenChats.contains(chat.id)) chat.id,
     };
     for (final entry in settings.entries) {
       final isModelSetting = entry.key.startsWith(
@@ -2254,8 +2278,7 @@ class StorageService {
 
     try {
       await _chatBox.putAll({
-        for (final item in chats)
-          if (!keptChats.contains(item.id)) item.id: _withStoredImages(item),
+        for (final item in chats) item.id: _withStoredImages(item),
       });
       await _systemPromptBox
           .deleteAll([for (final item in prompts) ..._twinsOf(item)]);
@@ -2342,14 +2365,14 @@ class StorageService {
     _transcriptsListenable.value++;
     await logActivity(
       'Encrypted Backup Restored',
-      'Restored ${chats.length} chats, ${prompts.length} prompts, '
+      'Restored ${backupChats.length} chats, ${prompts.length} prompts, '
           '${personas.length} personas, ${skills.length} skills, '
           '${projects.length} projects, ${automations.length} automations, '
           '${lorebooks.length} lorebooks, ${transcripts.length} transcripts, '
           'and ${memories.length} memories',
     );
     return {
-      'chats': chats.length,
+      'chats': backupChats.length,
       'prompts': prompts.length,
       'settings': safeSettings.length,
       'personas': personas.length,
@@ -2455,7 +2478,7 @@ class StorageService {
       final List chats = data['chats'];
       for (final chatData in chats) {
         try {
-          final session = chatSessionFromJson(chatData);
+          final session = _besideOwn(chatSessionFromJson(chatData));
           if (!_isCurrentHere(session)) {
             // Don't log individual creates
             await saveChatSession(session, log: false);

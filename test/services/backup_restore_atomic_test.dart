@@ -302,6 +302,50 @@ void main() {
       check();
     });
 
+    for (final (name, restore) in [
+      (
+        'encrypted',
+        (Map<String, dynamic> data) => storage.restoreBackupDataAtomically(data)
+      ),
+      ('plain', (Map<String, dynamic> data) => storage.importData(data)),
+    ]) {
+      test('a chat that went on in both places comes back beside ($name)',
+          () async {
+        await storage.saveChatSession(
+          chat('both', [said('one', 1), said('other phone', 9)]),
+        );
+        await storage.saveSetting(
+          '${AppConstants.rollingSummaryPrefixKey}both',
+          'summary from the other phone',
+        );
+        final backup = Map<String, dynamic>.from(
+          jsonDecode(jsonEncode(storage.exportBackupData())) as Map,
+        );
+        await storage.saveChatSession(
+          chat('both', [said('one', 1), said('this phone', 5)]),
+        );
+        await storage.saveSetting(
+          '${AppConstants.rollingSummaryPrefixKey}both',
+          'summary from this phone',
+        );
+
+        await restore(backup);
+        await restore(backup);
+
+        final chats = storage.getChatSessions().toList();
+        expect(chats, hasLength(2));
+        expect(storage.getChatSession('both')!.messages.last.content,
+            'this phone');
+        expect(
+          storage.getSetting('${AppConstants.rollingSummaryPrefixKey}both'),
+          'summary from this phone',
+        );
+        final beside = chats.singleWhere((chat) => chat.id != 'both');
+        expect(beside.title, 'both (2)');
+        expect(beside.messages.last.content, 'other phone');
+      });
+    }
+
     test('everything arrives on a new phone', () async {
       final backup = await backupThenChange();
       await storage.clearAllChats();

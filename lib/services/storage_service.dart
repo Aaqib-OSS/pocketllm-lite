@@ -1353,7 +1353,12 @@ class StorageService {
           ? _records?.deleteDraft(chatId)
           : _records?.saveDraft(chatId, draft);
 
-  String? getDraft(String chatId) => _records?.draft(chatId);
+  String? getDraft(String chatId) {
+    if (_records case final records?) return records.draft(chatId);
+    // Not moved yet, because the phone is full.
+    final old = _settingsBox.get(AppConstants.chatDraftsKey);
+    return old is Map ? old[chatId] as String? : null;
+  }
 
   Future<void> deleteDraft(String chatId) async =>
       _records?.deleteDraft(chatId);

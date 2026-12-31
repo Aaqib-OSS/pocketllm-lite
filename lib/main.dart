@@ -32,6 +32,7 @@ import 'services/update_service.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'services/model_storage_service.dart';
 import 'services/network_policy_service.dart';
 import 'services/local_memory_service.dart';
 import 'services/app_secret_service.dart';
@@ -156,7 +157,15 @@ Future<void> _afterFirstFrame(
   ]);
   // Later still, so it does not compete with the first taps.
   await Future<void>.delayed(const Duration(seconds: 2));
-  await step('Chat tidy-up', storage.tidyUp);
+  await step('Chat tidy-up', () async {
+    int? free;
+    try {
+      free = await ModelStorageService.instance.getAvailableDiskSpace();
+    } catch (_) {
+      // Unknown on this system.
+    }
+    await storage.tidyUp(freeBytes: free);
+  });
 }
 
 // Check for updates from GitHub releases

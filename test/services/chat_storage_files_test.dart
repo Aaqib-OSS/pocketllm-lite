@@ -216,6 +216,24 @@ void main() {
       expect(settings.get(AppConstants.chatsTidiedKey), isTrue);
     });
 
+    test('pictures stay in the chats until there is room to move them',
+        () async {
+      final chats = Hive.box<ChatSession>(AppConstants.chatBoxName);
+      final settings = Hive.box(AppConstants.settingsBoxName);
+      await settings.delete(AppConstants.chatsTidiedKey);
+      await chats.put('old', _chat('old', _picture(3)));
+      String image() =>
+          storage.getChatSession('old')!.messages.single.images!.single;
+
+      await storage.tidyUp(freeBytes: 100);
+      expect(image(), _picture(3));
+      expect(settings.get(AppConstants.chatsTidiedKey), isNull);
+
+      await storage.tidyUp(freeBytes: 1 << 30);
+      expect(ChatImages.isStored(image()), isTrue);
+      expect(settings.get(AppConstants.chatsTidiedKey), isTrue);
+    });
+
     test('drafts are kept per chat', () async {
       await storage.saveDraft('a', 'one');
       await storage.saveDraft('b', 'two');

@@ -134,6 +134,7 @@ class StorageService {
       Hive.openBox(AppConstants.recordsBoxName).then((box) => records = box),
     ]);
     final recordBox = RecordBox(records);
+    final wasEmpty = records.isEmpty;
     try {
       await recordBox.takeOver(_settingsBox);
       _records = recordBox;
@@ -141,6 +142,8 @@ class StorageService {
       // The phone is full. The app opens with everything where it was, and the
       // next start tries again.
       debugPrint('Stored data not moved yet: ${error.message}');
+      // The copies made so far take the space that new messages need.
+      if (wasEmpty) await records.clear();
     }
 
     // Seed initial skills if empty
@@ -292,8 +295,16 @@ class StorageService {
 
   /// Repairs what earlier versions stored, once. Runs after the first screen
   /// is up, and again after chats came in from a backup or an import.
-  Future<void> tidyUp() async {
-    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true) {
+  ///
+  /// Moving the pictures needs room for them twice until the chats are written
+  /// anew. With less than that in [freeBytes] it waits for a later start:
+  /// using up the last space would keep new messages from being saved.
+  Future<void> tidyUp({int? freeBytes}) async {
+    final path = _chatBox.path;
+    final hasRoom = freeBytes == null ||
+        path == null ||
+        freeBytes > 2 * await File(path).length();
+    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true && hasRoom) {
       await _deleteOrphanedSummaries();
       await _migrateChats();
       await _storeStarredImages();

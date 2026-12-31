@@ -49,7 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
-- **The first start after an update works on a full phone.** Moving memories, Code sessions and drafts to their new place needs a little room. Without it the app now opens with everything where it was, and tries again at the next start.
+- **The first start after an update works on a full phone.** Moving memories, Code sessions and drafts to their new place needs a little room. Without it the app now opens with everything where it was, and tries again at the next start. Pictures move out of the chats only when there is room, so the last free space stays for new messages.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.

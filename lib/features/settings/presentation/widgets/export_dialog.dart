@@ -92,6 +92,12 @@ class _ExportDialogState extends ConsumerState<ExportDialog> {
           automations: List<dynamic>.from(
             data['automations'] as List? ?? const [],
           ),
+          lorebooks: List<dynamic>.from(
+            data['lorebooks'] as List? ?? const [],
+          ),
+          transcripts: List<dynamic>.from(
+            data['transcripts'] as List? ?? const [],
+          ),
           documentIndex: documentIndex,
         );
         file = File('${directory.path}/blorple_backup_$timestamp.pllm');

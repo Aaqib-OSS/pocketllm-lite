@@ -91,25 +91,56 @@ void main() {
     await expectLater(
       store.restoreArchiveAtomically({
         'schemaVersion': 2,
-        'documents': <String, dynamic>{},
-        'chunks': {
-          'orphan': {
-            'id': 'orphan',
-            'documentId': 'missing',
-            'content': 'bad',
-            'index': 0,
-            'metadata': <String, dynamic>{},
-          },
-        },
-        'embeddings': {
-          'orphan': {
-            'vector': [1.0],
-          },
+        'documents': {
+          'other-key': IngestedDocument(
+            id: 'doc-1',
+            title: 'Notes',
+            filename: 'notes.txt',
+            totalChunks: 0,
+            sizeBytes: 1,
+            ingestedAt: DateTime.utc(2026),
+          ).toJson(),
         },
       }),
       throwsFormatException,
     );
     expect(await store.getAllDocuments(), isEmpty);
+  });
+
+  test('text left by an interrupted import does not block a restore', () async {
+    final store = VectorStoreService();
+    Map<String, dynamic> chunk(String id, String documentId) => DocumentChunk(
+          id: id,
+          documentId: documentId,
+          content: 'harbour $id',
+          index: 0,
+        ).toJson();
+    await store.restoreArchiveAtomically({
+      'schemaVersion': 2,
+      'documents': {
+        'doc-1': IngestedDocument(
+          id: 'doc-1',
+          title: 'Notes',
+          filename: 'notes.txt',
+          totalChunks: 1,
+          sizeBytes: 1,
+          ingestedAt: DateTime.utc(2026),
+          metadata: const {'retrievalMode': 'keyword'},
+        ).toJson(),
+      },
+      'chunks': {
+        'kept': chunk('kept', 'doc-1'),
+        'leftover': chunk('leftover', 'never-saved'),
+      },
+      'embeddings': {
+        'leftover': {
+          'vector': [1.0],
+        },
+      },
+    });
+    final archive = await store.exportArchive();
+    expect((archive['chunks'] as Map).keys, ['kept']);
+    expect(archive['embeddings'], isEmpty);
   });
 
   test('hybrid retrieval fuses real cosine, BM25, and MMR diversity', () async {

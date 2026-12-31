@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Answers with sources no longer show "$1".** In an answer with sources, a space before a full stop, comma or question mark was replaced by "$1". It hit French most, and any answer where a source stood just before the full stop. A picture address in an answer is no longer listed as a source either.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.

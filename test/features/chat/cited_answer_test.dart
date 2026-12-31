@@ -118,6 +118,24 @@ final x = items[1];
     expect(codeBlock.rawMarkdown, contains('items[1]'));
   });
 
+  test('a space before punctuation is never turned into other text', () {
+    final doc = CitedAnswerParser.build(
+      content: 'The walk takes 45 minutes [1] .\n\n'
+          'On y va en mars ?\n\n'
+          'Here it is: ![map](https://met.gov.om/map.png)',
+      toolCalls: const [webTool],
+      ragCitations: const [],
+    )!;
+
+    expect(doc.blocks[0].sentences.single.text, 'The walk takes 45 minutes.');
+    expect(doc.blocks[1].sentences.single.text, 'On y va en mars ?');
+    expect(
+      doc.blocks[2].sentences.single.text,
+      'Here it is: ![map](https://met.gov.om/map.png)',
+    );
+    expect(doc.sources.length, 3, reason: 'a picture is not a source');
+  });
+
   test('a document source shows its heading, page or rows', () {
     String label(MessageCitation citation) => CitedAnswerParser.extractSources(
           toolCalls: const [],

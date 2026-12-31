@@ -1408,5 +1408,8 @@
   "composerRunWithoutAskingAllow": "अनुमति दें",
   "composerConnectApps": "ऐप जोड़ें",
   "composerReasoning": "रीज़निंग",
-  "picturesLoadFrom": "{host} से तस्वीरें लोड करें"
+  "picturesLoadFrom": "{host} से तस्वीरें लोड करें",
+  "comingSoonBadge": "जल्द",
+  "imageStudioSoonTitle": "विकास जारी है",
+  "imageStudioSoonBody": "Image Studio Blorple के किसी आने वाले वर्शन में मिलेगा।"
 }

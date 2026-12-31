@@ -4854,4 +4854,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return 'Load pictures from $host';
   }
+
+  @override
+  String get comingSoonBadge => 'Soon';
+
+  @override
+  String get imageStudioSoonTitle => 'In development';
+
+  @override
+  String get imageStudioSoonBody =>
+      'Image Studio is coming in a later version of Blorple.';
 }

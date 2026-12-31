@@ -70,14 +70,14 @@ const appPages = <AppPageInfo>[
     group: 'Chat',
     summary: 'On-device ML Kit text & camera translation with offline packs.',
   ),
-  if (BuildConfig.imageStudioAvailable)
-    AppPageInfo(
-      title: 'Image Studio',
-      route: '/image-studio',
-      group: 'Chat',
-      summary:
-          'On-device Stable Diffusion image generation and background removal.',
-    ),
+  AppPageInfo(
+    title: 'Image Studio',
+    route: '/image-studio',
+    group: 'Chat',
+    summary: BuildConfig.imageStudioAvailable
+        ? 'On-device Stable Diffusion image generation and background removal.'
+        : 'Says that Image Studio is still in development.',
+  ),
   AppPageInfo(
     title: 'Automations',
     route: '/automations',

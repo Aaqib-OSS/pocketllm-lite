@@ -12,6 +12,8 @@ import 'package:pocketllm_lite/core/router.dart';
 import 'package:pocketllm_lite/core/theme/app_theme.dart';
 import 'package:pocketllm_lite/design_system/pages/app_pages.dart';
 import 'package:pocketllm_lite/features/error_log/presentation/report_bug_sheet.dart';
+import 'package:pocketllm_lite/features/media/presentation/screens/image_studio_screen.dart';
+import 'package:pocketllm_lite/features/media/presentation/screens/image_studio_soon_screen.dart';
 import 'package:pocketllm_lite/features/model_browser/domain/hf_model.dart';
 import 'package:pocketllm_lite/features/model_browser/providers/model_browser_provider.dart';
 import 'package:pocketllm_lite/features/settings/presentation/screens/settings_category_screens.dart';
@@ -39,6 +41,10 @@ class _NoHub extends HuggingFaceService {
   }) async =>
       const [];
 }
+
+class _FakeContext extends Fake implements BuildContext {}
+
+class _FakeState extends Fake implements GoRouterState {}
 
 /// Runs in both kinds of build. CI runs it a second time with
 /// `--dart-define=STORE=play`.
@@ -157,21 +163,55 @@ void main() {
     expect(find.text('Phone control'), shown);
   });
 
-  test('Image Studio is not in the Google Play build', () {
-    const studio = BuildConfig.imageStudioAvailable;
-    expect(studio, !BuildConfig.isPlayBuild);
-    expect(appPages.any((page) => page.route == '/image-studio'), studio);
+  test('the Google Play build has the Image Studio page without the tool', () {
+    expect(BuildConfig.imageStudioAvailable, !BuildConfig.isPlayBuild);
+    expect(appPages.any((page) => page.route == '/image-studio'), isTrue);
 
     final container = ProviderContainer(
       overrides: [storageServiceProvider.overrideWithValue(_Storage())],
     );
     addTearDown(container.dispose);
-    final routes = container.read(routerProvider).configuration.routes;
+    final route = container
+        .read(routerProvider)
+        .configuration
+        .routes
+        .whereType<GoRoute>()
+        .singleWhere((route) => route.path == '/image-studio');
     expect(
-      routes.whereType<GoRoute>().any((route) => route.path == '/image-studio'),
-      studio,
+      route.builder!(_FakeContext(), _FakeState()),
+      BuildConfig.imageStudioAvailable
+          ? isA<ImageStudioScreen>()
+          : isA<ImageStudioSoonScreen>(),
     );
   });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('the Image Studio page fits with large text in $locale',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.darkTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: const ImageStudioSoonScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(locale);
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.imageStudioSoonTitle), findsOneWidget);
+      expect(find.text(l10n.imageStudioSoonBody), findsOneWidget);
+    });
+  }
 
   test('image models are offered only with Image Studio', () async {
     final container = ProviderContainer(

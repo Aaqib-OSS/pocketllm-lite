@@ -430,13 +430,14 @@ class PocketGlassSidebarBody extends ConsumerWidget {
                 title: 'Translator',
                 onTap: () => _navigateAndClose(context, '/translator'),
               ),
-              if (BuildConfig.imageStudioAvailable)
-                LiquidGlassSidebarTile(
-                  leading: const Icon(LucideIcons.imagePlus),
-                  title: 'Image Studio',
-                  trailing: const BetaBadge(),
-                  onTap: () => _navigateAndClose(context, '/image-studio'),
-                ),
+              LiquidGlassSidebarTile(
+                leading: const Icon(LucideIcons.imagePlus),
+                title: 'Image Studio',
+                trailing: BuildConfig.imageStudioAvailable
+                    ? const BetaBadge()
+                    : BetaBadge(label: l10n?.comingSoonBadge ?? 'Soon'),
+                onTap: () => _navigateAndClose(context, '/image-studio'),
+              ),
               KeyedSubtree(
                 key: automationsTileKey,
                 child: LiquidGlassSidebarTile(

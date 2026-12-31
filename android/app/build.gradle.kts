@@ -121,7 +121,8 @@ android {
     // not allow.
     if (isPlayBuild) {
         sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
-        // Image Studio is not in this build (BuildConfig.imageStudioAvailable).
+        // Image Studio makes no pictures in this build
+        // (BuildConfig.imageStudioAvailable).
         packaging {
             jniLibs {
                 excludes += "**/libstable-diffusion.so"

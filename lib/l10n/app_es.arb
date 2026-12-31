@@ -1408,5 +1408,8 @@
   "composerRunWithoutAskingAllow": "Permitir",
   "composerConnectApps": "Conectar apps",
   "composerReasoning": "Razonamiento",
-  "picturesLoadFrom": "Cargar imágenes de {host}"
+  "picturesLoadFrom": "Cargar imágenes de {host}",
+  "comingSoonBadge": "Pronto",
+  "imageStudioSoonTitle": "En desarrollo",
+  "imageStudioSoonBody": "Image Studio llegará en una versión posterior de Blorple."
 }

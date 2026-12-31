@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Small neutral "Beta" pill for features still being shaped.
 class BetaBadge extends StatelessWidget {
-  const BetaBadge({super.key});
+  const BetaBadge({super.key, this.label = 'Beta'});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +18,7 @@ class BetaBadge extends StatelessWidget {
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Text(
-        'Beta',
+        label,
         style: theme.textTheme.labelSmall?.copyWith(
           color: colors.onSurfaceVariant,
           fontWeight: FontWeight.w700,

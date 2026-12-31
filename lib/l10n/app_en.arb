@@ -1742,5 +1742,8 @@
   "composerConnectApps": "Connect apps",
   "composerReasoning": "Reasoning",
   "picturesLoadFrom": "Load pictures from {host}",
-  "@picturesLoadFrom": {"placeholders": {"host": {"type": "String"}}}
+  "@picturesLoadFrom": {"placeholders": {"host": {"type": "String"}}},
+  "comingSoonBadge": "Soon",
+  "imageStudioSoonTitle": "In development",
+  "imageStudioSoonBody": "Image Studio is coming in a later version of Blorple."
 }

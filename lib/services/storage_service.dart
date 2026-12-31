@@ -134,8 +134,14 @@ class StorageService {
       Hive.openBox(AppConstants.recordsBoxName).then((box) => records = box),
     ]);
     final recordBox = RecordBox(records);
-    await recordBox.takeOver(_settingsBox);
-    _records = recordBox;
+    try {
+      await recordBox.takeOver(_settingsBox);
+      _records = recordBox;
+    } on FileSystemException catch (error) {
+      // The phone is full. The app opens with everything where it was, and the
+      // next start tries again.
+      debugPrint('Stored data not moved yet: ${error.message}');
+    }
 
     // Seed initial skills if empty
     if (_skillsBox.isEmpty) {

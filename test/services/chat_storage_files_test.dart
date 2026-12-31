@@ -142,6 +142,41 @@ void main() {
       expect(records.draft('c'), 'half a question');
       expect(settings.keys, ['other']);
     });
+
+    test('taking over again keeps what is only here', () async {
+      final settings = await Hive.openBox('settings');
+      final records = RecordBox(box);
+      await records.write(key, [
+        {'id': 'a', 'n': 1},
+        {'id': 'b'},
+      ]);
+      await settings.put(key, [
+        {'id': 'c'},
+        {'id': 'a', 'n': 2},
+      ]);
+      await records.takeOver(settings);
+      expect(records.read(key), [
+        {'id': 'c'},
+        {'id': 'a', 'n': 2},
+        {'id': 'b'},
+      ]);
+    });
+
+    test('removes nothing from the settings when it cannot save', () async {
+      final settings = await Hive.openBox('settings');
+      await settings.putAll({
+        key: [
+          {'id': 'a'},
+        ],
+        AppConstants.chatDraftsKey: {'c': 'half a question'},
+      });
+      await box.close();
+      await expectLater(
+        RecordBox(box).takeOver(settings),
+        throwsA(isA<HiveError>()),
+      );
+      expect(settings.keys, {key, AppConstants.chatDraftsKey});
+    });
   });
 
   group('StorageService', () {

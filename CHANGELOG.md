@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Search in the side menu shows what it found.** The results were below the menu, behind the keyboard. While you search, only matching projects and chats are listed.
 - **Your backups can be picked again.** Android greyed out `.pllm` files in **Import Data**, so a backup could not be chosen. Any other file now gets a plain answer.
 - **Backups carry lorebooks and transcripts.** Both were missing from the encrypted file. Make a new backup to include them.
 - **Restoring adds, it does not replace.** Memories made after the backup stay, the built-in prompts no longer appear twice, and a file that was half added when the app closed no longer blocks the whole restore.

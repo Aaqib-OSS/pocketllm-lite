@@ -3627,8 +3627,14 @@ abstract class AppLocalizations {
   /// No description provided for @ragFileAdded.
   ///
   /// In en, this message translates to:
-  /// **'File added.'**
+  /// **'File added. To use it, turn on Knowledge Base in Reply settings.'**
   String get ragFileAdded;
+
+  /// No description provided for @ragFileAddedToProject.
+  ///
+  /// In en, this message translates to:
+  /// **'File added. New chats in this project use it.'**
+  String get ragFileAddedToProject;
 
   /// No description provided for @ragFileAddedToChat.
   ///

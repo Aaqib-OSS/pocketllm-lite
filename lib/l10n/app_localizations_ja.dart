@@ -1960,7 +1960,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ragIndexingCancelled => 'ドキュメントのインデックス作成をキャンセルしました。';
 
   @override
-  String get ragFileAdded => 'ファイルを追加しました。';
+  String get ragFileAdded => 'ファイルを追加しました。使うには「応答設定」で「知識ベース」をオンにしてください。';
+
+  @override
+  String get ragFileAddedToProject => 'ファイルを追加しました。このプロジェクトの新しいチャットで使われます。';
 
   @override
   String get ragFileAddedToChat => 'ファイルを追加しました。開いているチャットで使われます。';

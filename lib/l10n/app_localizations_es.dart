@@ -2009,7 +2009,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ragIndexingCancelled => 'Indexación del documento cancelada.';
 
   @override
-  String get ragFileAdded => 'Archivo añadido.';
+  String get ragFileAdded =>
+      'Archivo añadido. Para usarlo, activa Base de conocimiento en Ajustes de respuesta.';
+
+  @override
+  String get ragFileAddedToProject =>
+      'Archivo añadido. Los chats nuevos de este proyecto lo usan.';
 
   @override
   String get ragFileAddedToChat => 'Archivo añadido. El chat abierto lo usa.';

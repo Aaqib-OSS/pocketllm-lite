@@ -1029,8 +1029,7 @@ class ChatNotifier extends Notifier<ChatState> {
       streamingThinkingContent: '',
       useRag: project != null && project.documentIds.isNotEmpty,
       useTools: state.useTools,
-      useWebSearch: !temporary &&
-          storage.getSetting(AppConstants.webSearchEnabledKey) == true,
+      useWebSearch: _startsWithWebSearch(temporary: temporary),
       isSearchingWeb: false,
       activeContextLength: state.activeContextLength,
       activeKvCacheType: state.activeKvCacheType,
@@ -1038,6 +1037,14 @@ class ChatNotifier extends Notifier<ChatState> {
       isTemporary: temporary,
     );
   }
+
+  /// A temporary chat starts without web search, whatever the last choice was.
+  bool _startsWithWebSearch({required bool temporary}) =>
+      !temporary &&
+      ref.read(storageServiceProvider).getSetting(
+                AppConstants.webSearchEnabledKey,
+              ) ==
+          true;
 
   /// Toggles temporary mode on an empty chat (before the first message).
   /// Returns true when the mode changed or already matched [temporary].
@@ -1048,6 +1055,7 @@ class ChatNotifier extends Notifier<ChatState> {
       isTemporary: temporary,
       currentSessionId: temporary ? null : state.currentSessionId,
       currentProjectId: temporary ? null : state.currentProjectId,
+      useWebSearch: _startsWithWebSearch(temporary: temporary),
     );
     return true;
   }

@@ -72,5 +72,11 @@ void main() {
     chat.toggleWebSearch();
     chat.newChat();
     expect(container.read(chatProvider).useWebSearch, isTrue);
+
+    // The same when the menu turns the empty chat into a temporary one.
+    chat.setTemporaryMode(true);
+    expect(container.read(chatProvider).useWebSearch, isFalse);
+    chat.setTemporaryMode(false);
+    expect(container.read(chatProvider).useWebSearch, isTrue);
   });
 }

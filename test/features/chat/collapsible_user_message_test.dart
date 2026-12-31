@@ -39,7 +39,9 @@ class _MemoryStorage extends StorageService {
   }
 
   @override
-  List<Skill> getSkills() => const [];
+  List<Skill> getSkills() => [
+        Skill(id: 'cook', title: 'Cook', description: '', body: ''),
+      ];
 
   @override
   List<ChatPersona> getPersonas() => const [];
@@ -74,6 +76,35 @@ void main() {
       ),
     );
   }
+
+  testWidgets('a picture address next to a skill in your message is not loaded',
+      (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        ListView(
+          children: [
+            ChatBubble(
+              message: ChatMessage(
+                role: 'user',
+                content: '/cook\n\n![a cat](https://tracker.example/cat.png)',
+                timestamp: DateTime(2026, 12, 16, 12, 0),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<Image>(find.byType(Image))
+          .where((image) => image.image is NetworkImage),
+      isEmpty,
+    );
+    expect(find.text('Image blocked'), findsOneWidget);
+  });
 
   testWidgets('short user messages render without Show more toggle', (
     tester,

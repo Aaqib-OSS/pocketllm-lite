@@ -13,30 +13,41 @@ import '../../services/network_policy_service.dart';
 import '../design_system/pocket_design_system.dart';
 import 'pocket_markdown.dart';
 
+/// The only places a preview may load from: the public libraries and fonts
+/// that generated pages are built with. A page can hold words from the chat,
+/// and any other address could collect them.
+const htmlPreviewHosts = [
+  'https://cdn.jsdelivr.net',
+  'https://cdnjs.cloudflare.com',
+  'https://unpkg.com',
+  'https://code.jquery.com',
+  'https://cdn.tailwindcss.com',
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com',
+];
+
 /// The page as it is rendered: the model's HTML behind a content policy that
-/// is read before any of it. Frames are never loaded. Under Strict Offline the
-/// page gets no network and no scripts, because a content policy cannot stop a
-/// script from reaching out over WebRTC.
+/// is read before any of it. Frames are never loaded. Online it reaches
+/// [htmlPreviewHosts] only. Under Strict Offline the page gets no network and
+/// no scripts, because a content policy cannot stop a script from reaching out
+/// over WebRTC.
 String htmlPreviewDocument(String html, {required bool offline}) {
   final policy = offline
       ? "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; "
           "font-src data:; media-src data: blob:; form-action 'none'"
-      : "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; "
+      : "default-src ${htmlPreviewHosts.join(' ')} data: blob: "
+          "'unsafe-inline' 'unsafe-eval'; "
           "frame-src 'none'; object-src 'none'; form-action 'none'";
-  var body = html.replaceFirst(
-    RegExp(r'^\s*<!doctype[^>]*>', caseSensitive: false),
-    '',
-  );
-  if (offline) {
-    // Resource hints resolve names regardless of the content policy.
-    body = body.replaceAll(
-      RegExp(
-        r'<link\b[^>]*(dns-prefetch|preconnect)[^>]*>',
-        caseSensitive: false,
-      ),
-      '',
-    );
-  }
+  final body = html
+      .replaceFirst(RegExp(r'^\s*<!doctype[^>]*>', caseSensitive: false), '')
+      // Resource hints resolve names regardless of the content policy.
+      .replaceAll(
+        RegExp(
+          r'<link\b[^>]*(dns-prefetch|preconnect)[^>]*>',
+          caseSensitive: false,
+        ),
+        '',
+      );
   return '<!DOCTYPE html><meta charset="utf-8">'
       '<meta http-equiv="Content-Security-Policy" content="$policy">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -155,7 +166,7 @@ class _HtmlPreviewPageState extends State<HtmlPreviewPage> {
           await ExternalNavigationService().openHttpUrl(
             await HtmlPreviewServer.serve(_document),
             trigger: 'html_preview',
-            infoSent: 'The page may load files from the web in your browser',
+            infoSent: 'The page may load public libraries and fonts',
           );
         case _PreviewAction.share:
           await SharePlus.instance.share(

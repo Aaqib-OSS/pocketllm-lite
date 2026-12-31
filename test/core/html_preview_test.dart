@@ -26,7 +26,16 @@ void main() {
       isNot(contains('x.example')),
     );
     final online = htmlPreviewDocument(page, offline: false);
-    expect(online, contains('default-src https:'));
+    expect(online, contains("default-src https://cdn.jsdelivr.net"));
+    // A bare scheme or a wildcard would let the page reach any site.
+    expect(online, isNot(matches(RegExp(r'https:[\s;]|\*'))));
+    expect(
+      htmlPreviewDocument(
+        '<link rel="preconnect" href="https://x.example"><p>a</p>',
+        offline: false,
+      ),
+      isNot(contains('x.example')),
+    );
     expect(online, contains("frame-src 'none'"));
   });
 

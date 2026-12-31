@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/providers.dart';
+import '../../../../core/utils/markdown_handlers.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class SkillDetailsScreen extends ConsumerWidget {
@@ -236,6 +237,8 @@ class SkillDetailsScreen extends ConsumerWidget {
                 child: MarkdownBody(
                   data: skill.body,
                   selectable: true,
+                  // ignore: deprecated_member_use
+                  imageBuilder: MarkdownHandlers.imageBuilder,
                   styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
                     p: theme.textTheme.bodyMedium?.copyWith(
                       height: 1.5,

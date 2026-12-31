@@ -2617,6 +2617,8 @@ class _ModelProductDetailPageState
                     padding: const EdgeInsets.all(16),
                     child: MarkdownBody(
                       data: cleanedReadme,
+                      // Pictures would come from any site the author chose.
+                      sizedImageBuilder: (_) => const SizedBox.shrink(),
                       styleSheet: MarkdownStyleSheet.fromTheme(theme),
                     ),
                   ),

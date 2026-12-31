@@ -164,6 +164,8 @@ class ModelDetailScreen extends ConsumerWidget {
                     ),
                     child: MarkdownBody(
                       data: model.description!,
+                      // Pictures would come from any site the author chose.
+                      sizedImageBuilder: (_) => const SizedBox.shrink(),
                       styleSheet: MarkdownStyleSheet.fromTheme(theme),
                     ),
                   ),

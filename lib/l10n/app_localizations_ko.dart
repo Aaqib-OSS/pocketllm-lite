@@ -1959,6 +1959,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ragIndexingCancelled => '문서 인덱싱이 취소되었습니다.';
 
   @override
+  String get ragFileAdded =>
+      '파일을 추가했습니다. 열려 있는 채팅은 프로젝트에 있습니다. 거기서 사용하려면 프로젝트에서 “파일 연결”을 누르세요.';
+
+  @override
+  String get ragFileAddedToProject => '파일을 추가했습니다. 이 프로젝트의 새 채팅에서 사용합니다.';
+
+  @override
+  String get ragFileAddedToChat => '파일을 추가했습니다. 열려 있는 채팅에서 사용합니다.';
+
+  @override
   String get ragCancelIndexing => '취소';
 
   @override

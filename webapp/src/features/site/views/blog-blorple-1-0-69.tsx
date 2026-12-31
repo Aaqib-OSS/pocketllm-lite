@@ -172,7 +172,8 @@ export function Blorple1069Post() {
           </li>
           <li>
             Code mode needs the new bridge for usage limits, sharing models and
-            MCP programs. In Termux, run <code>blorple update</code>.
+            MCP programs. In Termux, run the{' '}
+            <Link href="/code">setup command</Link> once more.
           </li>
         </ul>
 

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/core/widgets/context_window_packer.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/chat_persona.dart';
+import 'package:pocketllm_lite/features/settings/presentation/widgets/web_search_connectors.dart'
+    show showWebSearchPickerSheet;
 import 'package:pocketllm_lite/features/settings/presentation/screens/tool_permissions_screen.dart';
 import 'package:pocketllm_lite/features/settings/presentation/widgets/mcp_connectors_section.dart';
 import 'package:pocketllm_lite/l10n/app_localizations.dart';
@@ -132,6 +134,52 @@ void main() {
     await tester.tap(toggleFinder);
     await tester.pumpAndSettle();
     expect(store.isOnDemandToolsEnabled, isTrue);
+  });
+
+  testWidgets('Use web search is in view without scrolling the list',
+      (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final storage = _MemStorage();
+    final secrets = AppSecretService(storage: _MemSecureStorage());
+    bool? result;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          appSecretServiceProvider.overrideWithValue(secrets),
+          searchConfigSourceProvider.overrideWithValue(
+            AppSearchConfigSource(
+              storage: storage,
+              secrets: secrets,
+              environment: () => const {},
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async =>
+                    result = await showWebSearchPickerSheet(context),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Use web search').hitTestable());
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
   });
 
   testWidgets('Edit MCP server sheet lets user pin and save tools',

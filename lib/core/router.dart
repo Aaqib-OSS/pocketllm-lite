@@ -56,6 +56,7 @@ import '../features/code/presentation/screens/code_docs_screen.dart';
 import '../features/code/presentation/screens/code_usage_screen.dart';
 import '../features/projects/presentation/screens/project_screen.dart';
 import '../features/automations/presentation/screens/automations_screen.dart';
+import 'build_config.dart';
 import 'navigation.dart';
 import 'recent_closes.dart';
 
@@ -153,10 +154,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(
-        path: '/image-studio',
-        builder: (context, state) => const ImageStudioScreen(),
-      ),
+      if (BuildConfig.imageStudioAvailable)
+        GoRoute(
+          path: '/image-studio',
+          builder: (context, state) => const ImageStudioScreen(),
+        ),
       GoRoute(
         path: '/share',
         builder: (context, state) => const ShareReceiverScreen(),

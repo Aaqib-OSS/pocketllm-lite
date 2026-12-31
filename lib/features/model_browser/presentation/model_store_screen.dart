@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../core/build_config.dart';
 import '../../../core/design_system/pocket_design_system.dart';
 import '../../../core/domain/background_task.dart';
 import '../../../core/providers.dart';
@@ -111,7 +112,9 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
       switch (raw?.toLowerCase()) {
         'litert' || 'litert-lm' || 'litertlm' => _StoreCategory.liteRtLm,
         'gguf' => _StoreCategory.gguf,
-        'image' || 'sd' => _StoreCategory.image,
+        'image' ||
+        'sd' when BuildConfig.imageStudioAvailable =>
+          _StoreCategory.image,
         'speech' || 'tts' => _StoreCategory.speech,
         'translator' || 'translate' => _StoreCategory.translator,
         'embeddings' => _StoreCategory.embeddings,
@@ -221,7 +224,7 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
       final picked = result.files.first;
       final lower = picked.name.toLowerCase();
 
-      if (lower.endsWith('.safetensors')) {
+      if (BuildConfig.imageStudioAvailable && lower.endsWith('.safetensors')) {
         final path = picked.path;
         if (path == null) return;
         await ref.read(imageStudioServiceProvider).importImageModel(path);
@@ -363,7 +366,9 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                       value: HfFormatFilter.gguf, label: 'GGUF'),
                   PocketSegmentOption(
                       value: HfFormatFilter.liteRtLm, label: 'LiteRT'),
-                  PocketSegmentOption(value: HfFormatFilter.image, label: 'SD'),
+                  if (BuildConfig.imageStudioAvailable)
+                    PocketSegmentOption(
+                        value: HfFormatFilter.image, label: 'SD'),
                   PocketSegmentOption(value: HfFormatFilter.tts, label: 'TTS'),
                 ],
                 onChanged: (next) {
@@ -638,12 +643,14 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                       onTap: () => _selectCategory(_StoreCategory.translator),
                     ),
                     const SizedBox(width: 8),
-                    _StoreFilterPill(
-                      label: 'Image',
-                      selected: _category == _StoreCategory.image,
-                      onTap: () => _selectCategory(_StoreCategory.image),
-                    ),
-                    const SizedBox(width: 8),
+                    if (BuildConfig.imageStudioAvailable) ...[
+                      _StoreFilterPill(
+                        label: 'Image',
+                        selected: _category == _StoreCategory.image,
+                        onTap: () => _selectCategory(_StoreCategory.image),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     _StoreFilterPill(
                       label: 'Embeddings',
                       selected: _category == _StoreCategory.embeddings,
@@ -829,12 +836,15 @@ class _ModelStoreScreenState extends ConsumerState<ModelStoreScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        PocketActionButton(
-                          label: 'Open',
-                          variant: PocketButtonVariant.secondary,
-                          height: 34,
-                          onPressed: () => context.push('/image-studio'),
-                        ),
+                        // Without Image Studio, a model from an earlier version
+                        // can still be deleted.
+                        if (BuildConfig.imageStudioAvailable)
+                          PocketActionButton(
+                            label: 'Open',
+                            variant: PocketButtonVariant.secondary,
+                            height: 34,
+                            onPressed: () => context.push('/image-studio'),
+                          ),
                         AppIconButton(
                           tooltip: 'Delete',
                           icon: AppIcons.deleteOutlineRounded,

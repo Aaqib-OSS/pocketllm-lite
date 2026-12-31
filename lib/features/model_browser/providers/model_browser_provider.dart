@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers.dart';
+import '../../../core/build_config.dart';
 import '../domain/hf_model.dart';
 
 enum HfFormatFilter { all, gguf, liteRtLm, image, tts, translation }
@@ -426,6 +427,9 @@ class ModelBrowserNotifier extends Notifier<ModelBrowserState> {
       }
 
       if (gen != _requestGeneration) return;
+      if (!BuildConfig.imageStudioAvailable) {
+        models = models.where((m) => !m.isImageGen).toList(growable: false);
+      }
       state = state.copyWith(isLoading: false, models: models);
     } catch (e) {
       if (gen != _requestGeneration) return;

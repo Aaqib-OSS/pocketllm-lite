@@ -11,4 +11,9 @@ abstract final class BuildConfig {
 
   /// The in-app APK updater (GitHub releases) is only offered outside Play.
   static const bool updaterAvailable = !isPlayBuild;
+
+  /// Image Studio makes pictures without a safety check, which Google Play
+  /// does not accept. Its native library is left out of that build as well
+  /// (`android/app/build.gradle.kts`).
+  static const bool imageStudioAvailable = !isPlayBuild;
 }

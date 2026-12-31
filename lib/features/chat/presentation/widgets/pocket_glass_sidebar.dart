@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
+import '../../../../core/build_config.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/liquid_glass_chat/chat_session_focus_overlay.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
@@ -429,12 +430,13 @@ class PocketGlassSidebarBody extends ConsumerWidget {
                 title: 'Translator',
                 onTap: () => _navigateAndClose(context, '/translator'),
               ),
-              LiquidGlassSidebarTile(
-                leading: const Icon(LucideIcons.imagePlus),
-                title: 'Image Studio',
-                trailing: const BetaBadge(),
-                onTap: () => _navigateAndClose(context, '/image-studio'),
-              ),
+              if (BuildConfig.imageStudioAvailable)
+                LiquidGlassSidebarTile(
+                  leading: const Icon(LucideIcons.imagePlus),
+                  title: 'Image Studio',
+                  trailing: const BetaBadge(),
+                  onTap: () => _navigateAndClose(context, '/image-studio'),
+                ),
               KeyedSubtree(
                 key: automationsTileKey,
                 child: LiquidGlassSidebarTile(

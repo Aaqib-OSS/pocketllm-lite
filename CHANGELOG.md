@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Answers with sources no longer show "$1".** In an answer with sources, a space before a full stop, comma or question mark was replaced by "$1". It hit French most, and any answer where a source stood just before the full stop. A picture address in an answer is no longer listed as a source either.
 - **Back no longer cuts off a reply.** Pressing Back on the chat closed the app, so a reply that was still being written stopped, and the app started again with a new chat. Back now puts the app away like the Home button does.
 - **Error reports say what closed last.** The error log names the last few screens and sheets that closed before an error, without titles or content. It helps to find the rest of the crash in #412.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.

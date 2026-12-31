@@ -121,6 +121,13 @@ android {
     // not allow.
     if (isPlayBuild) {
         sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+        // Image Studio makes no pictures in this build
+        // (BuildConfig.imageStudioAvailable).
+        packaging {
+            jniLibs {
+                excludes += "**/libstable-diffusion.so"
+            }
+        }
     } else {
         // Store native libraries compressed in non-Play APKs (arm64 APK ~201 MB
         // -> ~85 MB download). Play builds stay unchanged because Play

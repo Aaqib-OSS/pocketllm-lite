@@ -169,12 +169,11 @@ final deviceHardwareProfileProvider = FutureProvider<DeviceHardwareProfile>((
 
 final ollamaServiceProvider = Provider<OllamaService>((ref) {
   final storage = ref.watch(storageServiceProvider);
-  final savedUrl = storage.getSetting(
-    AppConstants.ollamaBaseUrlKey,
-    defaultValue: AppConstants.defaultOllamaBaseUrl,
-  );
   return OllamaService(
-    baseUrl: savedUrl is String ? savedUrl : AppConstants.defaultOllamaBaseUrl,
+    savedBaseUrl: () {
+      final saved = storage.getSetting(AppConstants.ollamaBaseUrlKey);
+      return saved is String ? saved : null;
+    },
   );
 });
 

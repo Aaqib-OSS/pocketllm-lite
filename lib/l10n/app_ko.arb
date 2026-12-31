@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} 토큰/초",
   "compareModelsTokens": "{count} 토큰",
   "compareModelsFailed": "작동하지 않음: {error}",
-  "whatsNewTour": "새 기능 둘러보기",
   "phoneControlSetUp": "휴대전화 제어 설정",
   "phoneControlStepInstall": "앱 설치",
   "phoneControlStepConnect": "모델에 연결",
@@ -1408,5 +1407,8 @@
   "composerRunWithoutAskingAllow": "허용",
   "composerConnectApps": "앱 연결",
   "composerReasoning": "추론",
-  "picturesLoadFrom": "{host}의 이미지 불러오기"
+  "picturesLoadFrom": "{host}의 이미지 불러오기",
+  "comingSoonBadge": "출시 예정",
+  "imageStudioSoonTitle": "개발 중",
+  "imageStudioSoonBody": "Image Studio는 Blorple의 이후 버전에서 제공됩니다."
 }

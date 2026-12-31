@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} tokens/s",
   "compareModelsTokens": "{count} tokens",
   "compareModelsFailed": "No funcionó: {error}",
-  "whatsNewTour": "Recorrido de novedades",
   "phoneControlSetUp": "Configura el control del teléfono",
   "phoneControlStepInstall": "Instala la app",
   "phoneControlStepConnect": "Conéctala a tus modelos",
@@ -1408,5 +1407,8 @@
   "composerRunWithoutAskingAllow": "Permitir",
   "composerConnectApps": "Conectar apps",
   "composerReasoning": "Razonamiento",
-  "picturesLoadFrom": "Cargar imágenes de {host}"
+  "picturesLoadFrom": "Cargar imágenes de {host}",
+  "comingSoonBadge": "Pronto",
+  "imageStudioSoonTitle": "En desarrollo",
+  "imageStudioSoonBody": "Image Studio llegará en una versión posterior de Blorple."
 }

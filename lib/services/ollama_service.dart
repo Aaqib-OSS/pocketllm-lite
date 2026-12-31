@@ -62,14 +62,19 @@ class OllamaGenerationStats {
 }
 
 class OllamaService {
-  String _baseUrl;
+  final String _baseUrl;
+  final String? Function()? _savedBaseUrl;
   final NetworkGateway _network;
 
+  /// [savedBaseUrl] is asked on every request, so an address that was just
+  /// saved or restored counts at once. [baseUrl] is used while there is none.
   OllamaService({
     String? baseUrl,
+    String? Function()? savedBaseUrl,
     http.Client? client,
     NetworkPolicyService? networkPolicy,
   })  : _baseUrl = baseUrl ?? AppConstants.defaultOllamaBaseUrl,
+        _savedBaseUrl = savedBaseUrl,
         _network = NetworkGateway(client: client, policy: networkPolicy) {
     // Security: Validate URL scheme to prevent non-HTTP protocols
     if (!UrlValidator.isHttpUrlString(_baseUrl)) {
@@ -79,22 +84,19 @@ class OllamaService {
     }
   }
 
-  String get baseUrl => _baseUrl;
-
-  void updateBaseUrl(String url) {
-    if (!UrlValidator.isHttpUrlString(url)) {
-      throw ArgumentError(
-        'Invalid Ollama URL. Must start with http:// or https://',
-      );
-    }
-    _baseUrl = url;
+  /// A saved address that isn't http or https is never used.
+  String get baseUrl {
+    final saved = _savedBaseUrl?.call();
+    return saved != null && UrlValidator.isHttpUrlString(saved)
+        ? saved
+        : _baseUrl;
   }
 
   Future<bool> checkConnection() async {
     try {
       final response = await _network
           .get(
-            Uri.parse('$_baseUrl/api/tags'),
+            Uri.parse('$baseUrl/api/tags'),
             purpose: ConnectionPurpose.remoteInference,
             trigger: NetworkPolicyService.ollamaCheckTrigger,
             infoSent: 'HTTP request metadata',
@@ -110,7 +112,7 @@ class OllamaService {
     try {
       final response = await _network
           .get(
-            Uri.parse('$_baseUrl/api/tags'),
+            Uri.parse('$baseUrl/api/tags'),
             purpose: ConnectionPurpose.remoteInference,
             trigger: 'List Ollama models',
             infoSent: 'HTTP request metadata',
@@ -140,7 +142,7 @@ class OllamaService {
     Map<String, dynamic>? responseFormat,
     void Function(OllamaGenerationStats stats)? onComplete,
   }) async* {
-    final url = Uri.parse('$_baseUrl/api/chat');
+    final url = Uri.parse('$baseUrl/api/chat');
 
     final request = http.Request('POST', url);
     request.headers['Content-Type'] = 'application/json';
@@ -258,7 +260,7 @@ class OllamaService {
     if (inputs.isEmpty) return const [];
     final response = await _network
         .post(
-          Uri.parse('$_baseUrl/api/embed'),
+          Uri.parse('$baseUrl/api/embed'),
           purpose: ConnectionPurpose.remoteInference,
           trigger: 'Ollama embedding generation',
           infoSent: 'Model ID and embedding input text',
@@ -291,7 +293,7 @@ class OllamaService {
   }
 
   Stream<PullProgress> pullModel(String modelName) async* {
-    final url = Uri.parse('$_baseUrl/api/pull');
+    final url = Uri.parse('$baseUrl/api/pull');
     final request = http.Request('POST', url);
     request.body = jsonEncode({"name": modelName});
 
@@ -328,7 +330,7 @@ class OllamaService {
   }
 
   Future<void> deleteModel(String modelName) async {
-    final url = Uri.parse('$_baseUrl/api/delete');
+    final url = Uri.parse('$baseUrl/api/delete');
     await _network
         .delete(
           url,
@@ -347,7 +349,7 @@ class OllamaService {
     required String userInput,
     required String systemPrompt,
   }) async {
-    final url = Uri.parse('$_baseUrl/api/chat');
+    final url = Uri.parse('$baseUrl/api/chat');
 
     // Truncate input to 2000 chars max
     final truncatedInput =

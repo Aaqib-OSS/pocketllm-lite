@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/avatar/pixel_orb_avatar.dart';
 import '../../../../core/avatar/pixel_orb_engine.dart';
+import '../../../../core/build_config.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/widgets/liquid_glass_chat/chat_session_focus_overlay.dart';
 import '../../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
@@ -207,7 +208,6 @@ class PocketGlassSidebarBody extends ConsumerWidget {
     this.codeTileKey,
     this.automationsTileKey,
     this.projectsHeaderKey,
-    this.onReplayTour,
     this.isCodeActive = false,
   });
 
@@ -217,9 +217,6 @@ class PocketGlassSidebarBody extends ConsumerWidget {
   final GlobalKey? codeTileKey;
   final GlobalKey? automationsTileKey;
   final GlobalKey? projectsHeaderKey;
-
-  /// Shows this release's guided tour again. Hidden when null.
-  final VoidCallback? onReplayTour;
   final bool isCodeActive;
 
   void _navigateAndClose(BuildContext context, String route) {
@@ -432,7 +429,9 @@ class PocketGlassSidebarBody extends ConsumerWidget {
               LiquidGlassSidebarTile(
                 leading: const Icon(LucideIcons.imagePlus),
                 title: 'Image Studio',
-                trailing: const BetaBadge(),
+                trailing: BuildConfig.imageStudioAvailable
+                    ? const BetaBadge()
+                    : BetaBadge(label: l10n?.comingSoonBadge ?? 'Soon'),
                 onTap: () => _navigateAndClose(context, '/image-studio'),
               ),
               KeyedSubtree(
@@ -449,16 +448,6 @@ class PocketGlassSidebarBody extends ConsumerWidget {
                 onTap: () =>
                     _navigateAndClose(context, '/settings/starred-messages'),
               ),
-              if (onReplayTour case final replayTour?)
-                LiquidGlassSidebarTile(
-                  leading: const Icon(LucideIcons.sparkles),
-                  title: l10n?.whatsNewTour ?? "What's New Tour",
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    controller.close();
-                    replayTour();
-                  },
-                ),
               const SizedBox(height: 12),
             ],
             if (query.isEmpty || projects.isNotEmpty)

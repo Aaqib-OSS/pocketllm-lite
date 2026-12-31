@@ -4736,9 +4736,6 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => 'नई सुविधाओं का टूर';
-
-  @override
   String get phoneControlSetUp => 'फ़ोन कंट्रोल सेट अप करें';
 
   @override
@@ -4858,4 +4855,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return '$host से तस्वीरें लोड करें';
   }
+
+  @override
+  String get comingSoonBadge => 'जल्द';
+
+  @override
+  String get imageStudioSoonTitle => 'विकास जारी है';
+
+  @override
+  String get imageStudioSoonBody =>
+      'Image Studio Blorple के किसी आने वाले वर्शन में मिलेगा।';
 }

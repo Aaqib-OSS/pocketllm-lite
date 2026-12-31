@@ -4732,9 +4732,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => 'What\'s New Tour';
-
-  @override
   String get phoneControlSetUp => 'Set up Phone control';
 
   @override
@@ -4854,4 +4851,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return 'Load pictures from $host';
   }
+
+  @override
+  String get comingSoonBadge => 'Soon';
+
+  @override
+  String get imageStudioSoonTitle => 'In development';
+
+  @override
+  String get imageStudioSoonBody =>
+      'Image Studio is coming in a later version of Blorple.';
 }

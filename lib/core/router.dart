@@ -48,6 +48,7 @@ import '../features/profile/presentation/screens/memory_inspector_screen.dart';
 import '../features/media/presentation/screens/audio_transcription_screen.dart';
 import '../features/media/presentation/screens/transcript_screen.dart';
 import '../features/media/presentation/screens/image_studio_screen.dart';
+import '../features/media/presentation/screens/image_studio_soon_screen.dart';
 import '../features/settings/presentation/screens/prompt_lab_screen.dart';
 import '../features/translator/presentation/screens/translator_screen.dart';
 import '../features/code/presentation/screens/code_home_screen.dart';
@@ -56,6 +57,7 @@ import '../features/code/presentation/screens/code_docs_screen.dart';
 import '../features/code/presentation/screens/code_usage_screen.dart';
 import '../features/projects/presentation/screens/project_screen.dart';
 import '../features/automations/presentation/screens/automations_screen.dart';
+import 'build_config.dart';
 import 'navigation.dart';
 import 'recent_closes.dart';
 
@@ -155,7 +157,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/image-studio',
-        builder: (context, state) => const ImageStudioScreen(),
+        builder: (context, state) => BuildConfig.imageStudioAvailable
+            ? const ImageStudioScreen()
+            : const ImageStudioSoonScreen(),
       ),
       GoRoute(
         path: '/share',

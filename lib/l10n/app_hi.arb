@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} टोकन/से.",
   "compareModelsTokens": "{count} टोकन",
   "compareModelsFailed": "काम नहीं किया: {error}",
-  "whatsNewTour": "नई सुविधाओं का टूर",
   "phoneControlSetUp": "फ़ोन कंट्रोल सेट अप करें",
   "phoneControlStepInstall": "ऐप इंस्टॉल करें",
   "phoneControlStepConnect": "उसे अपने मॉडल से कनेक्ट करें",
@@ -1408,5 +1407,8 @@
   "composerRunWithoutAskingAllow": "अनुमति दें",
   "composerConnectApps": "ऐप जोड़ें",
   "composerReasoning": "रीज़निंग",
-  "picturesLoadFrom": "{host} से तस्वीरें लोड करें"
+  "picturesLoadFrom": "{host} से तस्वीरें लोड करें",
+  "comingSoonBadge": "जल्द",
+  "imageStudioSoonTitle": "विकास जारी है",
+  "imageStudioSoonBody": "Image Studio Blorple के किसी आने वाले वर्शन में मिलेगा।"
 }

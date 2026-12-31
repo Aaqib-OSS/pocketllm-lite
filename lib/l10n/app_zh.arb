@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} 个令牌/秒",
   "compareModelsTokens": "{count} 个令牌",
   "compareModelsFailed": "未成功：{error}",
-  "whatsNewTour": "新功能导览",
   "phoneControlSetUp": "设置手机控制",
   "phoneControlStepInstall": "安装应用",
   "phoneControlStepConnect": "连接到你的模型",
@@ -1408,5 +1407,8 @@
   "composerRunWithoutAskingAllow": "允许",
   "composerConnectApps": "连接应用",
   "composerReasoning": "推理",
-  "picturesLoadFrom": "加载来自 {host} 的图片"
+  "picturesLoadFrom": "加载来自 {host} 的图片",
+  "comingSoonBadge": "即将推出",
+  "imageStudioSoonTitle": "开发中",
+  "imageStudioSoonBody": "Image Studio 将在 Blorple 的后续版本中推出。"
 }

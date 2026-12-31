@@ -4620,9 +4620,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => '새 기능 둘러보기';
-
-  @override
   String get phoneControlSetUp => '휴대전화 제어 설정';
 
   @override
@@ -4737,4 +4734,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return '$host의 이미지 불러오기';
   }
+
+  @override
+  String get comingSoonBadge => '출시 예정';
+
+  @override
+  String get imageStudioSoonTitle => '개발 중';
+
+  @override
+  String get imageStudioSoonBody => 'Image Studio는 Blorple의 이후 버전에서 제공됩니다.';
 }

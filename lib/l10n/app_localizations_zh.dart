@@ -4580,9 +4580,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => '新功能导览';
-
-  @override
   String get phoneControlSetUp => '设置手机控制';
 
   @override
@@ -4696,4 +4693,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String picturesLoadFrom(String host) {
     return '加载来自 $host 的图片';
   }
+
+  @override
+  String get comingSoonBadge => '即将推出';
+
+  @override
+  String get imageStudioSoonTitle => '开发中';
+
+  @override
+  String get imageStudioSoonBody => 'Image Studio 将在 Blorple 的后续版本中推出。';
 }

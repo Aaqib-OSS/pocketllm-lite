@@ -3624,6 +3624,24 @@ abstract class AppLocalizations {
   /// **'Document indexing cancelled.'**
   String get ragIndexingCancelled;
 
+  /// No description provided for @ragFileAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'File added. The open chat is in a project. To use the file there, tap “Link file” in the project.'**
+  String get ragFileAdded;
+
+  /// No description provided for @ragFileAddedToProject.
+  ///
+  /// In en, this message translates to:
+  /// **'File added. New chats in this project use it.'**
+  String get ragFileAddedToProject;
+
+  /// No description provided for @ragFileAddedToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'File added. The open chat uses it.'**
+  String get ragFileAddedToChat;
+
   /// No description provided for @ragCancelIndexing.
   ///
   /// In en, this message translates to:

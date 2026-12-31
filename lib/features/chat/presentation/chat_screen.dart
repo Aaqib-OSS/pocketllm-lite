@@ -497,7 +497,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   )) {
                                     return;
                                   }
-                                  ref.read(chatProvider.notifier).newChat();
+                                  // A new chat stays in the open chat's project.
+                                  ref.read(chatProvider.notifier).newChat(
+                                        projectId: ref
+                                            .read(chatProvider)
+                                            .currentProjectId,
+                                      );
                                 },
                               ),
                               ChatOverflowMenu(

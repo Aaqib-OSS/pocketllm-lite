@@ -8,7 +8,6 @@ import 'package:pocketllm_lite/core/theme/app_theme.dart';
 import 'package:pocketllm_lite/features/chat/domain/models/ollama_model.dart';
 import 'package:pocketllm_lite/features/chat/presentation/providers/models_provider.dart';
 import 'package:pocketllm_lite/features/chat/presentation/widgets/model_setup_sheet.dart';
-import 'package:pocketllm_lite/features/code/domain/code_models.dart';
 import 'package:pocketllm_lite/features/code/providers/code_providers.dart';
 import 'package:pocketllm_lite/l10n/app_localizations.dart';
 import 'package:pocketllm_lite/providers/model_manager_provider.dart';

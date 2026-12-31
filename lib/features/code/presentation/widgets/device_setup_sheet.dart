@@ -16,22 +16,21 @@ const String blorpleUpdateCommand = 'blorple update';
 const String blorpleSetupCommand =
     'curl -fsSL https://www.blorple.app/setup.sh -o ~/blorple-setup.sh && bash ~/blorple-setup.sh';
 
-/// Returns the command to update [device]'s bridge: `blorple update` for
-/// bridges v1.3.0+, or the one-line setup command for older bridges that lack
-/// the `blorple` CLI.
+/// Returns the command to update [device]'s bridge: `blorple update` where it
+/// works, or the one-line setup command.
 String bridgeUpdateCommandFor(BridgeDevice device) =>
-    device.supportsBlorpleCli ? blorpleUpdateCommand : blorpleSetupCommand;
+    device.canUpdateItself ? blorpleUpdateCommand : blorpleSetupCommand;
 
 /// Returns the localized update notice for [device] when its bridge version is
 /// older than [BridgeDevice.latestBridgeVersion].
 String bridgeUpdateHintFor(BuildContext context, BridgeDevice device) {
   final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
-  if (device.supportsBlorpleCli) {
+  if (device.canUpdateItself) {
     return l10n?.bridgeUpdateRunCommand ??
         'Update bridge: run `blorple update`';
   }
   return l10n?.bridgeUpdateUseSetup ??
-      'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)';
+      'Update bridge: run the setup command once more (`blorple update` does not work on this version)';
 }
 
 /// Copies `blorple start` to the clipboard and opens Termux (for Termux
@@ -334,9 +333,11 @@ class DevicePickerSheetContent extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                              ] else if (device.hasBridgeUpdate(
-                                targetVersion: targetBridgeVersion,
-                              )) ...[
+                              ],
+                              if (device.mayFailToStart ||
+                                  device.hasBridgeUpdate(
+                                    targetVersion: targetBridgeVersion,
+                                  )) ...[
                                 const SizedBox(height: 10),
                                 Row(
                                   children: [

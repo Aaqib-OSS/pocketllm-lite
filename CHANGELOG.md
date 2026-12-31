@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Code mode notices a restarted bridge.** After a restart or update of the bridge, a running OpenCode or Antigravity task looked busy for up to five minutes, and Claude, Codex and pi stayed that way until you pressed Stop. The app now says at once that the task stopped, and your next message goes on. A short loss of connection no longer stops Claude, Codex or pi: the app connects again and shows what it missed.
 - **The first start after an update works on a full phone.** Moving memories, Code sessions and drafts to their new place needs a little room. Without it the app now opens with everything where it was, and tries again at the next start. Pictures move out of the chats only when there is room, so the last free space stays for new messages.
 - **Cloud backup tells you when it has stopped.** If your Supabase project is paused, your login ended, or the project could not be reached for more than two days, Blorple says so once and marks the backup in Settings until it works again. Before, you only saw it on the backup page, and a login that had ended looked like you had signed out yourself.
 - **Code mode names the command that works.** In Termux, bridges before 1.5.2 can't run `blorple update`, but the app told you to. It now copies the setup command for them, also when the bridge is offline because it can't start.

@@ -295,8 +295,12 @@ class _DroppableTransport extends _FakeLineTransport {
   int connects = 0;
   bool refuse = false;
 
+  /// The bridge was restarted and has no such agent any more.
+  bool gone = false;
+
   @override
   Future<void> connect({int afterSeq = 0}) async {
+    if (gone) throw const WebSocketException('not upgraded', 404);
     if (refuse) throw const SocketException('Connection refused');
     connects++;
     await super.connect(afterSeq: afterSeq);
@@ -799,6 +803,123 @@ void main() {
       expect(events.whereType<AgentErrorEvent>(), hasLength(1));
       await engine.dispose();
     });
+
+    test('a restarted bridge ends the turn at once', () async {
+      final (engine, transport, events, _) = await _startDroppableAcp();
+      final failure = expectLater(
+        engine.prompt('Run sub-agents'),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('The bridge was restarted'),
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      transport
+        ..gone = true
+        ..drop();
+      await failure;
+      await Future<void>.delayed(Duration.zero);
+      expect(events.whereType<AgentProcessExited>(), hasLength(1));
+      expect(engine.agentGone, isTrue);
+      await engine.dispose();
+    });
+
+    for (final (name, create)
+        in <(String, AgentEngine Function(AgentLineTransport, List<Duration>))>[
+      (
+        'Claude',
+        (transport, delays) => ClaudeAgentEngine(
+              client: _StubBridgeClient(),
+              transportFactory: (_, __, ___) => transport,
+              initializeWait: Duration.zero,
+              reconnectDelays: delays,
+            ),
+      ),
+      (
+        'Codex',
+        (transport, delays) => CodexEngine(
+              client: _StubBridgeClient(),
+              transportFactory: (_, __, ___) => transport,
+              reconnectDelays: delays,
+            ),
+      ),
+      (
+        'pi',
+        (transport, delays) => PiEngine(
+              client: _StubBridgeClient(),
+              transportFactory: (_, __, ___) => transport,
+              reconnectDelays: delays,
+            ),
+      ),
+    ]) {
+      test('$name gets a dropped connection back, or says why not', () async {
+        final transport = _DroppableTransport();
+        transport.onSent = (line) {
+          final request = jsonDecode(line) as Map<String, dynamic>;
+          final id = request['id'];
+          if (id == null) return;
+          transport.pushJson(
+            name == 'pi'
+                ? {
+                    'type': 'response',
+                    'id': id,
+                    'command': request['type'],
+                    'success': true,
+                    'data': <String, dynamic>{},
+                  }
+                : {
+                    'jsonrpc': '2.0',
+                    'id': id,
+                    'result': {
+                      'authenticated': true,
+                      'thread': {'id': 't1'},
+                      'turn': {'id': 'u1'},
+                    },
+                  },
+          );
+        };
+        final engine = create(
+          transport,
+          const [Duration.zero, Duration(milliseconds: 5)],
+        );
+        final events = <AgentTurnEvent>[];
+        engine.events.listen(events.add);
+        await engine.startOrResume(
+          device: _testDevice(),
+          token: 'tok',
+          cwd: '/tmp/ws',
+          permissionMode: CodePermissionMode.manual,
+        );
+
+        transport.drop();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(transport.connects, 2);
+        expect(transport.isConnected, isTrue);
+        expect(events.whereType<AgentErrorEvent>(), isEmpty);
+
+        transport
+          ..refuse = true
+          ..drop();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(
+          events.whereType<AgentErrorEvent>().single.message,
+          contains('Lost the connection to the bridge'),
+        );
+
+        transport
+          ..gone = true
+          ..drop();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(
+          events.whereType<AgentProcessExited>().single.message,
+          contains('The bridge was restarted'),
+        );
+        await engine.dispose();
+      });
+    }
 
     test('a permission denied while offline reaches the agent afterwards',
         () async {

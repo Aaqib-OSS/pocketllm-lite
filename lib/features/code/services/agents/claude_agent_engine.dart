@@ -15,11 +15,12 @@ import 'agent_engine.dart';
 /// - Uses the user's own sign-in (`claude auth login`, kept by the CLI) or
 ///   `ANTHROPIC_API_KEY`; Blorple never reads or stores the sign-in.
 /// - Never passes `--dangerously-skip-permissions`.
-class ClaudeAgentEngine implements AgentEngine {
+class ClaudeAgentEngine with AgentReconnection {
   ClaudeAgentEngine({
     required this.client,
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
+    this.reconnectDelays = AgentReconnection.defaultReconnectDelays,
     this.initializeWait = const Duration(seconds: 20),
   });
 
@@ -30,6 +31,8 @@ class ClaudeAgentEngine implements AgentEngine {
     String bridgeSessionId,
   )? transportFactory;
   final Duration permissionTimeout;
+  @override
+  final List<Duration> reconnectDelays;
 
   final StreamController<AgentTurnEvent> _events =
       StreamController<AgentTurnEvent>.broadcast();
@@ -202,6 +205,7 @@ class ClaudeAgentEngine implements AgentEngine {
 
   @override
   Future<void> prompt(String text, {List<String>? images}) async {
+    if (_transport?.isConnected == false) await reconnect();
     final transport = _transport;
     if (transport == null || !transport.isConnected) {
       throw StateError('Claude Agent relay is not connected.');
@@ -260,10 +264,8 @@ class ClaudeAgentEngine implements AgentEngine {
     final pending = _pendingControls.remove(requestId);
     if (pending == null) return;
     pending.timer?.cancel();
-    final transport = _transport;
-    if (transport == null || !transport.isConnected) return;
     final allow = approved && !cancelled;
-    transport.sendLine(jsonEncode({
+    sendAnswer(jsonEncode({
       'type': 'control_response',
       'response': {
         'subtype': 'success',
@@ -364,11 +366,12 @@ class ClaudeAgentEngine implements AgentEngine {
   }
 
   @override
-  Future<void> reconnect() async {
-    final transport = _transport;
-    if (transport == null) return;
-    await transport.connect(afterSeq: transport.lastSeq);
-  }
+  AgentLineTransport? get relay => _transport;
+
+  @override
+  void onConnectionLost(String reason, {required bool agentGone}) => agentGone
+      ? _handleRelayFrame({'type': 'exit', 'message': reason})
+      : _emit(AgentErrorEvent(reason));
 
   @override
   Future<void> dispose({bool killRemoteSession = false}) async {
@@ -421,11 +424,12 @@ class ClaudeAgentEngine implements AgentEngine {
         _denyAllPendingControls();
         _emit(AgentProcessExited(
           exitCode: (frame['exitCode'] as num?)?.toInt(),
-          message: 'Claude Agent exited.',
+          message: frame['message'] as String? ?? 'Claude Agent exited.',
         ));
       case 'transport_closed':
       case 'transport_error':
         _denyAllPendingControls();
+        recoverConnection();
       default:
         break;
     }

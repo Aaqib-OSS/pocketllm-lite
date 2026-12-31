@@ -4351,7 +4351,8 @@ class AppLocalizationsJa extends AppLocalizations {
       '暗号化された .pllm バックアップを復元するか、従来の平文 JSON エクスポートをインポートします。';
 
   @override
-  String get settingsImportOverwriteNote => '注: 同じ ID を持つ既存の項目は上書きされます。';
+  String get settingsImportOverwriteNote =>
+      'このスマートフォンの新しいチャットとノートは残ります。バックアップ後に削除したチャットは元に戻ります。設定、ペルソナ、プロンプトはバックアップの内容になります。';
 
   @override
   String get settingsImportPasswordLabel => '.pllm ファイルのバックアップパスワード';

@@ -4351,7 +4351,8 @@ class AppLocalizationsKo extends AppLocalizations {
       '암호화된 .pllm 백업을 복원하거나 이전 일반 텍스트 JSON 내보내기 파일을 가져옵니다.';
 
   @override
-  String get settingsImportOverwriteNote => '참고: 같은 ID의 기존 항목은 덮어씌워집니다.';
+  String get settingsImportOverwriteNote =>
+      '이 휴대폰의 더 최신 채팅과 메모는 그대로 유지됩니다. 백업 후 삭제한 채팅은 다시 나타납니다. 설정, 페르소나, 프롬프트는 백업에서 가져옵니다.';
 
   @override
   String get settingsImportPasswordLabel => '.pllm 파일용 백업 비밀번호';

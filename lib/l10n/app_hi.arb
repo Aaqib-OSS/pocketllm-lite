@@ -1287,7 +1287,7 @@
   "settingsImportSuccessSummary": "{chats} चैट, {prompts} प्रॉम्प्ट, {settings} सेटिंग्स, {personas} पर्सोना, {skills} स्किल और {memories} मेमोरी आयात की गईं।",
   "settingsImportFailed": "आयात विफल रहा: {error}",
   "settingsImportDescription": "एन्क्रिप्टेड .pllm बैकअप पुनर्स्थापित करें, या पुराना प्लेनटेक्स्ट JSON निर्यात आयात करें।",
-  "settingsImportOverwriteNote": "नोट: समान ID वाले मौजूदा आइटम बदल दिए जाएँगे।",
+  "settingsImportOverwriteNote": "इस फ़ोन की नई चैट और नोट्स बनी रहती हैं। बैकअप के बाद हटाई गई चैट वापस आ जाती हैं। सेटिंग्स, पर्सोना और प्रॉम्प्ट बैकअप से लिए जाते हैं।",
   "settingsImportPasswordLabel": ".pllm फ़ाइलों के लिए बैकअप पासवर्ड",
   "settingsImportFileFound": "बैकअप फ़ाइल मिली:",
   "settingsImportSystemPrompts": "सिस्टम प्रॉम्प्ट",

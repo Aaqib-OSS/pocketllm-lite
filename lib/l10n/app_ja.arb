@@ -1287,7 +1287,7 @@
   "settingsImportSuccessSummary": "チャット {chats}件、プロンプト {prompts}件、設定 {settings}件、ペルソナ {personas}件、スキル {skills}件、メモリ {memories}件をインポートしました。",
   "settingsImportFailed": "インポートに失敗しました: {error}",
   "settingsImportDescription": "暗号化された .pllm バックアップを復元するか、従来の平文 JSON エクスポートをインポートします。",
-  "settingsImportOverwriteNote": "注: 同じ ID を持つ既存の項目は上書きされます。",
+  "settingsImportOverwriteNote": "このスマートフォンの新しいチャットとノートは残ります。バックアップ後に削除したチャットは元に戻ります。設定、ペルソナ、プロンプトはバックアップの内容になります。",
   "settingsImportPasswordLabel": ".pllm ファイルのバックアップパスワード",
   "settingsImportFileFound": "バックアップファイルが見つかりました:",
   "settingsImportSystemPrompts": "システムプロンプト",

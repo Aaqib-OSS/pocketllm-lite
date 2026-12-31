@@ -4458,7 +4458,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsImportOverwriteNote =>
-      'Note: Existing items with the same ID will be overwritten.';
+      'Newer chats and notes on this phone stay. Chats you deleted after the backup come back. Settings, personas and prompts come from the backup.';
 
   @override
   String get settingsImportPasswordLabel => 'Backup password for .pllm files';

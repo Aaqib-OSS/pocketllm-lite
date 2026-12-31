@@ -1613,7 +1613,7 @@
   "settingsImportFailed": "Import failed: {error}",
   "@settingsImportFailed": {"placeholders": {"error": {"type": "String"}}},
   "settingsImportDescription": "Restore an encrypted .pllm backup, or import a legacy plaintext JSON export.",
-  "settingsImportOverwriteNote": "Note: Existing items with the same ID will be overwritten.",
+  "settingsImportOverwriteNote": "Newer chats and notes on this phone stay. Chats you deleted after the backup come back. Settings, personas and prompts come from the backup.",
   "settingsImportPasswordLabel": "Backup password for .pllm files",
   "settingsImportFileFound": "Backup file found:",
   "settingsImportSystemPrompts": "System Prompts",

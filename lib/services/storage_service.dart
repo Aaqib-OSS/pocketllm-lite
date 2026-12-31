@@ -2052,11 +2052,97 @@ class StorageService {
     };
   }
 
+  /// Whether the chat on this phone is at least as far as [incoming], so a
+  /// restore must not take it back to the day of the backup.
+  bool _isCurrentHere(ChatSession incoming) {
+    final here = _chatBox.get(incoming.id);
+    if (here == null || here.messages.isEmpty) return false;
+    if (incoming.messages.isEmpty) return true;
+    // Storage keeps milliseconds only.
+    final order = here.messages.last.timestamp.millisecondsSinceEpoch
+        .compareTo(incoming.messages.last.timestamp.millisecondsSinceEpoch);
+    return order > 0 ||
+        order == 0 && here.messages.length >= incoming.messages.length;
+  }
+
+  /// The chat from the backup, ready to be stored. When it went on there and
+  /// here, for example on two phones, it comes back beside the one on this
+  /// phone. Its id is always the same, so restoring twice adds it once.
+  ChatSession _besideOwn(ChatSession incoming) {
+    final here = _chatBox.get(incoming.id);
+    if (here == null || _isCurrentHere(incoming)) return incoming;
+    (String, int, String) key(ChatMessage message) => (
+          message.role,
+          message.timestamp.millisecondsSinceEpoch,
+          message.content,
+        );
+    final inBackup = incoming.messages.map(key).toSet();
+    if (here.messages.map(key).every(inBackup.contains)) return incoming;
+    return incoming.copyWith(
+      id: const Uuid().v5(Namespace.url.value, 'backup:${incoming.id}'),
+      title: '${incoming.title} (2)',
+    );
+  }
+
+  bool _isNewer(DateTime incoming, DateTime? here) =>
+      here == null || here.isBefore(incoming);
+
+  /// Lists kept as one setting: what is on this phone stays, and [incoming]
+  /// adds what is missing. Other settings are taken as they are.
+  dynamic _addedToHere(String key, dynamic incoming) {
+    final here = getSetting(key);
+    switch (key) {
+      case AppConstants.pinnedChatsKey || AppConstants.archivedChatsKey
+          when incoming is List && here is List:
+        return [
+          ...here,
+          for (final id in incoming)
+            if (!here.contains(id) && !_chatBox.containsKey(id)) id,
+        ];
+      case AppConstants.chatTagsKey when incoming is Map && here is Map:
+        return {
+          for (final entry in incoming.entries)
+            if (!_chatBox.containsKey(entry.key)) entry.key: entry.value,
+          ...here,
+        };
+      case AppConstants.localNotesKey ||
+              AppConstants.messageTemplatesKey ||
+              AppConstants.starredMessagesKey ||
+              AppConstants.modelManifestRegistryKey
+          when incoming is List && here is List:
+        final byId = {
+          for (final item in here.whereType<Map>()) _listKey(key, item): item,
+        };
+        for (final item in incoming.whereType<Map>()) {
+          final id = _listKey(key, item);
+          final own = byId[id];
+          if (own == null || _changedAt(own).isBefore(_changedAt(item))) {
+            byId[id] = item;
+          }
+        }
+        return byId.values.toList();
+      default:
+        return incoming;
+    }
+  }
+
+  /// A message starred twice gets a new id each time, so stars go by message.
+  Object? _listKey(String key, Map item) {
+    final message = item['message'];
+    return key == AppConstants.starredMessagesKey && message is Map
+        ? (item['chatId'], message['timestamp'], message['content'])
+        : item['id'];
+  }
+
+  DateTime _changedAt(Map item) =>
+      DateTime.tryParse('${item['updatedAt'] ?? item['createdAt']}') ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
   Future<Map<String, int>> restoreBackupDataAtomically(
     Map<String, dynamic> data, {
     Future<void> Function()? afterStorageWrite,
   }) async {
-    final chats = List<dynamic>.from(data['chats'] as List? ?? const [])
+    final backupChats = List<dynamic>.from(data['chats'] as List? ?? const [])
         .map(
           (item) => chatSessionFromJson(
             Map<String, dynamic>.from(item as Map),
@@ -2121,6 +2207,15 @@ class StorageService {
     );
     final allowedKeys = _getImportableSettingsKeys();
     final safeSettings = <String, dynamic>{};
+    final chats = [
+      for (final chat in backupChats.map(_besideOwn))
+        if (!_isCurrentHere(chat)) chat,
+    ];
+    final writtenChats = {for (final chat in chats) chat.id};
+    final keptChats = {
+      for (final chat in backupChats)
+        if (!writtenChats.contains(chat.id)) chat.id,
+    };
     for (final entry in settings.entries) {
       final isModelSetting = entry.key.startsWith(
         AppConstants.modelSettingsPrefixKey,
@@ -2129,7 +2224,12 @@ class StorageService {
         AppConstants.rollingSummaryPrefixKey,
       );
       if (isModelSetting && entry.value is Map ||
-          isRollingSummary && _isValidRollingSummary(entry.value) ||
+          isRollingSummary &&
+              _isValidRollingSummary(entry.value) &&
+              !keptChats.contains(
+                entry.key
+                    .substring(AppConstants.rollingSummaryPrefixKey.length),
+              ) ||
           allowedKeys.contains(entry.key) &&
               _isAllowedSettingValue(entry.key, entry.value)) {
         if (entry.key == AppConstants.remoteUsageLedgerKey) {
@@ -2142,7 +2242,10 @@ class StorageService {
             incomingLedger,
           ).toJson();
         } else {
-          safeSettings[entry.key] = _storable(entry.key, entry.value);
+          safeSettings[entry.key] = _storable(
+            entry.key,
+            _addedToHere(entry.key, entry.value),
+          );
         }
       }
     }
@@ -2184,17 +2287,24 @@ class StorageService {
       await _personaBox.putAll({for (final item in personas) item.id: item});
       await _skillsBox.putAll({for (final item in skills) item.id: item});
       if (projectsBox != null) {
-        await projectsBox
-            .putAll({for (final item in projects) item.id: item.toJson()});
+        await projectsBox.putAll({
+          for (final item in projects)
+            if (_isNewer(item.updatedAt, getProject(item.id)?.updatedAt))
+              item.id: item.toJson(),
+        });
       }
       if (automationsBox != null && automationsBox.isOpen) {
         await automationsBox.putAll({
-          for (final item in automations) item.id: item.toBackupJson(),
+          for (final item in automations)
+            if (_isNewer(item.updatedAt, getAutomation(item.id)?.updatedAt))
+              item.id: item.toBackupJson(),
         });
       }
       if (lorebooksBox != null && lorebooksBox.isOpen) {
         await lorebooksBox.putAll({
-          for (final item in lorebooks) item.id: item.toJson(),
+          for (final item in lorebooks)
+            if (_isNewer(item.updatedAt, getLorebook(item.id)?.updatedAt))
+              item.id: item.toJson(),
         });
       }
       if (transcriptsBox != null && transcriptsBox.isOpen) {
@@ -2255,14 +2365,14 @@ class StorageService {
     _transcriptsListenable.value++;
     await logActivity(
       'Encrypted Backup Restored',
-      'Restored ${chats.length} chats, ${prompts.length} prompts, '
+      'Restored ${backupChats.length} chats, ${prompts.length} prompts, '
           '${personas.length} personas, ${skills.length} skills, '
           '${projects.length} projects, ${automations.length} automations, '
           '${lorebooks.length} lorebooks, ${transcripts.length} transcripts, '
           'and ${memories.length} memories',
     );
     return {
-      'chats': chats.length,
+      'chats': backupChats.length,
       'prompts': prompts.length,
       'settings': safeSettings.length,
       'personas': personas.length,
@@ -2307,7 +2417,9 @@ class StorageService {
             final book = Lorebook.fromJson(
               Map<String, dynamic>.from(rawBook),
             );
-            await saveLorebook(book, log: false);
+            if (_isNewer(book.updatedAt, getLorebook(book.id)?.updatedAt)) {
+              await saveLorebook(book, log: false);
+            }
             lorebooksImported++;
           }
         } catch (e) {
@@ -2323,7 +2435,10 @@ class StorageService {
             final project = Project.fromJson(
               Map<String, dynamic>.from(rawProject),
             );
-            await saveProject(project, log: false);
+            if (_isNewer(
+                project.updatedAt, getProject(project.id)?.updatedAt)) {
+              await saveProject(project, log: false);
+            }
             projectsImported++;
           }
         } catch (e) {
@@ -2339,7 +2454,12 @@ class StorageService {
             final automation = Automation.fromJson(
               Map<String, dynamic>.from(rawAutomation),
             );
-            await saveAutomation(automation, log: false);
+            if (_isNewer(
+              automation.updatedAt,
+              getAutomation(automation.id)?.updatedAt,
+            )) {
+              await saveAutomation(automation, log: false);
+            }
             automationsImported++;
           }
         } catch (e) {
@@ -2348,15 +2468,21 @@ class StorageService {
       }
     }
 
+    // Pins, stars and lists ask which chats were here before the import.
+    final incomingSettings = {
+      for (final entry in (data['settings'] as Map? ?? const {}).entries)
+        '${entry.key}': _addedToHere('${entry.key}', entry.value),
+    };
+
     if (data['chats'] != null) {
       final List chats = data['chats'];
       for (final chatData in chats) {
         try {
-          final session = chatSessionFromJson(chatData);
-          await saveChatSession(
-            session,
-            log: false,
-          ); // Don't log individual creates
+          final session = _besideOwn(chatSessionFromJson(chatData));
+          if (!_isCurrentHere(session)) {
+            // Don't log individual creates
+            await saveChatSession(session, log: false);
+          }
           chatsImported++;
         } catch (e) {
           debugPrint('Error importing chat: $e');
@@ -2377,9 +2503,7 @@ class StorageService {
     }
 
     if (data['settings'] != null) {
-      final Map<String, dynamic> settings = Map<String, dynamic>.from(
-        data['settings'],
-      );
+      final settings = incomingSettings;
       final allowedKeys = _getImportableSettingsKeys();
       for (final entry in settings.entries) {
         final key = entry.key;
@@ -2419,6 +2543,7 @@ class StorageService {
       }
     }
 
+    _invalidateCaches();
     await _settingsBox.delete(AppConstants.chatsTidiedKey);
     await logActivity(
       'Data Import',

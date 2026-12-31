@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} トークン/秒",
   "compareModelsTokens": "{count} トークン",
   "compareModelsFailed": "失敗しました: {error}",
-  "whatsNewTour": "新機能ツアー",
   "phoneControlSetUp": "スマホ操作の設定",
   "phoneControlStepInstall": "アプリをインストール",
   "phoneControlStepConnect": "モデルに接続",

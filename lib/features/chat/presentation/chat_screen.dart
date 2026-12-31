@@ -64,7 +64,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final PocketSidebarFilterController _sidebarFilterController =
       PocketSidebarFilterController();
   late final ReleaseTourController _tourController;
-  String? _replayableTourVersion;
   GoRouterDelegate? _routerDelegate;
   TtsNotifier? _ttsNotifier;
   bool _wasOnChatRoute = true;
@@ -155,9 +154,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       }
       final info = await PackageInfo.fromPlatform();
       if (!mounted) return;
-      if (_tourController.hasTour(info.version)) {
-        setState(() => _replayableTourVersion = info.version);
-      }
       await _tourController.maybeStartForVersion(info.version);
     } catch (_) {
       // Ignore in widget tests / environments without platform package info.
@@ -308,14 +304,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             codeTileKey: _codeKey,
             automationsTileKey: _automationsKey,
             projectsHeaderKey: _projectsKey,
-            onReplayTour: _replayableTourVersion == null
-                ? null
-                : () => unawaited(
-                      _tourController.startTour(
-                        _replayableTourVersion!,
-                        force: true,
-                      ),
-                    ),
           ),
           body: Scaffold(
             backgroundColor: pageColor,

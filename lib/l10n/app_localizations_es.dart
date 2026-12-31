@@ -4797,9 +4797,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => 'Recorrido de novedades';
-
-  @override
   String get phoneControlSetUp => 'Configura el control del teléfono';
 
   @override

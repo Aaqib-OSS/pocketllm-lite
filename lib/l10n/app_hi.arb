@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} टोकन/से.",
   "compareModelsTokens": "{count} टोकन",
   "compareModelsFailed": "काम नहीं किया: {error}",
-  "whatsNewTour": "नई सुविधाओं का टूर",
   "phoneControlSetUp": "फ़ोन कंट्रोल सेट अप करें",
   "phoneControlStepInstall": "ऐप इंस्टॉल करें",
   "phoneControlStepConnect": "उसे अपने मॉडल से कनेक्ट करें",

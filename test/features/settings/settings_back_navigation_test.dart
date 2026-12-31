@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/core/theme/app_theme.dart';
+import 'package:pocketllm_lite/features/cloud_backup/cloud_backup_controller.dart';
+import 'package:pocketllm_lite/features/cloud_backup/data/cloud_error.dart';
 import 'package:pocketllm_lite/features/settings/presentation/screens/docs_screen.dart';
 import 'package:pocketllm_lite/features/settings/settings_screen.dart';
 import 'package:pocketllm_lite/l10n/app_localizations.dart';
@@ -26,6 +28,15 @@ class _MemSettingsStorage extends StorageService {
   Future<void> deleteSetting(String key) async {
     _settings.remove(key);
   }
+}
+
+class _FixedBackup extends CloudBackupController {
+  _FixedBackup(this.fixed);
+
+  final CloudBackupState fixed;
+
+  @override
+  CloudBackupState build() => fixed;
 }
 
 void main() {
@@ -51,6 +62,38 @@ void main() {
         routerConfig: router,
       ),
     );
+  }
+
+  for (final (error, label) in [
+    (CloudErrorKind.paused, findsOneWidget),
+    (null, findsNothing),
+  ]) {
+    testWidgets('Settings marks a backup with error $error', (tester) async {
+      tester.view.physicalSize = const Size(800, 12000);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(_MemSettingsStorage()),
+            cloudBackupProvider.overrideWith(
+              () => _FixedBackup(
+                CloudBackupState(lastSync: DateTime.now(), error: error),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Supabase backup'), findsOneWidget);
+      expect(find.text('Stopped'), label);
+    });
   }
 
   testWidgets(

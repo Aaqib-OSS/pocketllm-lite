@@ -554,7 +554,7 @@ class CitedAnswerParser {
       _extractInlineMarkdownLinks(String content) {
     final stripped =
         content.replaceAll(RegExp(r'```[\s\S]*?```|`[^`\n]+`'), '');
-    final re = RegExp(r'(\()?\[([^\[\]]+)\]\((https?://[^)\s]+)\)(\))?');
+    final re = RegExp(r'(\()?(?<!!)\[([^\[\]]+)\]\((https?://[^)\s]+)\)(\))?');
     final out =
         <({String label, Uri uri, bool parenthesized, bool isNumericLabel})>[];
     for (final m in re.allMatches(stripped)) {
@@ -908,7 +908,7 @@ class CitedAnswerParser {
 
     // 1. Match markdown links `[Label](https://...)` (with optional enclosing parens)
     work = work.replaceAllMapped(
-      RegExp(r'(\s*\()?\s*\[([^\[\]]+)\]\((https?://[^)\s]+)\)(\))?'),
+      RegExp(r'(\s*\()?\s*(?<!!)\[([^\[\]]+)\]\((https?://[^)\s]+)\)(\))?'),
       (m) {
         final hasOpenParen = m.group(1) != null;
         final label = (m.group(2) ?? '').trim();
@@ -995,7 +995,11 @@ class CitedAnswerParser {
     // Tidy any punctuation/spacing artifacts left by stripped citation tags
     work = work
         .replaceAll(RegExp(r'\(\s*\)'), '')
-        .replaceAll(RegExp(r'\s+([.,;:!?])'), r'$1')
+        .replaceAllMapped(
+          // Only after a removed citation: French puts a space before "?".
+          RegExp(cited.isEmpty ? r'(?!)' : r'[ \t]+([.,;:!?])(?!\[)'),
+          (m) => m.group(1)!,
+        )
         .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
         .trim();
 

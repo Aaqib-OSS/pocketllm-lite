@@ -583,6 +583,23 @@ class ChatNotifier extends Notifier<ChatState> {
     unawaited(_saveSession());
   }
 
+  /// A file was added to [projectId], or to no project. The open chat uses it
+  /// from now on when it can find it: a chat only searches its own project.
+  bool useAddedFile({String? projectId}) {
+    if (state.currentProjectId != projectId) return false;
+    if (!state.useRag) toggleRag();
+    return true;
+  }
+
+  bool _projectHasFiles(String? projectId) =>
+      projectId != null &&
+      (ref
+              .read(storageServiceProvider)
+              .getProject(projectId)
+              ?.documentIds
+              .isNotEmpty ??
+          false);
+
   void toggleTools() {
     state = state.copyWith(useTools: !state.useTools);
     unawaited(_saveSession());
@@ -1010,7 +1027,7 @@ class ChatNotifier extends Notifier<ChatState> {
       activePersonaId: projectPersona?.id ?? 'general_assistant',
       streamingContent: '',
       streamingThinkingContent: '',
-      useRag: false,
+      useRag: project != null && project.documentIds.isNotEmpty,
       useTools: state.useTools,
       useWebSearch: !temporary &&
           storage.getSetting(AppConstants.webSearchEnabledKey) == true,
@@ -1107,6 +1124,7 @@ class ChatNotifier extends Notifier<ChatState> {
         .assignChatToProject(session.id, normalized);
     if (state.currentSessionId == session.id) {
       state = state.copyWith(currentProjectId: normalized);
+      if (_projectHasFiles(normalized)) useAddedFile(projectId: normalized);
     }
   }
 
@@ -1114,7 +1132,10 @@ class ChatNotifier extends Notifier<ChatState> {
     if (state.isTemporary) return;
     final normalized =
         projectId != null && projectId.trim().isNotEmpty ? projectId : null;
-    state = state.copyWith(currentProjectId: normalized);
+    state = state.copyWith(
+      currentProjectId: normalized,
+      useRag: state.useRag || _projectHasFiles(normalized),
+    );
   }
 
   /// Puts the open chat in a project, or takes it out with null.

@@ -806,7 +806,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)';
+      'Update bridge: run the setup command once more (`blorple update` does not work on this version)';
 
   @override
   String get bridgeUpdateCopyButton => 'Copy update';
@@ -1221,6 +1221,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudBackingUp(String what) {
     return 'Backing up: $what';
   }
+
+  @override
+  String get cloudStopped => 'Stopped';
+
+  @override
+  String get cloudStoppedNotice => 'Your Supabase backup has stopped.';
+
+  @override
+  String get cloudStoppedOpen => 'Open';
 
   @override
   String get cloudNotYet => 'Not backed up yet';
@@ -1990,6 +1999,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ragIndexingCancelled => 'Document indexing cancelled.';
+
+  @override
+  String get ragFileAdded =>
+      'File added. The open chat is in a project. To use the file there, tap “Link file” in the project.';
+
+  @override
+  String get ragFileAddedToProject =>
+      'File added. New chats in this project use it.';
+
+  @override
+  String get ragFileAddedToChat => 'File added. The open chat uses it.';
 
   @override
   String get ragCancelIndexing => 'Cancel';

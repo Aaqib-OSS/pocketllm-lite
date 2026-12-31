@@ -170,6 +170,7 @@ class _ShareReceiverScreenState extends ConsumerState<ShareReceiverScreen> {
         setState(() => _error = 'Could not save: $problem');
         return;
       }
+      ref.read(chatProvider.notifier).useAddedFile();
       await ref.read(shareProvider.notifier).clear();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -1153,6 +1153,9 @@ class _ActiveCloudAgent {
   final StringBuffer thoughtBuffer = StringBuffer();
   String? lastTurnError;
 
+  /// The agent's process ended: the next message starts a new one.
+  bool exited = false;
+
   /// Parts of the running reply already saved, and the steps inside them.
   int savedParts = 0;
   final Set<String> savedCallIds = {};
@@ -2565,7 +2568,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
 
     try {
       var active = _cloudAgents[sessionId];
-      if (active == null || active.deviceId != device.id) {
+      if (active == null || active.exited || active.deviceId != device.id) {
         await _disposeCloudAgent(sessionId, killRemoteSession: true);
         if (_isStrictOffline()) {
           final latest =
@@ -2820,7 +2823,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
       } else {
         final errMsg = ChatMessage(
           role: 'assistant',
-          content: 'Agent error: $e',
+          content: 'Agent error: ${e is StateError ? e.message : e}',
           timestamp: DateTime.now(),
           toolCalls: state.activeToolCalls.isNotEmpty
               ? [for (final r in _settledToolCalls()) r.encode()]
@@ -3094,6 +3097,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
         ref
             .read(agentCommandTasksProvider.notifier)
             .markSessionExited(active.deviceId, sessionId);
+        active.exited = true;
         active.lastTurnError = message ??
             '${active.engine.kind.displayName} exited (code ${exitCode ?? -1}).';
         if (active.activeTurnCompleter != null &&

@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Code mode notices a restarted bridge.** After a restart or update of the bridge, a running OpenCode or Antigravity task looked busy for up to five minutes, and Claude, Codex and pi stayed that way until you pressed Stop. The app now says at once that the task stopped, and your next message goes on. A short loss of connection no longer stops Claude, Codex or pi: the app connects again and shows what it missed.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.

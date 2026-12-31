@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -156,7 +157,11 @@ func (p *unixPTY) Close() error {
 		_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
 		_ = p.cmd.Process.Kill()
 	}
-	return p.master.Close()
+	// Wait closes the terminal too when the shell ends, and may be first.
+	if err := p.master.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+		return err
+	}
+	return nil
 }
 
 type pipeShell struct {

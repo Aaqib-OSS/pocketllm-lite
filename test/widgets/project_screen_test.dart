@@ -235,5 +235,21 @@ void main() {
     expect(find.text('PROJECTS'), findsOneWidget);
     expect(find.text('Research Hub'), findsOneWidget);
     expect(find.byType(PixelOrbAvatar), findsOneWidget);
+
+    // A search shows only what it found, so the keyboard does not cover it.
+    filterController.setQuery('research');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Research Hub'), findsOneWidget);
+    expect(find.text('Model Store'), findsNothing);
+    expect(find.text('New Chat'), findsNothing);
+
+    filterController.setQuery('nothing like this');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('PROJECTS'), findsNothing);
+    expect(find.text('No matching chats.'), findsOneWidget);
+
+    filterController.clearQuery();
+    await tester.pump();
+    expect(find.text('Model Store'), findsOneWidget);
   });
 }

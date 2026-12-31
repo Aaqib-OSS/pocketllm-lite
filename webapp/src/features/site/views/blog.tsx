@@ -2936,6 +2936,7 @@ export function PcOllamaLmStudioAndroidPost() {
       breadcrumb="Use PC LM Studio or Ollama on Android"
       lede="Connect Blorple on Android to LM Studio or Ollama on your computer over home Wi-Fi or Tailscale to run desktop-sized models from your phone."
       published="2026-12-02"
+      modified="2026-12-31"
       schemaTitle="Use your PC's LM Studio or Ollama from an Android phone"
       schemaDescription="Step-by-step setup to connect Blorple on Android to LM Studio (port 1234) or Ollama (port 11434) running on a PC or Mac over LAN Wi-Fi or Tailscale."
       relatedPaths={[
@@ -2998,7 +2999,8 @@ export function PcOllamaLmStudioAndroidPost() {
           <li>
             Enter <code>http://YOUR_PC_IP:1234/v1</code>, type the loaded model
             identifier, leave the API key blank unless you enabled auth in LM
-            Studio (stored in Android secure storage), and tap Connect.
+            Studio (stored in Android secure storage), and tap{' '}
+            <strong>Link Server</strong>.
           </li>
         </ol>
 
@@ -3054,8 +3056,10 @@ export function PcOllamaLmStudioAndroidPost() {
           <li>
             <strong>Image attachments:</strong> OpenAI-compatible servers enable
             the photo button only when vision support is switched on for that
-            provider entry, while Ollama connections keep image input disabled
-            because Ollama&apos;s tags endpoint does not report vision support.
+            provider entry. Ollama&apos;s model list does not say which models
+            can see, so pictures start switched off there: under{' '}
+            <strong>Settings › Providers</strong>, open the model&apos;s
+            settings and turn on <strong>Treat as vision model</strong>.
           </li>
         </ul>
       </Prose>

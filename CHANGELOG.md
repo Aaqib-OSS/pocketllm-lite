@@ -49,6 +49,8 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Back no longer cuts off a reply.** Pressing Back on the chat closed the app, so a reply that was still being written stopped, and the app started again with a new chat. Back now puts the app away like the Home button does.
+- **Error reports say what closed last.** The error log names the last few screens and sheets that closed before an error, without titles or content. It helps to find the rest of the crash in #412.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.

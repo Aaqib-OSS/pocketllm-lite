@@ -802,6 +802,8 @@ class ModelDownloadService {
   Future<void> resumeWorkerDownloads() async {
     final tasks = _tasks;
     if (tasks == null || !_background.isSupported) return;
+    // The saved tasks are read after the first frame, later than this runs.
+    await tasks.init();
     for (final task in tasks.snapshot) {
       if (task.type != BackgroundTaskType.modelDownload) continue;
       if (task.metadata['worker'] != true) continue;

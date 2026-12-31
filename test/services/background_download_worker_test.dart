@@ -223,9 +223,9 @@ void main() {
     await tasks.start(created.id, phase: 'Downloading');
     // The app is killed here: on the next start the task is "interrupted".
     await tasks.dispose();
+    // Not opened yet, as at app start: main.dart does that after the first
+    // frame, and the re-attach is asked for before it.
     final restarted = BackgroundTaskService();
-    await restarted.init();
-    expect(restarted.find(created.id)?.state, BackgroundTaskState.interrupted);
 
     // Android finished the download meanwhile.
     File(partial)

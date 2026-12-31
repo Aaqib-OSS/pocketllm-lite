@@ -1740,5 +1740,7 @@
   "composerRunWithoutAskingBody": "In this chat, tools can change notes, files, your calendar and connected apps without asking first. Opening links, calls, and reading or sending messages still ask.",
   "composerRunWithoutAskingAllow": "Allow",
   "composerConnectApps": "Connect apps",
-  "composerReasoning": "Reasoning"
+  "composerReasoning": "Reasoning",
+  "picturesLoadFrom": "Load pictures from {host}",
+  "@picturesLoadFrom": {"placeholders": {"host": {"type": "String"}}}
 }

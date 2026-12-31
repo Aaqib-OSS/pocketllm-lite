@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketllm_lite/core/design_system/pocket_controls.dart';
 import 'package:pocketllm_lite/core/providers.dart';
 import 'package:pocketllm_lite/core/theme/app_theme.dart';
 import 'package:pocketllm_lite/design_system/design_system.dart';
+import 'package:pocketllm_lite/features/chat/domain/models/ollama_model.dart';
 import 'package:pocketllm_lite/features/chat/presentation/providers/models_provider.dart';
 import 'package:pocketllm_lite/features/code/domain/code_models.dart';
 import 'package:pocketllm_lite/features/code/providers/code_providers.dart';
@@ -12,7 +14,10 @@ import 'package:pocketllm_lite/features/settings/presentation/screens/network_au
 import 'package:pocketllm_lite/features/settings/presentation/screens/privacy_network_screen.dart';
 import 'package:pocketllm_lite/features/settings/presentation/screens/providers_settings_screen.dart';
 import 'package:pocketllm_lite/l10n/app_localizations.dart';
+import 'package:pocketllm_lite/providers/model_manager_provider.dart';
 import 'package:pocketllm_lite/services/chatgpt_auth_service.dart';
+import 'package:pocketllm_lite/services/error_log_service.dart';
+import 'package:pocketllm_lite/services/ollama_service.dart';
 import 'package:pocketllm_lite/services/openai_server_service.dart';
 import 'package:pocketllm_lite/services/remote_provider_registry.dart';
 import 'package:pocketllm_lite/services/storage_service.dart';
@@ -66,6 +71,27 @@ class _StubOpenAiServerService implements OpenAiServerService {
 class _StubRemoteProviderRegistry extends RemoteProviderRegistry {
   @override
   Future<List<RemoteProviderConfig>> load() async => const [];
+}
+
+class _EmptyModelManager extends ModelManagerNotifier {
+  @override
+  ModelManagerState build() => const ModelManagerState(models: {});
+}
+
+class _FakeOllamaService extends OllamaService {
+  final names = ['garden:latest'];
+
+  @override
+  Future<bool> checkConnection() async => true;
+
+  @override
+  Future<List<OllamaModel>> listModels() async => [
+        for (final name in names)
+          OllamaModel(name: name, modifiedAt: '', size: 1, digest: name),
+      ];
+
+  @override
+  Future<void> deleteModel(String name) async => names.remove(name);
 }
 
 void main() {
@@ -246,6 +272,70 @@ void main() {
     expect(find.text('Connected (0)'), findsOneWidget);
     expect(find.text('No providers connected'), findsNothing);
     expect(find.text('View available providers'), findsNothing);
+  });
+
+  testWidgets(
+      'the chat model list follows Ollama after Save, Refresh and Delete',
+      (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final ollama = _FakeOllamaService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(_InMemoryStorage()),
+          openAiServerServiceProvider.overrideWithValue(
+            _StubOpenAiServerService(),
+          ),
+          remoteProviderRegistryProvider.overrideWithValue(
+            _StubRemoteProviderRegistry(),
+          ),
+          errorLogServiceProvider.overrideWithValue(ErrorLogService()),
+          ollamaServiceProvider.overrideWithValue(ollama),
+          modelManagerProvider.overrideWith(_EmptyModelManager.new),
+          chatGptAccountProvider.overrideWith(
+            (_) async => const ChatGptAccountState(signedIn: false),
+          ),
+          codeDevicesProvider.overrideWith(
+            () => _StubCodeDevicesNotifier(const CodeDevicesState()),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.lightTheme,
+          home: const ProvidersSettingsScreen(),
+        ),
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ProvidersSettingsScreen)),
+    );
+    // The chat behind the settings page keeps this list open.
+    final chat = container.listen(unifiedModelsProvider, (_, __) {});
+    addTearDown(chat.close);
+    await tester.pumpAndSettle();
+    List<String> offered() => [
+          for (final model in chat.read().value ?? const <UnifiedModel>[])
+            if (model.providerId == 'ollama') model.name,
+        ];
+    expect(offered(), ['garden:latest']);
+
+    ollama.names.add('rose:latest');
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(offered(), ['garden:latest', 'rose:latest']);
+
+    ollama.names.add('tulip:latest');
+    await tester.tap(find.byTooltip('Refresh providers'));
+    await tester.pumpAndSettle();
+    expect(offered(), ['garden:latest', 'rose:latest', 'tulip:latest']);
+
+    final delete = find.byTooltip('Delete model').first;
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(offered(), ['rose:latest', 'tulip:latest']);
   });
 
   testWidgets(

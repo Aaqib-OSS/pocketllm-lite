@@ -591,10 +591,17 @@ class _SheetHeader extends StatelessWidget {
 
 /// Frame shared by every sheet here: header, scrollable body, keyboard-safe.
 class _SheetFrame extends StatelessWidget {
-  const _SheetFrame({required this.header, required this.children});
+  const _SheetFrame({
+    required this.header,
+    required this.children,
+    this.footer = const [],
+  });
 
   final Widget header;
   final List<Widget> children;
+
+  /// Stays in view below [children] while they scroll.
+  final List<Widget> footer;
 
   @override
   Widget build(BuildContext context) {
@@ -619,6 +626,7 @@ class _SheetFrame extends StatelessWidget {
                   ),
                 ),
               ),
+              ...footer,
             ],
           ),
         ),
@@ -1845,6 +1853,26 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
 
     return _SheetFrame(
       header: _SheetHeader(title: l10n.settingsWebSearchTitle),
+      footer: [
+        if (view != null && view.plan.blockedReason == null) ...[
+          const SizedBox(height: 10),
+          LiquidGlassPrimaryButton(
+            label: l10n.settingsWebSearchUseWebSearch,
+            icon: LucideIcons.globe,
+            onPressed: _selected == null ? null : _confirm,
+          ),
+          const SizedBox(height: 8),
+          LiquidGlassPrimaryButton(
+            label: l10n.settingsWebSearchAllConnectors,
+            secondary: true,
+            onPressed: () {
+              final router = GoRouter.of(context);
+              Navigator.of(context).pop(false);
+              router.push('/settings/tool-permissions');
+            },
+          ),
+        ],
+      ],
       children: [
         if (view == null)
           const Padding(
@@ -1917,22 +1945,6 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
                 },
               ),
           ],
-          const SizedBox(height: 10),
-          LiquidGlassPrimaryButton(
-            label: l10n.settingsWebSearchUseWebSearch,
-            icon: LucideIcons.globe,
-            onPressed: _selected == null ? null : _confirm,
-          ),
-          const SizedBox(height: 8),
-          LiquidGlassPrimaryButton(
-            label: l10n.settingsWebSearchAllConnectors,
-            secondary: true,
-            onPressed: () {
-              final router = GoRouter.of(context);
-              Navigator.of(context).pop(false);
-              router.push('/settings/tool-permissions');
-            },
-          ),
         ],
       ],
     );

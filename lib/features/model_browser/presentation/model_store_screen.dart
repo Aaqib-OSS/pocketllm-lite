@@ -18,6 +18,7 @@ import '../../../core/domain/background_task.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/download_progress_button.dart';
 import '../../../core/widgets/model_fit_dialog.dart';
+import '../../../core/widgets/tap_to_load_pictures.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../models/local_model.dart';
@@ -2625,9 +2626,13 @@ class _ModelProductDetailPageState
                   radius: 22,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: MarkdownBody(
-                      data: cleanedReadme,
-                      styleSheet: MarkdownStyleSheet.fromTheme(theme),
+                    child: TapToLoadPictures(
+                      purpose: ConnectionPurpose.modelSearch,
+                      builder: (pictures) => MarkdownBody(
+                        data: cleanedReadme,
+                        sizedImageBuilder: pictures,
+                        styleSheet: MarkdownStyleSheet.fromTheme(theme),
+                      ),
                     ),
                   ),
                 ),

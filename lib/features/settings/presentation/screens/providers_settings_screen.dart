@@ -126,6 +126,8 @@ class _ProvidersSettingsScreenState
     setState(() => _isRefreshing = true);
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);
+    ref.invalidate(networkModelsProvider);
+    ref.invalidate(unifiedModelsProvider);
     ref.invalidate(chatGptAccountProvider);
     await Future.wait([
       _refreshBridgeDevices(),
@@ -203,6 +205,8 @@ class _ProvidersSettingsScreenState
     await storage.saveSetting(AppConstants.ollamaBaseUrlKey, normalizedUrl);
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);
+    ref.invalidate(networkModelsProvider);
+    ref.invalidate(unifiedModelsProvider);
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
@@ -471,6 +475,7 @@ class _ProvidersSettingsScreenState
                           .read(remoteProviderRegistryProvider)
                           .save(config);
                       ref.invalidate(networkModelsProvider);
+                      ref.invalidate(unifiedModelsProvider);
                       await _loadRemoteProviders();
                       if (dialogContext.mounted) Navigator.pop(dialogContext);
                     } catch (error) {
@@ -924,6 +929,7 @@ class _ProvidersSettingsScreenState
                                   .read(remoteProviderRegistryProvider)
                                   .delete(provider.id);
                               ref.invalidate(networkModelsProvider);
+                              ref.invalidate(unifiedModelsProvider);
                               await _loadRemoteProviders();
                             },
                           ),
@@ -1999,6 +2005,7 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
       _cancelPending = null;
       ref.invalidate(chatGptAccountProvider);
       ref.invalidate(networkModelsProvider);
+      ref.invalidate(unifiedModelsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2031,6 +2038,7 @@ class _ChatGptProviderCardState extends ConsumerState<_ChatGptProviderCard>
       await ref.read(chatGptAuthServiceProvider).signOut();
       ref.invalidate(chatGptAccountProvider);
       ref.invalidate(networkModelsProvider);
+      ref.invalidate(unifiedModelsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

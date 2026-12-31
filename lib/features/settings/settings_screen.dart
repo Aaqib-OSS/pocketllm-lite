@@ -505,6 +505,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         maxWidth: 480,
         content: MarkdownBody(
           data: content,
+          sizedImageBuilder: (_) => const SizedBox.shrink(),
           onTapLink: (text, href, title) async {
             if (href != null) {
               final uri = Uri.tryParse(href);

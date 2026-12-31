@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/avatar/inkfolk/inkfolk.dart';
 import '../../../../core/providers.dart';
+import '../../../../core/widgets/tap_to_load_pictures.dart';
+import '../../../../services/network_policy_service.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class SkillDetailsScreen extends ConsumerWidget {
@@ -233,23 +235,27 @@ class SkillDetailsScreen extends ConsumerWidget {
                     color: colorScheme.outlineVariant.withValues(alpha: 0.2),
                   ),
                 ),
-                child: MarkdownBody(
-                  data: skill.body,
-                  selectable: true,
-                  styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                    p: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.5,
-                      fontSize: 15,
-                    ),
-                    code: theme.textTheme.bodyMedium?.copyWith(
-                      backgroundColor:
-                          colorScheme.onSurface.withValues(alpha: 0.08),
-                      fontSize: 13.5,
-                      fontFamily: 'CascadiaMono',
-                    ),
-                    codeblockDecoration: BoxDecoration(
-                      color: colorScheme.onSurface.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(8),
+                child: TapToLoadPictures(
+                  purpose: ConnectionPurpose.skillInstall,
+                  builder: (pictures) => MarkdownBody(
+                    data: skill.body,
+                    selectable: true,
+                    sizedImageBuilder: pictures,
+                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                      p: theme.textTheme.bodyMedium?.copyWith(
+                        height: 1.5,
+                        fontSize: 15,
+                      ),
+                      code: theme.textTheme.bodyMedium?.copyWith(
+                        backgroundColor:
+                            colorScheme.onSurface.withValues(alpha: 0.08),
+                        fontSize: 13.5,
+                        fontFamily: 'CascadiaMono',
+                      ),
+                      codeblockDecoration: BoxDecoration(
+                        color: colorScheme.onSurface.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ),

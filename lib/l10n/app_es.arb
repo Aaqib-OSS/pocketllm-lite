@@ -1407,5 +1407,6 @@
   "composerRunWithoutAskingBody": "En este chat, las herramientas pueden cambiar notas, archivos, tu calendario y las apps conectadas sin preguntar antes. Abrir enlaces, llamar y leer o enviar mensajes sigue pidiendo permiso.",
   "composerRunWithoutAskingAllow": "Permitir",
   "composerConnectApps": "Conectar apps",
-  "composerReasoning": "Razonamiento"
+  "composerReasoning": "Razonamiento",
+  "picturesLoadFrom": "Cargar imágenes de {host}"
 }

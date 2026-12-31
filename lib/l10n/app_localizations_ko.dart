@@ -4732,4 +4732,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get composerReasoning => '추론';
+
+  @override
+  String picturesLoadFrom(String host) {
+    return '$host의 이미지 불러오기';
+  }
 }

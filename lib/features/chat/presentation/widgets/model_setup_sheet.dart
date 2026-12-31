@@ -149,6 +149,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);
     ref.invalidate(networkModelsProvider);
+    ref.invalidate(unifiedModelsProvider);
     unawaited(ref.read(autoConnectionStatusProvider.notifier).refresh());
 
     if (!mounted) return;
@@ -197,6 +198,7 @@ class _ModelSetupSheetState extends ConsumerState<ModelSetupSheet> {
     );
     await ref.read(remoteProviderRegistryProvider).save(cfg);
     ref.invalidate(networkModelsProvider);
+    ref.invalidate(unifiedModelsProvider);
     final encoded = RemoteProviderConfig.encodeSelection(id, modelId);
     ref.read(chatProvider.notifier).setModel(encoded);
 

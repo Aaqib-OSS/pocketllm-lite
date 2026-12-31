@@ -50,6 +50,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **The bridge tidies up after itself.** A coding agent that nobody has used for 12 hours is stopped, so it no longer sits in memory for days. When a new agent needs room, the bridge closes the one that has been quiet longest, never one that is still working.
 - **Search in the side menu shows what it found.** The results were below the menu, behind the keyboard. While you search, only matching projects and chats are listed.
 - **Your backups can be picked again.** Android greyed out `.pllm` files in **Import Data**, so a backup could not be chosen. Any other file now gets a plain answer.
 - **Backups carry lorebooks and transcripts.** Both were missing from the encrypted file. Make a new backup to include them.
@@ -64,16 +65,19 @@ We use a specific versioning pattern:
 - **Answers with sources no longer show "$1".** In an answer with sources, a space before a full stop, comma or question mark was replaced by "$1". It hit French most, and any answer where a source stood just before the full stop. A picture address in an answer is no longer listed as a source either.
 - **Back no longer cuts off a reply.** Pressing Back on the chat closed the app, so a reply that was still being written stopped, and the app started again with a new chat. Back now puts the app away like the Home button does.
 - **Error reports say what closed last.** The error log names the last few screens and sheets that closed before an error, without titles or content. It helps to find the rest of the crash in #412.
-- **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
+- **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it, also when the menu turns an empty chat into one. The button that turns it on stays in view below the list of searches. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.
 - **Bridge 1.5.2: starts in Termux on Android 16.** Android stopped the bridge the moment it looked for another program. Termux now gets a bridge built for Android. If yours crashes, run the setup command again; `blorple update` can't start on the broken version. Thanks to @SuperiomEx for the report (#551).
 - **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
 - **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.
 - **Phone Control hears "Blorple" better.** It tells Android's speech recognition to expect the name.
+- **New Ollama models show in chat at once.** After you saved the Ollama address, refreshed the providers or deleted a model there, the chat still offered the old list.
 - **Coding agents in chat.** A reply with an unfinished piece of JSON or code no longer fails with "The step was cut off before it finished", and an agent's own tools are no longer mistaken for Blorple's. Thanks to @tale12.
 
 ### Security
+- **Page previews reach far less.** A page from the model can load well-known public libraries and fonts, and nothing else. Before, it could contact any website. Pictures from other sites no longer show in a preview, and a page can't use WebRTC or open windows.
+- **Pictures from the web stay blocked everywhere.** Model pages, skill pages, the update notes and messages that call a skill loaded a picture as soon as its address was in the text. Now they don't, the same as in replies. On model and skill pages, tap **Load pictures from** to see them, for that site and that page only.
 - **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. To get it, run the setup command in Termux again. Nothing else changed.
 
 ## [1.0.70]

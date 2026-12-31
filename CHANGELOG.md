@@ -49,6 +49,9 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Your backups can be picked again.** Android greyed out `.pllm` files in **Import Data**, so a backup could not be chosen. Any other file now gets a plain answer.
+- **Backups carry lorebooks and transcripts.** Both were missing from the encrypted file. Make a new backup to include them.
+- **Restoring adds, it does not replace.** Memories made after the backup stay, the built-in prompts no longer appear twice, and a file that was half added when the app closed no longer blocks the whole restore.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.

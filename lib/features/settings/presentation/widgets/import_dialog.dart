@@ -39,16 +39,19 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
     final l10n = AppLocalizations.of(context);
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pllm', 'json'],
+        // Android knows no type for .pllm and would grey those files out.
+        type: FileType.any,
       );
 
       if (result != null && result.files.single.path != null) {
         setState(() => _isLoading = true);
 
         final file = File(result.files.single.path!);
-        final content = await file.readAsString();
-        final envelope = jsonDecode(content) as Map<String, dynamic>;
+        final content = await _readBackup(file);
+        final envelope = content == null ? null : jsonDecode(content);
+        if (content == null || envelope is! Map<String, dynamic>) {
+          throw const FormatException();
+        }
         final isEncrypted = envelope['format'] == 'pocketllm-backup';
         if (isEncrypted && _passwordController.text.length < 8) {
           throw BackupDecryptError(l10n.settingsImportPasswordFirst);
@@ -59,25 +62,13 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
                 password: _passwordController.text,
               )
             : null;
-        final data = payload == null
-            ? envelope
-            : <String, dynamic>{
-                'version': 2,
-                'chats': payload.chats,
-                'prompts': payload.prompts,
-                'settings': payload.settings,
-                'personas': payload.personas,
-                'memories': payload.memories,
-                'skills': payload.skills,
-                'projects': payload.projects,
-                'automations': payload.automations,
-              };
+        final data = payload?.toJson() ?? envelope;
 
         // Simple validation
         if (data['chats'] == null &&
             data['prompts'] == null &&
             data['settings'] == null) {
-          throw Exception(l10n.settingsImportInvalidFormat);
+          throw const FormatException();
         }
 
         setState(() {
@@ -94,12 +85,25 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.settingsImportReadError('$e')),
+            content: Text(
+              e is FormatException
+                  ? l10n.settingsImportInvalidFormat
+                  : l10n.settingsImportReadError('$e'),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
     }
+  }
+
+  /// The text of a backup, or null for any other file. Every file can be
+  /// picked, so a video or a model must not be read into memory first.
+  Future<String?> _readBackup(File file) async {
+    final start = await file.openRead(0, 64).expand((bytes) => bytes).toList();
+    final text = utf8.decode(start, allowMalformed: true);
+    if (!text.trimLeft().startsWith('{')) return null;
+    return file.readAsString();
   }
 
   Future<void> _handleImport() async {
@@ -116,16 +120,7 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
         result = await storage.importData(_previewData!);
       } else {
         result = await storage.restoreBackupDataAtomically(
-          {
-            'chats': payload.chats,
-            'prompts': payload.prompts,
-            'settings': payload.settings,
-            'personas': payload.personas,
-            'memories': payload.memories,
-            'skills': payload.skills,
-            'projects': payload.projects,
-            'automations': payload.automations,
-          },
+          payload.toJson(),
           afterStorageWrite: () => ref
               .read(vectorStoreServiceProvider)
               .restoreArchiveAtomically(payload.documentIndex),

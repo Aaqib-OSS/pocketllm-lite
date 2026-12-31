@@ -23,6 +23,8 @@ class BackupArchivePayload {
   final List<dynamic> skills;
   final List<dynamic> projects;
   final List<dynamic> automations;
+  final List<dynamic> lorebooks;
+  final List<dynamic> transcripts;
   final Map<String, dynamic> documentIndex;
 
   const BackupArchivePayload({
@@ -37,6 +39,8 @@ class BackupArchivePayload {
     this.skills = const [],
     this.projects = const [],
     this.automations = const [],
+    this.lorebooks = const [],
+    this.transcripts = const [],
     this.documentIndex = const {},
   });
 
@@ -52,6 +56,8 @@ class BackupArchivePayload {
         'skills': skills,
         'projects': projects,
         'automations': automations,
+        'lorebooks': lorebooks,
+        'transcripts': transcripts,
         'documentIndex': documentIndex,
       };
 
@@ -72,6 +78,8 @@ class BackupArchivePayload {
       skills: List<dynamic>.from(json['skills'] as List? ?? const []),
       projects: List<dynamic>.from(json['projects'] as List? ?? const []),
       automations: List<dynamic>.from(json['automations'] as List? ?? const []),
+      lorebooks: List<dynamic>.from(json['lorebooks'] as List? ?? const []),
+      transcripts: List<dynamic>.from(json['transcripts'] as List? ?? const []),
       documentIndex: Map<String, dynamic>.from(
         json['documentIndex'] as Map? ?? const {},
       ),
@@ -108,6 +116,8 @@ class BackupMigrationService {
     List<dynamic> skills = const [],
     List<dynamic> projects = const [],
     List<dynamic> automations = const [],
+    List<dynamic> lorebooks = const [],
+    List<dynamic> transcripts = const [],
     Map<String, dynamic> documentIndex = const {},
   }) async {
     if (password.length < 8) {
@@ -127,6 +137,8 @@ class BackupMigrationService {
       skills: skills,
       projects: projects,
       automations: automations,
+      lorebooks: lorebooks,
+      transcripts: transcripts,
       documentIndex: documentIndex,
     );
     final salt = _randomBytes(_saltLength);

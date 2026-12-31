@@ -471,9 +471,14 @@ class VectorStoreService {
       }
       documentIds.add(document.id);
     }
+    // The app was closed while it indexed a file: its text was saved, the file
+    // itself was not. Without them the rest of the backup is fine.
+    chunks
+        .removeWhere((_, chunk) => !documentIds.contains(chunk['documentId']));
+    embeddings.removeWhere((id, _) => !chunks.containsKey(id));
     for (final entry in chunks.entries) {
       final chunk = DocumentChunk.fromJson(entry.value);
-      if (chunk.id != entry.key || !documentIds.contains(chunk.documentId)) {
+      if (chunk.id != entry.key) {
         throw const FormatException('Document chunk metadata is inconsistent.');
       }
       final document = IngestedDocument.fromJson(documents[chunk.documentId]!);
@@ -493,9 +498,6 @@ class VectorStoreService {
           }
         }
       }
-    }
-    if (embeddings.keys.any((key) => !chunks.containsKey(key))) {
-      throw const FormatException('The document index has orphan embeddings.');
     }
 
     final rawConnections = archive['connections'];

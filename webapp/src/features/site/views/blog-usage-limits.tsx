@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { BlogArticle } from './blog';
 import { Phone, Prose } from '../page-parts';
 
@@ -135,7 +137,7 @@ export function UsageLimitsPost() {
         <h2>Update the bridge now</h2>
         <p>
           The page needs Blorple 1.0.69 and bridge 1.4.0 or newer. In Termux,
-          run <code>blorple update</code>.
+          run the <Link href="/code">setup command</Link> once more.
         </p>
       </Prose>
     </BlogArticle>

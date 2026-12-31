@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Code mode names the command that works.** In Termux, bridges before 1.5.2 can't run `blorple update`, but the app told you to. It now copies the setup command for them, also when the bridge is offline because it can't start.
 - **Cleaner side menu and start screen.** The open side menu no longer shows a hard, dark edge around the page behind it. With the keyboard open, the shark fades back, so the welcome text stays readable.
 - **New files are used right away.** Add a file to Knowledge Base or to a project and the open chat uses it. Before, Knowledge Base stayed off until you found the switch.
 - **Chats stay in their project.** The new chat button in a project's chat starts the next one in the same project. Chats in a project with files use those files from the start.

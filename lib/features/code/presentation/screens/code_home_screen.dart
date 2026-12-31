@@ -609,7 +609,9 @@ class _CodeHomeScreenState extends ConsumerState<CodeHomeScreen> {
                         ),
                       ],
                       if (devicesState.activeDevice != null &&
-                          devicesState.activeDevice!.hasBridgeUpdate()) ...[
+                          (devicesState.activeDevice!.mayFailToStart ||
+                              devicesState.activeDevice!
+                                  .hasBridgeUpdate())) ...[
                         const SizedBox(height: 10),
                         Row(
                           children: [

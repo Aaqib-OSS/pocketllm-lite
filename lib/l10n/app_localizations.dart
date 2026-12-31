@@ -1521,7 +1521,7 @@ abstract class AppLocalizations {
   /// No description provided for @bridgeUpdateUseSetup.
   ///
   /// In en, this message translates to:
-  /// **'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)'**
+  /// **'Update bridge: run the setup command once more (`blorple update` does not work on this version)'**
   String get bridgeUpdateUseSetup;
 
   /// No description provided for @bridgeUpdateCopyButton.

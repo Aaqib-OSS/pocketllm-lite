@@ -808,7 +808,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'ब्रिज अपडेट करें: सेटअप कमांड चलाएं (1.3.0 से पहले `blorple update` नहीं है)';
+      'ब्रिज अपडेट करें: सेटअप कमांड एक बार फिर चलाएं (इस संस्करण पर `blorple update` काम नहीं करता)';
 
   @override
   String get bridgeUpdateCopyButton => 'अपडेट कॉपी करें';

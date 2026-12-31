@@ -793,7 +793,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）';
+      'ブリッジを更新：セットアップコマンドをもう一度実行（このバージョンでは `blorple update` は動作しません）';
 
   @override
   String get bridgeUpdateCopyButton => '更新コマンドをコピー';

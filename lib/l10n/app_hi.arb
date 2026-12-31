@@ -235,7 +235,7 @@
   "bridgeStartButton": "ब्रिज शुरू करें",
   "bridgeStartCopied": "`blorple start` कॉपी किया गया",
   "bridgeUpdateRunCommand": "ब्रिज अपडेट करें: `blorple update` चलाएं",
-  "bridgeUpdateUseSetup": "ब्रिज अपडेट करें: सेटअप कमांड चलाएं (1.3.0 से पहले `blorple update` नहीं है)",
+  "bridgeUpdateUseSetup": "ब्रिज अपडेट करें: सेटअप कमांड एक बार फिर चलाएं (इस संस्करण पर `blorple update` काम नहीं करता)",
   "bridgeUpdateCopyButton": "अपडेट कॉपी करें",
   "bridgeUpdateCopied": "अपडेट कमांड कॉपी किया गया",
   "bridgeCommandsDocTitle": "ब्रिज कमांड (blorple)",

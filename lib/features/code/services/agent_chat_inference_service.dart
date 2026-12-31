@@ -123,6 +123,8 @@ class AgentChatInferenceService implements InferenceService, ContextWindowHint {
     if (session == null ||
         session.kind != parsed.kind ||
         session.modelId != parsed.modelId ||
+        session.engine is AgentReconnection &&
+            (session.engine as AgentReconnection).agentGone ||
         session.historyKey != key) {
       await _endSession();
       final target = await resolveTarget(parsed.kind);

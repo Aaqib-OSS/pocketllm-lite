@@ -138,6 +138,21 @@ class BridgeDevice {
   /// (v1.3.0+).
   bool get supportsBlorpleCli => _meetsMinVersion(bridgeVersion, 1, 3, 0);
 
+  /// Whether `blorple update` works on this bridge. In Termux it could not
+  /// look up any address before 1.5.2, so those need the setup command again.
+  bool get canUpdateItself =>
+      supportsBlorpleCli &&
+      (backend != ShellBackendType.termux ||
+          _meetsMinVersion(bridgeVersion, 1, 5, 2));
+
+  /// A Termux bridge that may be offline because it can't start: before 1.5.2
+  /// some Android versions stopped it at once. Starting it again won't help.
+  bool get mayFailToStart =>
+      !isConnected &&
+      backend == ShellBackendType.termux &&
+      bridgeVersion != null &&
+      !_meetsMinVersion(bridgeVersion, 1, 5, 2);
+
   /// True when the connected bridge reports a version older than
   /// [targetVersion] (defaults to [latestBridgeVersion]).
   bool hasBridgeUpdate({String targetVersion = latestBridgeVersion}) =>

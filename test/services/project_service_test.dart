@@ -455,5 +455,53 @@ void main() {
           .newChat(projectId: personaOnlyProject.id);
       expect(container.read(chatProvider).selectedModel, 'persona-model');
     });
+
+    test('a chat uses the files it can find, without looking for a switch',
+        () async {
+      final empty = await projectService.createProject(name: 'Empty');
+      final trip = await projectService.createProject(name: 'Trip');
+      await seedDoc(id: 'plan', filename: 'plan.txt', content: 'Train at 9.');
+      await projectService.assignDocumentToProject('plan', trip.id);
+
+      final container = ProviderContainer(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          vectorStoreServiceProvider.overrideWithValue(vectorStore),
+          backgroundTaskServiceProvider.overrideWithValue(tasks),
+        ],
+      );
+      addTearDown(container.dispose);
+      final chat = container.read(chatProvider.notifier);
+      bool on() => container.read(chatProvider).useRag;
+
+      chat.newChat(projectId: trip.id);
+      expect(on(), isTrue);
+      chat.newChat(projectId: empty.id);
+      expect(on(), isFalse);
+      chat.newChat();
+      expect(on(), isFalse);
+
+      // Moving an open chat into a project with files.
+      await chat.workInProject(empty.id);
+      expect(on(), isFalse);
+      await chat.workInProject(trip.id);
+      expect(on(), isTrue);
+
+      // A file added elsewhere is out of reach here, so nothing changes.
+      chat.newChat(projectId: empty.id);
+      expect(chat.useAddedFile(), isFalse);
+      expect(chat.useAddedFile(projectId: trip.id), isFalse);
+      expect(on(), isFalse);
+      expect(chat.useAddedFile(projectId: empty.id), isTrue);
+      expect(on(), isTrue);
+
+      // A second file must not switch it off again.
+      expect(chat.useAddedFile(projectId: empty.id), isTrue);
+      expect(on(), isTrue);
+
+      chat.newChat();
+      expect(chat.useAddedFile(), isTrue);
+      expect(on(), isTrue);
+    });
   });
 }

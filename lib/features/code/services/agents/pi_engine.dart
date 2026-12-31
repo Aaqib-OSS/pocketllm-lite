@@ -10,11 +10,12 @@ import 'agent_engine.dart';
 /// Works together with the bridge's mandatory SHA-256 verified permission gate
 /// extension (`blorple-permission-gate.ts`) which routes every tool approval
 /// through pi's `extension_ui_request` (`confirm` / `select`) subprotocol.
-class PiEngine implements AgentEngine {
+class PiEngine with AgentReconnection {
   PiEngine({
     required this.client,
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
+    this.reconnectDelays = AgentReconnection.defaultReconnectDelays,
   });
 
   final LocalBridgeClient client;
@@ -24,6 +25,8 @@ class PiEngine implements AgentEngine {
     String bridgeSessionId,
   )? transportFactory;
   final Duration permissionTimeout;
+  @override
+  final List<Duration> reconnectDelays;
 
   final StreamController<AgentTurnEvent> _events =
       StreamController<AgentTurnEvent>.broadcast();
@@ -216,6 +219,7 @@ class PiEngine implements AgentEngine {
 
   @override
   Future<void> prompt(String text, {List<String>? images}) async {
+    if (_transport?.isConnected == false) await reconnect();
     _turnActive = true;
     final payload = <String, dynamic>{
       'type': 'prompt',
@@ -268,11 +272,8 @@ class PiEngine implements AgentEngine {
     if (pending == null) return;
     pending.timer?.cancel();
 
-    final transport = _transport;
-    if (transport == null || !transport.isConnected) return;
-
     if (cancelled) {
-      transport.sendLine(jsonEncode({
+      sendAnswer(jsonEncode({
         'type': 'extension_ui_response',
         'id': requestId,
         'cancelled': true,
@@ -286,13 +287,13 @@ class PiEngine implements AgentEngine {
               ? pending.options.first
               : null);
       if (value != null) {
-        transport.sendLine(jsonEncode({
+        sendAnswer(jsonEncode({
           'type': 'extension_ui_response',
           'id': requestId,
           'value': value,
         }));
       } else {
-        transport.sendLine(jsonEncode({
+        sendAnswer(jsonEncode({
           'type': 'extension_ui_response',
           'id': requestId,
           'cancelled': true,
@@ -302,7 +303,7 @@ class PiEngine implements AgentEngine {
     }
 
     // Confirm dialog response
-    transport.sendLine(jsonEncode({
+    sendAnswer(jsonEncode({
       'type': 'extension_ui_response',
       'id': requestId,
       'confirmed': approved,
@@ -353,10 +354,17 @@ class PiEngine implements AgentEngine {
   }
 
   @override
-  Future<void> reconnect() async {
-    final transport = _transport;
-    if (transport == null) return;
-    await transport.connect(afterSeq: transport.lastSeq);
+  AgentLineTransport? get relay => _transport;
+
+  @override
+  void onConnectionLost(String reason, {required bool agentGone}) {
+    _turnActive = false;
+    if (agentGone) {
+      _handleRelayFrame({'type': 'exit', 'message': reason});
+    } else {
+      _failPendingCmds(reason);
+      _emit(AgentErrorEvent(reason));
+    }
   }
 
   @override
@@ -420,16 +428,12 @@ class PiEngine implements AgentEngine {
         _failPendingCmds('pi process exited.');
         _emit(AgentProcessExited(
           exitCode: (frame['exitCode'] as num?)?.toInt(),
-          message: 'pi exited.',
+          message: frame['message'] as String? ?? 'pi exited.',
         ));
       case 'transport_closed':
       case 'transport_error':
         _denyAllPendingUi();
-        if (type == 'transport_error') {
-          _emit(AgentErrorEvent(
-            frame['error'] as String? ?? 'Bridge relay connection lost.',
-          ));
-        }
+        recoverConnection();
       default:
         break;
     }
@@ -759,13 +763,11 @@ class PiEngine implements AgentEngine {
     for (final id in ids) {
       final entry = _pendingUi.remove(id);
       entry?.timer?.cancel();
-      if (_transport != null && _transport!.isConnected) {
-        _transport!.sendLine(jsonEncode({
-          'type': 'extension_ui_response',
-          'id': id,
-          'cancelled': true,
-        }));
-      }
+      sendAnswer(jsonEncode({
+        'type': 'extension_ui_response',
+        'id': id,
+        'cancelled': true,
+      }));
     }
   }
 

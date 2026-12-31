@@ -7,7 +7,9 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../../design_system/design_system.dart';
 import '../../services/external_navigation_service.dart';
+import '../../services/network_policy_service.dart';
 import '../../services/update_service.dart';
+import '../utils/markdown_handlers.dart';
 import 'download_progress_button.dart';
 
 /// Dialog to show GitHub release notes, permission prompts, inline download
@@ -587,7 +589,8 @@ class _UpdateDialogState extends State<UpdateDialog>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (extracted.imageUrl != null) ...[
+                  if (extracted.imageUrl != null &&
+                      !NetworkPolicyService().isStrictOfflineMode) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(18),
                       child: ConstrainedBox(
@@ -613,6 +616,8 @@ class _UpdateDialogState extends State<UpdateDialog>
                       ),
                       child: MarkdownBody(
                         data: extracted.cleanedBody,
+                        // ignore: deprecated_member_use
+                        imageBuilder: MarkdownHandlers.imageBuilder,
                         styleSheet:
                             MarkdownStyleSheet.fromTheme(theme).copyWith(
                           p: theme.textTheme.bodyMedium?.copyWith(height: 1.45),

@@ -560,6 +560,9 @@ class _ChatBubbleState extends ConsumerState<ChatBubble> {
                                   Widget buildMarkdown() => MarkdownBody(
                                         data: processed,
                                         builders: _markdownBuilders,
+                                        // ignore: deprecated_member_use
+                                        imageBuilder:
+                                            MarkdownHandlers.imageBuilder,
                                         onTapLink: (text, href, title) {
                                           if (href != null &&
                                               href.startsWith('skill://')) {

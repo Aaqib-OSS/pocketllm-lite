@@ -4915,4 +4915,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get composerReasoning => 'Razonamiento';
+
+  @override
+  String picturesLoadFrom(String host) {
+    return 'Cargar imágenes de $host';
+  }
 }

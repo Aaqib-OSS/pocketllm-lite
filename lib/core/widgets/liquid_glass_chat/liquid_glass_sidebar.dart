@@ -31,6 +31,7 @@ class LiquidGlassSidebarScaffold extends StatefulWidget {
     super.key,
     required this.controller,
     required this.body,
+    this.pageColor,
     required this.sidebarHeader,
     required this.sidebarBody,
     this.sidebarFooter,
@@ -42,6 +43,9 @@ class LiquidGlassSidebarScaffold extends StatefulWidget {
 
   /// The main chat screen content.
   final Widget body;
+
+  /// The page's own background, seen around it while it is shrunk.
+  final Color? pageColor;
 
   /// Top row inside the sidebar (app brand, search toggle, close button).
   final Widget sidebarHeader;
@@ -179,6 +183,16 @@ class _LiquidGlassSidebarScaffoldState extends State<LiquidGlassSidebarScaffold>
 
           return Stack(
             children: [
+              // The scene shrinks a little. Without this, the black window
+              // behind it shows as a hard edge through the glass. Always there,
+              // so that opening the menu never rebuilds the scene.
+              Positioned.fill(
+                child: ColoredBox(
+                  color: widget.pageColor ??
+                      Theme.of(context).scaffoldBackgroundColor,
+                ),
+              ),
+
               // 1. Main Chat Scene with subtle scale/parallax recoil
               Transform.translate(
                 offset: Offset(sceneShiftX, 0.0),

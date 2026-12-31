@@ -4352,7 +4352,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsImportOverwriteNote =>
-      'このスマートフォンの新しいチャットとノートは残ります。設定、ペルソナ、プロンプトはバックアップの内容になります。';
+      'このスマートフォンの新しいチャットとノートは残ります。バックアップ後に削除したチャットは元に戻ります。設定、ペルソナ、プロンプトはバックアップの内容になります。';
 
   @override
   String get settingsImportPasswordLabel => '.pllm ファイルのバックアップパスワード';

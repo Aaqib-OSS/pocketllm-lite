@@ -7845,7 +7845,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportOverwriteNote.
   ///
   /// In en, this message translates to:
-  /// **'Newer chats and notes on this phone stay. Settings, personas and prompts come from the backup.'**
+  /// **'Newer chats and notes on this phone stay. Chats you deleted after the backup come back. Settings, personas and prompts come from the backup.'**
   String get settingsImportOverwriteNote;
 
   /// No description provided for @settingsImportPasswordLabel.

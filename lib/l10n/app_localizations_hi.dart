@@ -4461,7 +4461,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get settingsImportOverwriteNote =>
-      'इस फ़ोन की नई चैट और नोट्स बनी रहती हैं। सेटिंग्स, पर्सोना और प्रॉम्प्ट बैकअप से लिए जाते हैं।';
+      'इस फ़ोन की नई चैट और नोट्स बनी रहती हैं। बैकअप के बाद हटाई गई चैट वापस आ जाती हैं। सेटिंग्स, पर्सोना और प्रॉम्प्ट बैकअप से लिए जाते हैं।';
 
   @override
   String get settingsImportPasswordLabel =>

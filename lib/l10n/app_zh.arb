@@ -1287,7 +1287,7 @@
   "settingsImportSuccessSummary": "已导入 {chats} 个对话、{prompts} 条提示词、{settings} 项设置、{personas} 个角色、{skills} 项技能和 {memories} 条记忆。",
   "settingsImportFailed": "导入失败：{error}",
   "settingsImportDescription": "恢复加密的 .pllm 备份，或导入旧版纯文本 JSON 导出文件。",
-  "settingsImportOverwriteNote": "此手机上较新的对话和笔记会保留。设置、角色和提示词以备份为准。",
+  "settingsImportOverwriteNote": "此手机上较新的对话和笔记会保留。备份后删除的对话会重新出现。设置、角色和提示词以备份为准。",
   "settingsImportPasswordLabel": ".pllm 文件的备份密码",
   "settingsImportFileFound": "找到备份文件：",
   "settingsImportSystemPrompts": "系统提示词",

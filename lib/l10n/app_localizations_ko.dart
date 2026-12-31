@@ -4352,7 +4352,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsImportOverwriteNote =>
-      '이 휴대폰의 더 최신 채팅과 메모는 그대로 유지됩니다. 설정, 페르소나, 프롬프트는 백업에서 가져옵니다.';
+      '이 휴대폰의 더 최신 채팅과 메모는 그대로 유지됩니다. 백업 후 삭제한 채팅은 다시 나타납니다. 설정, 페르소나, 프롬프트는 백업에서 가져옵니다.';
 
   @override
   String get settingsImportPasswordLabel => '.pllm 파일용 백업 비밀번호';

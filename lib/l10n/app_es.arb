@@ -1287,7 +1287,7 @@
   "settingsImportSuccessSummary": "Se importaron {chats} chats, {prompts} prompts, {settings} ajustes, {personas} personas, {skills} habilidades y {memories} recuerdos.",
   "settingsImportFailed": "Error al importar: {error}",
   "settingsImportDescription": "Restaura una copia cifrada .pllm o importa una exportación JSON en texto plano heredada.",
-  "settingsImportOverwriteNote": "Los chats y notas más recientes de este teléfono se conservan. Los ajustes, personas y prompts se toman de la copia.",
+  "settingsImportOverwriteNote": "Los chats y notas más recientes de este teléfono se conservan. Los chats que eliminaste después de la copia vuelven a aparecer. Los ajustes, personas y prompts se toman de la copia.",
   "settingsImportPasswordLabel": "Contraseña de copia de seguridad para archivos .pllm",
   "settingsImportFileFound": "Archivo de copia encontrado:",
   "settingsImportSystemPrompts": "Prompts del sistema",

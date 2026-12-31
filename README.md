@@ -228,8 +228,12 @@ verify it against `SHA256SUMS.txt`. Requires Android 7.0 (API 24) or newer.
 Release APKs have been signed with the Blorple production key since v1.0.60
 (certificate SHA-256
 `C8:E8:E1:21:98:BC:B2:A4:6D:DF:EA:C5:33:5F:C6:E3:34:22:D0:C0:E8:C4:1F:80:DE:1D:49:E3:F0:8F:80:64`).
-There is no Play Store listing yet. You can also track releases with
-[Obtainium](obtainium.json). See [Release signing](docs/RELEASE_SIGNING.md).
+
+**Google Play:** in beta, for invited testers. [Ask for an invite](https://www.blorple.app/beta)
+with the Google account you use for Play. The Play build is signed separately,
+so stay with the one you installed first.
+
+You can also track the GitHub releases with [Obtainium](obtainium.json). See [Release signing](docs/RELEASE_SIGNING.md).
 
 **Set up a model:** pick one of four paths: download a device-matched starter
 model (a 0.6B to 1.7B Q4 model is roughly 0.4 to 1.2 GB), connect a local

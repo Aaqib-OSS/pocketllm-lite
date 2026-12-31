@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
+  APK_FILE,
   CONTENT_UPDATED,
   GITHUB_REPO,
   KNOWN_LIMITATIONS_URL,
@@ -929,12 +930,12 @@ export function DebugSignedPost() {
         <p>On Windows PowerShell:</p>
         <pre>
           <code>
-            Get-FileHash .\app-arm64-v8a-release.apk -Algorithm SHA256
+            {`Get-FileHash .\\${APK_FILE} -Algorithm SHA256`}
           </code>
         </pre>
         <p>On macOS or Linux:</p>
         <pre>
-          <code>sha256sum app-arm64-v8a-release.apk</code>
+          <code>sha256sum {APK_FILE}</code>
         </pre>
         <p>
           Match the output against <code>SHA256SUMS.txt</code> on the GitHub

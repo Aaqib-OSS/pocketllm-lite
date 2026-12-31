@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {
+  APK_FILE,
   APP_VERSION,
   ANDROID_MIN,
   DOWNLOAD_PATH,
@@ -959,10 +960,10 @@ export function QuickstartPage() {
             </p>
             <pre>
               <code>{`# Windows PowerShell
-Get-FileHash .\\app-arm64-v8a-release.apk -Algorithm SHA256
+Get-FileHash .\\${APK_FILE} -Algorithm SHA256
 
 # macOS or Linux
-shasum -a 256 app-arm64-v8a-release.apk`}</code>
+shasum -a 256 ${APK_FILE}`}</code>
             </pre>
             <p>
               If the digest does not match, delete the file and download it
@@ -1135,12 +1136,9 @@ export function DownloadPage() {
     <>
       <PageHero
         kicker="Download"
-        muted="The current build,"
-        title=" and every build before it."
-        lede={`Blorple ${version.replace(
-          /^v/,
-          ''
-        )} for Android. Free, MIT licensed, no account. Pick the ABI that matches your phone.`}
+        muted={`Blorple ${version.replace(/^v/, '')}`}
+        title=" for Android."
+        lede="The current version. Free, MIT licensed, no account. Most phones need the arm64 build."
         trail={[{ name: 'Download', path: DOWNLOAD_PATH }]}
       >
         <div className="pill-row">
@@ -1245,7 +1243,7 @@ export function DownloadPage() {
               </div>
               <p className="muted-note" style={{ marginTop: 16 }}>
                 Published {latest ? formatDateUTC(latest.published_at) : 'soon'}.
-                Every previous release is below. Track GitHub APKs in{' '}
+                Track GitHub APKs in{' '}
                 <a
                   href={`${GITHUB_REPO}/blob/main/obtainium.json`}
                   target="_blank"
@@ -1277,9 +1275,9 @@ export function DownloadPage() {
               <li>
                 <strong>Verify the file.</strong>
                 On Windows, run{' '}
-                <code>Get-FileHash .\app-arm64-v8a-release.apk -Algorithm SHA256</code>.
+                <code>{`Get-FileHash .\\${APK_FILE} -Algorithm SHA256`}</code>.
                 On macOS or Linux, run{' '}
-                <code>shasum -a 256 app-arm64-v8a-release.apk</code>. If it
+                <code>shasum -a 256 {APK_FILE}</code>. If it
                 differs, delete the file and download again.
               </li>
               <li>
@@ -1362,11 +1360,11 @@ export function DownloadPage() {
               eyebrow="All releases"
               title={
                 <>
-                  <span className="display-muted">Every published</span> APK and
-                  checksum.
+                  <span className="display-muted">What changed,</span> and older
+                  versions.
                 </>
               }
-              body="Release notes come straight from GitHub."
+              body="Take the current version unless you have a reason to go back. A newer version can't be replaced by an older one without uninstalling, so make a backup first."
             />
             <ReleaseBrowser releases={newest} total={total} />
             <p className="muted-note" style={{ marginTop: 24 }}>

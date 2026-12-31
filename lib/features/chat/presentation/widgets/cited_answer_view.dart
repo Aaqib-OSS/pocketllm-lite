@@ -711,7 +711,8 @@ class _CitedAnswerViewState extends State<CitedAnswerView>
       r'|__(.+?)__'
       r'|~~(.+?)~~'
       r'|\*([^*\n]+)\*'
-      r'|\[([^\[\]]+)\]\(([^)\s]+)\)',
+      r'|\[([^\[\]]+)\]\(([^)\s]+)\)'
+      r'|!\[([^\[\]]*)\]\(([^)\s]+)\)',
     );
 
     final out = <InlineSpan>[];
@@ -784,6 +785,19 @@ class _CitedAnswerViewState extends State<CitedAnswerView>
             style: style.copyWith(
               decoration: TextDecoration.underline,
               decorationColor: colors.onSurface.withValues(alpha: 0.45),
+            ),
+          ),
+        );
+      } else if (Uri.tryParse(m.group(9) ?? '') case final uri?) {
+        // Blocked, as in any other answer.
+        final alt = m.group(8)!;
+        out.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: MarkdownHandlers.imageBuilder(
+              uri,
+              null,
+              alt.isEmpty ? null : alt,
             ),
           ),
         );

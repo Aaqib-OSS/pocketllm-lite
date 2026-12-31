@@ -251,4 +251,30 @@ final x = items[1];
     await tester.pumpAndSettle();
     expect(openedUri?.host, 'www.omantourism.gov.om');
   });
+
+  testWidgets('a picture in an answer with sources is shown as blocked',
+      (tester) async {
+    final doc = CitedAnswerParser.build(
+      content: 'It opens in March [1]. Map: ![Trail map](https://x.example/a)',
+      toolCalls: const [webTool],
+      ragCitations: const [],
+    )!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CitedAnswerView(
+            document: doc,
+            textColor: Colors.black,
+            fontSize: 15,
+            markdownStyleSheet: MarkdownStyleSheet(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Network image blocked for privacy'), findsOneWidget);
+    expect(find.text('Trail map'), findsOneWidget);
+    expect(find.textContaining('!', findRichText: true), findsNothing);
+  });
 }

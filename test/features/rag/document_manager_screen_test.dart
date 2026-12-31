@@ -254,8 +254,12 @@ void main() {
 
     // The boxes were last used inside this test's fake clock, so they have to
     // be closed while it still runs.
-    final closed = Hive.close();
-    await _settleIo(tester);
+    // A busy computer needs longer, so this waits for the result, not a time.
+    var done = false;
+    final closed = Hive.close().whenComplete(() => done = true);
+    for (var i = 0; i < 100 && !done; i++) {
+      await _settleIo(tester);
+    }
     await closed;
   });
 }

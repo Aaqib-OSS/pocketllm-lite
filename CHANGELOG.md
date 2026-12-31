@@ -49,6 +49,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Cloud backup tells you when it has stopped.** If your Supabase project is paused, your login ended, or the project could not be reached for more than two days, Blorple says so once and marks the backup in Settings until it works again. Before, you only saw it on the backup page, and a login that had ended looked like you had signed out yourself.
 - **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
 - **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.
 - **Phone Control hears "Blorple" better.** It tells Android's speech recognition to expect the name.

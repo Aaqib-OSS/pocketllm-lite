@@ -221,6 +221,26 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
     });
   }
 
+  void _tellBackupStopped() {
+    final context = rootNavigatorKey.currentContext;
+    if (context == null ||
+        !ref.read(cloudBackupProvider.notifier).takeStopNotice()) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.cloudStoppedNotice),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: l10n.cloudStoppedOpen,
+          onPressed: () => ref.read(routerProvider).push('/cloud-backup'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _initForegroundAutomations() async {
     AutomationIsolateBridge.listen(_runHandedOffCheck);
     try {
@@ -316,6 +336,7 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
     ref.watch(bridgePairingCoordinatorProvider);
     ref.listen(connectedAppsProvider, (_, __) {});
     ref.watch(downloadResumeProvider);
+    ref.listen(cloudBackupProvider, (_, __) => _tellBackupStopped());
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(appLocaleProvider);
 

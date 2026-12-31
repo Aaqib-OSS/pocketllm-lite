@@ -2328,6 +2328,24 @@ abstract class AppLocalizations {
   /// **'Backing up: {what}'**
   String cloudBackingUp(String what);
 
+  /// No description provided for @cloudStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get cloudStopped;
+
+  /// No description provided for @cloudStoppedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Supabase backup has stopped.'**
+  String get cloudStoppedNotice;
+
+  /// No description provided for @cloudStoppedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get cloudStoppedOpen;
+
   /// No description provided for @cloudNotYet.
   ///
   /// In en, this message translates to:

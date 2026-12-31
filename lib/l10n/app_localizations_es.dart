@@ -1235,6 +1235,16 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get cloudStopped => 'Detenida';
+
+  @override
+  String get cloudStoppedNotice =>
+      'Tu copia de seguridad en Supabase se ha detenido.';
+
+  @override
+  String get cloudStoppedOpen => 'Abrir';
+
+  @override
   String get cloudNotYet => 'Aún sin copia';
 
   @override

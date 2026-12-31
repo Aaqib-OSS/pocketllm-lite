@@ -523,6 +523,9 @@
       "what": { "type": "String" }
     }
   },
+  "cloudStopped": "Stopped",
+  "cloudStoppedNotice": "Your Supabase backup has stopped.",
+  "cloudStoppedOpen": "Open",
   "cloudNotYet": "Not backed up yet",
   "cloudBackedUp": "Backed up {when}",
   "@cloudBackedUp": {

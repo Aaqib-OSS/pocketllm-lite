@@ -2462,7 +2462,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
           updatedAt: DateTime.now().toUtc(),
         ),
       );
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(error: e is StateError ? e.message : '$e');
     } finally {
       ref.read(activeCodeExecutionContextProvider.notifier).setContext(null);
       _activeCancellation = null;
@@ -2836,7 +2836,7 @@ class CodeSessionsNotifier extends Notifier<CodeSessionsState> {
             updatedAt: DateTime.now().toUtc(),
           ),
         );
-        state = state.copyWith(error: e.toString());
+        state = state.copyWith(error: e is StateError ? e.message : '$e');
       }
     } finally {
       _pendingAgentPermissions

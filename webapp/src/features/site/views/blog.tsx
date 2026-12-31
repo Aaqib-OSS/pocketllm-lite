@@ -365,7 +365,8 @@ export function RenamePost() {
           Several unrelated Android apps and GitHub repositories already used
           the name PocketLLM or Pocket LLM. Search results, store listings, and
           software directories mixed them together. Picking a distinct name
-          ends the confusion.
+          ends the confusion. If you are still unsure which app is which, see{' '}
+          <Link href="/blog/pocket-llm-vs-blorple">Pocket LLM vs Blorple</Link>.
         </p>
         <p>
           Blorple comes from a 1985 Infocom text adventure, where it is a spell

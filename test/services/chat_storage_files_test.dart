@@ -194,6 +194,34 @@ void main() {
       expect(ChatImages.embed([image]), [_picture(3)]);
     });
 
+    test('a star on a reply shows, and a second tap takes it away', () async {
+      final reply = ChatMessage(
+        role: 'assistant',
+        content: 'Peach.',
+        timestamp: DateTime(2026, 12, 31, 12, 44, 1, 2, 3),
+        avatarSeed: 'av1_0123abcd',
+        tokensPerSecond: 3.9,
+        citations: const [],
+      );
+      await storage.toggleStarMessage('c', reply);
+      expect(storage.isMessageStarred(reply), isTrue);
+      expect(storage.getStarredMessages(), hasLength(1));
+
+      // Every tap used to store the same reply once more.
+      final settings = Hive.box(AppConstants.settingsBoxName);
+      final stored = storage.getStarredMessages().single.toJson();
+      await storage.saveSetting(AppConstants.starredMessagesKey, [
+        stored,
+        {...stored, 'id': 'second'},
+        {...stored, 'id': 'third'},
+      ]);
+      expect(storage.getStarredMessages(), hasLength(1));
+
+      await storage.toggleStarMessage('c', reply);
+      expect(storage.isMessageStarred(reply), isFalse);
+      expect(settings.get(AppConstants.starredMessagesKey), isEmpty);
+    });
+
     test('moves the pictures of old chats and stars once', () async {
       final chats = Hive.box<ChatSession>(AppConstants.chatBoxName);
       final settings = Hive.box(AppConstants.settingsBoxName);

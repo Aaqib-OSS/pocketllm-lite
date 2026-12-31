@@ -66,7 +66,7 @@ class StorageService {
   Map<String, List<String>>? _cachedTags;
   // Cache for starred messages (O(1) lookup)
   List<StarredMessage>? _cachedStars;
-  Set<ChatMessage>? _cachedStarredMessages;
+  Set<Object>? _cachedStarredKeys;
 
   /// Opens only what an automation change check reads, for the background
   /// isolate: never the chat box, and no seeding or migration.
@@ -932,7 +932,7 @@ class StorageService {
 
   void _forgetStars() {
     _cachedStars = null;
-    _cachedStarredMessages = null;
+    _cachedStarredKeys = null;
   }
 
   /// The summaries of earlier turns that long chats have. Code sessions keep
@@ -1367,14 +1367,25 @@ class StorageService {
   Future<void> clearAllDrafts() async => _records?.clearDrafts();
 
   // Starred Messages
+  /// A star stores only part of a message, so the two are matched by what
+  /// both have: who said it, when and what.
+  Object _starKey(ChatMessage message) => (
+        message.role,
+        message.timestamp.microsecondsSinceEpoch,
+        message.content,
+      );
+
+  /// The same reply could be stored several times in the past; it shows once.
   List<StarredMessage> getStarredMessages() {
-    final cached = _cachedStars ??= [
-      for (final star in _settingsBox.get(
+    final cached = _cachedStars ??= {
+      for (final item in _settingsBox.get(
         AppConstants.starredMessagesKey,
         defaultValue: const <dynamic>[],
       ) as List)
-        StarredMessage.fromJson(Map<String, dynamic>.from(star)),
-    ];
+        if (StarredMessage.fromJson(Map<String, dynamic>.from(item))
+            case final star)
+          (star.chatId, _starKey(star.message)): star,
+    }.values.toList();
     return [...cached];
   }
 
@@ -1387,7 +1398,8 @@ class StorageService {
   Future<void> toggleStarMessage(String chatId, ChatMessage message) async {
     message = _messageWithStoredImages(message);
     final starred = getStarredMessages();
-    final index = starred.indexWhere((s) => s.message == message);
+    final key = _starKey(message);
+    final index = starred.indexWhere((s) => _starKey(s.message) == key);
 
     if (index != -1) {
       // Unstar
@@ -1412,11 +1424,10 @@ class StorageService {
   }
 
   bool isMessageStarred(ChatMessage message) {
-    final starred = _cachedStarredMessages ??= {
-      for (final star in getStarredMessages()) star.message,
+    final starred = _cachedStarredKeys ??= {
+      for (final star in getStarredMessages()) _starKey(star.message),
     };
-    return starred.isNotEmpty &&
-        starred.contains(_messageWithStoredImages(message));
+    return starred.isNotEmpty && starred.contains(_starKey(message));
   }
 
   Future<void> unstarMessage(String starredMessageId) async {

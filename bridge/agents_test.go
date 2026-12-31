@@ -471,7 +471,7 @@ sleep 5
 
 	var content string
 	for i := 0; i < 30; i++ {
-		if b, err := os.ReadFile(envOut); err == nil && len(b) > 0 {
+		if b, err := os.ReadFile(envOut); err == nil && strings.Contains(string(b), "https_proxy=http") {
 			content = string(b)
 			break
 		}

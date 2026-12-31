@@ -204,7 +204,7 @@ void main() {
     );
 
     testWidgets(
-      'connected pre-1.3.0 bridge points to setup command; connected 1.3.0+ older bridge shows `blorple update`',
+      'an old Termux bridge gets the setup command, one that can update itself gets `blorple update`',
       (tester) async {
         const oldBridge = BridgeDevice(
           id: 'dev_123',
@@ -215,12 +215,12 @@ void main() {
           bridgeVersion: '1.2.3',
         );
         const modernBridge = BridgeDevice(
-          id: 'dev_130',
+          id: 'dev_152',
           name: 'Modern Termux',
           backend: ShellBackendType.termux,
           isConnected: true,
           supportsAgentRelay: true,
-          bridgeVersion: '1.3.0',
+          bridgeVersion: '1.5.2',
         );
         final pairing = _FakeBridgePairingChannel();
         addTearDown(pairing.dispose);
@@ -232,7 +232,7 @@ void main() {
                 () => _TestDevicesNotifier(
                   const CodeDevicesState(
                     devices: [oldBridge, modernBridge],
-                    activeDeviceId: 'dev_130',
+                    activeDeviceId: 'dev_152',
                   ),
                 ),
               ),
@@ -243,8 +243,8 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: DevicePickerSheetContent(
-                  selectedDeviceId: 'dev_130',
-                  targetBridgeVersion: '1.4.0',
+                  selectedDeviceId: 'dev_152',
+                  targetBridgeVersion: '1.6.0',
                 ),
               ),
             ),
@@ -254,7 +254,7 @@ void main() {
 
         expect(
           find.text(
-            'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)',
+            'Update bridge: run the setup command once more (`blorple update` does not work on this version)',
           ),
           findsOneWidget,
         );
@@ -271,7 +271,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(copiedText, blorpleSetupCommand);
 
-        // Second device is 1.3.0 -> copies `blorple update`.
+        // Second device is 1.5.2 -> copies `blorple update`.
         await tester.tap(copyButtons.last);
         await tester.pumpAndSettle();
         expect(copiedText, blorpleUpdateCommand);

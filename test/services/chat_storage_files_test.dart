@@ -203,8 +203,15 @@ void main() {
         tokensPerSecond: 3.9,
         citations: const [],
       );
+      // What the chat reads at the moment it is told about a change.
+      final shown = <bool>[];
+      void listen() => shown.add(storage.isMessageStarred(reply));
+      storage.starredMessagesListenable.addListener(listen);
       await storage.toggleStarMessage('c', reply);
-      expect(storage.isMessageStarred(reply), isTrue);
+      await storage.toggleStarMessage('c', reply);
+      await storage.toggleStarMessage('c', reply);
+      storage.starredMessagesListenable.removeListener(listen);
+      expect(shown, [true, false, true]);
       expect(storage.getStarredMessages(), hasLength(1));
 
       // Every tap used to store the same reply once more.

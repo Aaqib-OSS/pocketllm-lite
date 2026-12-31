@@ -1939,6 +1939,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ragIndexingCancelled => '已取消文档索引。';
 
   @override
+  String get ragFileAdded => '已添加文件。';
+
+  @override
+  String get ragFileAddedToChat => '已添加文件。当前对话会使用它。';
+
+  @override
   String get ragCancelIndexing => '取消';
 
   @override

@@ -1959,6 +1959,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ragIndexingCancelled => '문서 인덱싱이 취소되었습니다.';
 
   @override
+  String get ragFileAdded => '파일을 추가했습니다.';
+
+  @override
+  String get ragFileAddedToChat => '파일을 추가했습니다. 열려 있는 채팅에서 사용합니다.';
+
+  @override
   String get ragCancelIndexing => '취소';
 
   @override

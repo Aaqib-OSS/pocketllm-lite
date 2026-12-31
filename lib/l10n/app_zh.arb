@@ -586,6 +586,8 @@
   "characterCardNoName": "此角色卡没有角色名称。",
   "ragPagesWithoutText": "无文字的页面：{pages}",
   "ragIndexingCancelled": "已取消文档索引。",
+  "ragFileAdded": "已添加文件。",
+  "ragFileAddedToChat": "已添加文件。当前对话会使用它。",
   "ragCancelIndexing": "取消",
   "ragEditMemoryTitle": "编辑记忆条目",
   "ragSaveChanges": "保存",

@@ -586,6 +586,8 @@
   "characterCardNoName": "このカードにはキャラクター名がありません。",
   "ragPagesWithoutText": "テキストのないページ: {pages}",
   "ragIndexingCancelled": "ドキュメントのインデックス作成をキャンセルしました。",
+  "ragFileAdded": "ファイルを追加しました。",
+  "ragFileAddedToChat": "ファイルを追加しました。開いているチャットで使われます。",
   "ragCancelIndexing": "キャンセル",
   "ragEditMemoryTitle": "メモリを編集",
   "ragSaveChanges": "保存",

@@ -586,6 +586,8 @@
   "characterCardNoName": "इस कार्ड में पात्र का नाम नहीं है।",
   "ragPagesWithoutText": "बिना टेक्स्ट वाले पृष्ठ: {pages}",
   "ragIndexingCancelled": "दस्तावेज़ इंडेक्सिंग रद्द की गई।",
+  "ragFileAdded": "फ़ाइल जोड़ी गई।",
+  "ragFileAddedToChat": "फ़ाइल जोड़ी गई। खुली चैट इसका उपयोग करती है।",
   "ragCancelIndexing": "रद्द करें",
   "ragEditMemoryTitle": "स्मृति संपादित करें",
   "ragSaveChanges": "सहेजें",

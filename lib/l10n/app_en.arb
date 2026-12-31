@@ -795,6 +795,8 @@
   "ragPagesWithoutText": "Pages without text: {pages}",
   "@ragPagesWithoutText": {"placeholders": {"pages": {"type": "String"}}},
   "ragIndexingCancelled": "Document indexing cancelled.",
+  "ragFileAdded": "File added.",
+  "ragFileAddedToChat": "File added. The open chat uses it.",
   "ragCancelIndexing": "Cancel",
   "ragEditMemoryTitle": "Edit Memory Entry",
   "ragSaveChanges": "Save",

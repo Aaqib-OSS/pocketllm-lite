@@ -143,10 +143,13 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     final path = result?.files.single.path;
     if (path == null || !mounted) return;
     setState(() => _ingestingFile = true);
+    // Indexing can outlast this screen.
+    final chat = ref.read(chatProvider.notifier);
     try {
       await ref
           .read(projectServiceProvider)
           .ingestDocumentIntoProject(File(path), project.id);
+      chat.useAddedFile(projectId: project.id);
       await _reloadDocs();
       ref.invalidate(ragDocumentsProvider);
     } catch (error) {
@@ -248,6 +251,8 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     await ref
         .read(projectServiceProvider)
         .assignDocumentToProject(picked.id, project.id);
+    if (!mounted) return;
+    ref.read(chatProvider.notifier).useAddedFile(projectId: project.id);
     await _reloadDocs();
     ref.invalidate(ragDocumentsProvider);
   }

@@ -10,6 +10,7 @@ import '../../../core/domain/background_task.dart';
 import '../../../core/widgets/model_prerequisite_dialog.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../chat/presentation/providers/chat_provider.dart';
 import '../domain/document.dart';
 import '../domain/rag_models.dart';
 import '../providers/rag_provider.dart';
@@ -138,10 +139,12 @@ class DocumentManagerScreen extends ConsumerWidget {
     if (!context.mounted) return;
     final current = ref.read(ragDocumentsProvider);
     final l10n = AppLocalizations.of(context);
+    final added = !current.lastOperationCancelled && current.error == null;
+    final inChat = added && ref.read(chatProvider.notifier).useAddedFile();
     final message = current.lastOperationCancelled
         ? l10n.ragIndexingCancelled
         : current.error == null
-            ? 'Document indexed and ready for retrieval.'
+            ? (inChat ? l10n.ragFileAddedToChat : l10n.ragFileAdded)
             : 'Document indexing stopped: ${current.error}';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),

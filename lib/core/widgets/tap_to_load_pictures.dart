@@ -70,6 +70,7 @@ class _TapToLoadPicturesState extends State<TapToLoadPictures> {
         }
         if (!isFirst) return const SizedBox.shrink();
         return Semantics(
+          container: true,
           button: true,
           child: InkWell(
             borderRadius: AppRadii.fullAll,

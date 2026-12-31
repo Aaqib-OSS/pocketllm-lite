@@ -29,67 +29,104 @@ const htmlPreviewHosts = [
 ];
 
 /// Takes WebRTC away, because no content policy can stop it from sending data
-/// out. A new window would bring it back, so a page can't open one either.
+/// out.
 const htmlPreviewLock = '''
 (() => {
   for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) {
     delete window[name];
   }
-  Object.defineProperty(window, 'open', {value: () => null});
 })();
 ''';
 
-/// The page as it is rendered: the model's HTML behind a content policy that
-/// is read before any of it. Frames are never loaded. Online it reaches
-/// [htmlPreviewHosts] only. Under Strict Offline the page gets no network and
-/// no scripts, because a content policy cannot stop a script from reaching out
-/// over WebRTC.
+/// The rules a page runs under. They are sent as a header, which the page can't
+/// change. Online it reaches [htmlPreviewHosts] only. Under Strict Offline it
+/// gets no network and no scripts, because no policy can stop a script from
+/// reaching out over WebRTC.
+///
+/// The sandbox makes every frame the page creates a stranger to it. Without
+/// that, the page could take WebRTC back from an empty frame, where
+/// [htmlPreviewLock] does not run. It also stops new windows.
+String htmlPreviewPolicy({required bool offline}) => offline
+    ? "sandbox; default-src 'none'; style-src 'unsafe-inline'; "
+        "img-src data: blob:; font-src data:; media-src data: blob:; "
+        "form-action 'none'"
+    : 'sandbox allow-scripts allow-forms allow-modals; '
+        "default-src ${htmlPreviewHosts.join(' ')} data: blob: "
+        "'unsafe-inline' 'unsafe-eval'; "
+        "frame-src 'none'; object-src 'none'; form-action 'none'";
+
+/// The page as it is rendered. Hints that open a connection early don't follow
+/// the policy, so they are taken out. Without scripts nothing can add them
+/// again; a script still can, which gives away the host name it chose.
 String htmlPreviewDocument(String html, {required bool offline}) {
-  final policy = offline
-      ? "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; "
-          "font-src data:; media-src data: blob:; form-action 'none'"
-      : "default-src ${htmlPreviewHosts.join(' ')} data: blob: "
-          "'unsafe-inline' 'unsafe-eval'; "
-          "frame-src 'none'; object-src 'none'; form-action 'none'";
-  final body = html
-      .replaceFirst(RegExp(r'^\s*<!doctype[^>]*>', caseSensitive: false), '')
-      // Resource hints resolve names regardless of the content policy.
-      .replaceAll(
-        RegExp(
-          r'<link\b[^>]*(dns-prefetch|preconnect)[^>]*>',
-          caseSensitive: false,
-        ),
-        '',
-      );
+  final page = html.replaceFirst(
+      RegExp(r'^\s*<!doctype[^>]*>', caseSensitive: false), '');
+  final body = offline
+      // Neither has a use offline, and a frame could carry a hint inside.
+      ? page.replaceAllMapped(
+          RegExp('<(link|iframe)', caseSensitive: false),
+          (match) => '<x-${match[1]}',
+        )
+      : page.replaceAll(
+          RegExp(
+            r'<link\b[^>]*(dns-prefetch|preconnect|prerender)[^>]*>',
+            caseSensitive: false,
+          ),
+          '',
+        );
   return '<!DOCTYPE html><meta charset="utf-8">'
-      '<meta http-equiv="Content-Security-Policy" content="$policy">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
       '${offline ? '' : '<script>$htmlPreviewLock</script>'}'
       '$body';
 }
 
-/// Serves one page to the phone's browser over loopback, at an unguessable
-/// path. It stays up until the next page or until the app stops.
+/// Serves pages over loopback, each at an unguessable path, because only a
+/// server can send [htmlPreviewPolicy] as a header.
 class HtmlPreviewServer {
   HtmlPreviewServer._();
 
-  static HttpServer? _server;
+  static Future<HttpServer>? _server;
+  static final _pages = <String, ({String html, bool offline})>{};
 
-  static Future<Uri> serve(String document) async {
-    await close();
+  /// Puts [html] at a new address, until [remove] or until the app stops.
+  static Future<Uri> serve(String html, {required bool offline}) async {
+    final HttpServer server;
+    try {
+      server = await (_server ??= _start());
+    } on IOException {
+      _server = null;
+      rethrow;
+    }
     final random = Random.secure();
     final token = List.generate(
       16,
       (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
+    _pages['/$token'] = (html: html, offline: offline);
+    return Uri.parse('http://127.0.0.1:${server.port}/$token');
+  }
+
+  static void remove(Uri page) => _pages.remove(page.path);
+
+  static Future<HttpServer> _start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    _server = server;
     server.listen((request) async {
       final response = request.response;
+      final page = _pages[request.uri.path];
       try {
-        if (request.uri.path == '/$token') {
-          response.headers.contentType = ContentType.html;
-          response.add(utf8.encode(document));
+        if (page != null) {
+          response.headers
+            ..contentType = ContentType.html
+            ..set('Cache-Control', 'no-store')
+            ..set('Referrer-Policy', 'no-referrer')
+            ..set('X-DNS-Prefetch-Control', 'off')
+            ..set(
+              'Content-Security-Policy',
+              htmlPreviewPolicy(offline: page.offline),
+            );
+          response.add(
+            utf8.encode(htmlPreviewDocument(page.html, offline: page.offline)),
+          );
         } else {
           response.statusCode = HttpStatus.notFound;
         }
@@ -98,58 +135,80 @@ class HtmlPreviewServer {
         // The browser gave up on this request; the next one is unaffected.
       }
     });
-    return Uri.parse('http://127.0.0.1:${server.port}/$token');
+    return server;
   }
 
+  @visibleForTesting
   static Future<void> close() async {
-    await _server?.close(force: true);
+    _pages.clear();
+    await (await _server)?.close(force: true);
     _server = null;
   }
 }
 
-/// Shows [document] with no way back into the app: no JavaScript channel is
-/// ever added, and links do not leave the page.
-WebViewController _previewController(String document, {required bool offline}) {
-  final web = WebViewController()
-    ..setNavigationDelegate(
+const _previewChannel = MethodChannel('pocketllm_lite/preview');
+
+/// One page in a web view, with no way back into the app: no JavaScript channel
+/// is ever added, and links do not leave the page.
+class _Preview {
+  _Preview(this._html, {required this.offline}) {
+    web.setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (request) =>
-            request.url.startsWith('about:') || request.url.startsWith('data:')
+            request.url.split('#').first == '$_page' ||
+                    request.url.startsWith('about:')
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent,
       ),
     );
-  unawaited(_loadLocked(web, document, offline: offline));
-  return web;
-}
+    unawaited(_open());
+  }
 
-const _previewChannel = MethodChannel('pocketllm_lite/preview');
+  final String _html;
+  final bool offline;
+  final web = WebViewController();
+  Uri? _page;
+  bool _closed = false;
 
-/// Scripts run only when [htmlPreviewLock] is in place for every frame the
-/// page makes. The copy inside the document covers the page alone.
-Future<void> _loadLocked(
-  WebViewController web,
-  String document, {
-  required bool offline,
-}) async {
-  var locked = false;
-  if (web.platform case final AndroidWebViewController android when !offline) {
+  /// Scripts run only when [htmlPreviewLock] is in place for every frame the
+  /// page makes. The copy inside the document covers the page alone.
+  Future<void> _open() async {
+    var locked = false;
+    if (web.platform case final AndroidWebViewController android
+        when !offline) {
+      try {
+        locked = await _previewChannel.invokeMethod<bool>('lock', {
+              'webView': android.webViewIdentifier,
+              'script': htmlPreviewLock,
+            }) ??
+            false;
+      } on PlatformException catch (error) {
+        debugPrint('Preview runs without scripts: $error');
+      } on MissingPluginException {
+        // Tests have no Android side.
+      }
+    }
+    await web.setJavaScriptMode(
+      locked ? JavaScriptMode.unrestricted : JavaScriptMode.disabled,
+    );
+    await load();
+  }
+
+  Future<void> load() async {
     try {
-      locked = await _previewChannel.invokeMethod<bool>('lock', {
-            'webView': android.webViewIdentifier,
-            'script': htmlPreviewLock,
-          }) ??
-          false;
-    } on PlatformException catch (error) {
-      debugPrint('Preview runs without scripts: $error');
-    } on MissingPluginException {
-      // Tests have no Android side.
+      final page =
+          _page ??= await HtmlPreviewServer.serve(_html, offline: offline);
+      if (_closed) return HtmlPreviewServer.remove(page);
+      await web.loadRequest(page);
+    } on IOException catch (error) {
+      debugPrint('Preview could not be served: $error');
     }
   }
-  await web.setJavaScriptMode(
-    locked ? JavaScriptMode.unrestricted : JavaScriptMode.disabled,
-  );
-  await web.loadHtmlString(document);
+
+  void close() {
+    _closed = true;
+    if (_page case final page?) HtmlPreviewServer.remove(page);
+  }
 }
 
 /// The page in place, inside a message.
@@ -163,16 +222,21 @@ class HtmlInlinePreview extends StatefulWidget {
 }
 
 class _HtmlInlinePreviewState extends State<HtmlInlinePreview> {
-  final bool _offline = NetworkPolicyService().isStrictOfflineMode;
-  late final WebViewController _web = _previewController(
-    htmlPreviewDocument(widget.html, offline: _offline),
-    offline: _offline,
+  late final _preview = _Preview(
+    widget.html,
+    offline: NetworkPolicyService().isStrictOfflineMode,
   );
+
+  @override
+  void dispose() {
+    _preview.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 320,
-        child: WebViewWidget(controller: _web),
+        child: WebViewWidget(controller: _preview.web),
       );
 }
 
@@ -189,23 +253,25 @@ class HtmlPreviewPage extends StatefulWidget {
 
 class _HtmlPreviewPageState extends State<HtmlPreviewPage> {
   final bool _offline = NetworkPolicyService().isStrictOfflineMode;
-  late final String _document =
-      htmlPreviewDocument(widget.html, offline: _offline);
-
-  late final WebViewController _web =
-      _previewController(_document, offline: _offline);
+  late final _preview = _Preview(widget.html, offline: _offline);
 
   bool _showCode = false;
+
+  @override
+  void dispose() {
+    _preview.close();
+    super.dispose();
+  }
 
   Future<void> _run(_PreviewAction action) async {
     try {
       switch (action) {
         case _PreviewAction.reload:
           setState(() => _showCode = false);
-          await _web.loadHtmlString(_document);
+          await _preview.load();
         case _PreviewAction.browser:
           await ExternalNavigationService().openHttpUrl(
-            await HtmlPreviewServer.serve(_document),
+            await HtmlPreviewServer.serve(widget.html, offline: false),
             trigger: 'html_preview',
             infoSent: 'The page may load public libraries and fonts',
           );
@@ -295,7 +361,7 @@ class _HtmlPreviewPageState extends State<HtmlPreviewPage> {
               index: _showCode ? 1 : 0,
               sizing: StackFit.expand,
               children: [
-                WebViewWidget(controller: _web),
+                WebViewWidget(controller: _preview.web),
                 SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: PocketCodeBlock(

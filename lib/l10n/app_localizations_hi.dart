@@ -1994,6 +1994,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ragIndexingCancelled => 'दस्तावेज़ इंडेक्सिंग रद्द की गई।';
 
   @override
+  String get ragFileAdded =>
+      'फ़ाइल जोड़ी गई। खुली चैट एक प्रोजेक्ट में है। वहाँ इस्तेमाल करने के लिए प्रोजेक्ट में “फ़ाइल लिंक करें” पर टैप करें।';
+
+  @override
+  String get ragFileAddedToProject =>
+      'फ़ाइल जोड़ी गई। इस प्रोजेक्ट की नई चैट इसका इस्तेमाल करेंगी।';
+
+  @override
+  String get ragFileAddedToChat =>
+      'फ़ाइल जोड़ी गई। खुली चैट इसका उपयोग करती है।';
+
+  @override
   String get ragCancelIndexing => 'रद्द करें';
 
   @override

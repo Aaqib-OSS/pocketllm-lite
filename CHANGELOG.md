@@ -51,6 +51,9 @@ We use a specific versioning pattern:
 ### Fixed
 - **New files are used right away.** Add a file to Knowledge Base or to a project and the open chat uses it. Before, Knowledge Base stayed off until you found the switch.
 - **Chats stay in their project.** The new chat button in a project's chat starts the next one in the same project. Chats in a project with files use those files from the start.
+- **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
+- **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
+- **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.
 - **Bridge 1.5.2: starts in Termux on Android 16.** Android stopped the bridge the moment it looked for another program. Termux now gets a bridge built for Android. If yours crashes, run the setup command again; `blorple update` can't start on the broken version. Thanks to @SuperiomEx for the report (#551).
 - **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
 - **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.

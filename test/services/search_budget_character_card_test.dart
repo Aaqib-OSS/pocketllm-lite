@@ -170,6 +170,53 @@ void main() {
     });
   });
 
+  test('declined web_search calls do not consume the per-turn budget',
+      () async {
+    final toolService = ToolCallingService();
+    var executions = 0;
+    toolService.registerTool(
+      ToolDefinition(
+        name: 'web_search',
+        description: 'Mock search',
+        requiresConfirmation: true,
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'query': {'type': 'string'},
+          },
+          'required': ['query'],
+        },
+        handler: (args) async {
+          executions++;
+          return 'Result';
+        },
+      ),
+    );
+    final pipeline = GenerationPipeline(
+      resolveInference: (_) async => _MultiSearchInference(),
+      toolService: toolService,
+    );
+    final result = await pipeline.complete(
+      const ChatRequest(
+        modelId: 'test',
+        messages: [ChatRequestMessage(role: 'user', content: 'Research x')],
+      ),
+      options: GenerationOptions(
+        enableTools: true,
+        allowedTools: {'web_search'},
+        maxSearchCallsPerTurn: 1,
+        confirmTool: (tool, call) async => false,
+      ),
+    );
+    expect(executions, 0);
+    expect(result.toolResults, isNotEmpty);
+    expect(
+      result.toolResults
+          .every((r) => r.error?.contains('budget reached') != true),
+      isTrue,
+    );
+  });
+
   group('CharacterCardParser', () {
     test('keeps the greeting and fills both name placeholders', () {
       final card = const CharacterCardParser().parseJson(jsonEncode({

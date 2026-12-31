@@ -700,6 +700,7 @@ html { scroll-behavior: smooth; }
   overflow-x: auto; border: 1px solid var(--line); border-radius: 18px;
   background: var(--surface); margin-top: 28px;
 }
+.site .table-wrap + .prose { margin-top: 26px; }
 .site .data-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px; }
 .site .data-table th, .site .data-table td {
   padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--line);

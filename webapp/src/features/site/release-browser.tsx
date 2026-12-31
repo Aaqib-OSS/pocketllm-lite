@@ -71,13 +71,26 @@ function AssetRow({ asset }: { asset: BrowserAsset }) {
   );
 }
 
-function ReleaseCard({ release }: { release: BrowserRelease }) {
+function ReleaseCard({
+  release,
+  current,
+}: {
+  release: BrowserRelease;
+  current: boolean;
+}) {
+  const files = release.assets.map((asset) => (
+    <AssetRow key={asset.name} asset={asset} />
+  ));
   return (
     <article className="release-card">
       <header>
         <div>
-          <span className={`badge${release.prerelease ? '' : ' stable'}`}>
-            {release.prerelease ? 'Pre-release' : 'Stable'}
+          <span className={`badge${current ? ' stable' : ''}`}>
+            {release.prerelease
+              ? 'Pre-release'
+              : current
+                ? 'Current version'
+                : 'Older version'}
           </span>
           <h2>{release.tag}</h2>
           <p className="muted-note">
@@ -98,14 +111,15 @@ function ReleaseCard({ release }: { release: BrowserRelease }) {
         className="release-notes"
         dangerouslySetInnerHTML={{ __html: release.bodyHtml }}
       />
-      {release.assets.length ? (
-        <div className="asset-list">
-          {release.assets.map((asset) => (
-            <AssetRow key={asset.name} asset={asset} />
-          ))}
-        </div>
-      ) : (
+      {files.length === 0 ? (
         <p className="muted-note">No downloads are attached to this release.</p>
+      ) : current ? (
+        <div className="asset-list">{files}</div>
+      ) : (
+        <details>
+          <summary>Files of {release.tag}</summary>
+          <div className="asset-list">{files}</div>
+        </details>
       )}
     </article>
   );
@@ -207,7 +221,11 @@ export function ReleaseBrowser({
       ) : (
         <div className="release-list">
           {filtered.map((release) => (
-            <ReleaseCard key={release.tag} release={release} />
+            <ReleaseCard
+              key={release.tag}
+              release={release}
+              current={release.tag === releases[0]?.tag}
+            />
           ))}
         </div>
       )}

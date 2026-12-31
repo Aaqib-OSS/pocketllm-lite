@@ -283,18 +283,24 @@ type AgentSession struct {
 	// detachedAt is when the last client stream left (or the session
 	// started); zero while a client is attached.
 	detachedAt time.Time
+	// lastOutputAt is when the agent last wrote a line.
+	lastOutputAt time.Time
 }
 
-// idleSince reports how long the session has run with no client attached;
-// ok is false while a client is attached or the session is not running.
-func (s *AgentSession) idleSince(now time.Time) (time.Duration, bool) {
+// idleFor reports how long the session has had neither a client nor output
+// from its agent. An agent that works on while the app is closed is not idle.
+// ok is false while a client is attached.
+func (s *AgentSession) idleFor(now time.Time) (idle time.Duration, running, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.info.Status != "running" || len(s.subscribers) > 0 ||
-		s.detachedAt.IsZero() {
-		return 0, false
+	if len(s.subscribers) > 0 || s.detachedAt.IsZero() {
+		return 0, false, false
 	}
-	return now.Sub(s.detachedAt), true
+	since := s.detachedAt
+	if s.lastOutputAt.After(since) {
+		since = s.lastOutputAt
+	}
+	return now.Sub(since), !s.closed && s.info.Status == "running", true
 }
 
 func (s *AgentSession) Snapshot() AgentSessionInfo {
@@ -312,6 +318,7 @@ func (s *AgentSession) appendFrame(frame AgentRelayFrame) {
 	s.mu.Lock()
 	if frame.Type == "line" || frame.Type == "stderr" {
 		s.lastSeq++
+		s.lastOutputAt = time.Now()
 		frame.Seq = s.lastSeq
 		size := len(frame.Data) + 32
 		s.replay = append(s.replay, frame)
@@ -1738,13 +1745,51 @@ func (m *AgentManager) Delete(id string) error {
 	return sess.Close()
 }
 
-// agentIdleEvictAfter is how long a session must have had no client attached
-// before a new session may take its slot. A client that drops briefly (app in
-// the background) reconnects well within it.
-const agentIdleEvictAfter = 30 * time.Second
+const (
+	// agentIdleEvictAfter is how long a session must have been idle before a
+	// new session may take its slot. A client that drops briefly (app in the
+	// background) reconnects well within it.
+	agentIdleEvictAfter = 30 * time.Second
+	// agentAbandonedAfter is how long an idle session is kept when nobody needs
+	// its slot. It outlasts a night, because an agent may be waiting for an
+	// answer from someone who is asleep.
+	agentAbandonedAfter = 12 * time.Hour
+)
 
-// evictIdleSession closes the running session that has gone longest without a
-// client, if one has been detached for agentIdleEvictAfter. Clients that quit
+// closeAbandoned closes every session that has been idle for
+// agentAbandonedAfter and forgets finished ones of that age.
+func (m *AgentManager) closeAbandoned(now time.Time) int {
+	m.mu.Lock()
+	var abandoned []*AgentSession
+	for id, s := range m.sessions {
+		if idle, _, ok := s.idleFor(now); ok && idle >= agentAbandonedAfter {
+			abandoned = append(abandoned, s)
+			delete(m.sessions, id)
+		}
+	}
+	m.mu.Unlock()
+	for _, s := range abandoned {
+		_ = s.Close()
+	}
+	return len(abandoned)
+}
+
+// watchAbandoned runs closeAbandoned now and then until stop is closed.
+func (m *AgentManager) watchAbandoned(stop <-chan struct{}) {
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case now := <-ticker.C:
+			m.closeAbandoned(now)
+		}
+	}
+}
+
+// evictIdleSession closes the running session that has been idle longest, if
+// one has been for agentIdleEvictAfter. Clients that quit
 // without deleting their session (an app restart) would otherwise hold slots
 // until the bridge restarts.
 func (m *AgentManager) evictIdleSession(now time.Time) bool {
@@ -1752,7 +1797,7 @@ func (m *AgentManager) evictIdleSession(now time.Time) bool {
 	var victimID string
 	var longest time.Duration
 	for id, s := range m.sessions {
-		if idle, ok := s.idleSince(now); ok && idle >= agentIdleEvictAfter && idle > longest {
+		if idle, running, ok := s.idleFor(now); ok && running && idle >= agentIdleEvictAfter && idle > longest {
 			victimID, longest = id, idle
 		}
 	}

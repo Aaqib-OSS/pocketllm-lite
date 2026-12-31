@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +32,8 @@ type BridgeServer struct {
 	agents         *AgentManager
 	mcp            *McpManager
 	mux            *http.ServeMux
+	stop           chan struct{}
+	stopOnce       sync.Once
 }
 
 func NewBridgeServer(
@@ -71,8 +74,10 @@ func NewBridgeServerWithConfigDir(
 		agents:         NewAgentManager(workspaceRoot, configDir, backend, allowBroad, 6),
 		mcp:            NewMcpManager(workspaceRoot, configDir),
 		mux:            http.NewServeMux(),
+		stop:           make(chan struct{}),
 	}
 	s.registerRoutes()
+	go s.agents.watchAbandoned(s.stop)
 	return s
 }
 
@@ -81,6 +86,7 @@ func (s *BridgeServer) Handler() http.Handler {
 }
 
 func (s *BridgeServer) Close() {
+	s.stopOnce.Do(func() { close(s.stop) })
 	s.mcp.CloseAll()
 	s.agents.CloseAll()
 	s.jobs.Shutdown()

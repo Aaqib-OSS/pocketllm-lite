@@ -51,6 +51,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **No empty gap in sheets while you type.** With the keyboard open, the persona, skill, template and report sheets left their lower half empty and squeezed the form above it.
 - **A model that finished downloading while the app was closed is there when you open it.** It used to appear only after another restart.
 - **The bridge tidies up after itself.** A coding agent that nobody has used for 12 hours is stopped, so it no longer sits in memory for days. When a new agent needs room, the bridge closes the one that has been quiet longest, never one that is still working.
 - **Closing a terminal that has already ended works.** After `exit`, or when the shell stopped by itself, the bridge answered "file already closed" although the terminal was gone.

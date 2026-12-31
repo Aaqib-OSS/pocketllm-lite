@@ -339,7 +339,15 @@ class GlassSheetFrame extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (showHandle) const GlassSheetHandle(),
-                  Flexible(child: child),
+                  // The frame already sits above the keyboard, so the content must
+                  // not make room for it a second time.
+                  Flexible(
+                    child: MediaQuery.removeViewInsets(
+                      context: context,
+                      removeBottom: true,
+                      child: child,
+                    ),
+                  ),
                 ],
               ),
             ),

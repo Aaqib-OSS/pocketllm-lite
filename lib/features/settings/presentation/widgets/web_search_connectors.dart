@@ -1853,6 +1853,26 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
 
     return _SheetFrame(
       header: _SheetHeader(title: l10n.settingsWebSearchTitle),
+      footer: [
+        if (view != null && view.plan.blockedReason == null) ...[
+          const SizedBox(height: 10),
+          LiquidGlassPrimaryButton(
+            label: l10n.settingsWebSearchUseWebSearch,
+            icon: LucideIcons.globe,
+            onPressed: _selected == null ? null : _confirm,
+          ),
+          const SizedBox(height: 8),
+          LiquidGlassPrimaryButton(
+            label: l10n.settingsWebSearchAllConnectors,
+            secondary: true,
+            onPressed: () {
+              final router = GoRouter.of(context);
+              Navigator.of(context).pop(false);
+              router.push('/settings/tool-permissions');
+            },
+          ),
+        ],
+      ],
       children: [
         if (view == null)
           const Padding(
@@ -1925,26 +1945,6 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
                 },
               ),
           ],
-        ],
-      ],
-      footer: [
-        if (view != null && view.plan.blockedReason == null) ...[
-          const SizedBox(height: 10),
-          LiquidGlassPrimaryButton(
-            label: l10n.settingsWebSearchUseWebSearch,
-            icon: LucideIcons.globe,
-            onPressed: _selected == null ? null : _confirm,
-          ),
-          const SizedBox(height: 8),
-          LiquidGlassPrimaryButton(
-            label: l10n.settingsWebSearchAllConnectors,
-            secondary: true,
-            onPressed: () {
-              final router = GoRouter.of(context);
-              Navigator.of(context).pop(false);
-              router.push('/settings/tool-permissions');
-            },
-          ),
         ],
       ],
     );

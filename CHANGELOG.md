@@ -59,7 +59,7 @@ We use a specific versioning pattern:
 - **Coding agents in chat.** A reply with an unfinished piece of JSON or code no longer fails with "The step was cut off before it finished", and an agent's own tools are no longer mistaken for Blorple's. Thanks to @tale12.
 
 ### Security
-- **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
+- **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. To get it, run the setup command in Termux again. Nothing else changed.
 
 ## [1.0.70]
 

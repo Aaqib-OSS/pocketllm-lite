@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../services/backup_migration_service.dart';
 import '../../../../services/local_memory_service.dart';
 import '../../../../services/rag_service.dart';
+import '../../../chat/presentation/providers/models_provider.dart';
 
 class ImportDialog extends ConsumerStatefulWidget {
   const ImportDialog({super.key});
@@ -132,6 +133,8 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
       }
 
       if (mounted) {
+        // The backup may name another Ollama server.
+        ref.invalidate(networkModelsProvider);
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

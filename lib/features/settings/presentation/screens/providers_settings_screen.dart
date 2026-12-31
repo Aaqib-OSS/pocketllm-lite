@@ -201,7 +201,6 @@ class _ProvidersSettingsScreenState
       }
     }
 
-    ref.read(ollamaServiceProvider).updateBaseUrl(normalizedUrl);
     await storage.saveSetting(AppConstants.ollamaBaseUrlKey, normalizedUrl);
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);

@@ -13,6 +13,7 @@ import '../../../core/providers.dart';
 import '../../../core/router.dart';
 import '../../../core/widgets/ascii_art_engine/ascii_art_engine.dart';
 import '../../../core/widgets/context_window_packer.dart';
+import '../../../core/widgets/keyboard_open_builder.dart';
 import '../../../core/widgets/liquid_glass_chat/liquid_glass_sidebar.dart';
 import '../../../core/widgets/model_fit_dialog.dart';
 import '../../../design_system/design_system.dart';
@@ -265,6 +266,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       }),
     );
     final storage = ref.watch(storageServiceProvider);
+    final pageColor = isDark
+        ? AsciiEnginePalette.dark.frameBg
+        : AsciiEnginePalette.light.frameBg;
 
     void haptic() {
       if (ref.read(storageServiceProvider).getSetting(
@@ -292,6 +296,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         controller: _tourController,
         child: LiquidGlassSidebarScaffold(
           controller: _sidebarController,
+          pageColor: pageColor,
           sidebarHeader: PocketGlassSidebarHeader(
             controller: _sidebarController,
             filterController: _sidebarFilterController,
@@ -313,9 +318,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     ),
           ),
           body: Scaffold(
-            backgroundColor: isDark
-                ? AsciiEnginePalette.dark.frameBg
-                : AsciiEnginePalette.light.frameBg,
+            backgroundColor: pageColor,
             body: Stack(
               fit: StackFit.expand,
               children: [
@@ -324,9 +327,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 // opacity and ignores pointer hits during active conversations.
                 if (showAsciiAnimations)
                   Positioned.fill(
-                    child: InteractiveSharkCanvas(
-                      dimmedForActiveChat: hasConversation,
-                      interactive: !hasConversation,
+                    // The keyboard pushes the welcome text onto the shark.
+                    child: KeyboardOpenBuilder(
+                      builder: (context, keyboardOpen) =>
+                          InteractiveSharkCanvas(
+                        dimmedForActiveChat: hasConversation || keyboardOpen,
+                        interactive: !hasConversation,
+                      ),
                     ),
                   ),
 
@@ -490,7 +497,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   )) {
                                     return;
                                   }
-                                  ref.read(chatProvider.notifier).newChat();
+                                  // A new chat stays in the open chat's project.
+                                  ref.read(chatProvider.notifier).newChat(
+                                        projectId: ref
+                                            .read(chatProvider)
+                                            .currentProjectId,
+                                      );
                                 },
                               ),
                               ChatOverflowMenu(

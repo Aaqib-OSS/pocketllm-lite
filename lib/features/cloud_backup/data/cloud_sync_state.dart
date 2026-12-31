@@ -85,6 +85,15 @@ class CloudSyncState {
   Future<void> setLastSync(DateTime value) =>
       _box.put('lastSync', value.toUtc().toIso8601String());
 
+  /// Whether Supabase ended the login, not the user. Saved, because a restart
+  /// would otherwise look the same as signing out on purpose.
+  bool get loginEnded => _box.get('loginEnded') == true;
+  Future<void> setLoginEnded(bool value) => _box.put('loginEnded', value);
+
+  /// The problem the user was already told about, until a backup works again.
+  String? get noticed => _box.get('noticed') as String?;
+  Future<void> setNoticed(String? kind) => _box.put('noticed', kind);
+
   int cursor(String table) => _box.get('cursor/$table') as int? ?? 0;
   Future<void> setCursor(String table, int rev) =>
       _box.put('cursor/$table', rev);

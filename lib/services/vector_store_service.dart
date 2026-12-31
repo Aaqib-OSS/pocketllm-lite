@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:hive_ce/hive.dart';
 import '../features/rag/domain/document.dart';
 import 'bm25_scorer.dart';
@@ -76,7 +78,13 @@ class VectorStoreService {
       for (final MapEntry(:key, :value) in _embeddingsBox.toMap().entries)
         if (value['vector'] is List) key: packEmbedding(value),
     };
-    if (packed.isNotEmpty) await _embeddingsBox.putAll(packed);
+    if (packed.isEmpty) return;
+    try {
+      await _embeddingsBox.putAll(packed);
+    } on FileSystemException catch (error) {
+      // The phone is full. The old form can still be read.
+      debugPrint('Vectors not packed yet: ${error.message}');
+    }
   }
 
   /// All stored documents. Each one is unpacked once, until it changes.

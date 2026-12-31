@@ -134,8 +134,17 @@ class StorageService {
       Hive.openBox(AppConstants.recordsBoxName).then((box) => records = box),
     ]);
     final recordBox = RecordBox(records);
-    await recordBox.takeOver(_settingsBox);
-    _records = recordBox;
+    final wasEmpty = records.isEmpty;
+    try {
+      await recordBox.takeOver(_settingsBox);
+      _records = recordBox;
+    } on FileSystemException catch (error) {
+      // The phone is full. The app opens with everything where it was, and the
+      // next start tries again.
+      debugPrint('Stored data not moved yet: ${error.message}');
+      // The copies made so far take the space that new messages need.
+      if (wasEmpty) await records.clear();
+    }
 
     // Seed initial skills if empty
     if (_skillsBox.isEmpty) {
@@ -286,8 +295,16 @@ class StorageService {
 
   /// Repairs what earlier versions stored, once. Runs after the first screen
   /// is up, and again after chats came in from a backup or an import.
-  Future<void> tidyUp() async {
-    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true) {
+  ///
+  /// Moving the pictures needs room for them twice until the chats are written
+  /// anew. With less than that in [freeBytes] it waits for a later start:
+  /// using up the last space would keep new messages from being saved.
+  Future<void> tidyUp({int? freeBytes}) async {
+    final path = _chatBox.path;
+    final hasRoom = freeBytes == null ||
+        path == null ||
+        freeBytes > 2 * await File(path).length();
+    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true && hasRoom) {
       await _deleteOrphanedSummaries();
       await _migrateChats();
       await _storeStarredImages();
@@ -1337,7 +1354,12 @@ class StorageService {
           ? _records?.deleteDraft(chatId)
           : _records?.saveDraft(chatId, draft);
 
-  String? getDraft(String chatId) => _records?.draft(chatId);
+  String? getDraft(String chatId) {
+    if (_records case final records?) return records.draft(chatId);
+    // Not moved yet, because the phone is full.
+    final old = _settingsBox.get(AppConstants.chatDraftsKey);
+    return old is Map ? old[chatId] as String? : null;
+  }
 
   Future<void> deleteDraft(String chatId) async =>
       _records?.deleteDraft(chatId);

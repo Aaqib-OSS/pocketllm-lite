@@ -12,13 +12,13 @@ import 'opencode_refusal.dart';
 /// Primary target: Google Antigravity (`agy acp`), and compatible with any
 /// standard ACP server. Models and reasoning levels come strictly from the
 /// protocol's `configOptions` — zero hardcoded model lists.
-class AcpEngine implements AgentEngine {
+class AcpEngine with AgentReconnection {
   AcpEngine({
     required this.client,
     this.kind = CodeEngineKind.agy,
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
-    this.reconnectDelays = defaultReconnectDelays,
+    this.reconnectDelays = AgentReconnection.defaultReconnectDelays,
     this.silenceBeforeRefusalCheck = const Duration(seconds: 12),
   });
 
@@ -32,8 +32,7 @@ class AcpEngine implements AgentEngine {
   )? transportFactory;
   final Duration permissionTimeout;
 
-  /// Waits between attempts to reopen a dropped relay socket, about five
-  /// minutes in all. The agent keeps working on the bridge meanwhile.
+  @override
   final List<Duration> reconnectDelays;
 
   /// How long an OpenCode turn may say nothing before its log is checked for
@@ -89,23 +88,6 @@ class AcpEngine implements AgentEngine {
     });
   }
 
-  static const defaultReconnectDelays = <Duration>[
-    Duration.zero,
-    Duration(seconds: 1),
-    Duration(seconds: 2),
-    Duration(seconds: 4),
-    Duration(seconds: 8),
-    Duration(seconds: 15),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-    Duration(seconds: 30),
-  ];
-
   /// What the agent has said in the current turn.
   final StringBuffer _turnText = StringBuffer();
 
@@ -151,12 +133,6 @@ class AcpEngine implements AgentEngine {
     return '\n\n$intro Open a terminal, run `agy -p hi` and open the link '
         'it prints. Then send your message again.';
   }
-
-  /// The running attempt to reopen a dropped socket, if any.
-  Future<void>? _recovery;
-
-  /// Answers to the agent that could not be written while the socket was down.
-  final List<String> _unsentReplies = [];
 
   final StreamController<AgentTurnEvent> _events =
       StreamController<AgentTurnEvent>.broadcast();
@@ -622,43 +598,12 @@ class AcpEngine implements AgentEngine {
   }
 
   @override
-  Future<void> reconnect() async {
-    final recovering = _recovery;
-    if (recovering != null) return recovering;
-    final transport = _transport;
-    if (transport == null) return;
-    await _reopen(transport);
-  }
+  AgentLineTransport? get relay => _transport;
 
-  Future<void> _reopen(AgentLineTransport transport) async {
-    // Frames missed while the socket was down, the turn's answer included,
-    // are replayed by the bridge after this sequence number.
-    await transport.connect(afterSeq: transport.lastSeq);
-    final replies = List<String>.of(_unsentReplies);
-    _unsentReplies.clear();
-    replies.forEach(transport.sendLine);
-  }
-
-  Future<void> _recoverTransport() async {
-    Object? lastError;
-    for (final delay in reconnectDelays) {
-      await Future<void>.delayed(delay);
-      final transport = _transport;
-      if (transport == null || _events.isClosed) return;
-      if (transport.isConnected) return;
-      try {
-        await _reopen(transport);
-        return;
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    _failPendingRpcs(
-      'Lost the connection to the bridge and could not get it back. '
-      'Check that the bridge is running, then send your message again.'
-      '${lastError == null ? '' : ' ($lastError)'}',
-    );
-  }
+  @override
+  void onConnectionLost(String reason, {required bool agentGone}) => agentGone
+      ? _handleRelayFrame({'type': 'exit', 'message': reason})
+      : _failPendingRpcs(reason);
 
   @override
   Future<void> dispose({bool killRemoteSession = false}) async {
@@ -716,17 +661,18 @@ class AcpEngine implements AgentEngine {
         if (host.isNotEmpty) _emit(AgentEgressBlocked(host));
       case 'exit':
         _denyAllPendingPermissions();
-        _failPendingRpcs('Agent process exited.');
+        final reason = frame['message'] as String?;
+        _failPendingRpcs(reason ?? 'Agent process exited.');
         _emit(AgentProcessExited(
           exitCode: (frame['exitCode'] as num?)?.toInt(),
-          message: '${kind.displayName} exited.',
+          message: reason ?? '${kind.displayName} exited.',
         ));
       case 'transport_closed':
       case 'transport_error':
         // Connection dropped: any unanswered permission request is a DENY.
         // The turn itself is still running on the bridge, so reconnect.
         _denyAllPendingPermissions();
-        _recovery ??= _recoverTransport().whenComplete(() => _recovery = null);
+        recoverConnection();
       default:
         // Unknown relay frame types are safely ignored.
         break;
@@ -1520,19 +1466,11 @@ class AcpEngine implements AgentEngine {
   }
 
   void _sendRpcResult(dynamic id, Map<String, dynamic> result) {
-    final transport = _transport;
-    if (transport == null) return;
-    final line = jsonEncode({
+    sendAnswer(jsonEncode({
       'jsonrpc': '2.0',
       'id': id,
       'result': result,
-    });
-    if (!transport.isConnected) {
-      // Otherwise the agent would wait for this answer forever.
-      _unsentReplies.add(line);
-      return;
-    }
-    transport.sendLine(line);
+    }));
   }
 
   void _sendRpcError(dynamic id, int code, String message) {

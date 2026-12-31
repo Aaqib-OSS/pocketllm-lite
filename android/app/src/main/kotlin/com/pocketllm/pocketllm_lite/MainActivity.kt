@@ -17,6 +17,7 @@ import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.MediaStore
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
 import java.io.File
@@ -85,6 +86,14 @@ class MainActivity : FlutterFragmentActivity() {
     private val shareHandler by lazy { ShareIntentHandler(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Back on the first screen puts the app away like the Home button does.
+        // Closing it would cut off a reply that is still being written. Added
+        // before anything else, so every screen inside the app comes first.
+        onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                moveTaskToBack(true)
+            }
+        })
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (BuildConfig.ENFORCE_SIGNATURE && !SignatureGuard.isTrusted(this)) {

@@ -463,8 +463,11 @@ class ChatNotifier extends Notifier<ChatState> {
     var savedCtx = 8192;
     var savedKv = 'q8_0';
     var savedDevice = 'auto';
+    var savedWebSearch = false;
     try {
       final storage = ref.read(storageServiceProvider);
+      savedWebSearch =
+          storage.getSetting(AppConstants.webSearchEnabledKey) == true;
       final rawCtx = storage.getSetting(AppConstants.localContextLengthKey);
       if (rawCtx is int && rawCtx >= 512) savedCtx = rawCtx;
       final rawKv = storage.getSetting(AppConstants.localKvCacheTypeKey);
@@ -495,7 +498,7 @@ class ChatNotifier extends Notifier<ChatState> {
       useRag: false,
       activePersonaId: 'general_assistant',
       useTools: true,
-      useWebSearch: false,
+      useWebSearch: savedWebSearch,
       isSearchingWeb: false,
       activeContextLength: savedCtx,
       activeKvCacheType: savedKv,
@@ -618,7 +621,17 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   void toggleWebSearch() {
-    state = state.copyWith(useWebSearch: !state.useWebSearch);
+    final enabled = !state.useWebSearch;
+    state = state.copyWith(useWebSearch: enabled);
+    // A temporary chat leaves nothing behind.
+    if (state.isTemporary) return;
+    try {
+      ref
+          .read(storageServiceProvider)
+          .saveSetting(AppConstants.webSearchEnabledKey, enabled);
+    } catch (_) {
+      // Storage unavailable (e.g. unit tests): the toggle still works in memory.
+    }
   }
 
   void setPersona(ChatPersona persona) {
@@ -999,7 +1012,8 @@ class ChatNotifier extends Notifier<ChatState> {
       streamingThinkingContent: '',
       useRag: false,
       useTools: state.useTools,
-      useWebSearch: false,
+      useWebSearch: !temporary &&
+          storage.getSetting(AppConstants.webSearchEnabledKey) == true,
       isSearchingWeb: false,
       activeContextLength: state.activeContextLength,
       activeKvCacheType: state.activeKvCacheType,
@@ -2063,7 +2077,7 @@ class ChatNotifier extends Notifier<ChatState> {
         for (final id in permittedTools)
           if (wanted.contains(id) ||
               (effectiveUseWebSearch &&
-                  intent.wantsWeb &&
+                  !intent.chitChat &&
                   ToolPermissionStore.webSearchToolIds.contains(id)) ||
               (queriesProjectChats && ProjectChats.toolIds.contains(id)) ||
               (id == 'load_skill' &&

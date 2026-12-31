@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-BRIDGE_VERSION="1.5.1"
+BRIDGE_VERSION="1.5.2"
 PRIMARY_BASE="${BLORPLE_PRIMARY_BASE:-https://www.blorple.app/bridge}"
 # Same files as PRIMARY_BASE, for when the website cannot be reached.
 RELEASE_BASE="${BLORPLE_RELEASE_BASE:-https://raw.githubusercontent.com/blorpleapp/blorple/main/webapp/public/bridge}"
@@ -1359,7 +1359,11 @@ fi
 # Step 2: Download & SHA-256 verify blorple-bridge binary + blorple symlink
 # ---------------------------------------------------------------------------
 
-BIN_NAME="blorple-bridge-linux-${ARCH}"
+# Termux runs on Android itself, where the Linux build is stopped by the system
+# as soon as it looks for a program. The Linux Terminal app is a real Linux.
+BIN_OS="linux"
+[ "${BACKEND}" = "termux" ] && BIN_OS="android"
+BIN_NAME="blorple-bridge-${BIN_OS}-${ARCH}"
 BIN_PATH="${INSTALL_DIR}/blorple-bridge"
 SYMLINK_PATH="${INSTALL_DIR}/blorple"
 TMP_BIN="${CONFIG_DIR}/${BIN_NAME}.tmp"

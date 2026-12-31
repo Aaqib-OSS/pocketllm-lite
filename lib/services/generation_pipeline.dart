@@ -2024,11 +2024,15 @@ class GenerationPipeline {
         if (budgetBlocked != null) {
           result = budgetBlocked;
         } else {
-          if (_isSearchBudgetTool(call.name)) searchCallsUsed++;
           result = await turnTools.executeCall(
             call,
             refused: repeatGuard.refused,
           );
+          // Cancelled or policy-blocked calls never hit the network, so they
+          // must not eat the per-turn search budget.
+          if (_isSearchBudgetTool(call.name) && _searchCallAttempted(result)) {
+            searchCallsUsed++;
+          }
         }
         roundResults.add(result);
         await options.onToolEvent?.call(
@@ -2102,8 +2106,10 @@ class GenerationPipeline {
         if (budgetBlocked != null) {
           result = budgetBlocked;
         } else {
-          if (_isSearchBudgetTool(call.name)) searchUsed++;
           result = await turnTools.executeCall(call);
+          if (_isSearchBudgetTool(call.name) && _searchCallAttempted(result)) {
+            searchUsed++;
+          }
         }
         results.add(result);
         await options.onToolEvent
@@ -2256,11 +2262,15 @@ class GenerationPipeline {
         if (budgetBlocked != null) {
           result = budgetBlocked;
         } else {
-          if (_isSearchBudgetTool(call.name)) searchCallsUsed++;
           result = await turnTools.executeCall(
             call,
             refused: repeatGuard.refused,
           );
+          // Cancelled or policy-blocked calls never hit the network, so they
+          // must not eat the per-turn search budget.
+          if (_isSearchBudgetTool(call.name) && _searchCallAttempted(result)) {
+            searchCallsUsed++;
+          }
         }
         roundResults.add(result);
         results.add(result);
@@ -2317,6 +2327,15 @@ class GenerationPipeline {
 
   static bool _isSearchBudgetTool(String name) =>
       _searchBudgetToolNames.contains(name);
+
+  /// True when the call actually reached the network (or tried to): a call the
+  /// user cancelled or a policy blocked costs nothing against the budget.
+  static bool _searchCallAttempted(ToolExecutionResult result) {
+    if (result.blockedByPolicy) return false;
+    final error = result.error;
+    if (error != null && error.contains('not confirmed')) return false;
+    return true;
+  }
 
   static ToolExecutionResult? _consumeSearchBudget(
     ParsedToolCall call, {

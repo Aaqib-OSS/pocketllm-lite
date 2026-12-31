@@ -1,4 +1,7 @@
 class AppConstants {
+  /// Whether the last normal chat had web search on. New chats start the same.
+  static const String webSearchEnabledKey = 'web_search_enabled_v1';
+
   /// A drawable: the notification plugin cannot use mipmap icons.
   static const String notificationIcon = 'ic_launcher_monochrome';
 

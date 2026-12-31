@@ -4714,4 +4714,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get composerReasoning => '推論';
+
+  @override
+  String picturesLoadFrom(String host) {
+    return '$host の画像を読み込む';
+  }
 }

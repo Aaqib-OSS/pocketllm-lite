@@ -4673,4 +4673,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get composerReasoning => '推理';
+
+  @override
+  String picturesLoadFrom(String host) {
+    return '加载来自 $host 的图片';
+  }
 }

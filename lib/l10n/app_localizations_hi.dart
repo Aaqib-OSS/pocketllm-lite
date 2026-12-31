@@ -4832,4 +4832,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get composerReasoning => 'रीज़निंग';
+
+  @override
+  String picturesLoadFrom(String host) {
+    return '$host से तस्वीरें लोड करें';
+  }
 }

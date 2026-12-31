@@ -37,6 +37,12 @@ void main() {
       isNot(contains('x.example')),
     );
     expect(online, contains("frame-src 'none'"));
+    // Taken away before the page's own scripts can use it.
+    expect(online, contains(htmlPreviewLock));
+    expect(
+      online.indexOf(htmlPreviewLock),
+      lessThan(online.indexOf('<html>')),
+    );
   });
 
   test('the browser gets the page only at its secret path', () async {

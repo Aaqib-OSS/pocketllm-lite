@@ -1401,5 +1401,6 @@
   "composerRunWithoutAskingBody": "在此聊天中，工具可以不经询问就更改笔记、文件、日历和已连接的应用。打开链接、拨打电话以及读取或发送短信仍会询问。",
   "composerRunWithoutAskingAllow": "允许",
   "composerConnectApps": "连接应用",
-  "composerReasoning": "推理"
+  "composerReasoning": "推理",
+  "picturesLoadFrom": "加载来自 {host} 的图片"
 }

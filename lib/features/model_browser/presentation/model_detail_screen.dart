@@ -9,9 +9,11 @@ import '../providers/model_browser_provider.dart';
 import '../domain/hf_model.dart';
 import '../domain/ollama_command.dart';
 import '../../../core/providers.dart';
+import '../../../core/widgets/tap_to_load_pictures.dart';
 import '../../../models/model_manifest.dart';
 import '../../../providers/model_manager_provider.dart';
 import '../../../services/device_model_fit_service.dart';
+import '../../../services/network_policy_service.dart';
 import '../../settings/presentation/screens/providers_settings_screen.dart';
 import 'widgets/model_fit_badge.dart';
 
@@ -162,11 +164,13 @@ class ModelDetailScreen extends ConsumerWidget {
                       horizontal: 16.0,
                       vertical: 8.0,
                     ),
-                    child: MarkdownBody(
-                      data: model.description!,
-                      // Pictures would come from any site the author chose.
-                      sizedImageBuilder: (_) => const SizedBox.shrink(),
-                      styleSheet: MarkdownStyleSheet.fromTheme(theme),
+                    child: TapToLoadPictures(
+                      purpose: ConnectionPurpose.modelSearch,
+                      builder: (pictures) => MarkdownBody(
+                        data: model.description!,
+                        sizedImageBuilder: pictures,
+                        styleSheet: MarkdownStyleSheet.fromTheme(theme),
+                      ),
                     ),
                   ),
                 ),

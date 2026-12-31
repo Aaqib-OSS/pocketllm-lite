@@ -8531,6 +8531,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reasoning'**
   String get composerReasoning;
+
+  /// No description provided for @picturesLoadFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Load pictures from {host}'**
+  String picturesLoadFrom(String host);
 }
 
 class _AppLocalizationsDelegate

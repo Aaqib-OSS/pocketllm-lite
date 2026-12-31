@@ -53,6 +53,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val updaterChannel = "pocketllm_lite/updater"
     private val translateChannel = "pocketllm_lite/translate"
     private val bgRemoveChannel = "pocketllm_lite/bg_remove"
+    private val previewChannel = "pocketllm_lite/preview"
     private val audioDecoderChannel = "pocketllm_lite/audio_decoder"
     private val deepLinkChannel = "pocketllm_lite/deeplink"
     private val audioFocusChannel = "pocketllm_lite/audio_focus"
@@ -549,6 +550,8 @@ class MainActivity : FlutterFragmentActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, bgRemoveChannel)
                 .setMethodCallHandler(handler)
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, previewChannel)
+            .setMethodCallHandler(PreviewLockHandler(flutterEngine))
         audioDecoderHandler = AudioDecoderHandler(cacheDir).also { handler ->
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, audioDecoderChannel)
                 .setMethodCallHandler(handler)

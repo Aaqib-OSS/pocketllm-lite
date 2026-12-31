@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../design_system/design_system.dart';
 import '../../services/external_navigation_service.dart';
@@ -25,6 +27,17 @@ const htmlPreviewHosts = [
   'https://fonts.googleapis.com',
   'https://fonts.gstatic.com',
 ];
+
+/// Takes WebRTC away, because no content policy can stop it from sending data
+/// out. A new window would bring it back, so a page can't open one either.
+const htmlPreviewLock = '''
+(() => {
+  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) {
+    delete window[name];
+  }
+  Object.defineProperty(window, 'open', {value: () => null});
+})();
+''';
 
 /// The page as it is rendered: the model's HTML behind a content policy that
 /// is read before any of it. Frames are never loaded. Online it reaches
@@ -51,6 +64,7 @@ String htmlPreviewDocument(String html, {required bool offline}) {
   return '<!DOCTYPE html><meta charset="utf-8">'
       '<meta http-equiv="Content-Security-Policy" content="$policy">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
+      '${offline ? '' : '<script>$htmlPreviewLock</script>'}'
       '$body';
 }
 
@@ -95,21 +109,48 @@ class HtmlPreviewServer {
 
 /// Shows [document] with no way back into the app: no JavaScript channel is
 /// ever added, and links do not leave the page.
-WebViewController _previewController(String document,
-        {required bool offline}) =>
-    WebViewController()
-      ..setJavaScriptMode(
-        offline ? JavaScriptMode.disabled : JavaScriptMode.unrestricted,
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onNavigationRequest: (request) => request.url.startsWith('about:') ||
-                  request.url.startsWith('data:')
-              ? NavigationDecision.navigate
-              : NavigationDecision.prevent,
-        ),
-      )
-      ..loadHtmlString(document);
+WebViewController _previewController(String document, {required bool offline}) {
+  final web = WebViewController()
+    ..setNavigationDelegate(
+      NavigationDelegate(
+        onNavigationRequest: (request) =>
+            request.url.startsWith('about:') || request.url.startsWith('data:')
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent,
+      ),
+    );
+  unawaited(_loadLocked(web, document, offline: offline));
+  return web;
+}
+
+const _previewChannel = MethodChannel('pocketllm_lite/preview');
+
+/// Scripts run only when [htmlPreviewLock] is in place for every frame the
+/// page makes. The copy inside the document covers the page alone.
+Future<void> _loadLocked(
+  WebViewController web,
+  String document, {
+  required bool offline,
+}) async {
+  var locked = false;
+  if (web.platform case final AndroidWebViewController android when !offline) {
+    try {
+      locked = await _previewChannel.invokeMethod<bool>('lock', {
+            'webView': android.webViewIdentifier,
+            'script': htmlPreviewLock,
+          }) ??
+          false;
+    } on PlatformException catch (error) {
+      debugPrint('Preview runs without scripts: $error');
+    } on MissingPluginException {
+      // Tests have no Android side.
+    }
+  }
+  await web.setJavaScriptMode(
+    locked ? JavaScriptMode.unrestricted : JavaScriptMode.disabled,
+  );
+  await web.loadHtmlString(document);
+}
 
 /// The page in place, inside a message.
 class HtmlInlinePreview extends StatefulWidget {

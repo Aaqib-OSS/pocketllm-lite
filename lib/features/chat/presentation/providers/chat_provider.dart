@@ -623,6 +623,8 @@ class ChatNotifier extends Notifier<ChatState> {
   void toggleWebSearch() {
     final enabled = !state.useWebSearch;
     state = state.copyWith(useWebSearch: enabled);
+    // A temporary chat leaves nothing behind.
+    if (state.isTemporary) return;
     try {
       ref
           .read(storageServiceProvider)
@@ -1010,7 +1012,8 @@ class ChatNotifier extends Notifier<ChatState> {
       streamingThinkingContent: '',
       useRag: false,
       useTools: state.useTools,
-      useWebSearch: state.useWebSearch,
+      useWebSearch: !temporary &&
+          storage.getSetting(AppConstants.webSearchEnabledKey) == true,
       isSearchingWeb: false,
       activeContextLength: state.activeContextLength,
       activeKvCacheType: state.activeKvCacheType,
@@ -2097,20 +2100,6 @@ class ChatNotifier extends Notifier<ChatState> {
           ..clear()
           ..add(forced);
       }
-      // For a current-events/lookup request with web search enabled, expose
-      // only search and page reading. Otherwise small models tend to pick
-      // open_url (which hands a URL to the browser and returns no content)
-      // or unrelated device tools instead of actually searching.
-      final webOnlyTurn = !forceTool &&
-          state.useWebSearch &&
-          intent.wantsWeb &&
-          !intent.tools.contains('fetch_url') &&
-          allowedTools.contains('web_search');
-      if (webOnlyTurn) {
-        allowedTools.removeWhere(
-          (id) => !ToolPermissionStore.webSearchToolIds.contains(id),
-        );
-      }
       final turnUsesTools = toolsEnabled && allowedTools.isNotEmpty;
       if (!turnUsesTools) {
         emit(state.copyWith(
@@ -2127,9 +2116,7 @@ class ChatNotifier extends Notifier<ChatState> {
           .readSettings()
           .searchBudgetPerTurn;
       final stream = ref.read(generationPipelineProvider).stream(
-            request.withToolRequirement(
-              (forceTool || webOnlyTurn) && turnUsesTools,
-            ),
+            request.withToolRequirement(forceTool && turnUsesTools),
             options: GenerationOptions(
               enableTools: turnUsesTools,
               enableMemory: !intent.chitChat,
@@ -2217,12 +2204,6 @@ class ChatNotifier extends Notifier<ChatState> {
                   permissionStore.policyForTool(tool, mode: approvalMode),
               confirmTool: (tool, call) async {
                 if (!live()) return false;
-                // The web-search toggle is standing consent for searching and
-                // reading result pages: run them without a per-call prompt.
-                if (state.useWebSearch &&
-                    ToolPermissionStore.webSearchToolIds.contains(tool.name)) {
-                  return true;
-                }
                 activeParsedCalls[call.id] = call;
                 final updated = [
                   for (final r in state.activeToolCalls)

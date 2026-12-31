@@ -208,6 +208,8 @@ void main() {
         confirmTool: (tool, call) async => false,
       ),
     );
+    expect(executions, 0);
+    expect(result.toolResults, isNotEmpty);
     expect(
       result.toolResults
           .every((r) => r.error?.contains('budget reached') != true),

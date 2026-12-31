@@ -64,5 +64,13 @@ void main() {
 
     chat.newChat();
     expect(container.read(chatProvider).useWebSearch, isTrue);
+
+    // A temporary chat starts without it and changes nothing for later chats.
+    chat.newChat(temporary: true);
+    expect(container.read(chatProvider).useWebSearch, isFalse);
+    chat.toggleWebSearch();
+    chat.toggleWebSearch();
+    chat.newChat();
+    expect(container.read(chatProvider).useWebSearch, isTrue);
   });
 }

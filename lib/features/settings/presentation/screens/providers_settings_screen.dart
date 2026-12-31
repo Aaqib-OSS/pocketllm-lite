@@ -126,6 +126,8 @@ class _ProvidersSettingsScreenState
     setState(() => _isRefreshing = true);
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);
+    ref.invalidate(networkModelsProvider);
+    ref.invalidate(unifiedModelsProvider);
     ref.invalidate(chatGptAccountProvider);
     await Future.wait([
       _refreshBridgeDevices(),
@@ -203,6 +205,8 @@ class _ProvidersSettingsScreenState
     await storage.saveSetting(AppConstants.ollamaBaseUrlKey, normalizedUrl);
     ref.invalidate(ollamaConnectionProvider);
     ref.invalidate(modelsProvider);
+    ref.invalidate(networkModelsProvider);
+    ref.invalidate(unifiedModelsProvider);
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(

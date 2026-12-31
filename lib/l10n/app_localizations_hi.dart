@@ -4736,9 +4736,6 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => 'नई सुविधाओं का टूर';
-
-  @override
   String get phoneControlSetUp => 'फ़ोन कंट्रोल सेट अप करें';
 
   @override

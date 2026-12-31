@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} 个令牌/秒",
   "compareModelsTokens": "{count} 个令牌",
   "compareModelsFailed": "未成功：{error}",
-  "whatsNewTour": "新功能导览",
   "phoneControlSetUp": "设置手机控制",
   "phoneControlStepInstall": "安装应用",
   "phoneControlStepConnect": "连接到你的模型",

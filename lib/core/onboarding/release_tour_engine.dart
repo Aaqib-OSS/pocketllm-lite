@@ -787,11 +787,7 @@ class ReleaseTourController extends ChangeNotifier {
     await startTour(normalized, force: true);
   }
 
-  /// Whether [version] has a guided tour that can be shown again.
-  bool hasTour(String version) =>
-      _releases[version.split('+').first.trim()]?.steps.isNotEmpty ?? false;
-
-  /// Launches a specific release tour (used for auto-launch or manual "What's New" replay).
+  /// Launches a specific release tour.
   Future<void> startTour(String version, {bool force = false}) async {
     final normalized = version.split('+').first.trim();
     final def = _releases[normalized];

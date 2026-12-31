@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} tokens/s",
   "compareModelsTokens": "{count} tokens",
   "compareModelsFailed": "No funcionó: {error}",
-  "whatsNewTour": "Recorrido de novedades",
   "phoneControlSetUp": "Configura el control del teléfono",
   "phoneControlStepInstall": "Instala la app",
   "phoneControlStepConnect": "Conéctala a tus modelos",

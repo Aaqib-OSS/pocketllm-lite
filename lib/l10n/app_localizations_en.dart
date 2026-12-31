@@ -4732,9 +4732,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => 'What\'s New Tour';
-
-  @override
   String get phoneControlSetUp => 'Set up Phone control';
 
   @override

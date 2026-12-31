@@ -1704,7 +1704,6 @@
   "@compareModelsTokens": {"placeholders": {"count": {"type": "int"}}},
   "compareModelsFailed": "Did not work: {error}",
   "@compareModelsFailed": {"placeholders": {"error": {"type": "String"}}},
-  "whatsNewTour": "What's New Tour",
   "phoneControlSetUp": "Set up Phone control",
   "phoneControlStepInstall": "Install the app",
   "phoneControlStepConnect": "Connect it to your models",

@@ -4580,9 +4580,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => '新功能导览';
-
-  @override
   String get phoneControlSetUp => '设置手机控制';
 
   @override

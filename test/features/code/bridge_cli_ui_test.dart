@@ -90,6 +90,47 @@ void main() {
         bridgeVersion: '1.2.3',
       );
       expect(offline.hasBridgeUpdate(), isFalse);
+      expect(offline.mayFailToStart, isTrue);
+    });
+
+    test('Termux before 1.5.2 gets the setup command, a computer does not', () {
+      BridgeDevice bridge(
+        ShellBackendType backend,
+        String version, {
+        bool connected = true,
+      }) =>
+          BridgeDevice(
+            id: 'd',
+            name: 'd',
+            backend: backend,
+            isConnected: connected,
+            supportsAgentRelay: true,
+            bridgeVersion: version,
+          );
+      final broken = bridge(ShellBackendType.termux, '1.5.1');
+      expect(broken.hasBridgeUpdate(), isTrue);
+      expect(bridgeUpdateCommandFor(broken), blorpleSetupCommand);
+      for (final backend in ShellBackendType.values) {
+        final old = bridge(backend, '1.5.1');
+        final fixed = bridge(backend, '1.5.2');
+        expect(bridgeUpdateCommandFor(fixed), blorpleUpdateCommand);
+        expect(old.mayFailToStart, isFalse);
+        if (backend != ShellBackendType.termux) {
+          expect(bridgeUpdateCommandFor(old), blorpleUpdateCommand);
+          expect(bridge(backend, '1.5.1', connected: false).mayFailToStart,
+              isFalse);
+        }
+      }
+      expect(
+        bridge(ShellBackendType.termux, '1.5.1', connected: false)
+            .mayFailToStart,
+        isTrue,
+      );
+      expect(
+        bridge(ShellBackendType.termux, '1.5.2', connected: false)
+            .mayFailToStart,
+        isFalse,
+      );
     });
   });
 

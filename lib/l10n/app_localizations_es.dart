@@ -816,7 +816,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'Actualizar puente: ejecuta el comando de instalación (antes de 1.3.0 no existe `blorple update`)';
+      'Actualizar puente: ejecuta otra vez el comando de instalación (`blorple update` no funciona en esta versión)';
 
   @override
   String get bridgeUpdateCopyButton => 'Copiar comando';

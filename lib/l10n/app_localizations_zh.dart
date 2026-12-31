@@ -784,7 +784,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      '更新桥接：运行安装命令（1.3.0 之前的桥接没有 `blorple update`）';
+      '更新桥接：再运行一次安装命令（此版本的 `blorple update` 无法使用）';
 
   @override
   String get bridgeUpdateCopyButton => '复制更新命令';

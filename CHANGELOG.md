@@ -62,6 +62,7 @@ We use a specific versioning pattern:
 - **Page previews reach far less.** A page from the model can load well-known public libraries and fonts, and nothing else. Before, it could contact any website. Pictures from other sites no longer show in a preview, and a page can't use WebRTC or open windows.
 - **Pictures from the web stay blocked everywhere.** Model pages, skill pages, the update notes and messages that call a skill loaded a picture as soon as its address was in the text. Now they don't, the same as in replies. On model and skill pages, tap **Load pictures from** to see them, for that site and that page only.
 - **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. Run `blorple update` in Termux to get it. Nothing else changed.
+- **Bridge 1.5.1.** Rebuilt with Go 1.26.12, which fixes known security problems in the Go standard library the bridge uses for its connections. To get it, run the setup command in Termux again. Nothing else changed.
 
 ## [1.0.70]
 

@@ -793,7 +793,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      '브릿지 업데이트: 설치 명령을 실행하세요 (1.3.0 이전에는 `blorple update`가 없습니다)';
+      '브릿지 업데이트: 설치 명령을 한 번 더 실행하세요 (이 버전에서는 `blorple update`가 작동하지 않습니다)';
 
   @override
   String get bridgeUpdateCopyButton => '업데이트 복사';
@@ -1206,6 +1206,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String cloudBackingUp(String what) {
     return '백업 중: $what';
   }
+
+  @override
+  String get cloudStopped => '중지됨';
+
+  @override
+  String get cloudStoppedNotice => 'Supabase 백업이 중지되었습니다.';
+
+  @override
+  String get cloudStoppedOpen => '열기';
 
   @override
   String get cloudNotYet => '아직 백업 안 됨';

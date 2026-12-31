@@ -94,24 +94,47 @@ class RecordBox {
           if ('$key'.startsWith(_drafts)) key,
       ]);
 
-  /// Takes over what earlier versions kept in [settings]. Each value is
-  /// removed there only after it is saved here.
+  /// Takes over what earlier versions kept in [settings].
+  ///
+  /// Everything is saved here before anything is removed there, so an error or
+  /// a stop in between loses nothing and the next start does it again. Items
+  /// that are only here stay: an earlier version may have been used in between.
   Future<void> takeOver(Box settings) async {
+    final taken = <String>[];
     for (final key in [..._lists, AppConstants.pendingReplyKey]) {
       final value = settings.get(key);
       if (value == null) continue;
-      if (box.get(key) == null) await write(key, value);
-      await box.flush();
-      await settings.delete(key);
+      taken.add(key);
+      await write(
+        key,
+        value is List && _lists.contains(key)
+            ? [...value, ..._itemsMissingIn(value, key)]
+            : value,
+      );
     }
     final drafts = settings.get(AppConstants.chatDraftsKey);
     if (drafts is Map) {
+      taken.add(AppConstants.chatDraftsKey);
       await box.putAll({
         for (final MapEntry(:key, :value) in drafts.entries)
           '$_drafts$key': '$value',
       });
-      await box.flush();
-      await settings.delete(AppConstants.chatDraftsKey);
     }
+    if (taken.isEmpty) return;
+    await box.flush();
+    await settings.deleteAll(taken);
+  }
+
+  Iterable<Map<dynamic, dynamic>> _itemsMissingIn(
+    List<dynamic> list,
+    String key,
+  ) {
+    final ids = {
+      for (final item in list)
+        if (item is Map) item['id'],
+    };
+    return (read(key) as List? ?? const [])
+        .whereType<Map>()
+        .where((item) => item['id'] != null && !ids.contains(item['id']));
   }
 }

@@ -363,7 +363,7 @@
   "bridgeStartButton": "Start bridge",
   "bridgeStartCopied": "Copied `blorple start`",
   "bridgeUpdateRunCommand": "Update bridge: run `blorple update`",
-  "bridgeUpdateUseSetup": "Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)",
+  "bridgeUpdateUseSetup": "Update bridge: run the setup command once more (`blorple update` does not work on this version)",
   "bridgeUpdateCopyButton": "Copy update",
   "bridgeUpdateCopied": "Update command copied",
   "bridgeCommandsDocTitle": "Bridge commands (blorple)",
@@ -523,6 +523,9 @@
       "what": { "type": "String" }
     }
   },
+  "cloudStopped": "Stopped",
+  "cloudStoppedNotice": "Your Supabase backup has stopped.",
+  "cloudStoppedOpen": "Open",
   "cloudNotYet": "Not backed up yet",
   "cloudBackedUp": "Backed up {when}",
   "@cloudBackedUp": {

@@ -1521,7 +1521,7 @@ abstract class AppLocalizations {
   /// No description provided for @bridgeUpdateUseSetup.
   ///
   /// In en, this message translates to:
-  /// **'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)'**
+  /// **'Update bridge: run the setup command once more (`blorple update` does not work on this version)'**
   String get bridgeUpdateUseSetup;
 
   /// No description provided for @bridgeUpdateCopyButton.
@@ -2327,6 +2327,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backing up: {what}'**
   String cloudBackingUp(String what);
+
+  /// No description provided for @cloudStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get cloudStopped;
+
+  /// No description provided for @cloudStoppedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Supabase backup has stopped.'**
+  String get cloudStoppedNotice;
+
+  /// No description provided for @cloudStoppedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get cloudStoppedOpen;
 
   /// No description provided for @cloudNotYet.
   ///

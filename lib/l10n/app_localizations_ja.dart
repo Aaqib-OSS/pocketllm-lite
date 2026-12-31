@@ -793,7 +793,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'ブリッジを更新：セットアップコマンドを実行（1.3.0 未満には `blorple update` がありません）';
+      'ブリッジを更新：セットアップコマンドをもう一度実行（このバージョンでは `blorple update` は動作しません）';
 
   @override
   String get bridgeUpdateCopyButton => '更新コマンドをコピー';
@@ -1206,6 +1206,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String cloudBackingUp(String what) {
     return 'バックアップ中：$what';
   }
+
+  @override
+  String get cloudStopped => '停止中';
+
+  @override
+  String get cloudStoppedNotice => 'Supabaseのバックアップが停止しています。';
+
+  @override
+  String get cloudStoppedOpen => '開く';
 
   @override
   String get cloudNotYet => 'まだバックアップなし';

@@ -816,7 +816,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'Actualizar puente: ejecuta el comando de instalación (antes de 1.3.0 no existe `blorple update`)';
+      'Actualizar puente: ejecuta otra vez el comando de instalación (`blorple update` no funciona en esta versión)';
 
   @override
   String get bridgeUpdateCopyButton => 'Copiar comando';
@@ -1233,6 +1233,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String cloudBackingUp(String what) {
     return 'Guardando: $what';
   }
+
+  @override
+  String get cloudStopped => 'Detenida';
+
+  @override
+  String get cloudStoppedNotice =>
+      'Tu copia de seguridad en Supabase se ha detenido.';
+
+  @override
+  String get cloudStoppedOpen => 'Abrir';
 
   @override
   String get cloudNotYet => 'Aún sin copia';

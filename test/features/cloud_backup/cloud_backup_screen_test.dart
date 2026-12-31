@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:http/http.dart' as http;
 import 'package:pocketllm_lite/core/constants/app_constants.dart';
 import 'package:pocketllm_lite/core/design_system/pocket_controls.dart';
 import 'package:pocketllm_lite/core/providers.dart';
@@ -138,6 +139,62 @@ void main() {
       expect(now().error, CloudErrorKind.sessionExpired);
       await cloud().logIn('me@test.dev', 'password');
       expect(await cloud().syncNow(), isTrue);
+    });
+
+    test('an ended login is still shown after a restart', () async {
+      await connect();
+      await cloud().logIn('me@test.dev', 'password', create: true);
+      expect(await cloud().syncNow(), isTrue);
+      expect(now().isStopped(), isFalse);
+      server
+        ..expireAccess()
+        ..revokeRefresh();
+      await cloud().syncNow();
+
+      container.dispose();
+      container = newContainer();
+      await cloud().load();
+      expect(now().stage, CloudStage.signedOut);
+      expect(now().error, CloudErrorKind.sessionExpired);
+      expect(now().isStopped(), isTrue);
+
+      await cloud().logIn('me@test.dev', 'password');
+      await cloud().signOut();
+      container.dispose();
+      container = newContainer();
+      await cloud().load();
+      expect(now().isStopped(), isFalse, reason: 'signed out on purpose');
+    });
+
+    test('a paused project is reported once, until a backup works', () async {
+      await connect();
+      await cloud().logIn('me@test.dev', 'password', create: true);
+      expect(await cloud().syncNow(), isTrue);
+      expect(cloud().takeStopNotice(), isFalse);
+
+      server.fault = (_) => http.Response('', 540);
+      await cloud().syncNow();
+      expect(now().error, CloudErrorKind.paused);
+      expect(cloud().takeStopNotice(), isTrue);
+      await cloud().syncNow();
+      expect(cloud().takeStopNotice(), isFalse);
+
+      server.fault = null;
+      expect(await cloud().syncNow(), isTrue);
+      expect(now().isStopped(), isFalse);
+      server.fault = (_) => http.Response('', 540);
+      await cloud().syncNow();
+      expect(cloud().takeStopNotice(), isTrue);
+    });
+
+    test('no connection counts as stopped only after two days', () {
+      final last = DateTime.utc(2026, 12, 1);
+      final state = CloudBackupState(
+        lastSync: last,
+        error: CloudErrorKind.unreachable,
+      );
+      expect(state.isStopped(last.add(const Duration(days: 1))), isFalse);
+      expect(state.isStopped(last.add(const Duration(days: 3))), isTrue);
     });
 
     test('missing tables are noticed when connecting', () async {

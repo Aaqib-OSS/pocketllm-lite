@@ -157,8 +157,10 @@ class PocketGlassSidebarHeader extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: 'Search chats…',
                             isDense: true,
-                            prefixIcon:
-                                const Icon(LucideIcons.search, size: 16),
+                            prefixIcon: const Icon(
+                              LucideIcons.search,
+                              size: 16,
+                            ),
                             suffixIcon: filterController.query.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(LucideIcons.x, size: 15),
@@ -171,6 +173,12 @@ class PocketGlassSidebarHeader extends StatelessWidget {
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(20),
                               borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(
+                                color: colors.outlineVariant,
+                              ),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -360,132 +368,139 @@ class PocketGlassSidebarBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.only(bottom: 16),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
-              child: FilledButton.tonalIcon(
-                onPressed: () async {
-                  HapticFeedback.selectionClick();
-                  if (!await confirmLeaveTemporaryChat(context, ref)) return;
-                  if (!context.mounted) return;
-                  ref.read(chatProvider.notifier).newChat();
-                  controller.close();
-                  if (isCodeActive) {
-                    context.go('/chat');
-                  }
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            // While searching, only what was found: the keyboard leaves room
+            // for a few rows.
+            if (query.isEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+                child: FilledButton.tonalIcon(
+                  onPressed: () async {
+                    HapticFeedback.selectionClick();
+                    if (!await confirmLeaveTemporaryChat(context, ref)) return;
+                    if (!context.mounted) return;
+                    ref.read(chatProvider.notifier).newChat();
+                    controller.close();
+                    if (isCodeActive) {
+                      context.go('/chat');
+                    }
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.squarePen, size: 18),
+                  label: Text(
+                    'New Chat',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 15.0,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-                icon: const Icon(LucideIcons.squarePen, size: 18),
-                label: Text(
-                  'New Chat',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w600,
-                  ),
+              ),
+              const _SidebarSectionLabel(label: 'Workspace'),
+              KeyedSubtree(
+                key: codeTileKey,
+                child: LiquidGlassSidebarTile(
+                  leading: const Icon(LucideIcons.codeXml),
+                  title: 'Code',
+                  isActive: isCodeActive,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    controller.close();
+                    // Pushed, so Back returns to the chat instead of leaving.
+                    if (!isCodeActive) context.push('/code');
+                  },
                 ),
               ),
-            ),
-            const _SidebarSectionLabel(label: 'Workspace'),
-            KeyedSubtree(
-              key: codeTileKey,
-              child: LiquidGlassSidebarTile(
-                leading: const Icon(LucideIcons.codeXml),
-                title: 'Code',
-                isActive: isCodeActive,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  controller.close();
-                  // Pushed, so Back returns to the chat instead of leaving.
-                  if (!isCodeActive) context.push('/code');
-                },
+              Container(
+                key: toolsTileKey,
+                child: LiquidGlassSidebarTile(
+                  leading: const Icon(LucideIcons.store),
+                  title: 'Model Store',
+                  onTap: () =>
+                      _navigateAndClose(context, '/settings/model-catalog'),
+                ),
               ),
-            ),
-            Container(
-              key: toolsTileKey,
-              child: LiquidGlassSidebarTile(
-                leading: const Icon(LucideIcons.store),
-                title: 'Model Store',
-                onTap: () =>
-                    _navigateAndClose(context, '/settings/model-catalog'),
-              ),
-            ),
-            LiquidGlassSidebarTile(
-              leading: const Icon(LucideIcons.languages),
-              title: 'Translator',
-              onTap: () => _navigateAndClose(context, '/translator'),
-            ),
-            LiquidGlassSidebarTile(
-              leading: const Icon(LucideIcons.imagePlus),
-              title: 'Image Studio',
-              trailing: const BetaBadge(),
-              onTap: () => _navigateAndClose(context, '/image-studio'),
-            ),
-            KeyedSubtree(
-              key: automationsTileKey,
-              child: LiquidGlassSidebarTile(
-                leading: const Icon(LucideIcons.clock),
-                title: l10n?.automationsTitle ?? 'Automations',
-                onTap: () => _navigateAndClose(context, '/automations'),
-              ),
-            ),
-            LiquidGlassSidebarTile(
-              leading: const Icon(LucideIcons.star),
-              title: 'Starred Messages',
-              onTap: () =>
-                  _navigateAndClose(context, '/settings/starred-messages'),
-            ),
-            if (onReplayTour case final replayTour?)
               LiquidGlassSidebarTile(
-                leading: const Icon(LucideIcons.sparkles),
-                title: l10n?.whatsNewTour ?? "What's New Tour",
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  controller.close();
-                  replayTour();
-                },
+                leading: const Icon(LucideIcons.languages),
+                title: 'Translator',
+                onTap: () => _navigateAndClose(context, '/translator'),
               ),
-            const SizedBox(height: 12),
-            Padding(
-              key: projectsHeaderKey,
-              padding: const EdgeInsets.fromLTRB(18, 0, 8, 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      projectsTitle.toUpperCase(),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: 12.0,
-                        color: colors.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
+              LiquidGlassSidebarTile(
+                leading: const Icon(LucideIcons.imagePlus),
+                title: 'Image Studio',
+                trailing: const BetaBadge(),
+                onTap: () => _navigateAndClose(context, '/image-studio'),
+              ),
+              KeyedSubtree(
+                key: automationsTileKey,
+                child: LiquidGlassSidebarTile(
+                  leading: const Icon(LucideIcons.clock),
+                  title: l10n?.automationsTitle ?? 'Automations',
+                  onTap: () => _navigateAndClose(context, '/automations'),
+                ),
+              ),
+              LiquidGlassSidebarTile(
+                leading: const Icon(LucideIcons.star),
+                title: 'Starred Messages',
+                onTap: () =>
+                    _navigateAndClose(context, '/settings/starred-messages'),
+              ),
+              if (onReplayTour case final replayTour?)
+                LiquidGlassSidebarTile(
+                  leading: const Icon(LucideIcons.sparkles),
+                  title: l10n?.whatsNewTour ?? "What's New Tour",
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    controller.close();
+                    replayTour();
+                  },
+                ),
+              const SizedBox(height: 12),
+            ],
+            if (query.isEmpty || projects.isNotEmpty)
+              Padding(
+                key: projectsHeaderKey,
+                padding: const EdgeInsets.fromLTRB(18, 0, 8, 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        projectsTitle.toUpperCase(),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontSize: 12.0,
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: projectNewLabel,
-                    icon: Icon(
-                      LucideIcons.plus,
-                      size: 17,
-                      color: colors.onSurfaceVariant,
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: projectNewLabel,
+                      icon: Icon(
+                        LucideIcons.plus,
+                        size: 17,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      onPressed: () async {
+                        HapticFeedback.selectionClick();
+                        final created = await showProjectEditorSheet(
+                          context,
+                          ref,
+                        );
+                        if (created != null && context.mounted) {
+                          controller.close();
+                          context.push('/projects/${created.id}');
+                        }
+                      },
                     ),
-                    onPressed: () async {
-                      HapticFeedback.selectionClick();
-                      final created =
-                          await showProjectEditorSheet(context, ref);
-                      if (created != null && context.mounted) {
-                        controller.close();
-                        context.push('/projects/${created.id}');
-                      }
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             for (final project in projects)
               LiquidGlassSidebarTile(
                 leading: RepaintBoundary(

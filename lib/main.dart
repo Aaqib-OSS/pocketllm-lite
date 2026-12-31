@@ -33,6 +33,7 @@ import 'services/update_service.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'services/model_storage_service.dart';
 import 'services/network_policy_service.dart';
 import 'services/local_memory_service.dart';
 import 'services/app_secret_service.dart';
@@ -157,7 +158,15 @@ Future<void> _afterFirstFrame(
   ]);
   // Later still, so it does not compete with the first taps.
   await Future<void>.delayed(const Duration(seconds: 2));
-  await step('Chat tidy-up', storage.tidyUp);
+  await step('Chat tidy-up', () async {
+    int? free;
+    try {
+      free = await ModelStorageService.instance.getAvailableDiskSpace();
+    } catch (_) {
+      // Unknown on this system.
+    }
+    await storage.tidyUp(freeBytes: free);
+  });
 }
 
 // Check for updates from GitHub releases
@@ -220,6 +229,31 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
       unawaited(_initForegroundAutomations());
       unawaited(ref.read(cloudBackupProvider.notifier).load());
     });
+  }
+
+  void _tellBackupStopped() {
+    final context = rootNavigatorKey.currentContext;
+    if (context == null ||
+        !ref.read(cloudBackupProvider.notifier).takeStopNotice()) {
+      return;
+    }
+    // The backup page itself already says what is wrong.
+    final page = ref.read(routerProvider).routerDelegate.currentConfiguration;
+    if (page.last.matchedLocation == '/cloud-backup') return;
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.cloudStoppedNotice),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 10),
+        // Flutter keeps a message with a button until it is tapped otherwise.
+        persist: false,
+        action: SnackBarAction(
+          label: l10n.cloudStoppedOpen,
+          onPressed: () => ref.read(routerProvider).push('/cloud-backup'),
+        ),
+      ),
+    );
   }
 
   Future<void> _initForegroundAutomations() async {
@@ -317,6 +351,7 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
     ref.watch(bridgePairingCoordinatorProvider);
     ref.listen(connectedAppsProvider, (_, __) {});
     ref.watch(downloadResumeProvider);
+    ref.listen(cloudBackupProvider, (_, __) => _tellBackupStopped());
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(appLocaleProvider);
 

@@ -10,11 +10,12 @@ import 'agent_engine.dart';
 /// Uses Codex's documented app-server protocol (`initialize`, `account/read`,
 /// `model/list`, `account/rateLimits/read`, `thread/start`, `turn/start`,
 /// `turn/interrupt`, and approval callbacks) without ever reading `~/.codex`.
-class CodexEngine implements AgentEngine {
+class CodexEngine with AgentReconnection {
   CodexEngine({
     required this.client,
     this.transportFactory,
     this.permissionTimeout = const Duration(minutes: 5),
+    this.reconnectDelays = AgentReconnection.defaultReconnectDelays,
   });
 
   final LocalBridgeClient client;
@@ -24,6 +25,8 @@ class CodexEngine implements AgentEngine {
     String bridgeSessionId,
   )? transportFactory;
   final Duration permissionTimeout;
+  @override
+  final List<Duration> reconnectDelays;
 
   final StreamController<AgentTurnEvent> _events =
       StreamController<AgentTurnEvent>.broadcast();
@@ -259,6 +262,7 @@ class CodexEngine implements AgentEngine {
       if (_currentModelId != null) 'model': _currentModelId,
       if (_currentReasoningEffort != null) 'effort': _currentReasoningEffort,
     };
+    if (_transport?.isConnected == false) await reconnect();
     final res = await _sendRpc('turn/start', params);
     _activeTurnId = (res['turnId'] as String?) ??
         (res['turn'] is Map ? res['turn']['id'] as String? : null);
@@ -446,11 +450,12 @@ class CodexEngine implements AgentEngine {
   }
 
   @override
-  Future<void> reconnect() async {
-    final transport = _transport;
-    if (transport == null) return;
-    await transport.connect(afterSeq: transport.lastSeq);
-  }
+  AgentLineTransport? get relay => _transport;
+
+  @override
+  void onConnectionLost(String reason, {required bool agentGone}) => agentGone
+      ? _handleRelayFrame({'type': 'exit', 'message': reason})
+      : _emit(AgentErrorEvent(reason));
 
   @override
   Future<void> dispose({bool killRemoteSession = false}) async {
@@ -508,11 +513,12 @@ class CodexEngine implements AgentEngine {
         _denyAllPendingApprovals();
         _emit(AgentProcessExited(
           exitCode: (frame['exitCode'] as num?)?.toInt(),
-          message: 'Codex exited.',
+          message: frame['message'] as String? ?? 'Codex exited.',
         ));
       case 'transport_closed':
       case 'transport_error':
         _denyAllPendingApprovals();
+        recoverConnection();
       default:
         break;
     }
@@ -814,9 +820,7 @@ class CodexEngine implements AgentEngine {
   }
 
   void _sendRpcResult(dynamic id, Map<String, dynamic> result) {
-    final transport = _transport;
-    if (transport == null || !transport.isConnected) return;
-    transport.sendLine(jsonEncode({
+    sendAnswer(jsonEncode({
       'jsonrpc': '2.0',
       'id': id,
       'result': result,

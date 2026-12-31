@@ -46,6 +46,11 @@ class CloudError implements Exception {
         _ => false,
       };
 
+  /// Whether backups stay stopped until the user does something.
+  bool get needsUser =>
+      kind == CloudErrorKind.paused ||
+      (!isTemporary && kind != CloudErrorKind.cancelled);
+
   @override
   String toString() =>
       detail == null ? 'Cloud backup: ${kind.name}' : '${kind.name}: $detail';

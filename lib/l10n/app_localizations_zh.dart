@@ -784,7 +784,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      '更新桥接：运行安装命令（1.3.0 之前的桥接没有 `blorple update`）';
+      '更新桥接：再运行一次安装命令（此版本的 `blorple update` 无法使用）';
 
   @override
   String get bridgeUpdateCopyButton => '复制更新命令';
@@ -1197,6 +1197,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String cloudBackingUp(String what) {
     return '正在备份：$what';
   }
+
+  @override
+  String get cloudStopped => '已停止';
+
+  @override
+  String get cloudStoppedNotice => '你的 Supabase 备份已停止。';
+
+  @override
+  String get cloudStoppedOpen => '打开';
 
   @override
   String get cloudNotYet => '尚未备份';

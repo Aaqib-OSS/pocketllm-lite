@@ -808,7 +808,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get bridgeUpdateUseSetup =>
-      'ब्रिज अपडेट करें: सेटअप कमांड चलाएं (1.3.0 से पहले `blorple update` नहीं है)';
+      'ब्रिज अपडेट करें: सेटअप कमांड एक बार फिर चलाएं (इस संस्करण पर `blorple update` काम नहीं करता)';
 
   @override
   String get bridgeUpdateCopyButton => 'अपडेट कॉपी करें';
@@ -1224,6 +1224,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String cloudBackingUp(String what) {
     return 'बैकअप हो रहा है: $what';
   }
+
+  @override
+  String get cloudStopped => 'रुका हुआ';
+
+  @override
+  String get cloudStoppedNotice => 'आपका Supabase बैकअप रुक गया है।';
+
+  @override
+  String get cloudStoppedOpen => 'खोलें';
 
   @override
   String get cloudNotYet => 'अभी तक बैकअप नहीं हुआ';

@@ -4518,7 +4518,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsImportOverwriteNote =>
-      'Nota: los elementos existentes con el mismo ID se sobrescribirán.';
+      'Los chats y notas más recientes de este teléfono se conservan. Los ajustes, personas y prompts se toman de la copia.';
 
   @override
   String get settingsImportPasswordLabel =>

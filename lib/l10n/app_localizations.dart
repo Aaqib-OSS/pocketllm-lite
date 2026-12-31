@@ -7845,7 +7845,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportOverwriteNote.
   ///
   /// In en, this message translates to:
-  /// **'Note: Existing items with the same ID will be overwritten.'**
+  /// **'Newer chats and notes on this phone stay. Settings, personas and prompts come from the backup.'**
   String get settingsImportOverwriteNote;
 
   /// No description provided for @settingsImportPasswordLabel.

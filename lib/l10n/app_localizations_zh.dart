@@ -4313,7 +4313,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsImportDescription => '恢复加密的 .pllm 备份，或导入旧版纯文本 JSON 导出文件。';
 
   @override
-  String get settingsImportOverwriteNote => '注意：具有相同 ID 的现有项目将被覆盖。';
+  String get settingsImportOverwriteNote => '此手机上较新的对话和笔记会保留。设置、角色和提示词以备份为准。';
 
   @override
   String get settingsImportPasswordLabel => '.pllm 文件的备份密码';

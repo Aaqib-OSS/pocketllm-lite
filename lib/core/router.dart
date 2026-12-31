@@ -57,10 +57,12 @@ import '../features/code/presentation/screens/code_usage_screen.dart';
 import '../features/projects/presentation/screens/project_screen.dart';
 import '../features/automations/presentation/screens/automations_screen.dart';
 import 'navigation.dart';
+import 'recent_closes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [recentCloses],
     initialLocation: '/splash',
     routes: [
       GoRoute(

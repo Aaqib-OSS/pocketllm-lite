@@ -1,5 +1,6 @@
 class AppConstants {
   /// A drawable: the notification plugin cannot use mipmap icons.
+  static const String webSearchEnabledKey = 'web_search_enabled_v1';
   static const String notificationIcon = 'ic_launcher_monochrome';
 
   /// Display language: `system` or a language code from lib/l10n.

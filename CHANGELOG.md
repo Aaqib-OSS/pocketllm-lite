@@ -49,6 +49,8 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Web search stays on when you ask.** Turning web search on now persists across restarts and new chats, lookup turns keep the model focused on search/read tools, and web search/read calls no longer ask again at every step while the toggle is on.
+- **Search limits count real attempts.** Calls that were declined or blocked by policy no longer eat the per-turn web search budget.
 - **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
 - **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.
 - **Phone Control hears "Blorple" better.** It tells Android's speech recognition to expect the name.

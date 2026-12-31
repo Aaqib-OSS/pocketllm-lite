@@ -65,8 +65,9 @@ class StorageService {
   // Cache for chat tags
   Map<String, List<String>>? _cachedTags;
   // Cache for starred messages (O(1) lookup)
-  List<StarredMessage>? _cachedStars;
-  Set<ChatMessage>? _cachedStarredMessages;
+  /// The stars read from [source], the stored list. A changed list is another
+  /// object, so this is never behind.
+  ({Object source, List<StarredMessage> list, Set<Object> keys})? _stars;
 
   /// Opens only what an automation change check reads, for the background
   /// isolate: never the chat box, and no seeding or migration.
@@ -531,7 +532,6 @@ class StorageService {
     for (final summary in getChatSummaries()) {
       await deleteRollingSummary(summary.chatId);
     }
-    _forgetStars();
     unawaited(_deleteUnusedImages());
     await logActivity('History Cleared', 'Deleted all chat history');
   }
@@ -907,7 +907,6 @@ class StorageService {
       return records.write(key, value);
     }
     await _settingsBox.put(key, value);
-    if (key == AppConstants.starredMessagesKey) _forgetStars();
     // Don't log every setting change to avoid noise, or log specific important ones?
     // logging Ollama URL change might be good.
     if (key == AppConstants.ollamaBaseUrlKey) {
@@ -927,12 +926,6 @@ class StorageService {
       return records.delete(key);
     }
     await _settingsBox.delete(key);
-    if (key == AppConstants.starredMessagesKey) _forgetStars();
-  }
-
-  void _forgetStars() {
-    _cachedStars = null;
-    _cachedStarredMessages = null;
   }
 
   /// The summaries of earlier turns that long chats have. Code sessions keep
@@ -1367,16 +1360,36 @@ class StorageService {
   Future<void> clearAllDrafts() async => _records?.clearDrafts();
 
   // Starred Messages
-  List<StarredMessage> getStarredMessages() {
-    final cached = _cachedStars ??= [
-      for (final star in _settingsBox.get(
-        AppConstants.starredMessagesKey,
-        defaultValue: const <dynamic>[],
-      ) as List)
-        StarredMessage.fromJson(Map<String, dynamic>.from(star)),
-    ];
-    return [...cached];
+  /// A star stores only part of a message, so the two are matched by what
+  /// both have: who said it, when and what.
+  Object _starKey(ChatMessage message) => (
+        message.role,
+        message.timestamp.microsecondsSinceEpoch,
+        message.content,
+      );
+
+  ({Object source, List<StarredMessage> list, Set<Object> keys}) _readStars() {
+    final source = _settingsBox.get(
+      AppConstants.starredMessagesKey,
+      defaultValue: const <dynamic>[],
+    ) as List;
+    final cached = _stars;
+    if (cached != null && identical(cached.source, source)) return cached;
+    // The same reply could be stored several times in the past; it shows once.
+    final stars = <Object, StarredMessage>{};
+    for (final item in source) {
+      final star =
+          StarredMessage.fromJson(Map<String, dynamic>.from(item as Map));
+      stars.putIfAbsent((star.chatId, _starKey(star.message)), () => star);
+    }
+    return _stars = (
+      source: source,
+      list: stars.values.toList(),
+      keys: {for (final star in stars.values) _starKey(star.message)},
+    );
   }
+
+  List<StarredMessage> getStarredMessages() => [..._readStars().list];
 
   Future<void> saveStarredMessages(List<StarredMessage> messages) =>
       saveSetting(
@@ -1387,7 +1400,8 @@ class StorageService {
   Future<void> toggleStarMessage(String chatId, ChatMessage message) async {
     message = _messageWithStoredImages(message);
     final starred = getStarredMessages();
-    final index = starred.indexWhere((s) => s.message == message);
+    final key = _starKey(message);
+    final index = starred.indexWhere((s) => _starKey(s.message) == key);
 
     if (index != -1) {
       // Unstar
@@ -1412,11 +1426,8 @@ class StorageService {
   }
 
   bool isMessageStarred(ChatMessage message) {
-    final starred = _cachedStarredMessages ??= {
-      for (final star in getStarredMessages()) star.message,
-    };
-    return starred.isNotEmpty &&
-        starred.contains(_messageWithStoredImages(message));
+    final starred = _readStars().keys;
+    return starred.isNotEmpty && starred.contains(_starKey(message));
   }
 
   Future<void> unstarMessage(String starredMessageId) async {
@@ -2388,7 +2399,6 @@ class StorageService {
   void _invalidateCaches() {
     _cachedSessions = null;
     _cachedTags = null;
-    _forgetStars();
   }
 
   // Import

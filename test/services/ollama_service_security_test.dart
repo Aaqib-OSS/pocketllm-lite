@@ -1,67 +1,56 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pocketllm_lite/core/constants/app_constants.dart';
 import 'package:pocketllm_lite/services/ollama_service.dart';
 
 class MockClient extends http.BaseClient {
-  final Future<http.StreamedResponse> Function(http.BaseRequest request)
-      _handler;
-
-  MockClient(this._handler);
+  final requested = <Uri>[];
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    return _handler(request);
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requested.add(request.url);
+    return http.StreamedResponse(const Stream.empty(), 200);
   }
 }
 
 void main() {
-  group('OllamaService Security Tests', () {
-    test('updateBaseUrl throws ArgumentError for invalid schemes', () {
-      final service = OllamaService(
-        client: MockClient(
-          (_) async => http.StreamedResponse(Stream.empty(), 200),
-        ),
-      );
-
-      expect(
-        () => service.updateBaseUrl('ftp://example.com'),
-        throwsArgumentError,
-      );
-      expect(
-        () => service.updateBaseUrl('file:///etc/passwd'),
-        throwsArgumentError,
-      );
-      expect(
-        () => service.updateBaseUrl('javascript:alert(1)'),
-        throwsArgumentError,
-      );
+  group('OllamaService address', () {
+    test('a base URL that is not http or https is refused', () {
+      for (final url in [
+        'ftp://example.com',
+        'file:///etc/passwd',
+        'javascript:alert(1)',
+        'not a url',
+      ]) {
+        expect(() => OllamaService(baseUrl: url), throwsArgumentError);
+      }
+      for (final url in ['http://localhost:11434', 'https://example.com']) {
+        expect(OllamaService(baseUrl: url).baseUrl, url);
+      }
     });
 
-    test('updateBaseUrl throws ArgumentError for non-url strings', () {
+    test('a saved address counts at once, an invalid one never', () async {
+      String? saved;
+      final client = MockClient();
       final service = OllamaService(
-        client: MockClient(
-          (_) async => http.StreamedResponse(Stream.empty(), 200),
-        ),
+        client: client,
+        savedBaseUrl: () => saved,
       );
+      expect(service.baseUrl, AppConstants.defaultOllamaBaseUrl);
 
-      expect(() => service.updateBaseUrl('not a url'), throwsArgumentError);
-    });
+      saved = 'http://127.0.0.1:11999';
+      expect(await service.checkConnection(), isTrue);
+      expect(client.requested.single.toString(), '$saved/api/tags');
 
-    test('updateBaseUrl accepts valid http/https urls', () {
-      final service = OllamaService(
-        client: MockClient(
-          (_) async => http.StreamedResponse(Stream.empty(), 200),
-        ),
-      );
-
-      expect(
-        () => service.updateBaseUrl('http://localhost:11434'),
-        returnsNormally,
-      );
-      expect(
-        () => service.updateBaseUrl('https://example.com'),
-        returnsNormally,
-      );
+      for (final url in [
+        'ftp://example.com',
+        'file:///etc/passwd',
+        'javascript:alert(1)',
+        'not a url',
+      ]) {
+        saved = url;
+        expect(service.baseUrl, AppConstants.defaultOllamaBaseUrl);
+      }
     });
   });
 }

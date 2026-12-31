@@ -4620,9 +4620,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => '新機能ツアー';
-
-  @override
   String get phoneControlSetUp => 'スマホ操作の設定';
 
   @override

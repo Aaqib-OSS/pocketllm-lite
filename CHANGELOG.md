@@ -24,6 +24,7 @@ We use a specific versioning pattern:
 
 ### Changed
 - **Google Play version only: Image Studio is marked as in development.** Its page says it is coming in a later version. The version from GitHub keeps the working Image Studio.
+- **Side menu: "What's New Tour" is gone.** The notice after an update stays.
 - **Phone Control: faster tasks.** It goes on as soon as the screen has settled instead of waiting a fixed time after every step, sends the model a shorter list of what is on the screen, and keeps the parts that stay the same so the model does not read them again. The pointer sets off while the answer is still arriving.
 - **Phone Control: lighter while it works.** The light, the pointer and the outline share one window and take much less work to draw. They look the same.
 - **Phone Control: the wake word uses less battery.** It listens with a small part of the work while the room is quiet, and wakes up when someone speaks.
@@ -72,6 +73,7 @@ We use a specific versioning pattern:
 - **Phone Control works with a coding agent's model.** A model that runs through an agent on your computer, such as OpenCode, no longer answers that plan mode is on instead of using the phone.
 - **Phone Control: the whole opening from every place.** From Quick Settings, the side button and both volume buttons, the opening stopped after a moment.
 - **Phone Control hears "Blorple" better.** It tells Android's speech recognition to expect the name.
+- **The first Ollama connection works at once.** After **Save & Connect** in **Set up a model**, the app went on asking the old address until you restarted it. The same happened when a backup brought its own address.
 - **New Ollama models show in chat at once.** After you saved the Ollama address, refreshed the providers or deleted a model there, the chat still offered the old list.
 - **Coding agents in chat.** A reply with an unfinished piece of JSON or code no longer fails with "The step was cut off before it finished", and an agent's own tools are no longer mistaken for Blorple's. Thanks to @tale12.
 

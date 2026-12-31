@@ -109,6 +109,10 @@ export function BestOfflineAiChatAppsAndroidPost() {
           <Link href="/compare/pocketpal-ai-alternatives">
             PocketPal AI alternatives for Android
           </Link>
+          . Two newer apps have their own comparison:{' '}
+          <Link href="/blog/lm-playground-vs-localmind-vs-blorple">
+            LM Playground vs LocalMind vs Blorple
+          </Link>
           .
         </p>
 

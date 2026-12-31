@@ -227,6 +227,50 @@ export function HomePage() {
         </div>
       </section>
 
+      <section
+        className="feature-row section"
+        aria-labelledby="phone-control-title"
+      >
+        <div className="shell feature-row-inner">
+          <div className="feature-copy">
+            <h2 className="display-sm" id="phone-control-title">
+              <span className="display-muted">Phone Control.</span> Ask, and it
+              uses your apps for you.
+            </h2>
+            <p>
+              Say or type a task, such as setting a timer. Phone Control opens
+              the app, taps and types, and you can stop it at any time. The
+              thinking is done by the models you set up in Blorple.
+            </p>
+            <p>
+              It is a separate free app, not on Google Play. It needs Android 11
+              or newer, Blorple 1.0.70 or newer and Android&apos;s accessibility
+              access.
+            </p>
+            <div className="download-links">
+              <a
+                className="btn-ghost"
+                href={`${GITHUB_REPO}/releases/tag/phone-control`}
+              >
+                Get Phone Control
+              </a>
+              <a
+                className="btn-ghost"
+                href={`${GITHUB_REPO}/blob/main/docs/PHONE_CONTROL.md`}
+              >
+                Read the guide
+              </a>
+            </div>
+          </div>
+          <div className="feature-media">
+            <Phone
+              src="phone-control-done"
+              alt="Phone Control after a task: a green message at the bottom of the screen says the 10 minute timer is running"
+            />
+          </div>
+        </div>
+      </section>
+
       <section className="section" aria-labelledby="explore-title">
         <div className="shell">
           <SectionHead

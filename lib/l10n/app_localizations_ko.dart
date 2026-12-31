@@ -4620,9 +4620,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get whatsNewTour => '새 기능 둘러보기';
-
-  @override
   String get phoneControlSetUp => '휴대전화 제어 설정';
 
   @override

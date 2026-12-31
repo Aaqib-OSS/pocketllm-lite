@@ -208,7 +208,6 @@ class PocketGlassSidebarBody extends ConsumerWidget {
     this.codeTileKey,
     this.automationsTileKey,
     this.projectsHeaderKey,
-    this.onReplayTour,
     this.isCodeActive = false,
   });
 
@@ -218,9 +217,6 @@ class PocketGlassSidebarBody extends ConsumerWidget {
   final GlobalKey? codeTileKey;
   final GlobalKey? automationsTileKey;
   final GlobalKey? projectsHeaderKey;
-
-  /// Shows this release's guided tour again. Hidden when null.
-  final VoidCallback? onReplayTour;
   final bool isCodeActive;
 
   void _navigateAndClose(BuildContext context, String route) {
@@ -452,16 +448,6 @@ class PocketGlassSidebarBody extends ConsumerWidget {
                 onTap: () =>
                     _navigateAndClose(context, '/settings/starred-messages'),
               ),
-              if (onReplayTour case final replayTour?)
-                LiquidGlassSidebarTile(
-                  leading: const Icon(LucideIcons.sparkles),
-                  title: l10n?.whatsNewTour ?? "What's New Tour",
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    controller.close();
-                    replayTour();
-                  },
-                ),
               const SizedBox(height: 12),
             ],
             if (query.isEmpty || projects.isNotEmpty)

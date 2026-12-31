@@ -1371,7 +1371,6 @@
   "compareModelsSpeed": "{speed} 토큰/초",
   "compareModelsTokens": "{count} 토큰",
   "compareModelsFailed": "작동하지 않음: {error}",
-  "whatsNewTour": "새 기능 둘러보기",
   "phoneControlSetUp": "휴대전화 제어 설정",
   "phoneControlStepInstall": "앱 설치",
   "phoneControlStepConnect": "모델에 연결",

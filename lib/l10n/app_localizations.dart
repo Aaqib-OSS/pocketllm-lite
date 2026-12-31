@@ -8346,12 +8346,6 @@ abstract class AppLocalizations {
   /// **'Did not work: {error}'**
   String compareModelsFailed(String error);
 
-  /// No description provided for @whatsNewTour.
-  ///
-  /// In en, this message translates to:
-  /// **'What\'s New Tour'**
-  String get whatsNewTour;
-
   /// No description provided for @phoneControlSetUp.
   ///
   /// In en, this message translates to:

@@ -51,6 +51,7 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **A model that finished downloading while the app was closed is there when you open it.** It used to appear only after another restart.
 - **The bridge tidies up after itself.** A coding agent that nobody has used for 12 hours is stopped, so it no longer sits in memory for days. When a new agent needs room, the bridge closes the one that has been quiet longest, never one that is still working.
 - **Search in the side menu shows what it found.** The results were below the menu, behind the keyboard. While you search, only matching projects and chats are listed.
 - **Your backups can be picked again.** Android greyed out `.pllm` files in **Import Data**, so a backup could not be chosen. Any other file now gets a plain answer.

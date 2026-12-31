@@ -90,6 +90,7 @@ class AudioTranscriptionService {
       }
     }
     // Transcripts used to live in the list of finished tasks.
+    await _tasks.init();
     for (final task in _tasks.snapshot) {
       final text = task.metadata['text'];
       if (task.type != BackgroundTaskType.transcription || text is! String) {

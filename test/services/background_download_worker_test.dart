@@ -223,9 +223,9 @@ void main() {
     await tasks.start(created.id, phase: 'Downloading');
     // The app is killed here: on the next start the task is "interrupted".
     await tasks.dispose();
+    // Not opened yet, as at app start: main.dart does that after the first
+    // frame, and the re-attach is asked for before it.
     final restarted = BackgroundTaskService();
-    await restarted.init();
-    expect(restarted.find(created.id)?.state, BackgroundTaskState.interrupted);
 
     // Android finished the download meanwhile.
     File(partial)
@@ -243,13 +243,17 @@ void main() {
       tasks: restarted,
       keepAlive: ProcessKeepAlive(gateway: _NoKeepAlive()),
     );
-    await downloads.resumeWorkerDownloads();
+    var listed = false;
+    await downloads.resumeWorkerDownloads(
+      // The model lists are read again here, so the file must be in place.
+      onInstalled: () async => listed = File(target).existsSync(),
+    );
     // The re-attach runs in the background; wait for it to finish.
     final deadline = DateTime.now().add(const Duration(seconds: 15));
-    while (restarted.find(created.id)?.state != BackgroundTaskState.completed &&
-        DateTime.now().isBefore(deadline)) {
+    while (!listed && DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    expect(listed, isTrue);
     expect(restarted.find(created.id)?.state, BackgroundTaskState.completed);
     expect(File(target).readAsBytesSync(), bytes);
     await restarted.dispose();

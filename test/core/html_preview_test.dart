@@ -21,6 +21,15 @@ void main() {
     expect(online, contains("frame-src 'none'"));
   });
 
+  test('a frame filled from a javascript: address is refused', () {
+    // WebRTC is still there in such a frame, and it can send data out.
+    expect(
+      htmlPreviewPolicy(offline: false),
+      contains("require-trusted-types-for 'script'"),
+    );
+    expect(htmlPreviewLock, contains("sink === 'Location href' ? null : text"));
+  });
+
   test('under Strict Offline a page has no network and no scripts', () {
     final policy = htmlPreviewPolicy(offline: true);
 

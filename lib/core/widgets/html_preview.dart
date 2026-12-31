@@ -30,11 +30,22 @@ const htmlPreviewHosts = [
 
 /// Takes WebRTC away, because no content policy can stop it from sending data
 /// out.
+///
+/// It does not run in a frame filled from a `javascript:` address, so
+/// [htmlPreviewPolicy] asks the policy made here about every such address, and
+/// the answer is no. Everything else a page does with text stays allowed.
 const htmlPreviewLock = '''
 (() => {
   for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) {
     delete window[name];
   }
+  // The page's own document gets this script twice.
+  if (trustedTypes.defaultPolicy) return;
+  trustedTypes.createPolicy('default', {
+    createHTML: (text) => text,
+    createScriptURL: (text) => text,
+    createScript: (text, _, sink) => sink === 'Location href' ? null : text,
+  });
 })();
 ''';
 
@@ -53,7 +64,8 @@ String htmlPreviewPolicy({required bool offline}) => offline
     : 'sandbox allow-scripts allow-forms allow-modals; '
         "default-src ${htmlPreviewHosts.join(' ')} data: blob: "
         "'unsafe-inline' 'unsafe-eval'; "
-        "frame-src 'none'; object-src 'none'; form-action 'none'";
+        "frame-src 'none'; object-src 'none'; form-action 'none'; "
+        "require-trusted-types-for 'script'";
 
 /// The page as it is rendered. Hints that open a connection early don't follow
 /// the policy, so they are taken out. Without scripts nothing can add them

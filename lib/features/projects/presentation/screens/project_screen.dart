@@ -143,10 +143,13 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     final path = result?.files.single.path;
     if (path == null || !mounted) return;
     setState(() => _ingestingFile = true);
+    // Indexing can outlast this screen.
+    final chat = ref.read(chatProvider.notifier);
     try {
       await ref
           .read(projectServiceProvider)
           .ingestDocumentIntoProject(File(path), project.id);
+      _sayFileAdded(inChat: chat.useAddedFile(projectId: project.id));
       await _reloadDocs();
       ref.invalidate(ragDocumentsProvider);
     } catch (error) {
@@ -163,6 +166,19 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
         setState(() => _ingestingFile = false);
       }
     }
+  }
+
+  void _sayFileAdded({required bool inChat}) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          inChat ? l10n.ragFileAddedToChat : l10n.ragFileAddedToProject,
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _linkExistingFile(Project project) async {
@@ -248,6 +264,11 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     await ref
         .read(projectServiceProvider)
         .assignDocumentToProject(picked.id, project.id);
+    if (!mounted) return;
+    _sayFileAdded(
+      inChat:
+          ref.read(chatProvider.notifier).useAddedFile(projectId: project.id),
+    );
     await _reloadDocs();
     ref.invalidate(ragDocumentsProvider);
   }

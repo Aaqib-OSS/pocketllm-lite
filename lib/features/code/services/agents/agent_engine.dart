@@ -89,6 +89,105 @@ abstract class AgentEngine {
   Future<void> dispose({bool killRemoteSession = false});
 }
 
+/// Gets a dropped connection to the bridge back. The agent keeps working there
+/// meanwhile, and the bridge replays what was missed.
+mixin AgentReconnection implements AgentEngine {
+  static const defaultReconnectDelays = <Duration>[
+    Duration.zero,
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+  ];
+
+  /// Waits between attempts, about five minutes in all.
+  List<Duration> get reconnectDelays;
+
+  /// The connection in use, or null once the engine is disposed.
+  AgentLineTransport? get relay;
+
+  /// Ends the running turn with [reason]. With [agentGone] the bridge no longer
+  /// has this agent, so the next message needs a new one.
+  void onConnectionLost(String reason, {required bool agentGone});
+
+  /// Whether the bridge answered that it no longer has this agent.
+  bool agentGone = false;
+
+  /// The running attempt to get the connection back, if any.
+  Future<void>? _recovery;
+
+  /// Answers to the agent that could not be written while it was down.
+  final List<String> _unsentAnswers = [];
+
+  /// Sends an answer the agent waits for, now or once the connection is back.
+  void sendAnswer(String line) {
+    final transport = relay;
+    if (transport == null) return;
+    if (transport.isConnected) {
+      transport.sendLine(line);
+    } else {
+      _unsentAnswers.add(line);
+    }
+  }
+
+  @override
+  Future<void> reconnect() async {
+    if (_recovery case final running?) return running;
+    if (relay case final transport?) await _reopen(transport);
+  }
+
+  void recoverConnection() =>
+      _recovery ??= _recover().whenComplete(() => _recovery = null);
+
+  Future<void> _reopen(AgentLineTransport transport) async {
+    await transport.connect(afterSeq: transport.lastSeq);
+    final answers = List<String>.of(_unsentAnswers);
+    _unsentAnswers.clear();
+    answers.forEach(transport.sendLine);
+  }
+
+  Future<void> _recover() async {
+    Object? lastError;
+    for (final delay in reconnectDelays) {
+      await Future<void>.delayed(delay);
+      final transport = relay;
+      if (transport == null || transport.isConnected) return;
+      try {
+        return await _reopen(transport);
+      } on WebSocketException catch (e) {
+        if (e.httpStatusCode == HttpStatus.notFound) {
+          _unsentAnswers.clear();
+          agentGone = true;
+          return onConnectionLost(
+            'The bridge was restarted, which stopped this task. '
+            'Send your message again to go on.',
+            agentGone: true,
+          );
+        }
+        lastError = e;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (relay == null) return;
+    onConnectionLost(
+      'Lost the connection to the bridge and could not get it back. '
+      'Check that the bridge is running, then send your message again.'
+      '${lastError == null ? '' : ' ($lastError)'}',
+      agentGone: false,
+    );
+  }
+}
+
 /// Transport abstraction so engines can run against either a live bridge
 /// WebSocket or a deterministic in-memory mock in unit tests.
 abstract class AgentLineTransport {

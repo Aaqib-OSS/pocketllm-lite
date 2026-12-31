@@ -90,6 +90,47 @@ void main() {
         bridgeVersion: '1.2.3',
       );
       expect(offline.hasBridgeUpdate(), isFalse);
+      expect(offline.mayFailToStart, isTrue);
+    });
+
+    test('Termux before 1.5.2 gets the setup command, a computer does not', () {
+      BridgeDevice bridge(
+        ShellBackendType backend,
+        String version, {
+        bool connected = true,
+      }) =>
+          BridgeDevice(
+            id: 'd',
+            name: 'd',
+            backend: backend,
+            isConnected: connected,
+            supportsAgentRelay: true,
+            bridgeVersion: version,
+          );
+      final broken = bridge(ShellBackendType.termux, '1.5.1');
+      expect(broken.hasBridgeUpdate(), isTrue);
+      expect(bridgeUpdateCommandFor(broken), blorpleSetupCommand);
+      for (final backend in ShellBackendType.values) {
+        final old = bridge(backend, '1.5.1');
+        final fixed = bridge(backend, '1.5.2');
+        expect(bridgeUpdateCommandFor(fixed), blorpleUpdateCommand);
+        expect(old.mayFailToStart, isFalse);
+        if (backend != ShellBackendType.termux) {
+          expect(bridgeUpdateCommandFor(old), blorpleUpdateCommand);
+          expect(bridge(backend, '1.5.1', connected: false).mayFailToStart,
+              isFalse);
+        }
+      }
+      expect(
+        bridge(ShellBackendType.termux, '1.5.1', connected: false)
+            .mayFailToStart,
+        isTrue,
+      );
+      expect(
+        bridge(ShellBackendType.termux, '1.5.2', connected: false)
+            .mayFailToStart,
+        isFalse,
+      );
     });
   });
 
@@ -163,7 +204,7 @@ void main() {
     );
 
     testWidgets(
-      'connected pre-1.3.0 bridge points to setup command; connected 1.3.0+ older bridge shows `blorple update`',
+      'an old Termux bridge gets the setup command, one that can update itself gets `blorple update`',
       (tester) async {
         const oldBridge = BridgeDevice(
           id: 'dev_123',
@@ -174,12 +215,12 @@ void main() {
           bridgeVersion: '1.2.3',
         );
         const modernBridge = BridgeDevice(
-          id: 'dev_130',
+          id: 'dev_152',
           name: 'Modern Termux',
           backend: ShellBackendType.termux,
           isConnected: true,
           supportsAgentRelay: true,
-          bridgeVersion: '1.3.0',
+          bridgeVersion: '1.5.2',
         );
         final pairing = _FakeBridgePairingChannel();
         addTearDown(pairing.dispose);
@@ -191,7 +232,7 @@ void main() {
                 () => _TestDevicesNotifier(
                   const CodeDevicesState(
                     devices: [oldBridge, modernBridge],
-                    activeDeviceId: 'dev_130',
+                    activeDeviceId: 'dev_152',
                   ),
                 ),
               ),
@@ -202,8 +243,8 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: DevicePickerSheetContent(
-                  selectedDeviceId: 'dev_130',
-                  targetBridgeVersion: '1.4.0',
+                  selectedDeviceId: 'dev_152',
+                  targetBridgeVersion: '1.6.0',
                 ),
               ),
             ),
@@ -213,7 +254,7 @@ void main() {
 
         expect(
           find.text(
-            'Update bridge: run the setup command (bridges before 1.3.0 do not have `blorple update`)',
+            'Update bridge: run the setup command once more (`blorple update` does not work on this version)',
           ),
           findsOneWidget,
         );
@@ -230,7 +271,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(copiedText, blorpleSetupCommand);
 
-        // Second device is 1.3.0 -> copies `blorple update`.
+        // Second device is 1.5.2 -> copies `blorple update`.
         await tester.tap(copyButtons.last);
         await tester.pumpAndSettle();
         expect(copiedText, blorpleUpdateCommand);

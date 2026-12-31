@@ -49,6 +49,20 @@ We use a specific versioning pattern:
 - **Smaller search index.** Stored vectors take half the space. Existing ones are converted once, when the index is first opened.
 
 ### Fixed
+- **Search in the side menu shows what it found.** The results were below the menu, behind the keyboard. While you search, only matching projects and chats are listed.
+- **Your backups can be picked again.** Android greyed out `.pllm` files in **Import Data**, so a backup could not be chosen. Any other file now gets a plain answer.
+- **Backups carry lorebooks and transcripts.** Both were missing from the encrypted file. Make a new backup to include them.
+- **Restoring adds, it does not replace.** Memories made after the backup stay, the built-in prompts no longer appear twice, and a file that was half added when the app closed no longer blocks the whole restore.
+- **Code mode notices a restarted bridge.** After a restart or update of the bridge, a running OpenCode or Antigravity task looked busy for up to five minutes, and Claude, Codex and pi stayed that way until you pressed Stop. The app now says at once that the task stopped, and your next message goes on. A short loss of connection no longer stops Claude, Codex or pi: the app connects again and shows what it missed.
+- **The first start after an update works on a full phone.** Moving memories, Code sessions and drafts to their new place needs a little room. Without it the app now opens with everything where it was, and tries again at the next start. Pictures move out of the chats only when there is room, so the last free space stays for new messages.
+- **Cloud backup tells you when it has stopped.** If your Supabase project is paused, your login ended, or the project could not be reached for more than two days, Blorple says so once and marks the backup in Settings until it works again. Before, you only saw it on the backup page, and a login that had ended looked like you had signed out yourself.
+- **Code mode names the command that works.** In Termux, bridges before 1.5.2 can't run `blorple update`, but the app told you to. It now copies the setup command for them, also when the bridge is offline because it can't start.
+- **Cleaner side menu and start screen.** The open side menu no longer shows a hard, dark edge around the page behind it. With the keyboard open, the shark fades back, so the welcome text stays readable.
+- **New files are used right away.** Add a file to Knowledge Base or to a project and the open chat uses it. Before, Knowledge Base stayed off until you found the switch.
+- **Chats stay in their project.** The new chat button in a project's chat starts the next one in the same project. Chats in a project with files use those files from the start.
+- **Answers with sources no longer show "$1".** In an answer with sources, a space before a full stop, comma or question mark was replaced by "$1". It hit French most, and any answer where a source stood just before the full stop. A picture address in an answer is no longer listed as a source either.
+- **Back no longer cuts off a reply.** Pressing Back on the chat closed the app, so a reply that was still being written stopped, and the app started again with a new chat. Back now puts the app away like the Home button does.
+- **Error reports say what closed last.** The error log names the last few screens and sheets that closed before an error, without titles or content. It helps to find the rest of the crash in #412.
 - **Web search stays on.** Turn it on and it is still on after a restart and in new chats. Temporary chats start without it. Each search still asks first, unless you chose otherwise. Thanks to @tale12.
 - **Follow-up questions can search too.** With web search on, a message like "and in Berlin" can use it, not only a clear question. Thanks to @tale12.
 - **Declined searches no longer count** toward the limit of searches per reply. Thanks to @tale12.

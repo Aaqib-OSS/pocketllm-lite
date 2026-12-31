@@ -17,6 +17,7 @@ import '../../core/presets/performance_preset.dart';
 import '../../core/providers.dart';
 import '../../core/utils/url_validator.dart';
 import '../../l10n/app_localizations.dart';
+import '../cloud_backup/cloud_backup_controller.dart';
 import '../../models/local_model.dart';
 import '../../providers/model_manager_provider.dart';
 import '../chat/presentation/widgets/trace_style_sheet.dart';
@@ -371,6 +372,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: LucideIcons.cloudUpload,
                     logo: BrandLogo.supabase,
                     title: AppLocalizations.of(context).cloudTitle,
+                    badge: ref.watch(
+                      cloudBackupProvider.select((state) => state.isStopped()),
+                    )
+                        ? l10n.cloudStopped
+                        : null,
                     onTap: () => _open('/cloud-backup'),
                   ),
                   if (!BuildConfig.isPlayBuild)

@@ -134,8 +134,17 @@ class StorageService {
       Hive.openBox(AppConstants.recordsBoxName).then((box) => records = box),
     ]);
     final recordBox = RecordBox(records);
-    await recordBox.takeOver(_settingsBox);
-    _records = recordBox;
+    final wasEmpty = records.isEmpty;
+    try {
+      await recordBox.takeOver(_settingsBox);
+      _records = recordBox;
+    } on FileSystemException catch (error) {
+      // The phone is full. The app opens with everything where it was, and the
+      // next start tries again.
+      debugPrint('Stored data not moved yet: ${error.message}');
+      // The copies made so far take the space that new messages need.
+      if (wasEmpty) await records.clear();
+    }
 
     // Seed initial skills if empty
     if (_skillsBox.isEmpty) {
@@ -286,8 +295,16 @@ class StorageService {
 
   /// Repairs what earlier versions stored, once. Runs after the first screen
   /// is up, and again after chats came in from a backup or an import.
-  Future<void> tidyUp() async {
-    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true) {
+  ///
+  /// Moving the pictures needs room for them twice until the chats are written
+  /// anew. With less than that in [freeBytes] it waits for a later start:
+  /// using up the last space would keep new messages from being saved.
+  Future<void> tidyUp({int? freeBytes}) async {
+    final path = _chatBox.path;
+    final hasRoom = freeBytes == null ||
+        path == null ||
+        freeBytes > 2 * await File(path).length();
+    if (_settingsBox.get(AppConstants.chatsTidiedKey) != true && hasRoom) {
       await _deleteOrphanedSummaries();
       await _migrateChats();
       await _storeStarredImages();
@@ -973,16 +990,17 @@ class StorageService {
   /// backup takes the place of an identical one here instead of joining it.
   Future<void> restoreSystemPrompt(Map<String, dynamic> json) async {
     final prompt = systemPromptFromJson(json);
-    final twins = [
-      for (final other in _systemPromptBox.values)
-        if (other.id != prompt.id &&
-            other.title == prompt.title &&
-            other.content == prompt.content)
-          other.id,
-    ];
-    await _systemPromptBox.deleteAll(twins);
+    await _systemPromptBox.deleteAll(_twinsOf(prompt));
     await saveSystemPrompt(prompt, log: false);
   }
+
+  List<String> _twinsOf(SystemPrompt prompt) => [
+        for (final other in _systemPromptBox.values)
+          if (other.id != prompt.id &&
+              other.title == prompt.title &&
+              other.content == prompt.content)
+            other.id,
+      ];
 
   Future<void> restoreProject(Map<String, dynamic> json) =>
       saveProject(Project.fromJson(json), log: false);
@@ -1336,7 +1354,12 @@ class StorageService {
           ? _records?.deleteDraft(chatId)
           : _records?.saveDraft(chatId, draft);
 
-  String? getDraft(String chatId) => _records?.draft(chatId);
+  String? getDraft(String chatId) {
+    if (_records case final records?) return records.draft(chatId);
+    // Not moved yet, because the phone is full.
+    final old = _settingsBox.get(AppConstants.chatDraftsKey);
+    return old is Map ? old[chatId] as String? : null;
+  }
 
   Future<void> deleteDraft(String chatId) async =>
       _records?.deleteDraft(chatId);
@@ -2155,6 +2178,8 @@ class StorageService {
         for (final item in chats) item.id: _withStoredImages(item),
       });
       await _systemPromptBox
+          .deleteAll([for (final item in prompts) ..._twinsOf(item)]);
+      await _systemPromptBox
           .putAll({for (final item in prompts) item.id: item});
       await _personaBox.putAll({for (final item in personas) item.id: item});
       await _skillsBox.putAll({for (final item in skills) item.id: item});
@@ -2178,7 +2203,12 @@ class StorageService {
         });
       }
       await _settingsBox.putAll(safeSettings);
-      await saveSetting(AppConstants.localMemoryRecordsKey, memories);
+      final restored = {for (final item in memories) (item as Map)['id']};
+      await saveSetting(AppConstants.localMemoryRecordsKey, [
+        ...memories,
+        for (final item in memoriesBefore as List? ?? const [])
+          if (!restored.contains((item as Map)['id'])) item,
+      ]);
       await afterStorageWrite?.call();
     } catch (error) {
       await _chatBox.clear();
@@ -2338,11 +2368,7 @@ class StorageService {
       final List prompts = data['prompts'];
       for (final promptData in prompts) {
         try {
-          final prompt = systemPromptFromJson(promptData);
-          await saveSystemPrompt(
-            prompt,
-          ); // System prompts are fewer, maybe ok to log? Or supress?
-          // I didn't add log arg to saveSystemPrompt, but it's fine.
+          await restoreSystemPrompt(Map<String, dynamic>.from(promptData));
           promptsImported++;
         } catch (e) {
           debugPrint('Error importing prompt: $e');

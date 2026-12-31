@@ -53,6 +53,7 @@ We use a specific versioning pattern:
 ### Fixed
 - **A model that finished downloading while the app was closed is there when you open it.** It used to appear only after another restart.
 - **The bridge tidies up after itself.** A coding agent that nobody has used for 12 hours is stopped, so it no longer sits in memory for days. When a new agent needs room, the bridge closes the one that has been quiet longest, never one that is still working.
+- **Closing a terminal that has already ended works.** After `exit`, or when the shell stopped by itself, the bridge answered "file already closed" although the terminal was gone.
 - **Search in the side menu shows what it found.** The results were below the menu, behind the keyboard. While you search, only matching projects and chats are listed.
 - **Your backups can be picked again.** Android greyed out `.pllm` files in **Import Data**, so a backup could not be chosen. Any other file now gets a plain answer.
 - **Backups carry lorebooks and transcripts.** Both were missing from the encrypted file. Make a new backup to include them.

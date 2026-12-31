@@ -20,6 +20,7 @@ import 'core/router.dart';
 import 'features/connected_apps/connected_apps_provider.dart';
 import 'features/launcher/launcher_provider.dart';
 import 'features/cloud_backup/cloud_backup_controller.dart';
+import 'features/cloud_backup/presentation/backup_stop_notice.dart';
 import 'features/sharing/providers/share_provider.dart';
 import 'features/code/providers/code_providers.dart';
 import 'core/providers.dart';
@@ -221,39 +222,21 @@ class PocketLLMApp extends ConsumerStatefulWidget {
 
 class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
     with WidgetsBindingObserver {
+  late final BackupStopNotice _backupStopNotice;
+
   @override
   void initState() {
     super.initState();
+    _backupStopNotice = BackupStopNotice(
+      router: ref.read(routerProvider),
+      navigator: rootNavigatorKey,
+      take: () => ref.read(cloudBackupProvider.notifier).takeStopNotice(),
+    );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initForegroundAutomations());
       unawaited(ref.read(cloudBackupProvider.notifier).load());
     });
-  }
-
-  void _tellBackupStopped() {
-    final context = rootNavigatorKey.currentContext;
-    if (context == null ||
-        !ref.read(cloudBackupProvider.notifier).takeStopNotice()) {
-      return;
-    }
-    // The backup page itself already says what is wrong.
-    final page = ref.read(routerProvider).routerDelegate.currentConfiguration;
-    if (page.last.matchedLocation == '/cloud-backup') return;
-    final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n.cloudStoppedNotice),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 10),
-        // Flutter keeps a message with a button until it is tapped otherwise.
-        persist: false,
-        action: SnackBarAction(
-          label: l10n.cloudStoppedOpen,
-          onPressed: () => ref.read(routerProvider).push('/cloud-backup'),
-        ),
-      ),
-    );
   }
 
   Future<void> _initForegroundAutomations() async {
@@ -279,6 +262,7 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
 
   @override
   void dispose() {
+    _backupStopNotice.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -351,7 +335,7 @@ class _PocketLLMAppState extends ConsumerState<PocketLLMApp>
     ref.watch(bridgePairingCoordinatorProvider);
     ref.listen(connectedAppsProvider, (_, __) {});
     ref.watch(downloadResumeProvider);
-    ref.listen(cloudBackupProvider, (_, __) => _tellBackupStopped());
+    ref.listen(cloudBackupProvider, (_, __) => _backupStopNotice.check());
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(appLocaleProvider);
 
